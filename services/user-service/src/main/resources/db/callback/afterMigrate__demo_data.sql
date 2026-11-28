@@ -5,8 +5,8 @@
 -- Password hash: BCrypt (cost 10) of "Demo@123", as user-service's BCryptPasswordEncoder produces.
 -- An email already taken by another account is skipped, so the service still starts.
 
-INSERT INTO users (id, email, full_name, password_hash, status)
-SELECT seed.id, seed.email, seed.full_name, seed.password_hash, 'ACTIVE'
+INSERT INTO users (id, email, full_name, password_hash, status, email_verified_at)
+SELECT seed.id, seed.email, seed.full_name, seed.password_hash, 'ACTIVE', now()
 FROM (VALUES ('00000000-0000-0000-0000-000000000001'::uuid, 'learner@ielts.demo', 'Demo Learner',
               '$2a$10$/9tCVMZ4qDInCHlvrY8miOWMYJV7VlVc4XorRkPtQlJ8Lc2z2qtrG'),
              ('00000000-0000-0000-0000-000000000002'::uuid, 'admin@ielts.demo', 'Demo Admin',
@@ -14,6 +14,15 @@ FROM (VALUES ('00000000-0000-0000-0000-000000000001'::uuid, 'learner@ielts.demo'
      AS seed(id, email, full_name, password_hash)
 WHERE '${demoData}' = 'true'
 ON CONFLICT DO NOTHING;
+
+-- These two accounts were seeded before email verification existed, so a database created after V15 holds them
+-- unverified while an older one holds them verified. Mark them verified while they still carry their demo address,
+-- matching the other demo accounts and the verified state the access-service demo callback seeds for them.
+UPDATE users SET email_verified_at = created_at
+WHERE '${demoData}' = 'true'
+  AND email_verified_at IS NULL
+  AND (id, email) IN (('00000000-0000-0000-0000-000000000001'::uuid, 'learner@ielts.demo'),
+                      ('00000000-0000-0000-0000-000000000002'::uuid, 'admin@ielts.demo'));
 
 INSERT INTO user_roles (user_id, role_id)
 SELECT u.id, r.id
