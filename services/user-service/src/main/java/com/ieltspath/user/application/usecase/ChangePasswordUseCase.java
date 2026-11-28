@@ -35,6 +35,7 @@ public class ChangePasswordUseCase {
     private final UserNoticeOutbox notices;
     private final PasswordPolicyService passwordPolicy;
     private final AccessTokenRevocationStore accessTokens;
+    private final SessionRevocationOutbox sessionRevocations;
     private AuthAuditSupport authAudit;
     private AuthMetrics authMetrics;
 
@@ -79,6 +80,7 @@ public class ChangePasswordUseCase {
         users.save(user);
         refreshTokens.revokeAllActiveForUser(userId, LocalDateTime.now(), "PASSWORD_CHANGE");
         accessTokens.revokeUser(userId, Instant.now());
+        sessionRevocations.allSessions(userId, SessionRevocationOutbox.PASSWORD_CHANGE);
         attemptsRepository.deleteByUserId(userId);
         UUID eventId = UUID.randomUUID();
         notices.enqueue(eventId, userId, PasswordChangedV1.EVENT_TYPE, new PasswordChangedV1(eventId,

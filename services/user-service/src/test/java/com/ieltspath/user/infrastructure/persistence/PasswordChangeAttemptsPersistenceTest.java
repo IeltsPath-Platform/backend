@@ -80,6 +80,10 @@ class PasswordChangeAttemptsPersistenceTest {
 
         @Bean AccessTokenRevocationStore accessTokenRevocationStore() { return mock(AccessTokenRevocationStore.class); }
 
+        @Bean com.ieltspath.user.application.usecase.SessionRevocationOutbox sessionRevocationOutbox() {
+            return mock(com.ieltspath.user.application.usecase.SessionRevocationOutbox.class);
+        }
+
         @Bean UserRepository users() {
             UserRepository users = mock(UserRepository.class);
             when(users.findById(USER_ID)).thenAnswer(inv -> Optional.of(User.builder().id(USER_ID)
@@ -133,7 +137,8 @@ class PasswordChangeAttemptsPersistenceTest {
                 mock(UserRepository.class), mock(RefreshTokenRepository.class), ENCODER,
                 mock(UserLock.class), new PasswordChangeAttemptRepositoryAdapter(jdbc), mock(UserNoticeOutbox.class),
                 new PasswordPolicyService(password -> false, new com.ieltspath.user.config.AuthPasswordProperties(8, 12)),
-                mock(AccessTokenRevocationStore.class));
+                mock(AccessTokenRevocationStore.class),
+                mock(com.ieltspath.user.application.usecase.SessionRevocationOutbox.class));
         var limited = assertThrows(PasswordChangeException.class,
                 () -> otherInstance.execute(new ChangePasswordCommand(USER_ID, "right-password", "next-password")));
 

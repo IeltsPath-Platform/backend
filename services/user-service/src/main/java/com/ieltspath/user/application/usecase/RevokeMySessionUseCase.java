@@ -17,6 +17,7 @@ import com.ieltspath.user.application.port.AuthMetrics;
 public class RevokeMySessionUseCase {
     private final RefreshTokenRepository tokens;
     private final AccessTokenRevocationStore accessTokens;
+    private final SessionRevocationOutbox sessionRevocations;
     private AuthAuditSupport authAudit;
     private AuthMetrics authMetrics;
 
@@ -32,6 +33,7 @@ public class RevokeMySessionUseCase {
             throw new SessionNotFoundException();
         }
         accessTokens.revokeSession(sessionId);
+        sessionRevocations.sessions(userId, java.util.List.of(sessionId), SessionRevocationOutbox.USER_REQUEST);
         if (authAudit != null) authAudit.record("SESSION_REVOKED", userId, null,
                 java.util.Map.of("sessionId", sessionId, "reason", "USER_REQUEST"));
         if (authMetrics != null) authMetrics.record("auth.session.revoked", "reason", "USER_REQUEST");

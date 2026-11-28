@@ -40,6 +40,7 @@ class SetInitialPasswordUseCaseTest {
     @Mock RefreshTokenRepository refreshTokens;
     @Mock AccessTokenRevocationStore accessTokens;
     @Mock UserNoticeOutbox notices;
+    @Mock SessionRevocationOutbox sessionRevocations;
     private SetInitialPasswordUseCase useCase;
     private final UUID userId = UUID.randomUUID();
     private final UUID sessionId = UUID.randomUUID();
@@ -51,7 +52,7 @@ class SetInitialPasswordUseCaseTest {
     void setUp() {
         var policy = new PasswordPolicyService(password -> false, new AuthPasswordProperties(8, 12));
         useCase = new SetInitialPasswordUseCase(users, lock, reauthTokens, encoder, policy,
-                refreshTokens, accessTokens, notices);
+                refreshTokens, accessTokens, notices, sessionRevocations);
         when(users.findById(userId)).thenReturn(Optional.of(user));
     }
 
@@ -67,6 +68,7 @@ class SetInitialPasswordUseCaseTest {
         verify(users).save(user);
         verify(refreshTokens).revokeAllActiveForUser(eq(userId), any(), eq("PASSWORD_CHANGE"));
         verify(accessTokens).revokeUser(eq(userId), any());
+        verify(sessionRevocations).allSessions(userId, SessionRevocationOutbox.PASSWORD_CHANGE);
         ArgumentCaptor<Object> event = ArgumentCaptor.forClass(Object.class);
         verify(notices).enqueue(any(UUID.class), eq(userId), eq(PasswordChangedV1.EVENT_TYPE), event.capture());
         assertThat(event.getValue()).isInstanceOf(PasswordChangedV1.class);

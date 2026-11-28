@@ -33,6 +33,7 @@ public class SetInitialPasswordUseCase {
     private final RefreshTokenRepository refreshTokens;
     private final AccessTokenRevocationStore accessTokens;
     private final UserNoticeOutbox notices;
+    private final SessionRevocationOutbox sessionRevocations;
     private AuthAuditSupport authAudit;
     private AuthMetrics authMetrics;
 
@@ -63,6 +64,7 @@ public class SetInitialPasswordUseCase {
         LocalDateTime now = LocalDateTime.now();
         refreshTokens.revokeAllActiveForUser(userId, now, "PASSWORD_CHANGE");
         accessTokens.revokeUser(userId, Instant.now());
+        sessionRevocations.allSessions(userId, SessionRevocationOutbox.PASSWORD_CHANGE);
         UUID eventId = UUID.randomUUID();
         notices.enqueue(eventId, userId, PasswordChangedV1.EVENT_TYPE, new PasswordChangedV1(eventId,
                 PasswordChangedV1.EVENT_TYPE, Instant.now(), userId, user.getEmail().value(), user.getFullName()));

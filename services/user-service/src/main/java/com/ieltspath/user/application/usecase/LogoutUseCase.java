@@ -15,6 +15,7 @@ public class LogoutUseCase {
     private final RefreshTokenRepository refreshTokenRepository;
     private final TokenHashService tokenHashService;
     private final AccessTokenRevocationStore accessTokens;
+    private final SessionRevocationOutbox sessionRevocations;
     private AuthAuditSupport authAudit;
 
     @Autowired
@@ -29,7 +30,11 @@ public class LogoutUseCase {
                 .ifPresent(storedToken -> {
                     storedToken.revoke(LocalDateTime.now(), "LOGOUT");
                     refreshTokenRepository.save(storedToken);
-                    if (storedToken.getFamilyId() != null) accessTokens.revokeSession(storedToken.getFamilyId());
+                    if (storedToken.getFamilyId() != null) {
+                        accessTokens.revokeSession(storedToken.getFamilyId());
+                        sessionRevocations.sessions(storedToken.getUserId(), java.util.List.of(storedToken.getFamilyId()),
+                                SessionRevocationOutbox.LOGOUT);
+                    }
                     if (authAudit != null) authAudit.record("SESSION_REVOKED", storedToken.getUserId(), null,
                             storedToken.getFamilyId() == null ? java.util.Map.of("reason", "LOGOUT")
                                     : java.util.Map.of("sessionId", storedToken.getFamilyId(), "reason", "LOGOUT"));

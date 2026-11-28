@@ -11,6 +11,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -27,10 +28,15 @@ class LogoutUseCaseTest {
     private TokenHashService tokenHashService;
     @Mock
     private AccessTokenRevocationStore accessTokens;
+    @Mock
+    private SessionRevocationOutbox sessionRevocations;
+
+    private LogoutUseCase useCase() {
+        return new LogoutUseCase(refreshTokenRepository, tokenHashService, accessTokens, sessionRevocations);
+    }
 
     @Test
     void revokesRefreshTokenWhenItExists() {
-        LogoutUseCase useCase = new LogoutUseCase(refreshTokenRepository, tokenHashService, accessTokens);
         RefreshToken storedToken = RefreshToken.builder()
                 .id(UUID.randomUUID())
                 .familyId(UUID.randomUUID())
@@ -41,30 +47,30 @@ class LogoutUseCaseTest {
         when(tokenHashService.hash("refresh-1")).thenReturn("hashed-token");
         when(refreshTokenRepository.findByTokenHash("hashed-token")).thenReturn(Optional.of(storedToken));
 
-        useCase.execute("refresh-1");
+        useCase().execute("refresh-1");
 
         assertThat(storedToken.getRevokedAt()).isNotNull();
         verify(refreshTokenRepository).save(storedToken);
         verify(accessTokens).revokeSession(storedToken.getFamilyId());
+        verify(sessionRevocations).sessions(storedToken.getUserId(), List.of(storedToken.getFamilyId()),
+                SessionRevocationOutbox.LOGOUT);
     }
 
     @Test
     void ignoresBlankRefreshToken() {
-        LogoutUseCase useCase = new LogoutUseCase(refreshTokenRepository, tokenHashService, accessTokens);
+        useCase().execute(" ");
 
-        useCase.execute(" ");
-
-        verifyNoInteractions(refreshTokenRepository, tokenHashService);
+        verifyNoInteractions(refreshTokenRepository, tokenHashService, sessionRevocations);
     }
 
     @Test
     void ignoresARefreshTokenThatHasNoStoredRow() {
-        LogoutUseCase useCase = new LogoutUseCase(refreshTokenRepository, tokenHashService, accessTokens);
         when(tokenHashService.hash("unknown")).thenReturn("unknown-hash");
         when(refreshTokenRepository.findByTokenHash("unknown-hash")).thenReturn(Optional.empty());
 
-        useCase.execute("unknown");
+        useCase().execute("unknown");
 
         verify(refreshTokenRepository, never()).save(any());
+        verifyNoInteractions(sessionRevocations);
     }
 }

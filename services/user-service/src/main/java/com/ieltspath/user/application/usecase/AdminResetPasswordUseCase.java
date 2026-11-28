@@ -43,6 +43,7 @@ public class AdminResetPasswordUseCase {
     private final UserNoticeOutbox notices;
     private final PasswordPolicyService passwordPolicy;
     private final AccessTokenRevocationStore accessTokens;
+    private final SessionRevocationOutbox sessionRevocations;
     private final AuthAuditSupport authAudit;
     private final AuthMetrics authMetrics;
 
@@ -72,6 +73,7 @@ public class AdminResetPasswordUseCase {
         users.save(user);
         refreshTokens.revokeAllActiveForUser(userId, LocalDateTime.now(), "PASSWORD_RESET");
         accessTokens.revokeUser(userId, Instant.now());
+        sessionRevocations.allSessions(userId, SessionRevocationOutbox.PASSWORD_RESET);
         attempts.deleteByUserId(userId);
         // A reset link sent earlier must not replace the password the administrator just set. Token times are UTC.
         actionTokens.invalidateUnusedForUser(userId, ActionTokenPurpose.PASSWORD_RESET, LocalDateTime.now(ZoneOffset.UTC));

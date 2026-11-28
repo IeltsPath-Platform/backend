@@ -24,6 +24,7 @@ public class DeleteUserUseCase {
     private final UserLock userLock;
     private final RefreshTokenRepository refreshTokens;
     private final AccessTokenRevocationStore accessTokens;
+    private final SessionRevocationOutbox sessionRevocations;
 
     @Transactional
     public User execute(UUID id, UUID actorId) {
@@ -49,6 +50,7 @@ public class DeleteUserUseCase {
         User saved = userRepository.save(user);
         refreshTokens.revokeAllActiveForUser(user.getId(), LocalDateTime.now(), "ADMIN");
         accessTokens.revokeUser(user.getId(), Instant.now());
+        sessionRevocations.allSessions(user.getId(), SessionRevocationOutbox.ADMIN);
         return saved;
     }
 }

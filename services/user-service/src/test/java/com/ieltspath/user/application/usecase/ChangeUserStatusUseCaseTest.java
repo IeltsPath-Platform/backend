@@ -37,6 +37,8 @@ class ChangeUserStatusUseCaseTest {
     private RefreshTokenRepository refreshTokens;
     @Mock
     private AccessTokenRevocationStore accessTokens;
+    @Mock
+    private SessionRevocationOutbox sessionRevocations;
     @InjectMocks
     private ChangeUserStatusUseCase useCase;
 
@@ -57,6 +59,7 @@ class ChangeUserStatusUseCaseTest {
 
         assertThat(updated.getStatus()).isEqualTo(UserStatus.LOCKED);
         verify(refreshTokens).revokeAllActiveForUser(eq(userId), any(LocalDateTime.class), eq("ADMIN"));
+        verify(sessionRevocations).allSessions(userId, SessionRevocationOutbox.ADMIN);
     }
 
     @Test
