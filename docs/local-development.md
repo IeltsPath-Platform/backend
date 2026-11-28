@@ -104,7 +104,10 @@ Nếu mật khẩu có ký tự đặc biệt, hãy percent-encode hoặc chọn
    Flyway áp schema/seed. User và Access ghi tài khoản/điểm demo khi `DEMO_DATA_ENABLED=true` (mặc định local bật).
 2. Hoặc chạy Java từ IDE: `docker compose up -d postgres rabbitmq redis`, đặt từng `*_DB_URL` về
    `jdbc:postgresql://localhost:5440/<service>_db` và password bằng `POSTGRES_PASSWORD`; sau đó chạy Config Server →
-   Eureka → Gateway → các business service. Các Spring module tự nạp `.env` ở root repository.
+   Eureka → Gateway → các business service. Các Spring module tự nạp `.env` ở root repository. Gateway và business
+   service không khởi động khi không gọi được Config Server (`spring.cloud.config.fail-fast`; business service thử lại
+   khoảng 33 giây trước khi dừng), nên hãy chạy Config Server trước. Chỉ tắt bằng `SPRING_CLOUD_CONFIG_ENABLED=false`
+   khi bạn tự cung cấp đủ cấu hình qua biến môi trường.
 3. Mở Swagger tại Gateway `http://localhost:8080/swagger-ui.html`.
 
 Để thử email đặt lại mật khẩu local, chạy `docker compose --profile dev-mail up -d mailpit`, đặt

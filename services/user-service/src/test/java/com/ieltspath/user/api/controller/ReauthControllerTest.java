@@ -23,7 +23,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest({ReauthController.class, InitialPasswordController.class})
+@WebMvcTest(controllers = {ReauthController.class, InitialPasswordController.class}, properties = "spring.cloud.config.enabled=false")
 @Import(GlobalExceptionHandler.class)
 class ReauthControllerTest {
     @Autowired MockMvc mvc;

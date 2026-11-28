@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(SessionController.class)
+@WebMvcTest(controllers = SessionController.class, properties = "spring.cloud.config.enabled=false")
 @Import(GlobalExceptionHandler.class)
 class SessionControllerTest {
     @Autowired MockMvc mvc;

@@ -109,6 +109,10 @@ CI (`.github/workflows/ci.yml`) chạy `mvn -B -ntp verify` trên 4 job song son
   đè default local → khi chạy game trên host, đặt `CONTENT_SERVICE_URL=http://localhost:8082`.
 - Game gọi library qua `LIBRARY_SERVICE_URL` (mặc định `http://localhost:8081`) cho `VOCABULARY`, gọi content qua
   `CONTENT_SERVICE_URL` cho `GRAMMAR`. Content gọi library qua `LIBRARY_SERVICE_URL` (khóa `content.library.base-url`) để tra và tạo từ vựng khi soạn bài; library không gọi lại content (video chỉ lưu `topicId` như tham chiếu).
+- Gateway và 9 business service đặt `spring.cloud.config.fail-fast: true` (business service retry 10 lần, khoảng 33 giây):
+  không gọi được Config Server thì service dừng thay vì chạy bằng default localhost; Compose `restart: unless-stopped`
+  khởi động lại. Test Spring mới (`@SpringBootTest`, `@WebMvcTest`, `@DataJpaTest`...) phải đặt
+  `spring.cloud.config.enabled=false`, thiếu thì context lỗi `ConfigClientFailFastException` sau thời gian retry.
 - PostgreSQL init script chỉ chạy khi volume mới được tạo. `docker compose down -v` xóa schema và toàn bộ seed để khởi tạo lại.
 - Jar build bằng `package` không `clean` sau khi code bị xóa/chuyển service vẫn chứa class cũ trong `target/classes` (content
   từng chết khi khởi động vì `VocabularyRepositoryAdapter`): dùng `mvn clean package` khi không có service nào chạy từ IDE.

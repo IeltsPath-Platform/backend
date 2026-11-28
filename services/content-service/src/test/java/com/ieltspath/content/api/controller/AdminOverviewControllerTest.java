@@ -25,7 +25,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(AdminOverviewController.class)
+@WebMvcTest(controllers = AdminOverviewController.class, properties = "spring.cloud.config.enabled=false")
 @Import(CommonSecurityAutoConfiguration.class)
 class AdminOverviewControllerTest {
     @DynamicPropertySource
