@@ -10,9 +10,9 @@ import java.util.UUID;
 
 /** Learning's answer for a placement attempt's essays: a band and short comments each; the detail stays in Learning. */
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-public record PlacementWritingGradingCompletedV1(UUID eventId, String eventType, Instant occurredAt, String source,
+public record EssayGradingCompletedV1(UUID eventId, String eventType, Instant occurredAt, String source,
                                                  Data data) {
-    public static final String EVENT_TYPE = "PlacementWritingGradingCompleted.v1";
+    public static final String EVENT_TYPE = "EssayGradingCompleted.v1";
     public static final String SOURCE = "learning-service";
     public static final String GRADED = "GRADED";
     public static final String FAILED = "FAILED";
