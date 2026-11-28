@@ -10,7 +10,7 @@ import java.util.UUID;
 /**
  * A package version with sections, items, answer specs and knowledge point mappings, for services that grade or
  * deliver it, or for author preview. JSON values ({@code rulesJson}, {@code optionsJson}, {@code answerSpecJson}) are
- * kept as stored.
+ * kept as stored. {@code title} is the package's own title, so a consumer can say which test the learner took.
  */
 public record PackageVersionContentResult(
         UUID packageVersionId,
@@ -20,8 +20,16 @@ public record PackageVersionContentResult(
         String rulesJson,
         List<Section> sections,
         PlacementPool placementPool,
-        String requiredFeatureKey
+        String requiredFeatureKey,
+        String title
 ) {
+    public PackageVersionContentResult(UUID packageVersionId, UUID packageId, PackageType packageType,
+                                       UUID topicId, String rulesJson, List<Section> sections,
+                                       PlacementPool placementPool, String requiredFeatureKey) {
+        this(packageVersionId, packageId, packageType, topicId, rulesJson, sections, placementPool, requiredFeatureKey,
+                null);
+    }
+
     public PackageVersionContentResult(UUID packageVersionId, UUID packageId, PackageType packageType,
                                        UUID topicId, String rulesJson, List<Section> sections,
                                        PlacementPool placementPool) {
@@ -35,7 +43,7 @@ public record PackageVersionContentResult(
 
     public PackageVersionContentResult withSections(List<Section> newSections) {
         return new PackageVersionContentResult(packageVersionId, packageId, packageType, topicId, rulesJson,
-                newSections, placementPool, requiredFeatureKey);
+                newSections, placementPool, requiredFeatureKey, title);
     }
 
     /** {@code passage}: text of the section's PASSAGE asset, or null; {@code audio}: its AUDIO asset, or null. */

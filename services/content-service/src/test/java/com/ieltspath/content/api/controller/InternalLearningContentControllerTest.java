@@ -96,6 +96,15 @@ class InternalLearningContentControllerTest {
     }
 
     @Test
+    void versionCarriesThePackageTitle() throws Exception {
+        UUID version = UUID.randomUUID();
+        when(packageVersion.execute(version)).thenReturn(new PackageVersionContentResult(version, UUID.randomUUID(),
+                PackageType.PRACTICE_TEST, null, "{}", List.of(), null, null, "Speaking Test 3"));
+        mockMvc.perform(get("/internal/learning-content/package-versions/{id}", version))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Speaking Test 3"));
+    }
+
+    @Test
     void practiceSkillFilterIsForwardedAndSetSkillsAreSerialized() throws Exception {
         UUID lessonId = UUID.randomUUID();
         var filter = java.util.Optional.of(Skill.READING);

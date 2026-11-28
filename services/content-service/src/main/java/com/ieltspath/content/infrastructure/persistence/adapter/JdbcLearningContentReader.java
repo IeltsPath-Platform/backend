@@ -882,17 +882,18 @@ public class JdbcLearningContentReader implements LearningContentReader {
 
     private Optional<PackageVersionContentResult> packageVersionContent(UUID packageVersionId, boolean publishedOnly) {
         record VersionRow(UUID packageId, PackageType packageType, String requiredFeatureKey, UUID topicId,
-                          String rules, PlacementPool placementPool) {}
+                          String rules, PlacementPool placementPool, String title) {}
         Map<String, Object> byVersion = Map.of("versionId", packageVersionId);
         String publicationFilter = publishedOnly ? " AND v.status = 'PUBLISHED'" : "";
         List<VersionRow> found = jdbc.query(("""
-                SELECT v.package_id, p.package_type, p.required_feature_key, p.topic_id, v.rules::text AS rules, p.placement_pool
+                SELECT v.package_id, p.package_type, p.required_feature_key, p.topic_id, v.rules::text AS rules, p.placement_pool,
+                       p.title
                 FROM content_package_versions v
                 JOIN content_packages p ON p.id = v.package_id
                 WHERE v.id = :versionId%s
                 """).formatted(publicationFilter), byVersion, (rs, i) -> new VersionRow(uuid(rs, "package_id"),
                 PackageType.valueOf(rs.getString("package_type")), rs.getString("required_feature_key"),
-                uuid(rs, "topic_id"), rs.getString("rules"), placementPool(rs)));
+                uuid(rs, "topic_id"), rs.getString("rules"), placementPool(rs), rs.getString("title")));
         if (found.isEmpty()) {
             return Optional.empty();
         }
@@ -993,7 +994,7 @@ public class JdbcLearningContentReader implements LearningContentReader {
 
         return Optional.of(new PackageVersionContentResult(packageVersionId, version.packageId(),
                 version.packageType(), version.topicId(), version.rules(), sections, version.placementPool(),
-                version.requiredFeatureKey()));
+                version.requiredFeatureKey(), version.title()));
     }
 
     @Override

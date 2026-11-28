@@ -19,12 +19,19 @@ public record PackageVersionContentResponse(
         UUID topicId,
         @JsonRawValue String rules,
         List<Section> sections,
-        PlacementPool placementPool
+        PlacementPool placementPool,
+        String title
 ) {
+    public PackageVersionContentResponse(UUID packageVersionId, UUID packageId, PackageType packageType,
+                                         String requiredFeatureKey, UUID topicId, String rules, List<Section> sections,
+                                         PlacementPool placementPool) {
+        this(packageVersionId, packageId, packageType, requiredFeatureKey, topicId, rules, sections, placementPool, null);
+    }
+
     public PackageVersionContentResponse(UUID packageVersionId, UUID packageId, PackageType packageType,
                                          UUID topicId, String rules, List<Section> sections,
                                          PlacementPool placementPool) {
-        this(packageVersionId, packageId, packageType, null, topicId, rules, sections, placementPool);
+        this(packageVersionId, packageId, packageType, null, topicId, rules, sections, placementPool, null);
     }
 
     /** {@code audio} appears only on sections with an AUDIO asset; its transcript is internal-only. */
@@ -71,6 +78,6 @@ public record PackageVersionContentResponse(
                                                 .toList(), i.guide(), i.images().stream()
                                                 .map(image -> new Image(image.mediaUrl(), image.altText())).toList()))
                                 .toList()))
-                        .toList(), result.placementPool());
+                        .toList(), result.placementPool(), result.title());
     }
 }
