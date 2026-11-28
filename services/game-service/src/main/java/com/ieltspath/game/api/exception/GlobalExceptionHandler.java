@@ -1,5 +1,6 @@
 package com.ieltspath.game.api.exception;
 
+import com.ieltspath.commonsecurity.error.VietnameseErrorMessages;
 import com.ieltspath.game.domain.exception.GameMatchNotFoundException;
 import com.ieltspath.game.domain.exception.GameRoomNotFoundException;
 import com.ieltspath.game.domain.exception.GameSessionNotFoundException;
@@ -13,10 +14,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
@@ -43,7 +47,7 @@ public class GlobalExceptionHandler {
         body.put("status", e.status());
         body.put("error", HttpStatus.valueOf(e.status()).getReasonPhrase());
         body.put("code", e.code());
-        body.put("message", e.getMessage());
+        body.put("message", VietnameseErrorMessages.userFacing(e.status(), e.getMessage()));
         body.put("path", request.getRequestURI());
         body.put("details", e instanceof com.ieltspath.game.domain.exception.NotEnoughWordsException shortage
                 ? java.util.Map.of("available", shortage.available()) : null);
@@ -59,7 +63,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> malformedRequest(
             HttpMessageNotReadableException exception, HttpServletRequest request) {
-        return error(HttpStatus.BAD_REQUEST, "Invalid request body or enum value", request, null);
+        return error(HttpStatus.BAD_REQUEST, "Dữ liệu gửi lên không hợp lệ", request, null);
     }
 
     @ExceptionHandler({
@@ -89,14 +93,26 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> conflict(
             RuntimeException exception, HttpServletRequest request) {
         return error(
-                HttpStatus.CONFLICT, "The game state conflicts with this request", request, null);
+                HttpStatus.CONFLICT, "Trạng thái trò chơi không cho phép thao tác này", request, null);
     }
 
     @ExceptionHandler(RestClientException.class)
     public ResponseEntity<ErrorResponse> contentUnavailable(
             RestClientException exception, HttpServletRequest request) {
-        return error(
-                HttpStatus.SERVICE_UNAVAILABLE, "Content service is unavailable", request, null);
+        return error(HttpStatus.SERVICE_UNAVAILABLE,
+                "Chưa tải được nội dung trò chơi, vui lòng thử lại sau", request, null);
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> methodNotAllowed(
+            HttpRequestMethodNotSupportedException exception, HttpServletRequest request) {
+        return error(HttpStatus.METHOD_NOT_ALLOWED, "Phương thức này không được hỗ trợ.", request, null);
+    }
+
+    /** A query parameter that is missing or cannot be read is the caller's mistake, not a server error. */
+    @ExceptionHandler({MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<ErrorResponse> invalidParameter(Exception exception, HttpServletRequest request) {
+        return error(HttpStatus.BAD_REQUEST, "Dữ liệu gửi lên không hợp lệ", request, null);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -121,8 +137,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> unexpected(
             Exception exception, HttpServletRequest request) {
+        log.error("Unhandled exception processing request: {}", request.getRequestURI(), exception);
         return error(
-                HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", request, null);
+                HttpStatus.INTERNAL_SERVER_ERROR, "Hệ thống gặp lỗi, vui lòng thử lại sau", request, null);
     }
 
     private ResponseEntity<ErrorResponse> error(
@@ -130,13 +147,18 @@ public class GlobalExceptionHandler {
             String message,
             HttpServletRequest request,
             Map<String, String> details) {
+        String userMessage = VietnameseErrorMessages.userFacing(status.value(), message);
+        if (!userMessage.equals(message)) {
+            log.warn("Error message without Vietnamese text replaced for the client: status={} path={} message={}",
+                    status.value(), request.getRequestURI(), message);
+        }
         return ResponseEntity.status(status)
                 .body(
                         new ErrorResponse(
                                 Instant.now(),
                                 status.value(),
                                 status.getReasonPhrase(),
-                                message,
+                                userMessage,
                                 request.getRequestURI(),
                                 details));
     }
