@@ -86,7 +86,9 @@ Listing mistakes. The grader reports a mistake in `display.errors` only with an 
 vocabulary mistake it has to list needs one (V115 and V124: tense, verb form, agreement, plural and past endings, articles,
 prepositions, word order, missing subject or verb, run-on sentences, complex structures, word choice, word form, translation
 from Vietnamese, repeated words, misused idioms, register; V125 adds wandering sentence, repeated idea and undeveloped idea
-for coherence). Prompt version `spk7` is `spk6` with every weakness asked for in one fixed form: a title with how often and where,
+for coherence). Prompt version `spk8` (2026-11-29) is `spk7` that forbids the names of the speech measures and of the
+prompt's tags (`mean_run_words`, `words_per_minute`, ...) in any text for the learner, which the model had copied into its
+comments; it says what they mean in Vietnamese instead. Prompt version `spk7` is `spk6` with every weakness asked for in one fixed form: a title with how often and where,
 the learner's words in double quotes, then `Sửa:` (corrected words in double quotes), `Quy tắc:` (the rule) and `Luyện:` (one
 exercise). The result page lays a weakness out by these labels; a weakness without them is still shown, as plain text. Prompt
 version `spk6` is `spk5` with the shape of the reply written last, after the list of allowed codes, and
