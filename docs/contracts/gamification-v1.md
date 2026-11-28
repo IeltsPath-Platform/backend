@@ -79,7 +79,7 @@ Starting or submitting a lesson exercise, a Practice attempt or free practice wi
 The streak is counted on the server from submitted answers, in the learner's local day. A day with an answer continues it.
 An empty day is covered by a freeze if one is owned, otherwise the streak breaks and the lost length is kept for display.
 A graded essay (lesson or Practice) counts as an answered day like any other answer: it writes a question event. User Service no longer keeps a streak: the old client-reported one and its `/api/learning-support/streak` route were removed,
-and public profiles take the streak from here (see [`POST /internal/learning/streaks`](#post-internallearningstreaks)).
+and public profiles take the streak (and the target band) from here (see [`POST /internal/learning/streaks`](#post-internallearningstreaks)).
 
 ### `GET /me/streak`
 
@@ -122,7 +122,8 @@ Each multiple of 7 days pays +100 XP and +10 points; day 30 pays +500 XP (no poi
 ### `POST /internal/learning/streaks`
 
 Service-to-service only: the Gateway does not route `/internal/**`, and the caller forwards the bearer token and
-`X-Correlation-Id` of the request it is serving. Community uses it to show a streak beside public profiles.
+`X-Correlation-Id` of the request it is serving. Community uses it to show a streak and a target band beside public
+profiles, with one call per batch.
 
 ```json
 { "userIds": ["<uuid>", "<uuid>"] }
@@ -131,12 +132,20 @@ Service-to-service only: the Gateway does not route `/internal/**`, and the call
 `userIds` is required, at most 100. Response:
 
 ```json
-{ "streaks": [ { "userId": "<uuid>", "currentDays": 6 } ] }
+{
+  "streaks": [ { "userId": "<uuid>", "currentDays": 6 } ],
+  "targetBands": [ { "userId": "<uuid>", "targetBand": 6.5 } ]
+}
 ```
 
 Each learner is judged on their own local day, as `GET /me/streak` does, so a streak that lapsed reads `0`. The call only
 reads: it does not store the lapse. A learner with no streak is left out of `streaks` (the caller shows 0). One query
 reads the streaks and one reads the timezones, however many learners are listed.
+
+`targetBands` (added 2026-11-29; older callers ignore it) holds the target band of each listed learner's current goal: the
+goal with status `ACTIVE`, of which a learner has at most one. A learner whose goals are all `PAUSED`, `ACHIEVED` or
+`ABANDONED`, or who has none, is left out (the caller shows no target band). One more query reads every listed learner's
+goal. Both lists are sorted by `userId`.
 
 | HTTP | When |
 | --- | --- |

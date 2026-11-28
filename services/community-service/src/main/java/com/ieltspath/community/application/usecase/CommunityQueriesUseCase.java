@@ -103,8 +103,17 @@ public class CommunityQueriesUseCase {
  }
  public Relationship relationship(CommunityActor actor,UUID user) {return reads.relationship(actor.userId(),user);}
  public void requireVisibleUser(CommunityActor actor,UUID user) {
+ profile(actor,user);
+ }
+ /**
+  * The public profile of one learner as the viewer may see it, with Learning's streak and target band. A blocked
+  * learner, either way, or a profile User does not show to this viewer reads as not found.
+  */
+ public PublicProfile profile(CommunityActor actor,UUID user) {
  if(blocks.isBlockedEitherWay(actor.userId(),user))throw new CommunityNotFoundException("Không tìm thấy người dùng");
- if(!profiles.findProfiles(Set.of(user)).containsKey(user))throw new CommunityNotFoundException("Không tìm thấy người dùng");
+ var found=profiles.findProfiles(Set.of(user)).get(user);
+ if(found==null)throw new CommunityNotFoundException("Không tìm thấy người dùng");
+ return found;
  }
  public List<PublicProfile> mentionSuggestions(CommunityActor actor,String normalizedQuery) {
  var blockedIds=blocks.findBlockedEitherWayUserIds(actor.userId());
