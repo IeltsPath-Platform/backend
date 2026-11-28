@@ -26,6 +26,7 @@ public class ChangeUserStatusUseCase {
     private final UserLock userLock;
     private final RefreshTokenRepository refreshTokens;
     private final AccessTokenRevocationStore accessTokens;
+    private final SessionRevocationOutbox sessionRevocations;
     private AuthAuditSupport authAudit;
     private AuthMetrics authMetrics;
 
@@ -60,6 +61,7 @@ public class ChangeUserStatusUseCase {
         if (command.status() != UserStatus.ACTIVE) {
             refreshTokens.revokeAllActiveForUser(user.getId(), LocalDateTime.now(), "ADMIN");
             accessTokens.revokeUser(user.getId(), Instant.now());
+            sessionRevocations.allSessions(user.getId(), SessionRevocationOutbox.ADMIN);
         }
         if (authAudit != null) authAudit.record("ACCOUNT_STATUS_CHANGED", user.getId(), null,
                 java.util.Map.of("reason", command.status().name()));

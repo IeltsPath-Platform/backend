@@ -42,6 +42,7 @@ class UserManagementRulesUseCaseTest {
     @Mock UserLock userLock;
     @Mock AccessTokenRevocationStore accessTokens;
     @Mock RefreshTokenRepository refreshTokens;
+    @Mock SessionRevocationOutbox sessionRevocations;
 
     private AssignRoleUseCase assignRole;
     private ChangeUserStatusUseCase changeStatus;
@@ -50,9 +51,9 @@ class UserManagementRulesUseCaseTest {
 
     @BeforeEach
     void setUp() {
-        assignRole = new AssignRoleUseCase(users, roles, userLock, refreshTokens, accessTokens);
-        changeStatus = new ChangeUserStatusUseCase(users, userLock, refreshTokens, accessTokens);
-        deleteUser = new DeleteUserUseCase(users, userLock, refreshTokens, accessTokens);
+        assignRole = new AssignRoleUseCase(users, roles, userLock, refreshTokens, accessTokens, sessionRevocations);
+        changeStatus = new ChangeUserStatusUseCase(users, userLock, refreshTokens, accessTokens, sessionRevocations);
+        deleteUser = new DeleteUserUseCase(users, userLock, refreshTokens, accessTokens, sessionRevocations);
         createUser = new CreateUserUseCase(users, roles, passwordEncoder, new PasswordPolicyService(password -> false,
                 new com.ieltspath.user.config.AuthPasswordProperties(8, 12)));
     }
@@ -166,6 +167,7 @@ class UserManagementRulesUseCaseTest {
         deleteUser.execute(userId, UUID.randomUUID());
 
         verify(refreshTokens).revokeAllActiveForUser(eq(userId), any(LocalDateTime.class), eq("ADMIN"));
+        verify(sessionRevocations).allSessions(userId, SessionRevocationOutbox.ADMIN);
     }
 
     private User user(UUID id, UserStatus status, Set<RoleName> roleNames) {

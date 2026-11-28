@@ -15,7 +15,9 @@ Both endpoints require the authenticated internal JWT forwarded by the API Gatew
 
 PUT is idempotent. Repeating the same active owner, installation, and token refreshes registration metadata without changing `registrationVersion`. A token, owner, platform, or active-state change increments the version. An installation has one current owner, and an active token has one installation. A token collision moves the active mapping to the most recent successful registration. DELETE is owner scoped and returns `204` for both unknown and non-owned installation IDs; it does not reveal or alter another user's registration.
 
-Mobile should register or refresh after login and token rotation, and unregister before an online logout. Offline logout may leave a mapping until a later registration or cleanup; no push notification is an authorization grant. The app must fetch protected content again through REST when a notification is tapped.
+PUT also records the sign-in session of the request (the `sid` claim of the internal JWT; the client sends nothing extra) and replaces it on every registration. When that session ends, Notification disables the device on [`user.sessions-revoked.v1`](user-sessions-revoked-v1.md): sign-out, the session revoked from another device, password change or reset, administrator action, refresh-token reuse. A device registered before sessions were recorded has no session; only an event ending every session of the user disables it, so the app should register again after it updates. Re-registering after the next sign-in turns the device back on.
+
+Mobile should register or refresh after login and token rotation, and unregister before an online logout. An offline logout that never reaches user-service leaves the mapping until the session is revoked from another device, all sessions end, or a later registration; no push notification is an authorization grant. The app must fetch protected content again through REST when a notification is tapped.
 
 ## Queue and delivery semantics
 

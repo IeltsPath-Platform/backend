@@ -52,6 +52,7 @@ class AdminResetPasswordUseCaseTest {
     @Mock AccountActionTokenRepository actionTokens;
     @Mock UserNoticeOutbox notices;
     @Mock AccessTokenRevocationStore accessTokens;
+    @Mock SessionRevocationOutbox sessionRevocations;
     @Mock AuthAuditRecorder auditRecorder;
     @Mock AuthMetrics metrics;
 
@@ -63,7 +64,7 @@ class AdminResetPasswordUseCaseTest {
     void setUp() {
         useCase = new AdminResetPasswordUseCase(users, refreshTokens, ENCODER, userLock, attempts, actionTokens, notices,
                 new PasswordPolicyService(password -> false, new com.ieltspath.user.config.AuthPasswordProperties(8, 12)),
-                accessTokens, new AuthAuditSupport(auditRecorder, () -> LoginContext.UNKNOWN), metrics);
+                accessTokens, sessionRevocations, new AuthAuditSupport(auditRecorder, () -> LoginContext.UNKNOWN), metrics);
     }
 
     private User.UserBuilder account() {
@@ -85,6 +86,7 @@ class AdminResetPasswordUseCaseTest {
         verify(users).save(user);
         verify(refreshTokens).revokeAllActiveForUser(eq(userId), any(), eq("PASSWORD_RESET"));
         verify(accessTokens).revokeUser(eq(userId), any());
+        verify(sessionRevocations).allSessions(userId, SessionRevocationOutbox.PASSWORD_RESET);
         verify(attempts).deleteByUserId(userId);
         verify(actionTokens).invalidateUnusedForUser(eq(userId), eq(ActionTokenPurpose.PASSWORD_RESET), any());
         verify(notices).enqueue(any(), eq(userId), eq(PasswordChangedV1.EVENT_TYPE), any(PasswordChangedV1.class));

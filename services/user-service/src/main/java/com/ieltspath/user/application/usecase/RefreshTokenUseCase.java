@@ -27,6 +27,7 @@ public class RefreshTokenUseCase {
     private final AuthTokenIssuer authTokenIssuer;
     private final UserLock userLock;
     private final AccessTokenRevocationStore accessTokens;
+    private final SessionRevocationOutbox sessionRevocations;
     private AuthMetrics authMetrics;
     private AuthAuditSupport authAudit;
 
@@ -53,6 +54,8 @@ public class RefreshTokenUseCase {
                     && current.getRevokedAt().plusSeconds(authTokenIssuer.reuseGraceSeconds()).isBefore(now)) {
                 refreshTokenRepository.revokeFamily(current.getFamilyId(), now, "REUSE_DETECTED");
                 accessTokens.revokeSession(current.getFamilyId());
+                sessionRevocations.sessions(userId, java.util.List.of(current.getFamilyId()),
+                        SessionRevocationOutbox.REUSE_DETECTED);
                 if (authAudit != null) authAudit.record("REFRESH_REUSE_DETECTED", userId, context,
                         java.util.Map.of("sessionId", current.getFamilyId(), "reason", "REUSE_DETECTED"));
                 if (authMetrics != null) authMetrics.record("auth.refresh", "result", "reuse");
@@ -62,6 +65,8 @@ public class RefreshTokenUseCase {
         if (authTokenIssuer.sessionExpired(current.getSessionStartedAt(), now)) {
             refreshTokenRepository.revokeFamily(current.getFamilyId(), now, "SESSION_REVOKED");
             accessTokens.revokeSession(current.getFamilyId());
+            sessionRevocations.sessions(userId, java.util.List.of(current.getFamilyId()),
+                    SessionRevocationOutbox.SESSION_EXPIRED);
             if (authMetrics != null) authMetrics.record("auth.refresh", "result", "expired_session");
             if (authMetrics != null) authMetrics.record("auth.session.revoked", "reason", "SESSION_REVOKED");
             throw invalidToken();
