@@ -1,6 +1,6 @@
 # Placement assignment and retake v1
 
-Updated: 2026-11-28 (placement history); 2026-11-18. This contract covers Learning's pool-based exam assignment and Assessment's independent started-attempt limit. Placement is optional: it informs the learner's diagnostic band and course recommendation but does not gate courses, topics or lessons.
+Updated: 2026-11-29 (essay band in the placement report); 2026-11-28 (placement history); 2026-11-18. This contract covers Learning's pool-based exam assignment and Assessment's independent started-attempt limit. Placement is optional: it informs the learner's diagnostic band and course recommendation but does not gate courses, topics or lessons.
 
 ## Learning routes
 
@@ -51,6 +51,8 @@ Assessment independently allows three started `PLACEMENT` attempts per learner i
 Listening and Reading convert objective correct-answer counts to their existing IELTS bands. Writing uses graded submitted essays, with Task 2 weighted twice as much as Task 1. An essay not submitted contributes 0. If a submitted essay has no grade when the result is completed, Writing is omitted and `partial` is true. Speaking is omitted unless `assessment.placement.speaking-band` is configured; it has no default value.
 
 Assessment averages the available skill bands, rounds to the nearest half band, then applies the pool ceiling: `BAND_0_3` → 3.0, `BAND_3_5` → 5.0, and `BAND_5_9` → 9.0. The persisted `overallBand` and `AssessmentCompleted.v2` event carry the capped value. The owned `GET /api/assessments/attempts/{id}/placement-result` response includes `pool`, `ceiling`, `reachedCeiling` and `partial`, in addition to `overallBand`, `completedAt`, skill bands and report sections. The pool and ceiling are null for a legacy placement attempt that has no pool.
+
+Each Writing essay in `sections[].essays[]` is `{task, band, submitted, feedback}`. An essay not submitted has `submitted: false` and `band: 0.0`. A submitted essay has the band the grader gave and its `feedback`, or `band: null` and `feedback: null` when it has no grade: while its grading is still running, or when grading finished without a band (the grader failed). No default band fills it. A result is completed only once every essay job has finished, so a null band on it normally means the essay could not be graded, and the result's `partial` is then `true`; clients show such an essay as not graded rather than as still being graded.
 
 Learning consumes completed Assessment events. For a placement result it best-effort matches the newest open assignment owned by the learner with the same package version and an assignment time no later than `completedAt`; on a match it records the assignment's completion time and attempt id. An assignment match failure is logged and does not roll back the learner's stored placement band.
 
