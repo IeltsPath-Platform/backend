@@ -29,9 +29,15 @@ public class SpeakingTestQuestions {
         this.content = content;
     }
 
-    public record Resolved(SpeakingScope scope, List<SpeakingRecording> questions, String requiredFeatureKey) {
+    /** {@code title} is the title of the test or practice set as Content names it; null when Content does not send one. */
+    public record Resolved(SpeakingScope scope, List<SpeakingRecording> questions, String requiredFeatureKey,
+                           String title) {
+        public Resolved(SpeakingScope scope, List<SpeakingRecording> questions, String requiredFeatureKey) {
+            this(scope, questions, requiredFeatureKey, null);
+        }
+
         public Resolved(SpeakingScope scope, List<SpeakingRecording> questions) {
-            this(scope, questions, null);
+            this(scope, questions, null, null);
         }
     }
 
@@ -55,7 +61,8 @@ public class SpeakingTestQuestions {
         }
         if (questions.isEmpty()) throw new LearningRequestException(422, "SPEAKING_NO_QUESTIONS",
                 "Đề này không có câu hỏi nào cần ghi âm.");
-        return new Resolved(SpeakingScope.FULL, questions, version == null ? null : version.requiredFeatureKey());
+        return new Resolved(SpeakingScope.FULL, questions, version == null ? null : version.requiredFeatureKey(),
+                version == null ? null : version.title());
     }
 
     /** Whether the item is answered by a recording rather than by choosing or typing. */
@@ -100,6 +107,6 @@ public class SpeakingTestQuestions {
                 "Đề này không có câu hỏi nào cần ghi âm.");
         long partsWithQuestions = parts.stream().filter(part -> part.items() != null && !part.items().isEmpty()).count();
         return new Resolved(included == partsWithQuestions ? SpeakingScope.FULL : SpeakingScope.PART, questions,
-                version.requiredFeatureKey());
+                version.requiredFeatureKey(), version.title());
     }
 }

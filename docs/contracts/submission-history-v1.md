@@ -21,14 +21,15 @@ Response: `{items, page, size, hasNext}`. There is no total: the service reads o
 page exists. Items are newest first (`submittedAt` descending, then `id`).
 
 Item: `{kind, id, submittedAt, skill, task, promptPreview, band, percent, correctCount, totalCount, passed, status, lessonId,
-topicId, courseId, attemptId, packageVersionId, revisionNo, knowledgePointId, knowledgePointCode, knowledgePointName}`. A field
-that does not apply to the `kind` is `null`.
+topicId, courseId, attemptId, packageVersionId, revisionNo, knowledgePointId, knowledgePointCode, knowledgePointName, partNos}`.
+A field that does not apply to the `kind` is `null`. `partNos` was added on 2026-11-29; a client that does not read it is
+unaffected.
 
 | `kind` | Where it comes from | Fields it fills |
 |---|---|---|
 | `PRACTICE` | A submitted lesson Practice attempt (`practice_attempts`, origin `LESSON`) | `id` and `attemptId` (the attempt), `skill`, `correctCount`, `totalCount`, `passed`, `lessonId`, `packageVersionId` |
 | `WRITING` | An essay of a lesson block or a Practice item (`COURSE`), or a free practice essay (`FREE`) | `id` (the essay), `task`, `promptPreview` (at most 160 characters of the question), `band`, `passed`, `status`, `lessonId` (null when free), `revisionNo` |
-| `SPEAKING` | A speaking submission of a lesson (`COURSE`) or of the practice bank (`FREE`) | `id`, `band`, `status`, `lessonId` (null when free), `packageVersionId` |
+| `SPEAKING` | A speaking submission of a lesson (`COURSE`) or of the practice bank (`FREE`) | `id`, `promptPreview` (the title of the test or practice set), `band`, `status`, `lessonId` (null when free), `packageVersionId`; free practice also `task` (`FULL` or `PART`) and `partNos` |
 | `TOPIC_TEST` | A topic test that was taken (`topic_test_assignments`, consumed) | `id` (the assignment), `attemptId`, `percent`, `topicId`, `packageVersionId` |
 | `COURSE_TEST` | A course test that was taken (`course_test_assignments`, consumed) | `id`, `attemptId`, `percent`, `courseId`, `packageVersionId` |
 | `PRACTICE_TEST` | A practice test milestone of a course that was taken (`practice_test_assignments`, consumed) | `id`, `attemptId`, `percent`, `courseId`, `packageVersionId` |
@@ -43,9 +44,23 @@ A lesson Practice set that holds a Writing or Speaking item shows both the Pract
 speaking submission (`WRITING`, `SPEAKING`), as two records.
 
 For `PRACTICE`, `WRITING` and `SPEAKING` of a lesson, `topicId` is the topic of the lesson when the learner's progress holds it
-(`lesson_progress`), otherwise null. Names of lessons, topics, courses and tests are not part of the item; the client resolves
+(`lesson_progress`), otherwise null. Names of lessons, topics, courses and tests are not part of the item (the kept title of a
+speaking test, below, is the exception); the client resolves
 topics and courses from the ids (one call each) and does not open a lesson for its title, because opening a lesson counts as
 studying it.
+
+A `SPEAKING` line is named by the title of its test (a lesson's: of its practice set) as Content gave it when the submission
+was opened; Learning keeps that copy in `speaking_submissions.prompt_snapshot` (V66), as it keeps an essay's prompt, so the
+list costs no call to Content. A submission opened before V66, or while Content sent no title, has `promptPreview` null and
+the client shows its own label. `partNos` are the parts of the test the free practice recorded, ascending (`[2]` for Part 2
+alone, `[1, 2, 3]` for a full test), read from the submission's recordings, so they are there for older submissions too;
+`task` is `FULL` when every part of the test was asked for and `PART` otherwise. A lesson's speaking has `task` and `partNos`
+null: its practice set is not a part of a test.
+
+The `band` of a `SPEAKING` line is the band its result page shows, and only once it is `GRADED`: the overall band of a full
+test, otherwise (one or two parts, a lesson's practice set) the mean of the criterion bands rounded to the nearest half band
+(a quarter rounds up). A submission that is still being graded, waiting for an examiner or waiting for its payment
+(`PAYMENT_PENDING`, its grade is not shown before it is paid) has `band` null.
 
 A `KP_PRACTICE` line is named by the service: the knowledge point catalog of Content is read once, only for a page that has such
 a line. When Content does not answer, the page is still returned and `knowledgePointCode` and `knowledgePointName` are null.
@@ -74,6 +89,7 @@ Entry: `{knowledgePointId, attempts, lastAttemptId, lastSubmittedAt, lastCorrect
 ## Reading it
 
 Learning reads its own tables only (`practice_attempts`, `lesson_writing_submissions`, `speaking_submissions`,
-`topic_test_assignments`, `course_test_assignments`, `practice_test_assignments`). The `COURSE` scope is one `UNION ALL` of
-those, so a page costs one query. Indexes `idx_lesson_writing_user_submitted` and `idx_practice_attempts_user_submitted` (V54)
+`speaking_recordings`, `topic_test_assignments`, `course_test_assignments`, `practice_test_assignments`). The `COURSE` scope
+is one `UNION ALL` of those, so a page costs one query; the parts of a free speaking line are a subquery on
+`speaking_recordings` by its primary key inside the same query. Indexes `idx_lesson_writing_user_submitted` and `idx_practice_attempts_user_submitted` (V54)
 serve the per-user timeline, including `KNOWLEDGE` and `practice-since-essay`; `speaking_submissions` already has one.

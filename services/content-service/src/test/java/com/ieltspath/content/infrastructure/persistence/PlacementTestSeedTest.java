@@ -46,6 +46,8 @@ class PlacementTestSeedTest {
         var payload = reader.publishedPackageVersion(originalExam().packageVersionId()).orElseThrow();
         assertThat(payload.packageType()).isEqualTo(PackageType.PLACEMENT_TEST);
         assertThat(payload.placementPool()).isEqualTo(com.ieltspath.content.domain.vo.PlacementPool.BAND_5_9);
+        assertThat(payload.title()).isNotBlank().isEqualTo(jdbc.queryForObject(
+                "SELECT title FROM content_packages WHERE code = 'PLACEMENT-4SKILLS'", java.util.Map.of(), String.class));
         Set<Skill> skills = payload.sections().stream().map(section -> section.skill()).collect(Collectors.toSet());
         assertThat(skills).containsExactlyInAnyOrder(Skill.LISTENING, Skill.READING, Skill.WRITING, Skill.SPEAKING);
         // Same parts and order as the real test.
