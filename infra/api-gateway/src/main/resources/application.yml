@@ -9,4 +9,10 @@ spring:
       - optional:configserver:${SPRING_CLOUD_CONFIG_URI:http://localhost:8888}
       - optional:file:./.env[.properties]
       - optional:file:../../.env[.properties]
+  cloud:
+    config:
+      # Never start without routes and on built-in defaults (localhost Redis): with fail-fast the optional
+      # configserver import above fails startup when the server cannot be reached, and the container restart
+      # policy starts the gateway again. Tests opt out with spring.cloud.config.enabled=false.
+      fail-fast: true
 

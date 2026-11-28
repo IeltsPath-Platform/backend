@@ -52,6 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(CommunityController.class)
 @TestPropertySource(properties = {
+        "spring.cloud.config.enabled=false",
         "app.auth.internal-jwt-issuer=urn:code-base:api-gateway",
         "app.auth.internal-jwt-secret=SGs1cjhXY1lBOEo4am8ycnVJQkNFWFJjSGhVZlNEVXFQMTZIMjlQMXN4bz0="
 })

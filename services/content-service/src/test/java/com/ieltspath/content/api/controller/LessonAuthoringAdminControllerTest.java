@@ -24,7 +24,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(LessonAuthoringAdminController.class)
+@WebMvcTest(controllers = LessonAuthoringAdminController.class, properties = "spring.cloud.config.enabled=false")
 @Import({CommonSecurityAutoConfiguration.class, com.ieltspath.content.api.exception.GlobalExceptionHandler.class})
 class LessonAuthoringAdminControllerTest {
     private static final byte[] KEY = new byte[32];
