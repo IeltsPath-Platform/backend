@@ -109,9 +109,12 @@ learning:
     default-template: ${LEARNING_WRITING_DEFAULT_TEMPLATE:v3}
     # Thresholds follow the public band descriptors: band 6 TA/TR needs an overview, a clear position and every part of
     # the task, so those rules cap at 5.0; a tangential answer is band 4, and so is an essay that gives no position at
-    # all when the question asks for one. Set by the product owner without a human examiner review. Caps stay off until prompt v2 returns the flags and an evaluation run with caps has been recorded.
+    # all when the question asks for one. Set by the product owner without a human examiner review. The product owner
+    # switched the caps on on 2026-11-28, before an evaluation run with caps; set the variable to false to roll back.
+    # The off-topic rule caps TR when the model marks every requirement of a Task 2 question NONE; a Task 1 report on
+    # the wrong data is left to the wrong-figure density rules.
     # A cap left blank switches its rule off.
-    band-caps-enabled: ${LEARNING_WRITING_BAND_CAPS_ENABLED:false}
+    band-caps-enabled: ${LEARNING_WRITING_BAND_CAPS_ENABLED:true}
     too-short-band-cap: ${LEARNING_WRITING_TOO_SHORT_BAND_CAP:5.0}
     off-topic-band-cap: ${LEARNING_WRITING_OFF_TOPIC_BAND_CAP:4.0}
     no-overview-band-cap: ${LEARNING_WRITING_NO_OVERVIEW_BAND_CAP:5.0}

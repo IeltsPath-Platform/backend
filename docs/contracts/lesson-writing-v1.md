@@ -51,13 +51,21 @@ third W1 Task 1 table prompt and its fifth chart reference. Image upload is perf
 
 ## `POST /lessons/{lessonId}/essays/{blockId}/submissions`
 
-Request: `{"requestId":"<UUID>","essayText":"..."}`. The essay is graded **within the request** using one LLM request
-for both criterion bands and the judgments of the question's knowledge points. Its default timeout is 20 s; service and payment work add latency.
+Request: `{"requestId":"<UUID>","essayText":"..."}`. Since 2026-11-29 the essay is graded **in the background**: the
+request answers `{submissionId, status: "GRADING"}` and `WritingGradingJob` grades it with one LLM request for both
+criterion bands and the judgments of the question's knowledge points (the same for practice essays, free writing and
+revisions). The client reads `GET /writing-submissions/{id}` until the grade is there.
 
-Order: validate input → look up `requestId` → load the lesson from Content → check the point balance → gate check and
-record `GRADING` → daily grading limit → LLM grading → debit points → record `GRADED` and mastery evidence.
+Order: request: validate input → look up `requestId` → load the lesson from Content → check the point balance → gate
+check and record `GRADING` → answer. Job: daily grading limit → LLM grading → store the grade as `PAYMENT_PENDING`; with
+nothing owed (Premium) it also records `GRADED` and the mastery evidence. Otherwise the learner's next read (or a resend)
+debits the points and records `GRADED` and the evidence: Access lets only the learner debit their own wallet.
 
-Response 200:
+The job claims essays with `FOR UPDATE SKIP LOCKED` and a lease (`learning.writing.job.lease-seconds`, 120): an essay
+whose job died is graded again, and one claimed `learning.writing.job.max-attempts` (2) times without an answer becomes
+`FAILED` with `GRADING_ABANDONED`.
+
+Response 200 of a graded essay (a resend after grading, or the read):
 
 ```json
 {
@@ -102,8 +110,9 @@ Response 200:
   `WRONG_DATA_OVERVIEW`. A criterion lowered by a cap carries `limited: true`. Caps are off until
   `learning.writing.band-caps-enabled` is true and the thresholds are set; while off, responses carry neither field.
   The length rule needs only the essay. `T1_NO_OVERVIEW` fires when the second prompt template reports
-  `hasOverview = false`; `PARTIAL_ANSWER` and `NO_POSITION` fire from the Task 2 checks below. `OFF_TOPIC` has no check
-  behind it yet and never fires. The six density reasons are counted from the corrections of the grade, not by the model:
+  `hasOverview = false`; `PARTIAL_ANSWER` and `NO_POSITION` fire from the Task 2 checks below. Since 2026-11-29 `OFF_TOPIC`
+  caps TR when those checks list at least one requirement and mark every one `NONE` (it then comes with
+  `PARTIAL_ANSWER`, and the lower cap wins); it never fires on Task 1, where the wrong-data rules apply. The six density reasons are counted from the corrections of the grade, not by the model:
   `DENSE_GRAMMAR` and `DENSE_VOCABULARY` cap GRA and LR when the share of sentences with a grammar or a vocabulary error
   reaches `learning.writing.density.grammar-share` or `vocabulary-share`; `DENSE_COHERENCE` caps CC when the share of
   sentences with a coherence error (category `COHERENCE`: a wrong linking word, an unclear reference) reaches
@@ -222,8 +231,8 @@ Only the owner can read a submission; another user's id → 404.
 | `status` | Body |
 | --- | --- |
 | `GRADED` | Same as the POST response |
-| `PAYMENT_PENDING` | `{submissionId, status, code}`; the grade is withheld until payment succeeds |
-| `GRADING`, `FAILED` | `{submissionId, status, failureCode}` |
+| `PAYMENT_PENDING` | `{submissionId, status, code}`; the grade is withheld until payment succeeds. Reading it tries the debit: a success answers `GRADED`; a failure stays `PAYMENT_PENDING` with `code` `INSUFFICIENT_POINTS` or `PAYMENT_UNAVAILABLE` |
+| `GRADING`, `FAILED` | `{submissionId, status, failureCode}`; `FAILED` carries what the job met: `DAILY_LIMIT_REACHED`, `INVALID_GRADE`, `LLM_UNAVAILABLE`, `AI_BUSY`, `RUBRIC_UNAVAILABLE`, `GRADING_ABANDONED`… |
 
 ## Revisions and Mentor review
 
@@ -237,13 +246,14 @@ results replace this essay's AI criterion evidence, and its marked errors count 
 ## Idempotency and payment
 
 - `requestId` identifies one grading. Resending the same `requestId`: `GRADED` → the stored response; `PAYMENT_PENDING`
-  → retry the debit only (the LLM is not called again); `FAILED` → grade again on the same submission; `GRADING` younger
-  than 120 s → 409 `GRADING_IN_PROGRESS`, older → taken over and graded again.
+  → retry the debit only (the LLM is not called again); `FAILED` → queued again on the same submission; `GRADING` → the
+  submission as it is. A new `requestId` for a block whose essay is `GRADING` → 409 `GRADING_IN_PROGRESS`, unless that
+  essay has waited more than 120 s, which is then given up.
 - 3 points per successful grading (Access Service, `POST /internal/access/points/debit`, idempotency key
   `lesson-writing:{userId}:{requestId}`). Points are charged only after the LLM grade succeeds; there is no refund.
 - At most one `GRADING` submission per learner and block.
-- Daily limit: at most 20 gradings per learner per day by default (`Asia/Ho_Chi_Minh`), counted when the LLM is called. Exceeding
-  it → 429 `DAILY_LIMIT_REACHED`, no LLM call, no charge.
+- Daily limit: at most 20 gradings per learner per day by default (`Asia/Ho_Chi_Minh`), counted when the job calls the LLM.
+  Exceeding it → the submission ends `FAILED` with `DAILY_LIMIT_REACHED`, no LLM call, no charge.
 - Premium grading: an active Premium learner is graded at `pointCost: 0` without a balance check or points debit.
   Writing, Practice and free-writing submissions use `learning.writing.premium-daily-grading-limit` (default 20);
   other learners use `learning.writing.daily-grading-limit` (default 20 in Config Server). A failed Premium lookup
@@ -308,10 +318,12 @@ Body `{detail, code}`, as in `lesson-learning-v1`.
 | 409 | `REQUEST_CONFLICT` | `requestId` already used for another learner, lesson or block |
 | 409 | `GRADING_IN_PROGRESS` | The block already has a recent `GRADING` submission |
 | 422 | `ESSAY_EMPTY`, `ESSAY_TOO_SHORT`, `ESSAY_TOO_LONG` | Empty; under 50 words; over 1,000 words or 10,000 characters. Checked before the balance or the LLM |
-| 402 | `INSUFFICIENT_POINTS` | Balance below the cost before grading (no LLM call), or debit refused after grading (`PAYMENT_PENDING`, with `submissionId`) |
-| 429 | `DAILY_LIMIT_REACHED` | Daily grading limit reached |
-| 503 | `GRADING_UNAVAILABLE` | LLM not configured, failed, timed out or returned an invalid result; no charge |
-| 503 | `PAYMENT_UNAVAILABLE` | Access Service failed or rejected the token during debit; status `PAYMENT_PENDING`, resend the same `requestId` |
+| 402 | `INSUFFICIENT_POINTS` | Balance below the cost before grading (no LLM call), or, on a resend, debit refused after grading (`PAYMENT_PENDING`, with `submissionId`) |
+| 503 | `GRADING_UNAVAILABLE` | LLM not configured when the essay is sent; no row, no charge |
+| 503 | `PAYMENT_UNAVAILABLE` | On a resend: Access Service failed during the debit; status `PAYMENT_PENDING`, resend the same `requestId` |
+
+Failures met by the grading job (daily limit, invalid reply, LLM down) are not HTTP errors: the submission ends `FAILED`
+with its `failureCode`, read with `GET /writing-submissions/{id}`.
 
 ## Free Writing practice tests
 

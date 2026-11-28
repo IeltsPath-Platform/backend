@@ -101,7 +101,7 @@ luyện do AI tự tạo (quyết định 18, không làm).
    request nếu số đo cho thấy vượt timeout.
 3. **Lọc mã lỗi theo kỹ năng bằng cột `skill` ở Content** (migration mới), không lọc theo quy ước đặt tên.
 4. **Có áp trần band bằng luật cứng trong code**; bảng ngưỡng do examiner duyệt trước khi bật. Lưu cả band gốc của LLM.
-5. **Thi gate của Assessment chỉ dùng chung template v2** (để bộ đo phản ánh đúng). Không thêm `reason`, `dataChecks`
+5. *(Đảo ngày 2026-11-28, xem `plans/261128-2336-writing-async-and-shared-grader/`: essay của mọi bài thi Assessment được chấm bằng `EssayGrader` của Learning, bộ chấm của Assessment là dự phòng.)* **Thi gate của Assessment chỉ dùng chung template v2** (để bộ đo phản ánh đúng). Không thêm `reason`, `dataChecks`
    hay trần correction mới vào response của bài thi trong đợt này.
 6. **Mã dự phòng (`*_OTHER`) hiện cho học viên** với nhãn nhóm chung, nhưng không gắn KP: không ghi evidence, không tạo bài ôn.
 
