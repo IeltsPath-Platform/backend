@@ -16,6 +16,7 @@ Community Service owns posts, threaded comments, reactions, follows, bookmarks, 
 - Cursor feed search uses PostgreSQL `simple` full-text search over title and body. Search input is plain text and limited to 120 characters; category and `scope=FOLLOWING` can be combined with search and cursor pagination.
 - `scope=FOLLOWING` requires authentication. A user can view another user's posts, followers, following list, and relationship state through the profile endpoints.
 - Public author profiles are fetched from User Service in batches. If a profile is not returned because it is missing or hidden, the post remains readable with the existing anonymous/fallback author presentation.
+- The streak and target band beside each visible profile come from Learning (`POST /internal/learning/streaks`), one call per batch of up to 100 learners. If Learning fails, profiles are still returned with both fields `null`.
 
 ## Comments and reactions
 
@@ -50,6 +51,7 @@ Community writes versioned events to its transactional outbox; the relay publish
 | `POST`, `DELETE` | `/api/community/posts/{postId}/bookmark` | Save or remove a bookmark |
 | `GET` | `/api/community/posts/bookmarked` | Cursor-paginated saved posts |
 | `POST`, `DELETE` | `/api/community/users/{userId}/follow` | Follow or unfollow a user |
+| `GET` | `/api/community/users/{userId}/profile` | One learner's public profile with Learning's target band and streak (`docs/contracts/community-public-profile-v1.md`) |
 | `GET` | `/api/community/users/{userId}/followers` | Cursor-paginated followers |
 | `GET` | `/api/community/users/{userId}/following` | Cursor-paginated following list |
 | `GET` | `/api/community/users/{userId}/relationship` | Read the viewer's relationship to a user |

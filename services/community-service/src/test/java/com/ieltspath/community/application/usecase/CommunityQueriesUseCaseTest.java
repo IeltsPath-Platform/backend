@@ -176,6 +176,41 @@ class CommunityQueriesUseCaseTest {
         verifyNoInteractions(reads, profiles);
     }
 
+    @Test
+    void oneProfileCarriesTheStreakAndTargetBandItsLookupFilled() {
+        UUID viewer = UUID.randomUUID(), learner = UUID.randomUUID();
+        var filled = new com.ieltspath.community.application.result.PublicProfile(learner, "An", null, null,
+                new java.math.BigDecimal("6.5"), 4);
+        when(blocks.isBlockedEitherWay(viewer, learner)).thenReturn(false);
+        when(profiles.findProfiles(Set.of(learner))).thenReturn(Map.of(learner, filled));
+
+        var result = queries.profile(new CommunityActor(viewer, false), learner);
+
+        assertEquals(filled, result);
+        assertEquals(0, new java.math.BigDecimal("6.5").compareTo(result.targetBand()));
+        assertEquals(4, result.streak());
+    }
+
+    @Test
+    void aProfileUserDoesNotShowToTheViewerIsNotFound() {
+        UUID viewer = UUID.randomUUID(), hidden = UUID.randomUUID();
+        when(blocks.isBlockedEitherWay(viewer, hidden)).thenReturn(false);
+        when(profiles.findProfiles(Set.of(hidden))).thenReturn(Map.of());
+
+        assertThrows(com.ieltspath.community.domain.exception.CommunityNotFoundException.class,
+                () -> queries.profile(new CommunityActor(viewer, false), hidden));
+    }
+
+    @Test
+    void aBlockedLearnersProfileIsNotFoundWithoutLookingItUp() {
+        UUID viewer = UUID.randomUUID(), blocked = UUID.randomUUID();
+        when(blocks.isBlockedEitherWay(viewer, blocked)).thenReturn(true);
+
+        assertThrows(com.ieltspath.community.domain.exception.CommunityNotFoundException.class,
+                () -> queries.profile(new CommunityActor(viewer, false), blocked));
+        verifyNoInteractions(profiles);
+    }
+
     private static Post post(UUID id, UUID author, Instant created) {
         return new Post(id, author, PostCategory.QUESTION, null, "body", ContentStatus.ACTIVE,
                 created, created, 0L);

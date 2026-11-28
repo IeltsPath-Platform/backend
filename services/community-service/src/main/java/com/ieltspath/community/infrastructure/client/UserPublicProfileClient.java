@@ -1,7 +1,8 @@
 package com.ieltspath.community.infrastructure.client;
 
 import com.ieltspath.community.application.port.PublicProfileClient;
-import com.ieltspath.community.application.port.StreakLookup;
+import com.ieltspath.community.application.port.LearnerStatsLookup;
+import com.ieltspath.community.application.port.LearnerStatsLookup.LearnerStats;
 import com.ieltspath.community.application.result.PublicProfile;
 import com.ieltspath.community.domain.exception.CommunityUnavailableException;
 import com.ieltspath.commonresilience.CallKind;
@@ -21,34 +22,35 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * Public profiles come from the User Service. The streak shown beside each one is Learning's, fetched once for the
- * whole batch; when Learning cannot answer the profiles are still returned, without a streak.
+ * Public profiles come from the User Service. The streak and target band shown beside each one are Learning's, fetched
+ * once for the whole batch and only for the profiles User returned as visible to the viewer; when Learning cannot
+ * answer the profiles are still returned, without a streak or target band.
  */
 @Component
 public class UserPublicProfileClient implements PublicProfileClient {
     private final RestClient client;
-    private final StreakLookup streaks;
+    private final LearnerStatsLookup learning;
     private final ResilientCall resilientCall;
 
     @Autowired
     public UserPublicProfileClient(RestClient.Builder builder,
-            @Value("${community.user-service.base-url:http://localhost:8085}") String baseUrl, StreakLookup streaks,
+            @Value("${community.user-service.base-url:http://localhost:8085}") String baseUrl, LearnerStatsLookup learning,
             ResilientCall resilientCall) {
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(2000);
         factory.setReadTimeout(5000);
         client = builder.baseUrl(baseUrl).requestFactory(factory).build();
-        this.streaks = streaks;
+        this.learning = learning;
         this.resilientCall = resilientCall;
     }
 
-    UserPublicProfileClient(RestClient client, StreakLookup streaks) {
-        this(client, streaks, defaultResilientCall());
+    UserPublicProfileClient(RestClient client, LearnerStatsLookup learning) {
+        this(client, learning, defaultResilientCall());
     }
 
-    UserPublicProfileClient(RestClient client, StreakLookup streaks, ResilientCall resilientCall) {
+    UserPublicProfileClient(RestClient client, LearnerStatsLookup learning, ResilientCall resilientCall) {
         this.client = client;
-        this.streaks = streaks;
+        this.learning = learning;
         this.resilientCall = resilientCall;
     }
 
@@ -78,7 +80,7 @@ public class UserPublicProfileClient implements PublicProfileClient {
             if (hasDeleted) {
                 resolved.put(deletedId, PublicProfile.deleted(deletedId));
             }
-            withStreaks(result.values().stream().filter(p -> !deletedId.equals(p.id())).toList())
+            withLearning(result.values().stream().filter(p -> !deletedId.equals(p.id())).toList())
                     .forEach(profile -> resolved.put(profile.id(), profile));
             return resolved;
         } catch (DownstreamUnavailableException exception) {
@@ -94,7 +96,7 @@ public class UserPublicProfileClient implements PublicProfileClient {
             var response = resilientCall.call("user", CallKind.READ, () -> client.get().uri(uri -> uri.path("/internal/users/public-profiles/search")
                     .queryParam("q", query).queryParam("limit", limit).build())
                     .headers(ForwardedRequestHeaders::copy).retrieve().body(Batch.class));
-            return response == null || response.profiles() == null ? List.of() : withStreaks(response.profiles());
+            return response == null || response.profiles() == null ? List.of() : withLearning(response.profiles());
         } catch (DownstreamUnavailableException exception) {
             throw new CommunityUnavailableException("Hồ sơ công khai tạm thời không tải được. Vui lòng thử lại sau.");
         } catch (org.springframework.web.client.RestClientException exception) {
@@ -102,15 +104,21 @@ public class UserPublicProfileClient implements PublicProfileClient {
         }
     }
 
-    /** One call to Learning for the batch. A learner Learning has no streak for shows 0; no answer hides the streak. */
-    private List<PublicProfile> withStreaks(java.util.Collection<PublicProfile> profiles) {
+    /**
+     * One call to Learning for the batch. A learner Learning has no streak for shows 0 and one without an active goal
+     * has no target band; no answer hides both. Whatever User sends in those fields is replaced.
+     */
+    private List<PublicProfile> withLearning(java.util.Collection<PublicProfile> profiles) {
         if (profiles.isEmpty()) return List.of();
         Set<UUID> ids = profiles.stream().map(PublicProfile::id).collect(Collectors.toSet());
         try {
-            Map<UUID, Integer> found = streaks.streaks(ids);
-            return profiles.stream().map(profile -> profile.withStreak(found.getOrDefault(profile.id(), 0))).toList();
+            Map<UUID, LearnerStats> found = learning.stats(ids);
+            return profiles.stream().map(profile -> {
+                LearnerStats stats = found.getOrDefault(profile.id(), LearnerStats.NONE);
+                return profile.withLearning(stats.streakDays(), stats.targetBand());
+            }).toList();
         } catch (CommunityUnavailableException unavailable) {
-            return profiles.stream().map(profile -> profile.withStreak(null)).toList();
+            return profiles.stream().map(profile -> profile.withLearning(null, null)).toList();
         }
     }
 

@@ -228,6 +228,11 @@ public class CommunityController {
                 result.page(), result.size(), result.totalElements(), result.totalPages(), "createdAt,asc;id,asc");
     }
 
+    @GetMapping("/users/{userId}/profile")
+    public com.ieltspath.community.application.result.PublicProfile profile(@PathVariable("userId") UUID userId) {
+        return queries.profile(actor(), userId);
+    }
+
     @GetMapping("/users/{userId}/posts")
     public CursorResponse<PostResponse> userPosts(@PathVariable("userId") UUID userId,
             @RequestParam(name = "cursor", required = false) String cursor,

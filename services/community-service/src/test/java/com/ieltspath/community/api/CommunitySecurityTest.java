@@ -445,6 +445,41 @@ class CommunitySecurityTest {
     }
 
     @Test
+    void publicProfileRequiresAuthentication() throws Exception {
+        mvc.perform(get("/api/community/users/" + UUID.randomUUID() + "/profile")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(queries);
+    }
+
+    @Test
+    void publicProfileReturnsTheTargetBandAndStreakForTheViewer() throws Exception {
+        UUID viewer = UUID.randomUUID(), learner = UUID.randomUUID();
+        when(currentUserProvider.requireCurrentUser()).thenReturn(new CurrentUser(viewer, Set.of(CanonicalRoles.CUSTOMER)));
+        when(queries.profile(new CommunityActor(viewer, false), learner)).thenReturn(
+                new com.ieltspath.community.application.result.PublicProfile(learner, "An", null, "Bio",
+                        new java.math.BigDecimal("6.5"), 4));
+
+        mvc.perform(get("/api/community/users/" + learner + "/profile")
+                        .with(jwt().jwt(token -> token.subject(viewer.toString()).claim("roles", List.of("CUSTOMER")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(learner.toString()))
+                .andExpect(jsonPath("$.displayName").value("An"))
+                .andExpect(jsonPath("$.targetBand").value(6.5))
+                .andExpect(jsonPath("$.streak").value(4));
+    }
+
+    @Test
+    void publicProfileOfAHiddenOrBlockedLearnerIsNotFound() throws Exception {
+        UUID viewer = UUID.randomUUID(), learner = UUID.randomUUID();
+        when(currentUserProvider.requireCurrentUser()).thenReturn(new CurrentUser(viewer, Set.of(CanonicalRoles.CUSTOMER)));
+        when(queries.profile(new CommunityActor(viewer, false), learner)).thenThrow(
+                new com.ieltspath.community.domain.exception.CommunityNotFoundException("Không tìm thấy người dùng"));
+
+        mvc.perform(get("/api/community/users/" + learner + "/profile")
+                        .with(jwt().jwt(token -> token.subject(viewer.toString()).claim("roles", List.of("CUSTOMER")))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void missingMentionQueryParameterReturnsBadRequest() throws Exception {
         UUID userId = UUID.randomUUID();
         mvc.perform(get("/api/community/users/mention-suggestions")

@@ -1,6 +1,6 @@
 package com.ieltspath.community.infrastructure.client;
 
-import com.ieltspath.community.application.port.StreakLookup;
+import com.ieltspath.community.application.port.LearnerStatsLookup;
 import com.ieltspath.community.domain.exception.CommunityUnavailableException;
 import com.ieltspath.commonresilience.CallKind;
 import com.ieltspath.commonresilience.DownstreamUnavailableException;
@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -19,9 +20,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Reads learners' streaks from the Learning Service, at most one call per hundred learners. */
+/** Reads learners' streaks and target bands from the Learning Service, at most one call per hundred learners. */
 @Component
-public class LearningStreakClient implements StreakLookup {
+public class LearningStatsClient implements LearnerStatsLookup {
     /** The most learners Learning answers for in one call. */
     private static final int BATCH = 100;
 
@@ -29,7 +30,7 @@ public class LearningStreakClient implements StreakLookup {
     private final ResilientCall resilientCall;
 
     @Autowired
-    public LearningStreakClient(RestClient.Builder builder,
+    public LearningStatsClient(RestClient.Builder builder,
             @Value("${community.learning-service.base-url:http://localhost:8086}") String baseUrl,
             ResilientCall resilientCall) {
         var factory = new SimpleClientHttpRequestFactory();
@@ -39,18 +40,19 @@ public class LearningStreakClient implements StreakLookup {
         this.resilientCall = resilientCall;
     }
 
-    LearningStreakClient(RestClient client) {
+    LearningStatsClient(RestClient client) {
         this(client, defaultResilientCall());
     }
 
-    LearningStreakClient(RestClient client, ResilientCall resilientCall) {
+    LearningStatsClient(RestClient client, ResilientCall resilientCall) {
         this.client = client;
         this.resilientCall = resilientCall;
     }
 
     @Override
-    public Map<UUID, Integer> streaks(Set<UUID> userIds) {
-        Map<UUID, Integer> result = new HashMap<>();
+    public Map<UUID, LearnerStats> stats(Set<UUID> userIds) {
+        Map<UUID, Integer> streaks = new HashMap<>();
+        Map<UUID, BigDecimal> targetBands = new HashMap<>();
         List<UUID> ids = new ArrayList<>(userIds);
         for (int from = 0; from < ids.size(); from += BATCH) {
             List<UUID> batch = ids.subList(from, Math.min(from + BATCH, ids.size()));
@@ -60,20 +62,28 @@ public class LearningStreakClient implements StreakLookup {
                         .headers(ForwardedRequestHeaders::copy).body(Map.of("userIds", batch))
                         .retrieve().body(Answer.class));
                 if (response != null && response.streaks() != null) {
-                    response.streaks().forEach(item -> result.put(item.userId(), item.currentDays()));
+                    response.streaks().forEach(item -> streaks.put(item.userId(), item.currentDays()));
+                }
+                if (response != null && response.targetBands() != null) {
+                    response.targetBands().forEach(item -> targetBands.put(item.userId(), item.targetBand()));
                 }
             } catch (DownstreamUnavailableException exception) {
-                throw new CommunityUnavailableException("Chuỗi ngày học tạm thời không tải được. Vui lòng thử lại sau.");
+                throw new CommunityUnavailableException("Thông tin học tập tạm thời không tải được. Vui lòng thử lại sau.");
             } catch (RestClientException exception) {
-                throw new CommunityUnavailableException("Chuỗi ngày học tạm thời không tải được. Vui lòng thử lại sau.");
+                throw new CommunityUnavailableException("Thông tin học tập tạm thời không tải được. Vui lòng thử lại sau.");
             }
         }
+        Map<UUID, LearnerStats> result = new HashMap<>();
+        streaks.forEach((id, days) -> result.put(id, new LearnerStats(days, targetBands.get(id))));
+        targetBands.forEach((id, band) -> result.putIfAbsent(id, new LearnerStats(0, band)));
         return result;
     }
 
-    record Answer(List<Item> streaks) {}
+    record Answer(List<StreakItem> streaks, List<TargetBandItem> targetBands) {}
 
-    record Item(UUID userId, int currentDays) {}
+    record StreakItem(UUID userId, int currentDays) {}
+
+    record TargetBandItem(UUID userId, BigDecimal targetBand) {}
 
     private static ResilientCall defaultResilientCall() {
         return ResilientCall.isolatedDefault();

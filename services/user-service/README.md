@@ -226,8 +226,9 @@ Khi chạy qua docker-compose, user-service không nên expose trực tiếp cho
 ## Community public profiles
 
 - `GET /api/users/{userId}/public-profile` requires authentication and returns
-  `{id, displayName, avatarUrl, bio}`; the streak and the target band are not part of the profile (the streak is read from
-  Learning by Community; the target band is not shown with a profile).
+  `{id, displayName, avatarUrl, bio}`; the streak and the target band are not part of the profile. Both are Learning's,
+  and User Service must not call Learning, so Community joins them: `GET /api/community/users/{userId}/profile`
+  (`docs/contracts/community-public-profile-v1.md`).
 - `POST /internal/users/public-profiles` accepts `{userIds: UUID[]}` (at most 100 entries; empty is allowed)
   and returns `{profiles: [...]}`. It uses the forwarded internal JWT's viewer identity and is blocked at Gateway.
   IDs are deduplicated in input order. Missing or hidden profiles are omitted.
