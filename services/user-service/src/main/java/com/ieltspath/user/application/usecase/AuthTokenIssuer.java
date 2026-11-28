@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.UUID;
 import com.ieltspath.user.application.command.LoginContext;
+import com.ieltspath.user.application.port.AuthAuditContextProvider;
 
 @Service
 @RequiredArgsConstructor
@@ -23,12 +24,15 @@ public class AuthTokenIssuer {
     private final RefreshTokenRepository refreshTokenRepository;
     private final TokenHashService tokenHashService;
     private final AuthTokenProperties properties;
+    private final AuthAuditContextProvider contextProvider;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public AuthTokenResult issue(User user) {
         UUID familyId = UUID.randomUUID();
         LocalDateTime startedAt = LocalDateTime.now();
-        return issue(user, familyId, startedAt, LoginContext.UNKNOWN);
+        // A new session records the device and address of the sign-in request, shown in the session list.
+        LoginContext context = contextProvider.current();
+        return issue(user, familyId, startedAt, context == null ? LoginContext.UNKNOWN : context);
     }
 
     public AuthTokenResult issue(User user, UUID familyId, LocalDateTime sessionStartedAt, LoginContext context) {

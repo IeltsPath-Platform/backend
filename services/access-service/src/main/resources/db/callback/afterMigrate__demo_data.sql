@@ -15,6 +15,34 @@ SELECT '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00
 WHERE '${demoData}' = 'true'
 ON CONFLICT DO NOTHING;
 
+-- Email-verification state of the demo accounts. user-service writes them by SQL (its demo callback), so it never sends
+-- the event that feeds this table, and key activation requires a verified row. DEV/DEMO ONLY. An account that already
+-- has a row keeps it, and occurred_at is the epoch so any real event from user-service replaces the seeded state.
+INSERT INTO user_email_verification_state (user_id, verified, email, display_name, occurred_at)
+SELECT seed.id, TRUE, seed.email, seed.display_name, TIMESTAMPTZ '1970-01-01 00:00:00+00'
+FROM (VALUES ('00000000-0000-0000-0000-000000000001'::uuid, 'learner@ielts.demo', 'Demo Learner'),
+             ('00000000-0000-0000-0000-000000000002'::uuid, 'admin@ielts.demo', 'Demo Admin'),
+             ('00000000-0000-0000-0000-000000000003'::uuid, 'h2@gmail.com', 'h2'),
+             ('00000000-0000-0000-0000-000000000004'::uuid, 'examiner@ielts.demo', 'Cô Hương (Giám khảo)'),
+             ('00000000-0000-0000-0000-0000000000b1'::uuid, 'rival1@ielts.demo', 'Minh Anh'),
+             ('00000000-0000-0000-0000-0000000000b2'::uuid, 'rival2@ielts.demo', 'Bảo Ngọc'),
+             ('00000000-0000-0000-0000-0000000000b3'::uuid, 'rival3@ielts.demo', 'Quốc Huy'),
+             ('00000000-0000-0000-0000-0000000000b4'::uuid, 'rival4@ielts.demo', 'Thu Hà'),
+             ('00000000-0000-0000-0000-0000000000b5'::uuid, 'rival5@ielts.demo', 'Đức Anh'),
+             ('00000000-0000-0000-0000-0000000000b6'::uuid, 'rival6@ielts.demo', 'Khánh Linh'),
+             ('00000000-0000-0000-0000-0000000000b7'::uuid, 'rival7@ielts.demo', 'Gia Bảo'),
+             ('00000000-0000-0000-0000-0000000000b8'::uuid, 'rival8@ielts.demo', 'Phương Thảo'),
+             ('00000000-0000-0000-0000-0000000000b9'::uuid, 'rival9@ielts.demo', 'Tuấn Kiệt'))
+     AS seed(id, email, display_name)
+WHERE '${demoData}' = 'true'
+ON CONFLICT DO NOTHING;
+
+-- The demo learner (placeholder demoUserId) when DEMO_LEARNER_ID names another account: its contact is unknown here.
+INSERT INTO user_email_verification_state (user_id, verified, occurred_at)
+SELECT '${demoUserId}'::uuid, TRUE, TIMESTAMPTZ '1970-01-01 00:00:00+00'
+WHERE '${demoData}' = 'true'
+ON CONFLICT DO NOTHING;
+
 -- Demo activation keys with codes written here, so anyone can type them in "Kích hoạt key" to top a wallet up and try the
 -- flow where a learner has too few points and must enter a key first. DEV/DEMO ONLY: the codes are public, which is why
 -- they live here and not in a migration (a migration also runs in production).

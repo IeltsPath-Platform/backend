@@ -28,7 +28,12 @@ public record PlacementResult(UUID attemptId, Double overallBand, Instant comple
         this(attemptId, overallBand, completedAt, skills, sections, pool, ceiling, reachedCeiling, partial, null);
     }
 
-    public record SkillBand(Skill skill, double band) {}
+    /** {@code atCeiling} is true when the band is the most the chosen exam can show, so the learner may be above it. */
+    public record SkillBand(Skill skill, double band, boolean atCeiling) {
+        public SkillBand(Skill skill, double band) {
+            this(skill, band, false);
+        }
+    }
 
     public record Section(Skill skill, String title, List<Question> questions, List<Essay> essays) {}
 
@@ -37,8 +42,8 @@ public record PlacementResult(UUID attemptId, Double overallBand, Instant comple
                            String explanation) {}
 
     /**
-     * {@code band} is null while the essay is not graded; {@code feedback} is null when it was graded without comments
-     * (no LLM reply, the default band, or no essay sent).
+     * {@code band} is null while the essay is being graded and when grading completed without a band; {@code feedback}
+     * is null then, when the essay was graded without comments, or when no essay was sent.
      */
     public record Essay(String task, Double band, boolean submitted, Feedback feedback) {}
 

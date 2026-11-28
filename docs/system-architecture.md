@@ -75,7 +75,7 @@ Gateway giữ các path công khai nhưng trỏ từng nhóm tới chủ sở h�
 | assessment | content | `GET /internal/learning-content/package-versions/{id}` khi tạo attempt (ngoài transaction) | `CONTENT_SERVICE_URL` |
 | content | library | `GET /api/content/vocabulary/senses`, `POST /api/content/admin/vocabulary/bulk` khi duyệt course draft và soạn lesson, bearer của tác giả | `LIBRARY_SERVICE_URL` (khóa `content.library.base-url`, mặc định `http://localhost:8081`) |
 | community | user | `POST /internal/users/public-profiles`, `GET /internal/users/public-profiles/search`, bearer của người xem | `USER_SERVICE_URL` (khóa `community.user-service.base-url`) |
-| community | learning | `POST /internal/learning/streaks` (streak của tối đa 100 học viên một lần, thêm cạnh hồ sơ công khai; lỗi thì ẩn streak, hồ sơ vẫn trả) | `LEARNING_SERVICE_URL` (khóa `community.learning-service.base-url`, mặc định `http://localhost:8086`) |
+| community | learning | `POST /internal/learning/streaks` (streak và band mục tiêu của mục tiêu `ACTIVE` của tối đa 100 học viên một lần, thêm cạnh hồ sơ công khai; lỗi thì ẩn cả hai, hồ sơ vẫn trả) | `LEARNING_SERVICE_URL` (khóa `community.learning-service.base-url`, mặc định `http://localhost:8086`) |
 | game (`VOCABULARY`) | library | `POST /internal/game-content/snapshots` | `LIBRARY_SERVICE_URL` (mặc định `http://localhost:8081`) |
 | game (`GRAMMAR`) | content | `POST /internal/game-content/snapshots` | `CONTENT_SERVICE_URL` |
 | learning | content | `/internal/learning-content/{topic-sequence,topics/{id}/lessons,lessons/{id},lessons/{id}/practice-sets,topics/{id}/practice-sets,topics/{id}/test-packages,practice-sets/search,practice-sets/availability,package-versions/{id}}` | `CONTENT_SERVICE_URL` (mặc định `http://localhost:8082`) |
@@ -175,6 +175,7 @@ Luồng `SubscriptionGranted` của Access thông báo cho người dùng khi k�
 | Bài thi đầu vào, thi chủ đề, thi cuối khóa và official practice: Assessment ghi `EssayGradingRequested.v1` cùng giao dịch submit (cờ `assessment.essay-grading.enabled`) và đánh dấu job essay `PROCESSING`; Learning chấm bằng bộ chấm Writing của khóa học/luyện tự do, giữ kết quả đầy đủ, ghi `EssayGradingCompleted.v1` vào `placement_speaking_outbox` | Learning `learning.essay-grading.requested.v1` (retry/DLQ); Assessment `assessment.essay-grading.completed.v1` (retry/DLQ) | Essay lỗi hoặc không được trả lời trong 10 phút do bộ chấm của Assessment chấm | [`essay-grading-v1.md`](contracts/essay-grading-v1.md) |
 | User `ForgotPasswordUseCase` ghi token hash và `PasswordResetRequestedV1` trong cùng transaction; `UserOutboxRelay` publish có confirm, sau đó xóa payload | Notification `PasswordResetRequestedListener` gửi SMTP và deduplicates bằng `eventId` | `notification.password-reset-requested.v1` (+ retry, DLQ) | [`password-reset-requested-v1.md`](contracts/password-reset-requested-v1.md) |
 | User `DeleteMyAccountUseCase` đánh dấu `DELETED`, ẩn danh PII, thu hồi refresh/access token và ghi `UserDeletedV1` vào `outbox_events` cùng transaction; `UserOutboxRelay` phát tới `user.events` (`user.deleted.v1`) | Mỗi service consumer ghi tombstone `deleted_users`, xóa/ẩn danh dữ liệu theo lô (và file Supabase Storage ngoài transaction) | `<svc>.user-deleted.v1` (+ retry, DLQ) cho `learning`, `assessment`, `library`, `access`, `notification`, `game`, `community`, `content` | [`user-deleted-v1.md`](contracts/user-deleted-v1.md) |
+| User: mọi use case thu hồi phiên (đăng xuất, thu hồi một/tất cả/tất cả trừ phiên hiện tại, đổi/đặt lại mật khẩu, thao tác admin, phát hiện dùng lại refresh token, phiên hết hạn) ghi `UserSessionsRevokedV1` vào `outbox_events` cùng transaction thu hồi refresh token (`SessionRevocationOutbox`); `UserOutboxRelay` phát tới `user.events` (`user.sessions-revoked.v1`) | Notification `UserSessionsRevokedListener` tắt thiết bị push của các phiên đó (thiết bị lưu `session_id` = claim `sid` khi đăng ký); `eventId` ghi vào `processed_session_revocations` cùng transaction, ACK sau commit | `notification.user-sessions-revoked.v1` (+ retry TTL, DLQ) | [`user-sessions-revoked-v1.md`](contracts/user-sessions-revoked-v1.md) |
 
 Lỗi xử lý tạm thời được chuyển qua retry queue; lỗi payload hoặc vi phạm contract được dead-letter. Retry queue trả message về đúng exchange nguồn với routing key ban đầu, nên consumer nhận lại đúng contract (`RetryTopologyTest`). Khi Community park message vào DLQ, consumer ghi routing key gốc vào header `x-original-routing-key`, vì routing key của dead-letter là tên DLQ; replay đọc header này để gửi lại đúng đường. Content và Game không có outbox: bảng đã bị xóa vì không có service nào đọc event của hai bên.
 
@@ -492,13 +493,17 @@ Bảng tổng hợp đầy đủ theo nhóm (resilience, idempotency, claim `SKI
 | Rate limit dùng chung qua Redis | API Gateway, user-service, community-service |
 | Learning topic catalog cache | `TopicCatalog` caches Content topic sequences for display-only reads under `cache:learning:topic-sequence:v1:base` and `cache:learning:topic-sequence:v1:error-traps` (60-second TTL). Redis timeouts/errors and malformed values fall back to Content. Used by reports, review basket/history, quests, diagnostics, suggestions, essay/speaking feedback, and human-review details. `learning.topic.cache` records hit/miss/error. State/access decisions bypass the cache. |
 
-Rate limit được cấu hình trong `infra/config-server/config-repo/api-gateway.yaml` theo các tier `auth`,
-`upload`, `ai` và `default`; mỗi tier có `replenishRate` (token/giây) và `burstCapacity`. Gateway ưu tiên
+Rate limit được cấu hình trong `infra/config-server/config-repo/api-gateway.yaml` theo các tier `auth`, `login`,
+`auth-refresh`, `upload`, `ai` và `default`; mỗi tier có `replenishRate` (token/giây) và `burstCapacity`. Gateway ưu tiên
 khóa theo subject của JWT; request ẩn danh dùng IP, chỉ tin `X-Forwarded-For` từ proxy thuộc
 `gateway.rate-limit.trusted-proxies`. Với header được tin, gateway duyệt các hop từ phải sang trái, bỏ qua proxy
 được tin cậy và chọn IP đầu tiên không thuộc danh sách; nếu không còn IP phù hợp thì dùng remote address.
-Tier `auth` áp dụng cho `/auth/login`, `/auth/refresh`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/google`,
-`/api/users/register`, `/api/users/me/reauth` và `DELETE /api/users/me`; `/auth/logout` thuộc tier `default`. Redis dùng chung trạng thái giữa các gateway instance. Khi Redis lỗi,
+Tier `auth` (1 token/giây, burst 5) áp dụng cho các route gửi mail hoặc nhận mật khẩu: `/auth/forgot-password`,
+`/auth/reset-password`, `/auth/verify-email`, `/auth/resend-verification`, `/api/users/register`, `/api/users/me/reauth` và
+`DELETE /api/users/me`. Đăng nhập (`/auth/login`, `/auth/google`, `/auth/google/nonce`) dùng tier `login` (2 token/giây,
+burst 20), vì cả lớp học hay một mạng di động có thể chung một IP và user-service đã tự giới hạn số lần sai mật khẩu
+theo tài khoản và theo IP (`LoginAttemptLimiter`). `/auth/refresh` dùng tier `auth-refresh` (1 token/giây, burst 20);
+`/auth/logout` thuộc tier `default`. Mỗi tier có bucket riêng (khóa `<tier>:<client>`). Redis dùng chung trạng thái giữa các gateway instance. Khi Redis lỗi,
 gateway cho request thường đi tiếp và ghi metric cảnh báo; login bị fail-closed với HTTP 503 để tránh bỏ qua
 giới hạn đăng nhập. Upload avatar, media và ảnh community dùng Redis limiter riêng theo user, với mức lần
 lượt 10, 30 và 30 upload mỗi giờ; lỗi Redis ở các limiter upload được fail-open để lỗi hạ tầng không chặn
@@ -547,6 +552,10 @@ Library owns curated vocabulary units, immutable revisions, attempt snapshots, u
 Gateway xác thực external JWT, sau đó kiểm tra các khóa `auth:revoked:*` trong Redis trước khi chuyển tiếp request; cùng
 lớp kiểm tra áp dụng cho WebSocket notifications. User-service chỉ ghi dấu thu hồi sau commit. Mặc định Redis lỗi được
 xử lý fail-open và ghi metric; cờ `gateway.auth.revocation.fail-closed` cho phép trả 503 khi cần.
+
+Dấu Redis hết hạn theo thời gian sống của access token, nên service khác không dựa vào chúng để biết phiên đã kết thúc.
+Cùng transaction thu hồi refresh token, user-service ghi `user.sessions-revoked.v1` vào outbox; Notification dùng event
+này để tắt thiết bị push của phiên đã kết thúc ([`user-sessions-revoked-v1.md`](contracts/user-sessions-revoked-v1.md)).
 
 Sensitive account changes can require a one-time reauthentication grant stored by SHA-256 hash in Redis and bound to
 the active user session. User-service publishes Google unlink notices through the user outbox; Notification owns the

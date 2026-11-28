@@ -40,6 +40,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -266,6 +267,12 @@ public class GlobalExceptionHandler {
                 || request.getRequestURI().matches("/api/users/[^/]+/public-profile")
                 ? error(HttpStatus.BAD_REQUEST, "Dữ liệu không hợp lệ", request, null)
                 : error(HttpStatus.INTERNAL_SERVER_ERROR, "Lỗi hệ thống không xác định", request, null);
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    ResponseEntity<ErrorResponse> handleMethodNotAllowed(HttpRequestMethodNotSupportedException exception,
+                                                         HttpServletRequest request) {
+        return error(HttpStatus.METHOD_NOT_ALLOWED, "Phương thức này không được hỗ trợ.", request, null);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

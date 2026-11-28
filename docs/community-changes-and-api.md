@@ -53,12 +53,13 @@ Tất cả cần đăng nhập. "ADMIN" nghĩa là bắt buộc role ADMIN.
 | GET | `/users/{userId}/followers`, `/following` | Danh sách | Cursor |
 | GET | `/users/{userId}/posts` | Bài của một người | Phân trang |
 | GET | `/users/{userId}/relationship` | Đang theo dõi, số người theo dõi, số đang theo dõi | |
+| GET | `/users/{userId}/profile` | Hồ sơ công khai của một học viên | Tên, avatar, bio của user-service kèm `targetBand` và `streak` của learning; chặn nhau hoặc hồ sơ bị ẩn trả 404; learning lỗi thì hai trường này `null`. Hợp đồng: `docs/contracts/community-public-profile-v1.md` |
 | GET | `/users/mention-suggestions?q=` | Gợi ý @mention | `q` từ 2 đến 80 ký tự, tối đa 8 kết quả, loại trừ chính mình |
 | POST | `/reports` | Báo cáo vi phạm | Body: `contentType` (POST hoặc COMMENT), `contentId`, `reason` (1 đến 1000 ký tự) |
 | GET | `/admin/reports` | Hàng chờ báo cáo | ADMIN; phân trang `page`, `size` (tối đa 100); cũ nhất trước |
 | PUT | `/admin/reports/{reportId}/decision` | Xử lý báo cáo | ADMIN; body `{"decision":"DISMISS"\|"HIDE_CONTENT"}` |
 
-Đường dẫn trong plan nhưng **không làm**: `POST /posts/upload-image`, `POST /posts/upload-video`, `GET /users/{id}/public-profile` ở community (hồ sơ công khai lấy từ user-service, xem mục 3.1).
+Đường dẫn trong plan nhưng **không làm**: `POST /posts/upload-image`, `POST /posts/upload-video`. Hồ sơ công khai có band mục tiêu nằm ở `GET /users/{userId}/profile` của community (từ 2026-11-29), vì user-service không được gọi learning.
 
 ### 2.3 Quy tắc nghiệp vụ đã chốt
 
@@ -87,7 +88,7 @@ Exchange `community.events`: `community.post-commented.v1`, `community.comment-r
 
 | Method | Đường dẫn | Dùng bởi |
 | --- | --- | --- |
-| GET | `/api/users/{userId}/public-profile` | Frontend (qua Gateway): tên, avatar, bio, band mục tiêu, streak. Không trả email, số điện thoại hay role |
+| GET | `/api/users/{userId}/public-profile` | Frontend (qua Gateway): tên, avatar, bio. Không trả email, số điện thoại hay role; không có band mục tiêu và streak (hai giá trị này do learning giữ, lấy qua `GET /api/community/users/{userId}/profile`) |
 | POST | `/internal/users/public-profiles` | community-service: lấy hồ sơ theo lô (tránh N+1) |
 | GET | `/internal/users/public-profiles/search` | community-service: gợi ý mention |
 

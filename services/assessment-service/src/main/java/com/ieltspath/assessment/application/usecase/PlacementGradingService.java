@@ -107,10 +107,6 @@ public class PlacementGradingService {
                 skillScores, speakingBand, defaultWritingBand, null, false);
     }
 
-    public BigDecimal defaultWritingBand() {
-        return defaultWritingBand;
-    }
-
     public boolean handles(UUID attemptId) {
         return attempts.findById(attemptId).map(a -> a.getAttemptType() == AttemptType.PLACEMENT).orElse(false);
     }
@@ -155,6 +151,8 @@ public class PlacementGradingService {
     /** @return true when this call completed the result. */
     @Transactional
     public boolean completeIfGraded(UUID attemptId) {
+        // Writing and Speaking often finish together; only one of them may create the first result.
+        results.lockForAttempt(attemptId);
         var attempt = attempts.findById(attemptId).orElse(null);
         if (attempt == null || results.findLatestForUpdateByAttemptId(attemptId).isPresent()) return false;
         PlacementSpeakingGradeStore.Grade speakingGrade = speakingGrades == null ? null
@@ -238,10 +236,12 @@ public class PlacementGradingService {
         // One essay the LLM could not grade leaves Writing unknown: the graded part alone must not stand in for it.
         boolean partial = writingUngraded || speakingUngraded;
         if (writingUngraded) banded.remove(Skill.WRITING);
-        Map<Skill, Double> skillBands = bandsBySkill(objective, banded);
-        double uncapped = PlacementBandCalculator.overallBand(skillBands.values());
         PlacementPool pool = attempt.getPlacementPool();
-        PlacementBandCeiling.CeilingResult capped = ceiling.apply(uncapped, pool);
+        // Every skill band stays inside what the chosen exam can show, so their mean does too. The band without the
+        // pool's rules is kept as the uncapped band, which tells the learner to try a harder exam.
+        Map<Skill, Double> skillBands = bandsBySkill(objective, banded, pool);
+        double uncapped = PlacementBandCalculator.overallBand(bandsBySkill(objective, banded, null).values());
+        PlacementBandCeiling.CeilingResult capped = ceiling.apply(PlacementBandCalculator.overallBand(skillBands.values()), pool);
         AssessmentResult draft = results.save(new AssessmentResult(resultId, attempt.getId(), 1,
                 AssessmentResult.DRAFT, capped.band(), null, pool, uncapped, partial));
         skillScores.saveAll(skillBands.entrySet().stream().map(entry -> new SkillScore(UUID.randomUUID(), resultId,
@@ -266,6 +266,8 @@ public class PlacementGradingService {
                 .collect(Collectors.toMap(AttemptSection::id, this::skillOf));
         Map<UUID, ItemResult> gradedByItem = itemResults.findByResultId(resultId).stream()
                 .collect(Collectors.toMap(ItemResult::attemptItemId, Function.identity()));
+        // Results that predate the score rows counted an essay graded without a band at the default band in their
+        // stored overall band, so the same rule replays it here.
         Map<UUID, BigDecimal> essayBands = new HashMap<>();
         jobs.aiJobs(attemptId).forEach(state -> essayBands.put(state.attemptItemId(),
                 state.band() != null ? state.band() : defaultWritingBand));
@@ -286,7 +288,7 @@ public class PlacementGradingService {
                 counts[1]++;
             }
         }
-        return bandsBySkill(objective, banded);
+        return bandsBySkill(objective, banded, null);
     }
 
     /**
@@ -310,10 +312,13 @@ public class PlacementGradingService {
         totals[1] += weight;
     }
 
-    private static Map<Skill, Double> bandsBySkill(Map<Skill, int[]> objective, Map<Skill, double[]> banded) {
+    /** Skill bands within the pool's range; a null pool gives the bands without any pool rule. */
+    private static Map<Skill, Double> bandsBySkill(Map<Skill, int[]> objective, Map<Skill, double[]> banded,
+                                                   PlacementPool pool) {
         Map<Skill, Double> bands = new EnumMap<>(Skill.class);
-        objective.forEach((skill, c) -> bands.put(skill, PlacementBandCalculator.bandForCorrect(skill, c[0], c[1])));
-        banded.forEach((skill, totals) -> bands.put(skill, totals[1] > 0 ? totals[0] / totals[1] : 0.0));
+        objective.forEach((skill, c) -> bands.put(skill, PlacementBandCalculator.bandForCorrect(skill, c[0], c[1], pool)));
+        banded.forEach((skill, totals) -> bands.put(skill,
+                PlacementBandCalculator.withinPool(totals[1] > 0 ? totals[0] / totals[1] : 0.0, pool)));
         return bands;
     }
 

@@ -47,6 +47,7 @@ public class LinkGoogleAccountUseCase {
     private final AuthTokenIssuer authTokenIssuer;
     private final UserNoticeOutbox notices;
     private final AccessTokenRevocationStore accessTokens;
+    private final SessionRevocationOutbox sessionRevocations;
     private AuthAuditSupport authAudit;
 
     @Autowired
@@ -102,6 +103,7 @@ public class LinkGoogleAccountUseCase {
             user.clearPassword();
             refreshTokenRepository.revokeAllActiveForUser(user.getId(), now, "GOOGLE_LINK");
             accessTokens.revokeUser(user.getId(), Instant.now());
+            sessionRevocations.allSessions(user.getId(), SessionRevocationOutbox.GOOGLE_LINK);
             if (authAudit != null) authAudit.record("GOOGLE_PASSWORD_CLEARED", user.getId(), null,
                     java.util.Map.of("reason", "UNVERIFIED_ACCOUNT_LINKED"));
         }

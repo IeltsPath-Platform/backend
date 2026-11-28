@@ -55,6 +55,7 @@ class ActionTokenUseCaseTest {
     @Mock private UserNoticeOutbox notices;
     @Mock private OAuthIdentityRepository oauthIdentityRepository;
     @Mock private AccessTokenRevocationStore accessTokens;
+    @Mock private SessionRevocationOutbox sessionRevocations;
 
     private ForgotPasswordUseCase forgotPasswordUseCase;
     private ResetPasswordUseCase resetPasswordUseCase;
@@ -68,7 +69,8 @@ class ActionTokenUseCaseTest {
                 oauthIdentityRepository, notices);
         resetPasswordUseCase = new ResetPasswordUseCase(userRepository, accountActionTokenRepository, tokenHashService,
                 passwordEncoder, userLock, refreshTokenRepository, notices, accessTokens,
-                new PasswordPolicyService(password -> false, new com.ieltspath.user.config.AuthPasswordProperties(8, 12)));
+                new PasswordPolicyService(password -> false, new com.ieltspath.user.config.AuthPasswordProperties(8, 12)),
+                sessionRevocations);
         getActionTokensByUserIdUseCase = new GetActionTokensByUserIdUseCase(accountActionTokenRepository);
         revokeUserActionTokensUseCase = new RevokeUserActionTokensUseCase(accountActionTokenRepository);
     }
@@ -218,6 +220,7 @@ class ActionTokenUseCaseTest {
         verify(userRepository).save(user);
         verify(userLock).lock(userId);
         verify(refreshTokenRepository).revokeAllActiveForUser(eq(userId), any(LocalDateTime.class), eq("PASSWORD_RESET"));
+        verify(sessionRevocations).allSessions(userId, SessionRevocationOutbox.PASSWORD_RESET);
     }
 
     @Test

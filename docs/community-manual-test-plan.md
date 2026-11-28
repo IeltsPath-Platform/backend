@@ -249,7 +249,7 @@ Vào "Tùy chọn" trong ngăn chuông hoặc `/notifications/preferences`. Dùn
 | 14.5 | Mở WebSocket với token sai hoặc không có token | Bị từ chối (401) |
 | 14.6 | Mở WebSocket từ trang web có Origin lạ | Bị từ chối |
 | 14.7 | Trong DevTools, xem phản hồi của API hồ sơ và bài viết | Không có email, số điện thoại, mật khẩu, token của người khác |
-| 14.8 | Xem kỹ phản hồi `GET /api/users/{id}/public-profile` | Chỉ tên, avatar, bio, band mục tiêu, streak |
+| 14.8 | Xem kỹ phản hồi `GET /api/community/users/{id}/profile` | Chỉ id, tên, avatar, bio, band mục tiêu, streak |
 
 ## 15. Lỗi và phục hồi
 
