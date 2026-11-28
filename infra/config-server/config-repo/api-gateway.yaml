@@ -67,10 +67,21 @@ spring:
               filters:
                 - RewritePath=/api/learning-support/activities(?<segment>/?.*), /api/learning/activities$\{segment}
 
+            # Sign-in gets a looser per-IP bucket than the mail-sending auth routes: a class or a mobile network shares one
+            # address, and user-service already limits failed passwords per account and per IP.
+            - id: user-login-limited
+              uri: lb://USER-SERVICE
+              predicates:
+                - Path=/auth/login,/auth/google,/auth/google/nonce
+              filters:
+                - name: ClientRateLimit
+                  args:
+                    tier: login
+
             - id: user-auth-limited
               uri: lb://USER-SERVICE
               predicates:
-                - Path=/auth/login,/auth/forgot-password,/auth/reset-password,/auth/google,/auth/google/nonce,/auth/verify-email,/auth/resend-verification,/api/users/register
+                - Path=/auth/forgot-password,/auth/reset-password,/auth/verify-email,/auth/resend-verification,/api/users/register
               filters:
                 - name: ClientRateLimit
                   args:
@@ -404,6 +415,7 @@ gateway:
     trusted-proxies: ${GATEWAY_RATE_LIMIT_TRUSTED_PROXIES:}
     tiers:
       auth: { replenish-rate: 1, burst-capacity: 5 }
+      login: { replenish-rate: 2, burst-capacity: 20 }
       auth-refresh: { replenish-rate: 1, burst-capacity: 20 }
       upload: { replenish-rate: 1, burst-capacity: 5 }
       ai: { replenish-rate: 1, burst-capacity: 3 }

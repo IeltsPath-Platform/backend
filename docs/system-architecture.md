@@ -492,13 +492,17 @@ Bảng tổng hợp đầy đủ theo nhóm (resilience, idempotency, claim `SKI
 | Rate limit dùng chung qua Redis | API Gateway, user-service, community-service |
 | Learning topic catalog cache | `TopicCatalog` caches Content topic sequences for display-only reads under `cache:learning:topic-sequence:v1:base` and `cache:learning:topic-sequence:v1:error-traps` (60-second TTL). Redis timeouts/errors and malformed values fall back to Content. Used by reports, review basket/history, quests, diagnostics, suggestions, essay/speaking feedback, and human-review details. `learning.topic.cache` records hit/miss/error. State/access decisions bypass the cache. |
 
-Rate limit được cấu hình trong `infra/config-server/config-repo/api-gateway.yaml` theo các tier `auth`,
-`upload`, `ai` và `default`; mỗi tier có `replenishRate` (token/giây) và `burstCapacity`. Gateway ưu tiên
+Rate limit được cấu hình trong `infra/config-server/config-repo/api-gateway.yaml` theo các tier `auth`, `login`,
+`auth-refresh`, `upload`, `ai` và `default`; mỗi tier có `replenishRate` (token/giây) và `burstCapacity`. Gateway ưu tiên
 khóa theo subject của JWT; request ẩn danh dùng IP, chỉ tin `X-Forwarded-For` từ proxy thuộc
 `gateway.rate-limit.trusted-proxies`. Với header được tin, gateway duyệt các hop từ phải sang trái, bỏ qua proxy
 được tin cậy và chọn IP đầu tiên không thuộc danh sách; nếu không còn IP phù hợp thì dùng remote address.
-Tier `auth` áp dụng cho `/auth/login`, `/auth/refresh`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/google`,
-`/api/users/register`, `/api/users/me/reauth` và `DELETE /api/users/me`; `/auth/logout` thuộc tier `default`. Redis dùng chung trạng thái giữa các gateway instance. Khi Redis lỗi,
+Tier `auth` (1 token/giây, burst 5) áp dụng cho các route gửi mail hoặc nhận mật khẩu: `/auth/forgot-password`,
+`/auth/reset-password`, `/auth/verify-email`, `/auth/resend-verification`, `/api/users/register`, `/api/users/me/reauth` và
+`DELETE /api/users/me`. Đăng nhập (`/auth/login`, `/auth/google`, `/auth/google/nonce`) dùng tier `login` (2 token/giây,
+burst 20), vì cả lớp học hay một mạng di động có thể chung một IP và user-service đã tự giới hạn số lần sai mật khẩu
+theo tài khoản và theo IP (`LoginAttemptLimiter`). `/auth/refresh` dùng tier `auth-refresh` (1 token/giây, burst 20);
+`/auth/logout` thuộc tier `default`. Mỗi tier có bucket riêng (khóa `<tier>:<client>`). Redis dùng chung trạng thái giữa các gateway instance. Khi Redis lỗi,
 gateway cho request thường đi tiếp và ghi metric cảnh báo; login bị fail-closed với HTTP 503 để tránh bỏ qua
 giới hạn đăng nhập. Upload avatar, media và ảnh community dùng Redis limiter riêng theo user, với mức lần
 lượt 10, 30 và 30 upload mỗi giờ; lỗi Redis ở các limiter upload được fail-open để lỗi hạ tầng không chặn
