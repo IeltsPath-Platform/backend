@@ -4,7 +4,7 @@ The template is chosen with REPLAY_TEMPLATE (v2 by default, or v3). The prompt f
 prompt comes before its criteria, error codes are listed only for the submission's task and show their model definition
 when they have one, and the knowledge-point extension is appended when the question has knowledge points (at most four, by code or id). Saves the raw reply
 and checks it the way EssayGrader.parse decides INVALID_GRADE. Never prints the API key.
-Usage: [REPLAY_TEMPLATE=v3] replay_writing_grade.py <submission-id-prefix> [model-override]
+Usage: [REPLAY_TEMPLATE=v3] [REPLAY_RUN=1] [REPLAY_THINKING=enabled] replay_writing_grade.py <submission-id-prefix> [model-override]
 """
 import json
 import os
@@ -115,6 +115,9 @@ body = {"model": model, "messages": [{"role": "system", "content": system}, {"ro
         "max_tokens": int(__import__("os").environ.get("REPLAY_MAX_TOKENS", "8192")), "temperature": 0.0, "response_format": {"type": "json_object"}}
 if env("LEARNING_LLM_REASONING_EFFORT"):
     body["reasoning_effort"] = env("LEARNING_LLM_REASONING_EFFORT")
+# DeepSeek: REPLAY_THINKING=enabled|disabled sets its thinking switch; left out, as the app does, thinking is on by default.
+if os.environ.get("REPLAY_THINKING"):
+    body["thinking"] = {"type": os.environ["REPLAY_THINKING"]}
 request = urllib.request.Request(env("LEARNING_LLM_BASE_URL").rstrip("/") + "/chat/completions",
                                  data=json.dumps(body).encode(),
                                  headers={"Authorization": "Bearer " + env("LEARNING_LLM_API_KEY"),
@@ -130,7 +133,10 @@ except urllib.error.HTTPError as error:
 elapsed = time.time() - started
 choice = data["choices"][0]
 reply = choice["message"].get("content") or ""
-(OUT / f"replay-{prefix.replace(':', '-')}-{TEMPLATE}-{model}.json").write_text(reply, encoding="utf-8")
+# REPLAY_RUN numbers repeated runs of the same essay and model, so each keeps its own reply.
+run = os.environ.get("REPLAY_RUN")
+variant = f"-thinking-{os.environ['REPLAY_THINKING']}" if os.environ.get("REPLAY_THINKING") else ""
+(OUT / f"replay-{prefix.replace(':', '-')}-{TEMPLATE}-{model}{variant}{f'-run{run}' if run else ''}.json").write_text(reply, encoding="utf-8")
 print(f"seconds={elapsed:.1f} finish_reason={choice.get('finish_reason')} usage={json.dumps(data.get('usage'))}")
 
 # The checks EssayGrader.parse applies before it accepts a grade.
