@@ -60,13 +60,16 @@ class VocabularySearchPersistenceTest {
     @Autowired VocabularyCatalogJdbcAdapter catalog;
     @Autowired JdbcTemplate jdbc;
 
-    /** A stem no seeded word contains, so each test only sees its own words. */
+    /**
+     * A stem no seeded word contains, so each test only sees its own words. The Vietnamese meanings are phrases no
+     * seeded meaning contains either, so the Vietnamese searches also see only these words.
+     */
     private final String stem = "qz" + UUID.randomUUID().toString().replace("-", "").substring(0, 6);
 
     @BeforeEach
     void words() {
-        word("x" + stem + "y", "chứa ở giữa");
-        word(stem + "ing", "bắt đầu bằng gốc");
+        word("x" + stem + "y", "chứa ở giữa gốc từ");
+        word(stem + "ing", "bắt đầu bằng gốc từ");
         word(stem, "từ gốc " + stem);
         word("Mixed" + stem.toUpperCase(), "chữ hoa");
     }
@@ -114,17 +117,17 @@ class VocabularySearchPersistenceTest {
         var english = catalog.browse(new CatalogBrowseQuery(stem, false, null, null, new PageQuery(0, 20)));
         assertThat(english.total()).isEqualTo(4);
 
-        var vietnamese = catalog.browse(new CatalogBrowseQuery("BẮT ĐẦU", true, null, null, new PageQuery(0, 20)));
+        var vietnamese = catalog.browse(new CatalogBrowseQuery("BẮT ĐẦU BẰNG GỐC TỪ", true, null, null, new PageQuery(0, 20)));
         assertThat(vietnamese.items()).extracting("normalizedLemma").containsExactly(stem + "ing");
     }
 
     @Test
     void vietnameseSearchIgnoresAccentsIncludingTheLetterD() {
-        // "bắt đầu bằng gốc" is found typed with no accent at all, đ written as d.
-        var plain = catalog.browse(new CatalogBrowseQuery("bat dau bang", true, null, null, new PageQuery(0, 20)));
+        // "bắt đầu bằng gốc từ" is found typed with no accent at all, đ written as d.
+        var plain = catalog.browse(new CatalogBrowseQuery("bat dau bang goc tu", true, null, null, new PageQuery(0, 20)));
         assertThat(plain.items()).extracting("normalizedLemma").containsExactly(stem + "ing");
 
-        var partlyAccented = catalog.browse(new CatalogBrowseQuery("chứa o giua", true, null, null, new PageQuery(0, 20)));
+        var partlyAccented = catalog.browse(new CatalogBrowseQuery("chứa o giua goc tu", true, null, null, new PageQuery(0, 20)));
         assertThat(partlyAccented.items()).extracting("normalizedLemma").containsExactly("x" + stem + "y");
     }
 }
