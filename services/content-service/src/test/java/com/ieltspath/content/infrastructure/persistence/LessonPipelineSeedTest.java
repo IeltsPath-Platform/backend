@@ -253,7 +253,7 @@ class LessonPipelineSeedTest {
                 update(connection, "UPDATE content_packages SET package_type = '" + type + "' WHERE code = 'MOCK-LESSON'");
                 assertThat(sameTransaction.searchPracticeSets(kp1, List.of(), 3, 10, null))
                         .extracting(PracticeSetResult::code).doesNotContain("PS-KP1-A");
-                assertThat(sameTransaction.countEligiblePracticeSets(List.of(kp1), List.of(), 3).get(kp1)).isEqualTo(4);
+                assertThat(sameTransaction.countEligiblePracticeSets(List.of(kp1), List.of(), 3).get(kp1)).isEqualTo(6);
             }
             update(connection, """
                     INSERT INTO questions (id, code, question_type, skill, purpose)
@@ -419,8 +419,8 @@ class LessonPipelineSeedTest {
                 "FOUNDATION_WRITING_MESSAGES", "IELTS_5_0_GRAMMAR", "IELTS_5_0_VOCABULARY", "IELTS_5_0_WRITING",
                 "IELTS_5_0_WRITING_DATA", "TREES_WRITING", "DEMO_WRITING", "IELTS_6_0_WRITING",
                 "WRITING_6_5_DISCUSSION", "IELTS_7_0_WRITING", "IELTS_8_0_WRITING_STYLE", "IELTS_8_0_WRITING_ARGUMENT");
-        // Speaking has one chặng, in the 7.0 course, between Reading and Writing.
-        List<String> speaking = List.of("SPEAKING_FRAMEWORK");
+        // Speaking has a chặng in the 6.0 course and one in the 7.0 course, between Reading and Writing.
+        List<String> speaking = List.of("IELTS_6_0_SPEAKING", "SPEAKING_FRAMEWORK");
         List<String> expected = new ArrayList<>(listening);
         expected.addAll(readingTopics);
         expected.addAll(speaking);
@@ -441,6 +441,7 @@ class LessonPipelineSeedTest {
         assertThat(sequence).allMatch(entry -> entry.course().hasCourseTest());
         assertThat(topic(sequence, "READING_6_5_INFERENCE").course().bandLevel()).isEqualByComparingTo("7.0");
         assertThat(topic(sequence, "DEMO_READING").course().bandLevel()).isEqualByComparingTo("6.0");
+        assertThat(topic(sequence, "IELTS_6_0_SPEAKING").course().bandLevel()).isEqualByComparingTo("6.0");
         TopicSequenceResult reading = topic(sequence, "DEMO_READING");
         assertThat(reading.knowledgePoints()).extracting(TopicSequenceResult.KnowledgePointEntry::code)
                 .containsExactly("DEMO_READING_MAIN_IDEA", "DR_IDEA_OR_DETAIL", "DR_TOPIC_SENTENCE",
@@ -467,13 +468,16 @@ class LessonPipelineSeedTest {
     void writingEssaysMovedToTheirOwnTopicKeepingTheirBlockIds() {
         UUID w1 = lessonId("W1");
         UUID w2 = lessonId("W2");
-        // The essay blocks keep their ids; each lesson later gained an auto-graded exercise block after its essay.
+        // The essay blocks keep their ids; each lesson later gained an auto-graded exercise block after its essay,
+        // and then a vocabulary block.
         assertThat(blockIds(w1)).containsExactly(UUID.fromString("22000000-0000-4000-8000-040000000001"),
                 UUID.fromString("22000000-0000-4000-8000-040000000002"),
-                UUID.fromString("35000000-0000-4000-8000-040000000001"));
+                UUID.fromString("35000000-0000-4000-8000-040000000001"),
+                UUID.fromString("bfd1e280-012d-57db-83e8-6f20915fdff1"));
         assertThat(blockIds(w2)).containsExactly(UUID.fromString("21000000-0000-4000-8000-040000000001"),
                 UUID.fromString("21000000-0000-4000-8000-040000000002"),
-                UUID.fromString("35000000-0000-4000-8000-040000000002"));
+                UUID.fromString("35000000-0000-4000-8000-040000000002"),
+                UUID.fromString("bd306828-3823-582a-9732-f4823b42e847"));
         assertThat(reader.publishedLesson(w1).orElseThrow().knowledgePointIds())
                 .containsExactly(kpId("DEMO_READING_W1_CHART"));
         assertThat(reader.publishedLesson(w2).orElseThrow().knowledgePointIds())
@@ -577,7 +581,8 @@ class LessonPipelineSeedTest {
         List<PracticeSetResult> kp1 = reader.searchPracticeSets(kpId("DEMO_READING_MAIN_IDEA"), List.of(), 3, 10, null);
         // Four-question sets come first; the three-question sets retain package-id ordering.
         assertThat(kp1).extracting(PracticeSetResult::code)
-                .containsExactly("PS-KP1-A", "PS-KP1-B", "PS-KP1-E", "PS-KP1-C", "PS-KP1-D");
+                .containsExactly("PS-KP1-A", "PS-KP1-B", "PS-KP1-E", "PS-KP1-C", "PS-KP1-D",
+                        "DEMO-PS-MAIN_IDEA-6", "DEMO-PS-MAIN_IDEA-7");
     }
 
     @Test
@@ -589,7 +594,8 @@ class LessonPipelineSeedTest {
             return readerOn(connection).searchPracticeSets(kpId("DEMO_READING_MAIN_IDEA"), List.of(), 3, 10,
                     lessonId("L4")).stream().map(PracticeSetResult::code).toList();
         });
-        assertThat(codes).containsExactly("PS-KP1-D", "PS-KP1-A", "PS-KP1-B", "PS-KP1-E", "PS-KP1-C");
+        assertThat(codes).containsExactly("PS-KP1-D", "PS-KP1-A", "PS-KP1-B", "PS-KP1-E", "PS-KP1-C",
+                "DEMO-PS-MAIN_IDEA-6", "DEMO-PS-MAIN_IDEA-7");
     }
 
     @Test
@@ -628,7 +634,11 @@ class LessonPipelineSeedTest {
                 Map.entry("SPK-PS-1", "S55-1"), Map.entry("SPK-PS-2", "S60-1"),
                 Map.entry("SPK-PS-3", "S60-2"), Map.entry("SPK-PS-4", "S65-1"),
                 Map.entry("SPK-REC-1", "S55-1"), Map.entry("SPK-REC-2", "S60-1"),
-                Map.entry("SPK-REC-3", "S60-2"), Map.entry("SPK-REC-4", "S65-1"))));
+                Map.entry("SPK-REC-3", "S60-2"), Map.entry("SPK-REC-4", "S65-1"),
+                Map.entry("DEMO-LESSON-PS-T2_L", "T2_L"), Map.entry("DEMO-LESSON-PS-T2_W", "T2_W"),
+                Map.entry("S6-1-PS", "S6-1"), Map.entry("S6-1-REC", "S6-1"),
+                Map.entry("S6-2-PS", "S6-2"), Map.entry("S6-2-REC", "S6-2"),
+                Map.entry("S6-3-PS", "S6-3"), Map.entry("S6-3-REC", "S6-3"))));
         // The one-question V4 demo package is too small to be anyone's Practice.
         assertThat(jdbc.queryForObject("SELECT lesson_id FROM content_packages WHERE code = 'DEMO_MAIN_FLOW_READING'",
                 Map.of(), UUID.class)).isNull();
@@ -876,7 +886,7 @@ class LessonPipelineSeedTest {
         UUID setA = jdbc.queryForObject("SELECT id FROM content_packages WHERE code = 'PS-KP1-A'", Map.of(), UUID.class);
 
         assertThat(reader.countEligiblePracticeSets(List.of(kp1, kp5, unknown), List.of(setA), 3))
-                .containsExactlyInAnyOrderEntriesOf(Map.of(kp1, 4, kp5, 15, unknown, 0));
+                .containsExactlyInAnyOrderEntriesOf(Map.of(kp1, 6, kp5, 15, unknown, 0));
     }
 
     @Test
@@ -995,7 +1005,7 @@ class LessonPipelineSeedTest {
         UUID ls1 = jdbc.queryForObject("SELECT id FROM lessons WHERE code = 'LS1'", Map.of(), UUID.class);
         LessonContentResult lesson = new GetLessonContentUseCase(reader, MEDIA).execute(ls1);
         assertThat(lesson.blocks()).extracting(LessonContentResult.Block::blockType)
-                .containsExactly(BlockType.TEXT, BlockType.ASSET, BlockType.EXERCISE);
+                .containsExactly(BlockType.TEXT, BlockType.ASSET, BlockType.EXERCISE, BlockType.VOCABULARY);
         LessonContentResult.Asset audio = lesson.blocks().get(1).asset();
         assertThat(audio.assetType()).isEqualTo(AssetType.AUDIO);
         assertThat(audio.mediaUrl()).isEqualTo("https://media.example.test/ieltspath/listening/demo/ls1.mp3");
@@ -1008,7 +1018,8 @@ class LessonPipelineSeedTest {
         JsonNode lq2 = JSON.readTree(exercise.questions().get(1).answerSpecJson());
         assertThat(grade(lq2, "  The   Fifteenth  ")).isTrue();
 
-        // Each listening KP has exactly one three-question practice set, every set and test has one audio section.
+        // Each listening KP has exactly one three-question practice set, and the number-format trap under them has four
+        // four-question sets with their own recordings; every set and test has one audio section.
         List<Map<String, Object>> packages = jdbc.queryForList("""
                 SELECT p.code, p.package_type, count(DISTINCT sq.question_version_id) AS questions,
                        count(DISTINCT qkp.knowledge_point_id) AS kps, min(a.media_reference) AS audio_key
@@ -1024,12 +1035,20 @@ class LessonPipelineSeedTest {
                 GROUP BY p.code, p.package_type ORDER BY p.code
                 """, Map.of());
         assertThat(packages).extracting(r -> r.get("code"))
-                .containsExactly("PS-NUM", "PS-PARA", "PS-SPELL", "PS-TRAP", "X3", "X4");
+                .containsExactly("PS-NUM", "PS-PARA", "PS-SPELL", "PS-TRAP", "PS-TRAP-NUMBER_FORMAT-1",
+                        "PS-TRAP-NUMBER_FORMAT-2", "PS-TRAP-NUMBER_FORMAT-3", "PS-TRAP-NUMBER_FORMAT-4", "X3", "X4");
         assertThat(packages).allSatisfy(r -> {
             boolean test = "TOPIC_TEST".equals(r.get("package_type"));
-            assertThat(((Number) r.get("questions")).intValue()).isEqualTo(test ? 4 : 3);
+            String code = (String) r.get("code");
+            boolean trap = code.startsWith("PS-TRAP-NUMBER_FORMAT-");
+            assertThat(((Number) r.get("questions")).intValue()).isEqualTo(test || trap ? 4 : 3);
             assertThat(((Number) r.get("kps")).intValue()).isEqualTo(test ? 4 : 1);
-            assertThat((String) r.get("audio_key")).matches("listening/demo/\\w+\\.mp3");
+            if (trap) {
+                assertThat((String) r.get("audio_key")).isEqualTo(
+                        "listening/demo/trap-number-format-" + code.substring(code.length() - 1) + ".mp3");
+            } else {
+                assertThat((String) r.get("audio_key")).matches("listening/demo/\\w+\\.mp3");
+            }
         });
 
         UUID x3Version = reader.publishedTestPackages(listening.topicId()).stream()
