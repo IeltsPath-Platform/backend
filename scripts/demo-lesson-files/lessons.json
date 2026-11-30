@@ -1,0 +1,994 @@
+[
+ {
+  "code": "L1",
+  "title": "Câu chủ đề nằm ở đâu",
+  "skill": "READING",
+  "points": [
+   "Câu chủ đề nêu ý mà cả đoạn triển khai.",
+   "Thường là câu đầu, đôi khi là câu thứ hai sau câu dẫn.",
+   "Phép thử: bỏ câu đó đi, đoạn mất ý chung thì đó là câu chủ đề."
+  ],
+  "example": "Cities are planting more trees to fight heat. Shaded streets can be several degrees cooler.",
+  "why": "Câu 1 là câu chủ đề; câu 2 chỉ chứng minh.",
+  "mistake": "Chọn câu chứa con số làm câu chủ đề.",
+  "tasks": [
+   [
+    "Find the topic sentence: 'Many people now work from home. In one survey, 40% did so twice a week.'",
+    "The first sentence."
+   ],
+   [
+    "Is 'In one survey, 40% did so' a topic sentence? Why?",
+    "No, it is supporting data."
+   ]
+  ],
+  "words": [
+   "sentence",
+   "argue",
+   "evidence",
+   "illustrate",
+   "claim",
+   "overall"
+  ]
+ },
+ {
+  "code": "L2",
+  "title": "Ý chính của cả bài",
+  "skill": "READING",
+  "points": [
+   "Ý chính là điều mọi đoạn cùng góp vào.",
+   "Đọc câu chủ đề của từng đoạn rồi tìm điểm chung.",
+   "Đáp án đúng khái quát; đáp án bẫy chỉ đúng với một đoạn."
+  ],
+  "example": "Paragraphs on cost, health and traffic all support cycling to work.",
+  "why": "Ý chính: benefits of cycling to work.",
+  "mistake": "Chọn đáp án chỉ khớp đoạn đầu.",
+  "tasks": [
+   [
+    "Three paragraphs: bees pollinate crops; bees are declining; farmers protect bees. Main idea?",
+    "Why bees matter and how to protect them."
+   ],
+   [
+    "Would 'Bees are declining' be the main idea?",
+    "No, it covers one paragraph only."
+   ]
+  ],
+  "words": [
+   "overall",
+   "conclude",
+   "benefit",
+   "issue",
+   "impact",
+   "approach"
+  ]
+ },
+ {
+  "code": "L3",
+  "title": "Ý chính hay chi tiết?",
+  "skill": "READING",
+  "points": [
+   "Ý chính là nhận định chung.",
+   "Chi tiết là số liệu, ví dụ, tên riêng, kết quả nghiên cứu.",
+   "Hỏi: câu này trả lời 'điều gì' hay 'bằng chứng nào'?"
+  ],
+  "example": "Green roofs help cities manage rain. One roof in Toronto holds 60% of rainfall.",
+  "why": "Câu 1: ý chính. Câu 2: chi tiết.",
+  "mistake": "Lấy chi tiết làm ý chính.",
+  "tasks": [
+   [
+    "Main idea or detail: 'The Tokyo project cut energy use by 12%.'",
+    "Detail."
+   ],
+   [
+    "Main idea or detail: 'Public transport shapes how a city grows.'",
+    "Main idea."
+   ]
+  ],
+  "words": [
+   "evidence",
+   "figure",
+   "finding",
+   "claim",
+   "illustrate",
+   "research"
+  ]
+ },
+ {
+  "code": "L4",
+  "title": "Dạng Matching Headings",
+  "skill": "READING",
+  "points": [
+   "Tiêu đề khớp ý chính của cả đoạn.",
+   "Tìm câu chủ đề trước, rồi chọn tiêu đề diễn đạt lại nó.",
+   "Loại tiêu đề chỉ khớp một chi tiết."
+  ],
+  "example": "Paragraph on rising costs of building roofs. Headings: (i) Financial barriers (ii) A German example.",
+  "why": "Chọn (i) vì bao cả đoạn.",
+  "mistake": "Chọn tiêu đề vì trùng một từ trong đoạn.",
+  "tasks": [
+   [
+    "Pick a heading for: 'Green roofs are expensive to install and need strong buildings.'",
+    "Obstacles to installation."
+   ],
+   [
+    "What do you read first in each paragraph?",
+    "The topic sentence."
+   ]
+  ],
+  "words": [
+   "drawback",
+   "impose",
+   "issue",
+   "approach",
+   "illustrate",
+   "consequence"
+  ]
+ },
+ {
+  "code": "T1_W",
+  "title": "Cây trong thành phố — Writing",
+  "skill": "WRITING",
+  "points": [
+   "Mở bài nói rõ bạn đồng ý đến mức nào.",
+   "Mỗi đoạn thân bài: một lý do và một ví dụ.",
+   "Kết bài nhắc lại quan điểm bằng từ khác."
+  ],
+  "example": "I strongly agree that cities should plant more trees, mainly because they reduce heat.",
+  "why": "Câu có mức độ đồng ý và lý do chính.",
+  "mistake": "Mở bài không nêu quan điểm.",
+  "tasks": [
+   [
+    "Write a thesis: 'Cities should ban cars from centres.' Do you agree?",
+    "e.g. I largely agree, because this would cut pollution."
+   ],
+   [
+    "Add one example for 'trees reduce heat'.",
+    "e.g. A shaded street stays cooler in summer."
+   ]
+  ],
+  "words": [
+   "urban",
+   "pollution",
+   "benefit",
+   "argue",
+   "policy",
+   "preserve"
+  ]
+ },
+ {
+  "code": "T2_W",
+  "title": "Rừng và mùa lá đổi màu — Writing",
+  "skill": "WRITING",
+  "points": [
+   "Mỗi quan điểm một đoạn riêng.",
+   "Nêu rõ ý kiến của bạn.",
+   "Dùng on the one hand / on the other hand."
+  ],
+  "example": "On the one hand, forests attract tourists. On the other hand, visitors can damage them.",
+  "why": "Hai quan điểm được tách rõ.",
+  "mistake": "Chỉ bàn một phía.",
+  "tasks": [
+   [
+    "Give one argument for and one against tourism in forests.",
+    "For: income. Against: damage to plants."
+   ],
+   [
+    "Write one sentence giving your own opinion.",
+    "e.g. In my view, tourism is positive if it is limited."
+   ]
+  ],
+  "words": [
+   "tourism",
+   "wildlife",
+   "habitat",
+   "preserve",
+   "advantage",
+   "disadvantage"
+  ]
+ },
+ {
+  "code": "T1",
+  "title": "Cây trong thành phố",
+  "skill": "READING",
+  "points": [
+   "Đọc lướt tìm đoạn chứa con số hoặc chi tiết được hỏi.",
+   "Đọc kỹ câu chứa đáp án.",
+   "Đoán từ lạ bằng câu xung quanh."
+  ],
+  "example": "The city planted 2,000 trees in 2019, mostly along busy roads.",
+  "why": "Câu hỏi 'how many' -> 2,000.",
+  "mistake": "Đọc từng chữ từ đầu bài.",
+  "tasks": [
+   [
+    "'The park has 300 oaks.' How many oaks are there?",
+    "300."
+   ],
+   [
+    "'The canopy, the roof of leaves, ...' What is a canopy?",
+    "The roof of leaves."
+   ]
+  ],
+  "words": [
+   "urban",
+   "plant",
+   "pollution",
+   "pedestrian",
+   "infrastructure",
+   "atmosphere"
+  ]
+ },
+ {
+  "code": "T2",
+  "title": "Rừng và mùa lá đổi màu",
+  "skill": "READING",
+  "points": [
+   "Câu hỏi thời điểm: tìm từ chỉ thời gian.",
+   "Từ chuyên môn thường được giải thích ngay sau.",
+   "Chú ý before/after/until."
+  ],
+  "example": "Leaves change colour in autumn, when chlorophyll, the green pigment, breaks down.",
+  "why": "When -> in autumn.",
+  "mistake": "Nhầm tháng với mùa.",
+  "tasks": [
+   [
+    "When do the leaves change colour in the example?",
+    "In autumn."
+   ],
+   [
+    "What is chlorophyll?",
+    "The green pigment."
+   ]
+  ],
+  "words": [
+   "climate",
+   "species",
+   "ecosystem",
+   "deforestation",
+   "biodiversity",
+   "soil"
+  ]
+ },
+ {
+  "code": "LS1",
+  "title": "Điền form khi nghe gọi điện",
+  "skill": "LISTENING",
+  "points": [
+   "Đọc trước chỗ trống, đoán loại thông tin.",
+   "Tên riêng thường được đánh vần.",
+   "Sai một chữ là sai cả câu."
+  ],
+  "example": "My name is Carter, C-A-R-T-E-R. The fee is fifteen pounds.",
+  "why": "Name: Carter. Fee: 15.",
+  "mistake": "Nhầm fifteen và fifty.",
+  "tasks": [
+   [
+    "Spell the surname heard: H-A-R-P-E-R.",
+    "Harper."
+   ],
+   [
+    "'The deposit is thirty, no, forty pounds.' Write the deposit.",
+    "40."
+   ]
+  ],
+  "words": [
+   "accommodation",
+   "application",
+   "passport",
+   "salary",
+   "deadline",
+   "nearby"
+  ]
+ },
+ {
+  "code": "LS2",
+  "title": "Bắt ý chính khi nghe nói",
+  "skill": "LISTENING",
+  "points": [
+   "Đáp án đúng thường được diễn đạt lại.",
+   "Lựa chọn trùng từ hay là bẫy.",
+   "Ý chính nằm sau 'but'."
+  ],
+  "example": "We opened the garden not to make money, but to bring neighbours together.",
+  "why": "Mục đích: bring neighbours together.",
+  "mistake": "Chọn 'make money' vì nghe thấy.",
+  "tasks": [
+   [
+    "'It isn't about winning, but about taking part.' Main point?",
+    "Taking part."
+   ],
+   [
+    "Paraphrase 'bring neighbours together'.",
+    "Help local people meet."
+   ]
+  ],
+  "words": [
+   "community",
+   "volunteer",
+   "charity",
+   "colleague",
+   "motivation",
+   "festival"
+  ]
+ },
+ {
+  "code": "W1",
+  "title": "Mô tả biểu đồ (Task 1)",
+  "skill": "WRITING",
+  "points": [
+   "Mở bằng overview nêu đặc điểm nổi bật.",
+   "Sau đó đưa số liệu chứng minh và so sánh.",
+   "Không đưa ý kiến cá nhân."
+  ],
+  "example": "Overall, car use rose steadily while bus use fell.",
+  "why": "Overview không có số liệu chi tiết.",
+  "mistake": "Liệt kê mọi con số.",
+  "tasks": [
+   [
+    "Write an overview: sales A rise, sales B stay flat.",
+    "e.g. Overall, A grew while B remained stable."
+   ],
+   [
+    "Should Task 1 include your opinion?",
+    "No."
+   ]
+  ],
+  "words": [
+   "figure",
+   "proportion",
+   "percentage",
+   "increase",
+   "decline",
+   "overall"
+  ]
+ },
+ {
+  "code": "W2",
+  "title": "Luận quan điểm (Task 2)",
+  "skill": "WRITING",
+  "points": [
+   "Mở bài nói rõ mức độ đồng ý.",
+   "Mỗi đoạn thân bài mở bằng câu chủ đề.",
+   "Chứng minh bằng lý do và ví dụ."
+  ],
+  "example": "I partly agree that university should be free.",
+  "why": "Quan điểm rõ ràng ngay mở bài.",
+  "mistake": "Đổi quan điểm ở kết bài.",
+  "tasks": [
+   [
+    "Write a thesis on free public transport.",
+    "e.g. I agree to a large extent that it should be free."
+   ],
+   [
+    "Write a topic sentence about cost.",
+    "e.g. The main drawback is the cost to taxpayers."
+   ]
+  ],
+  "words": [
+   "argue",
+   "policy",
+   "advantage",
+   "drawback",
+   "therefore",
+   "citizen"
+  ]
+ },
+ {
+  "code": "W3",
+  "title": "Mở bài và câu chủ đề (Task 2)",
+  "skill": "WRITING",
+  "points": [
+   "Mở bài: paraphrase đề.",
+   "Nêu rõ quan điểm.",
+   "Câu chủ đề nói ý chính cả đoạn."
+  ],
+  "example": "Task: 'Children should start school early.' -> Some argue that formal education ought to begin sooner.",
+  "why": "Dùng từ khác cho 'start school early'.",
+  "mistake": "Chép nguyên văn đề.",
+  "tasks": [
+   [
+    "Paraphrase: 'Technology makes people lonely.'",
+    "e.g. It is often said that digital devices isolate us."
+   ],
+   [
+    "Write a topic sentence about health benefits of sport.",
+    "e.g. Sport brings clear health benefits."
+   ]
+  ],
+  "words": [
+   "claim",
+   "argue",
+   "assert",
+   "compulsory",
+   "tuition",
+   "approach"
+  ]
+ },
+ {
+  "code": "W4",
+  "title": "Từ nối và mạch lạc",
+  "skill": "WRITING",
+  "points": [
+   "Đối lập: however, whereas.",
+   "Nguyên nhân: because, since, due to.",
+   "Kết quả: therefore, consequently."
+  ],
+  "example": "Rents are high; therefore, many students live far from campus.",
+  "why": "therefore chỉ kết quả.",
+  "mistake": "Dùng quá nhiều từ nối.",
+  "tasks": [
+   [
+    "Fill: It rained; ___, the match was cancelled.",
+    "therefore"
+   ],
+   [
+    "Fill: She passed ___ the difficulty.",
+    "despite"
+   ]
+  ],
+  "words": [
+   "moreover",
+   "nevertheless",
+   "therefore",
+   "consequently",
+   "whereas",
+   "likewise"
+  ]
+ },
+ {
+  "code": "W5",
+  "title": "Mô tả xu hướng (Task 1)",
+  "skill": "WRITING",
+  "points": [
+   "Tăng: rise, grow, climb.",
+   "Giảm: fall, decline, drop.",
+   "Đỉnh: peak at. Giữ nguyên: remain stable."
+  ],
+  "example": "Visitor numbers peaked at 5 million before levelling off.",
+  "why": "peaked at + số.",
+  "mistake": "Nhầm 'rise by' và 'rise to'.",
+  "tasks": [
+   [
+    "Fill: Prices rose ___ 10 to 15 dollars (start point).",
+    "from"
+   ],
+   [
+    "A sudden large fall is a ___ drop.",
+    "sharp"
+   ]
+  ],
+  "words": [
+   "rise",
+   "decline",
+   "peak",
+   "plateau",
+   "sharply",
+   "steadily"
+  ]
+ },
+ {
+  "code": "TF1",
+  "title": "False hay Not Given?",
+  "skill": "READING",
+  "points": [
+   "TRUE: bài nói giống.",
+   "FALSE: bài nói ngược lại.",
+   "NOT GIVEN: bài không nói tới."
+  ],
+  "example": "Passage: 'The museum opens daily.' Statement: 'The museum is closed on Mondays.'",
+  "why": "FALSE vì mâu thuẫn 'daily'.",
+  "mistake": "Chọn FALSE khi thông tin chỉ không có.",
+  "tasks": [
+   [
+    "Passage: 'Tickets cost $5.' Statement: 'Children enter free.'",
+    "NOT GIVEN."
+   ],
+   [
+    "Passage: 'He left in May.' Statement: 'He left in spring.' (northern hemisphere)",
+    "TRUE."
+   ]
+  ],
+  "words": [
+   "claim",
+   "assert",
+   "evidence",
+   "contrast",
+   "imply",
+   "finding"
+  ]
+ },
+ {
+  "code": "T1_L",
+  "title": "Cây trong thành phố — Listening",
+  "skill": "LISTENING",
+  "points": [
+   "Đọc câu hỏi trước.",
+   "Biết cần nghe giờ, ngày hay tên.",
+   "Người nói sửa lại: ghi thông tin sau cùng."
+  ],
+  "example": "The tour starts at nine, sorry, at half past nine.",
+  "why": "Đáp án: 9:30.",
+  "mistake": "Ghi thông tin đầu tiên nghe được.",
+  "tasks": [
+   [
+    "'Monday, no, Tuesday.' Which day?",
+    "Tuesday."
+   ],
+   [
+    "What should you check before listening?",
+    "The type of information needed."
+   ]
+  ],
+  "words": [
+   "itinerary",
+   "destination",
+   "journey",
+   "attraction",
+   "landmark",
+   "museum"
+  ]
+ },
+ {
+  "code": "T2_L",
+  "title": "Rừng và mùa lá đổi màu — Listening",
+  "skill": "LISTENING",
+  "points": [
+   "Số và ngày đi kèm thứ tự hoặc đơn vị.",
+   "Ghi đúng dạng câu hỏi yêu cầu.",
+   "Phân biệt -teen và -ty."
+  ],
+  "example": "The festival is on the fifteenth of October and costs fifty pence.",
+  "why": "15 October; 50p.",
+  "mistake": "Nhầm 15 và 50.",
+  "tasks": [
+   [
+    "'the thirtieth of June' - write the date.",
+    "30 June."
+   ],
+   [
+    "'thirteen pounds' - write the price.",
+    "13 pounds."
+   ]
+  ],
+  "words": [
+   "festival",
+   "heritage",
+   "tradition",
+   "cuisine",
+   "exhibition",
+   "destination"
+  ]
+ },
+ {
+  "code": "PM1",
+  "title": "Quét đoạn tìm chi tiết",
+  "skill": "READING",
+  "points": [
+   "Hỏi đoạn nào chứa một chi tiết.",
+   "Gạch chân từ khóa rồi quét tìm cách diễn đạt khác.",
+   "Một đoạn có thể chứa nhiều đáp án."
+  ],
+  "example": "Question: 'a mention of cost' -> paragraph with 'cheaper than rail'.",
+  "why": "cheaper = cost.",
+  "mistake": "Đi tìm ý chính thay vì chi tiết.",
+  "tasks": [
+   [
+    "Which paraphrases 'a warning': 'Experts caution that...' or 'Experts praise...'?",
+    "The first."
+   ],
+   [
+    "Can one paragraph answer two questions?",
+    "Yes."
+   ]
+  ],
+  "words": [
+   "research",
+   "finding",
+   "survey",
+   "sample",
+   "evidence",
+   "variable"
+  ]
+ },
+ {
+  "code": "PM2",
+  "title": "Bẫy từ đồng nghĩa",
+  "skill": "READING",
+  "points": [
+   "Câu hỏi ít dùng lại từ của bài.",
+   "Từ giống hệt thường là bẫy.",
+   "So nghĩa, không so chữ."
+  ],
+  "example": "'People stopped paying to enter' = 'entry became free'.",
+  "why": "Hai cách nói cùng nghĩa.",
+  "mistake": "Chọn theo từ trùng.",
+  "tasks": [
+   [
+    "Synonym of 'purchase'?",
+    "buy"
+   ],
+   [
+    "Paraphrase 'numbers went up'.",
+    "figures increased"
+   ]
+  ],
+  "words": [
+   "approximately",
+   "significant",
+   "drawback",
+   "essential",
+   "evolve",
+   "tackle"
+  ]
+ },
+ {
+  "code": "PS1",
+  "title": "Tìm từ cần điền",
+  "skill": "READING",
+  "points": [
+   "Đọc câu cần hoàn thành trước.",
+   "Đoán loại từ còn thiếu.",
+   "Chép đúng từ trong bài, không đổi dạng."
+  ],
+  "example": "'The castle was rebuilt in stone.' -> The castle was rebuilt in ___.",
+  "why": "stone (danh từ).",
+  "mistake": "Tự đổi dạng từ.",
+  "tasks": [
+   [
+    "'Power comes from wind.' Electricity is produced from ___.",
+    "wind"
+   ],
+   [
+    "What word type follows 'a'?",
+    "A noun."
+   ]
+  ],
+  "words": [
+   "heritage",
+   "landmark",
+   "preserve",
+   "renewable",
+   "supply",
+   "layer"
+  ]
+ },
+ {
+  "code": "PS2",
+  "title": "Giới hạn số từ và dạng từ",
+  "skill": "READING",
+  "points": [
+   "Tuân thủ giới hạn số từ.",
+   "Kiểm tra số ít, số nhiều.",
+   "Đọc lại câu sau khi điền."
+  ],
+  "example": "ONE WORD ONLY: 'a red brick wall' -> The wall is made of ___.",
+  "why": "brick.",
+  "mistake": "Điền 'red brick' (hai từ).",
+  "tasks": [
+   [
+    "ONE WORD: 'small wooden boats' - They travel in ___.",
+    "boats"
+   ],
+   [
+    "Does a number count as a word in 'NO MORE THAN TWO WORDS AND/OR A NUMBER'?",
+    "It is counted separately."
+   ]
+  ],
+  "words": [
+   "sentence",
+   "accurate",
+   "ratio",
+   "application",
+   "figure",
+   "essential"
+  ]
+ },
+ {
+  "code": "R60-1",
+  "title": "Skim cấu trúc bài đọc",
+  "skill": "READING",
+  "points": [
+   "Đoạn mở nêu vấn đề, đoạn giữa nêu yếu tố, đoạn cuối kết luận.",
+   "Từ 'The first factor', 'Finally' là bản đồ bài.",
+   "Skim câu đầu mỗi đoạn."
+  ],
+  "example": "The first factor is distance... Another reason is safety... Finally...",
+  "why": "Cấu trúc: liệt kê yếu tố.",
+  "mistake": "Đọc kỹ mọi câu ngay từ đầu.",
+  "tasks": [
+   [
+    "What does 'Finally' signal?",
+    "The last point."
+   ],
+   [
+    "Where is the solution usually found?",
+    "In the last paragraph."
+   ]
+  ],
+  "words": [
+   "factor",
+   "approach",
+   "consequence",
+   "conclude",
+   "overall",
+   "method"
+  ]
+ },
+ {
+  "code": "R60-2",
+  "title": "Hoàn thành đoạn tóm tắt",
+  "skill": "READING",
+  "points": [
+   "Đọc cả đoạn tóm tắt trước.",
+   "Đoán từ loại cần điền.",
+   "Tìm phần bài đọc tương ứng nhờ từ đồng nghĩa."
+  ],
+  "example": "Passage: 'Mangroves protect coasts.' Summary: Mangroves shield the ___.",
+  "why": "coast(s).",
+  "mistake": "Điền từ không có trong bài.",
+  "tasks": [
+   [
+    "'Bees need flowers.' Summary: Bees depend on ___.",
+    "flowers"
+   ],
+   [
+    "After 'very' we need which word type?",
+    "An adjective."
+   ]
+  ],
+  "words": [
+   "ecosystem",
+   "erosion",
+   "habitat",
+   "flood",
+   "species",
+   "recover"
+  ]
+ },
+ {
+  "code": "L60-1",
+  "title": "Điền form và ghi chú",
+  "skill": "LISTENING",
+  "points": [
+   "Viết đúng từ nghe được.",
+   "Tiêu đề ghi chú cho biết thứ tự bài nói.",
+   "Chú ý thông tin bị loại."
+  ],
+  "example": "The roof was repaired, but the biggest cost was the windows.",
+  "why": "Biggest cost: windows.",
+  "mistake": "Ghi 'roof' vì nghe trước.",
+  "tasks": [
+   [
+    "'We wanted blue but chose green.' Colour chosen?",
+    "green"
+   ],
+   [
+    "Usual word limit in note completion?",
+    "One or two words."
+   ]
+  ],
+  "words": [
+   "budget",
+   "install",
+   "upgrade",
+   "fund",
+   "estimate",
+   "maintain"
+  ]
+ },
+ {
+  "code": "L60-2",
+  "title": "Từ dẫn ý trong bài nói",
+  "skill": "LISTENING",
+  "points": [
+   "First, Later: thời gian.",
+   "But, on the other hand: đối lập.",
+   "The main drawback is: nhược điểm."
+  ],
+  "example": "The main drawback is the noise.",
+  "why": "Nhược điểm: noise.",
+  "mistake": "Bỏ lỡ từ dẫn ý.",
+  "tasks": [
+   [
+    "Which phrase introduces a disadvantage?",
+    "The main drawback is"
+   ],
+   [
+    "What does 'also' signal?",
+    "An added point."
+   ]
+  ],
+  "words": [
+   "drawback",
+   "advantage",
+   "benefit",
+   "disadvantage",
+   "contrast",
+   "although"
+  ]
+ },
+ {
+  "code": "W60-1",
+  "title": "Thì hoàn thành và từ mô tả xu hướng",
+  "skill": "WRITING",
+  "points": [
+   "Hiện tại hoàn thành nối quá khứ với hiện tại.",
+   "Quá khứ hoàn thành: trước một mốc quá khứ.",
+   "Tương lai hoàn thành: trước một mốc tương lai."
+  ],
+  "example": "By 2010, sales had reached 5 million.",
+  "why": "had reached vì trước mốc quá khứ.",
+  "mistake": "Dùng quá khứ đơn với 'since'.",
+  "tasks": [
+   [
+    "Fill: The city ___ (grow) since 1990.",
+    "has grown"
+   ],
+   [
+    "Fill: By 2030, use ___ (double).",
+    "will have doubled"
+   ]
+  ],
+  "words": [
+   "population",
+   "trend",
+   "increase",
+   "double",
+   "urbanisation",
+   "gradually"
+  ]
+ },
+ {
+  "code": "W60-2",
+  "title": "Chọn đặc điểm chính trong Task 1",
+  "skill": "WRITING",
+  "points": [
+   "Chọn xu hướng chung, cao nhất, thấp nhất.",
+   "Overview nêu 2-3 đặc điểm, không cần số.",
+   "Nhóm số liệu tương tự."
+  ],
+  "example": "Overall, coal fell while solar rose fastest.",
+  "why": "Hai đặc điểm chính.",
+  "mistake": "Mô tả từng con số.",
+  "tasks": [
+   [
+    "Which is a key feature: the largest change or every value?",
+    "The largest change."
+   ],
+   [
+    "Write an overview for two rising lines.",
+    "e.g. Overall, both figures increased."
+   ]
+  ],
+  "words": [
+   "significantly",
+   "slightly",
+   "proportion",
+   "fluctuate",
+   "peak",
+   "dip"
+  ]
+ },
+ {
+  "code": "W60-3",
+  "title": "Liên kết trong đoạn văn",
+  "skill": "WRITING",
+  "points": [
+   "Dùng this/these để tránh lặp.",
+   "Đại từ they, it nối câu.",
+   "Từ đồng nghĩa và từ nối vừa đủ."
+  ],
+  "example": "Many students work part-time. This helps them gain experience.",
+  "why": "'This' chỉ việc đi làm thêm.",
+  "mistake": "Đại từ không rõ chỉ cái gì.",
+  "tasks": [
+   [
+    "Replace the repetition: 'Cars pollute. Cars are noisy.'",
+    "Cars pollute. They are also noisy."
+   ],
+   [
+    "What does 'this trend' refer to?",
+    "The change just mentioned."
+   ]
+  ],
+  "words": [
+   "moreover",
+   "therefore",
+   "whereas",
+   "consequently",
+   "nevertheless",
+   "although"
+  ]
+ },
+ {
+  "code": "S6-1",
+  "title": "Part 1: trả lời mở rộng",
+  "skill": "SPEAKING",
+  "points": [
+   "Trả lời thẳng câu hỏi trước.",
+   "Thêm một lý do.",
+   "Thêm ví dụ ngắn."
+  ],
+  "example": "Yes, I love cooking, because it relaxes me. For example, I make soup at weekends.",
+  "why": "Thẳng, lý do, ví dụ.",
+  "mistake": "Trả lời chỉ một từ.",
+  "tasks": [
+   [
+    "Do you like reading? Answer in two sentences.",
+    "e.g. Yes, I do. It helps me relax."
+   ],
+   [
+    "What do you add after the direct answer?",
+    "A reason."
+   ]
+  ],
+  "words": [
+   "lifestyle",
+   "entertainment",
+   "cuisine",
+   "community",
+   "wellbeing",
+   "balanced"
+  ]
+ },
+ {
+  "code": "S6-2",
+  "title": "Part 2: nói 2 phút theo cue card",
+  "skill": "SPEAKING",
+  "points": [
+   "Dùng 1 phút ghi 3-4 từ khóa.",
+   "Nói theo thứ tự các gạch đầu dòng.",
+   "Mở rộng bằng cảm xúc và ví dụ."
+  ],
+  "example": "I'd like to talk about a park near my house, which I visit every Sunday.",
+  "why": "Câu mở rõ chủ đề.",
+  "mistake": "Dừng sau 40 giây.",
+  "tasks": [
+   [
+    "Note 4 keywords for 'a memorable trip'.",
+    "e.g. where, who, what, feeling"
+   ],
+   [
+    "How long should you speak in Part 2?",
+    "1 to 2 minutes."
+   ]
+  ],
+  "words": [
+   "destination",
+   "attraction",
+   "journey",
+   "landmark",
+   "heritage",
+   "atmosphere"
+  ]
+ },
+ {
+  "code": "S6-3",
+  "title": "Part 3: thảo luận và nêu ý kiến",
+  "skill": "SPEAKING",
+  "points": [
+   "Nêu ý kiến rồi giải thích.",
+   "So sánh quá khứ và hiện tại.",
+   "Đưa ví dụ từ xã hội."
+  ],
+  "example": "I think cities need more parks, mainly because people have little space to exercise.",
+  "why": "Ý kiến kèm lý do.",
+  "mistake": "Chỉ kể chuyện cá nhân.",
+  "tasks": [
+   [
+    "Why are parks important to a city?",
+    "e.g. They give people space to exercise."
+   ],
+   [
+    "What tense compares past and now?",
+    "Past simple with present simple."
+   ]
+  ],
+  "words": [
+   "policy",
+   "citizen",
+   "pollution",
+   "infrastructure",
+   "public transport",
+   "welfare"
+  ]
+ }
+]
