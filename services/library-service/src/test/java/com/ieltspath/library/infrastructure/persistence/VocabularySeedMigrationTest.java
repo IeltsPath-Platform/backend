@@ -26,10 +26,11 @@ class VocabularySeedMigrationTest {
 
     // V4 seeds 300 mock items; V15 adds 30 lesson items and their 32 senses; V24-V29 add the game words, activating any
     // pronunciation row they give a meaning to (V30). V31-V32 add 1115 senses for the words of the Reading passages to
-    // INACTIVE items, so the item status does not change. The remaining V11 pronunciations are inactive.
+    // INACTIVE items, so the item status does not change. V46 adds 7581 more game words, each with one sense and a CEFR
+    // level, activating the pronunciation rows it reuses. The remaining V11 pronunciations are inactive.
     private static final String IELTS_ITEMS = "vocabulary_items WHERE status = 'ACTIVE'";
-    private static final int ACTIVE_ITEM_COUNT = 960;
-    private static final int SENSE_COUNT = 2079;
+    private static final int ACTIVE_ITEM_COUNT = 8541;
+    private static final int SENSE_COUNT = 9660;
     private static final int READING_PASSAGE_SENSE_COUNT = 1115;
 
     @Test
@@ -70,7 +71,7 @@ class VocabularySeedMigrationTest {
         assertEquals(12, count("vocabulary_sets"));
         assertEquals(0, count("vocabulary_items WHERE frequency_rank IS NOT NULL"));
         assertEquals(7, count("vocabulary_items WHERE academic_word_list = true"));
-        assertEquals(951, count("vocabulary_senses WHERE cefr_level IS NOT NULL"));
+        assertEquals(8532, count("vocabulary_senses WHERE cefr_level IS NOT NULL"));
         assertEquals(77, count("vocabulary_senses WHERE cefr_level IS NOT NULL AND topic_id IS NULL"), "general academic words have no topic");
         assertEquals(0, count("vocabulary_senses WHERE topic_id IS NOT NULL AND cefr_level IS NULL"));
         assertEquals(1, count("vocabulary_senses s JOIN vocabulary_items i ON i.id=s.vocabulary_item_id WHERE i.normalized_lemma='research' AND s.cefr_level='B2' AND s.topic_id IS NOT NULL"));
