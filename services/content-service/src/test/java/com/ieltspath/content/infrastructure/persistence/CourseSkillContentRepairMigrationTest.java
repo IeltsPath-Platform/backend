@@ -25,17 +25,24 @@ class CourseSkillContentRepairMigrationTest {
     private static JdbcTemplate freshJdbc;
     private static JdbcTemplate upgradeJdbc;
     private static Map<String, String> questionVersionsBeforeUpgrade;
+    private static List<String> freshResourcePlacements;
+    private static List<String> upgradeResourcePlacements;
 
     @BeforeAll
     static void migrateDatabases() {
+        // V156 replaces the placeholder links with real files, so where the split left them is read just before it.
         DataSource freshSource = dataSource(FRESH_DATABASE);
-        Flyway.configure().dataSource(freshSource).locations("classpath:db/migration").load().migrate();
         freshJdbc = new JdbcTemplate(freshSource);
+        Flyway.configure().dataSource(freshSource).locations("classpath:db/migration").target("155").load().migrate();
+        freshResourcePlacements = resourcePlacements(freshJdbc);
+        Flyway.configure().dataSource(freshSource).locations("classpath:db/migration").load().migrate();
 
         DataSource upgradeSource = dataSource(UPGRADE_DATABASE);
         Flyway.configure().dataSource(upgradeSource).locations("classpath:db/migration").target("88").load().migrate();
         upgradeJdbc = new JdbcTemplate(upgradeSource);
         questionVersionsBeforeUpgrade = questionVersionContents(upgradeJdbc);
+        Flyway.configure().dataSource(upgradeSource).locations("classpath:db/migration").target("155").load().migrate();
+        upgradeResourcePlacements = resourcePlacements(upgradeJdbc);
         Flyway.configure().dataSource(upgradeSource).locations("classpath:db/migration").load().migrate();
     }
 
@@ -44,6 +51,7 @@ class CourseSkillContentRepairMigrationTest {
         assertCleanAudit(freshJdbc);
         assertSkillCounts(freshJdbc);
         assertSplitPackages(freshJdbc);
+        assertResourcesFollowedTheirSkill(freshResourcePlacements);
     }
 
     @Test
@@ -51,6 +59,7 @@ class CourseSkillContentRepairMigrationTest {
         assertCleanAudit(upgradeJdbc);
         assertSkillCounts(upgradeJdbc);
         assertSplitPackages(upgradeJdbc);
+        assertResourcesFollowedTheirSkill(upgradeResourcePlacements);
         assertThat(questionVersionContents(upgradeJdbc)).isEqualTo(questionVersionsBeforeUpgrade);
     }
 
@@ -73,7 +82,7 @@ class CourseSkillContentRepairMigrationTest {
                 "IELTS_FOUNDATION/LISTENING:6/3", "IELTS_FOUNDATION/READING:6/3", "IELTS_FOUNDATION/SPEAKING:0/0",
                 "IELTS_FOUNDATION/WRITING:6/3",
                 "IELTS_5_0/LISTENING:8/5", "IELTS_5_0/READING:8/5", "IELTS_5_0/SPEAKING:0/0", "IELTS_5_0/WRITING:10/7",
-                "IELTS_6_0/LISTENING:6/3", "IELTS_6_0/READING:13/10", "IELTS_6_0/SPEAKING:0/0", "IELTS_6_0/WRITING:10/7",
+                "IELTS_6_0/LISTENING:6/3", "IELTS_6_0/READING:13/10", "IELTS_6_0/SPEAKING:3/0", "IELTS_6_0/WRITING:10/7",
                 "IELTS_7_0/LISTENING:3/0", "IELTS_7_0/READING:3/0", "IELTS_7_0/SPEAKING:4/1", "IELTS_7_0/WRITING:4/1",
                 "IELTS_8_0/LISTENING:2/0", "IELTS_8_0/READING:2/0", "IELTS_8_0/SPEAKING:0/0", "IELTS_8_0/WRITING:2/0");
     }
@@ -183,15 +192,24 @@ class CourseSkillContentRepairMigrationTest {
                     '2a000000-0000-4000-8000-030000000005',
                     '2a000000-0000-4000-8000-030000000006') AND status = 'PUBLISHED'
                 """, Integer.class)).isEqualTo(4);
-        assertThat(jdbc.queryForObject("""
-                SELECT lesson_id::text FROM lesson_resources WHERE id = '31000000-0000-4000-8000-000000000007'
-                """, String.class)).isEqualTo("2a000000-0000-4000-8000-030000000003");
-        assertThat(jdbc.queryForList("""
-                SELECT lesson_id::text FROM lesson_resources WHERE id IN (
+    }
+
+    private static List<String> resourcePlacements(JdbcTemplate jdbc) {
+        return jdbc.queryForList("""
+                SELECT right(id::text, 3) || ':' || lesson_id::text FROM lesson_resources WHERE id IN (
                     '31000000-0000-4000-8000-000000000004',
                     '31000000-0000-4000-8000-000000000005',
-                    '31000000-0000-4000-8000-000000000006') ORDER BY id
-                """, String.class)).containsOnly("2a000000-0000-4000-8000-030000000001");
+                    '31000000-0000-4000-8000-000000000006',
+                    '31000000-0000-4000-8000-000000000007') ORDER BY id
+                """, String.class);
+    }
+
+    /** Resource 004 was a slide link, removed with every other slide link before the files arrived. */
+    private static void assertResourcesFollowedTheirSkill(List<String> placements) {
+        assertThat(placements).containsExactly(
+                "005:2a000000-0000-4000-8000-030000000001",
+                "006:2a000000-0000-4000-8000-030000000001",
+                "007:2a000000-0000-4000-8000-030000000003");
     }
 
     private static Map<String, String> questionVersionContents(JdbcTemplate jdbc) {

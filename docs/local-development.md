@@ -69,6 +69,22 @@ Java chạy trên host (IDE hoặc `java -jar`); Compose chỉ chạy DB và Rab
 
 Copy `.env.example` thành `.env` rồi điền giá trị riêng. JWT, mật khẩu DB, RabbitMQ và Redis không có giá trị dự phòng trong config-repo: thiếu biến bắt buộc thì service không khởi động. Các khóa LLM, Speech và Storage vẫn tùy chọn; thiếu thì tính năng tương ứng không khả dụng.
 
+**Tài liệu bài học demo của IELTS 6.0** (migration Content `V156`): slide và tài liệu PDF nằm trong bucket riêng tư của
+project Supabase chung, dưới `lesson-document/demo-seed-261201/`. Cần `SUPABASE_URL` và `SUPABASE_SECRET_KEY` của project
+đó; thiếu thì cả lời gọi tài nguyên bài học (tóm tắt, slide, tài liệu) trả 503 `STORAGE_UNAVAILABLE`. Dùng project
+Supabase khác thì tải file lên trước bằng `scripts/demo-lesson-files/upload_demo_lesson_files.py`. Audio của các bộ nghe số
+(`V158`, `listening/demo/trap-number-format-1..4.mp3`) cũng nằm trong project chung.
+
+**Demo luồng học thích ứng với `h2@gmail.com`** (cần Python 3 và `psql`). Đặt trong `.env` trước khi khởi động service: `DEMO_DATA_ENABLED=true`; `SUPABASE_URL`, `SUPABASE_SECRET_KEY` của project chung; để chấm Writing bằng AI thì thêm `LEARNING_LLM_BASE_URL`, `LEARNING_LLM_API_KEY`, `LEARNING_LLM_MODEL`. `setup` hỏi xác nhận trước khi xóa dữ liệu demo có sẵn của `h2` (gõ đúng mã tài khoản được in ra) và hủy gói Premium của `h2` để demo đúng như học viên thường.
+
+1. Kéo code, chạy lại các service để Flyway nạp `V156`–`V159`.
+2. Chạy `scripts/demo-learner-state/setup-h2.cmd` (nhập mật khẩu demo của `h2`; với DB Compose đặt `PGPORT=5440` trước).
+   Khi script yêu cầu, chạy lại `LearningServiceApplication`; cửa sổ tự chạy tiếp và lưu bản chụp.
+3. Trước mỗi lần demo, chạy `scripts/demo-learner-state/reset-h2.cmd` (vài giây, không cần restart).
+
+Kịch bản, đáp án và lời thoại: `scripts/demo-learner-state/demo-adaptive-learning.xlsx`. Bản chụp nằm ở
+`~/ieltspath-demo-backups`, không nằm trong repo.
+
 Chạy trên host: mỗi service đọc `.env` gốc (đánh đổi của môi trường dev). Trong Docker, `.env` không vào image; mỗi container chỉ nhận biến Compose truyền. Giá trị bí mật cũ trong lịch sử git coi là đã lộ: mọi môi trường ngoài máy dev phải dùng giá trị mới; thao tác này không tự xoay khóa.
 
 **Biến môi trường** (đặt trong `.env` ở root, file này đã được gitignore; không commit giá trị):
