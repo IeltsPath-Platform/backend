@@ -22,7 +22,7 @@ npm run dev                                 # http://localhost:5173
 ### 0.2 Tài khoản
 | Tên gọi trong kịch bản | Tài khoản | Ghi chú |
 | --- | --- | --- |
-| **A** (học viên) | `learner@ielts.demo` / `Demo@123` | Cửa sổ trình duyệt thường |
+| **A** (học viên) | `free@ielts.demo` / `Demo@123` | Cửa sổ trình duyệt thường |
 | **B** (ADMIN) | `admin@ielts.demo` / `Demo@123` | Cửa sổ **ẩn danh** |
 | **C** (học viên mới) | Tự đăng ký ở trang đăng ký, ví dụ `c.test@example.com` | Cửa sổ ẩn danh thứ hai hoặc trình duyệt khác |
 

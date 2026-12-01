@@ -1,7 +1,6 @@
-# One local stack for IELTSPath. Flyway migrations seed content; DEMO_DATA_ENABLED seeds demo auth and points.
+# One local stack for IELTSPath. Flyway migrations seed content.
 # Gateway: http://localhost:8080 | Eureka: http://localhost:8761 | PostgreSQL: localhost:5440 | RabbitMQ UI: localhost:15673
 # Set POSTGRES_PASSWORD, RABBITMQ_USERNAME/PASSWORD, EXTERNAL_JWT_SECRET and GATEWAY_INTERNAL_JWT_SECRET in root .env.
-# Demo accounts are dev-only. Set DEMO_DATA_ENABLED=false to disable user/access demo callbacks.
 name: ieltspath
 
 x-spring-service: &spring-service
@@ -154,7 +153,6 @@ services:
       REDIS_PASSWORD: "${REDIS_PASSWORD}"
       USER_DB_URL: jdbc:postgresql://postgres:5432/user_db
       USER_DB_PASSWORD: "${POSTGRES_PASSWORD}"
-      DEMO_DATA_ENABLED: "${DEMO_DATA_ENABLED:-true}"
       SUPABASE_URL: "${SUPABASE_URL:-}"
       SUPABASE_SECRET_KEY: "${SUPABASE_SECRET_KEY:-}"
       USER_AVATAR_BUCKET: "${USER_AVATAR_BUCKET:-avatars}"
@@ -207,7 +205,6 @@ services:
     environment:
       <<: *spring-env
       SERVER_PORT: 8081
-      DEMO_DATA_ENABLED: "${DEMO_DATA_ENABLED:-true}"
       LIBRARY_DB_URL: jdbc:postgresql://postgres:5432/library_db
       LIBRARY_DB_PASSWORD: "${POSTGRES_PASSWORD}"
       ACCESS_SERVICE_URL: http://access-service:8084
@@ -233,7 +230,6 @@ services:
       SERVER_PORT: 8084
       ACCESS_DB_URL: jdbc:postgresql://postgres:5432/access_db
       ACCESS_DB_PASSWORD: "${POSTGRES_PASSWORD}"
-      DEMO_DATA_ENABLED: "${DEMO_DATA_ENABLED:-true}"
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USERNAME: "${RABBITMQ_USERNAME}"
       RABBITMQ_PASSWORD: "${RABBITMQ_PASSWORD}"
@@ -252,7 +248,6 @@ services:
     environment:
       <<: *spring-env
       SERVER_PORT: 8083
-      DEMO_DATA_ENABLED: "${DEMO_DATA_ENABLED:-true}"
       SUPABASE_URL: "${SUPABASE_URL:-}"
       SUPABASE_SECRET_KEY: "${SUPABASE_SECRET_KEY:-}"
       ASSESSMENT_SPEAKING_BUCKET: "${ASSESSMENT_SPEAKING_BUCKET:-speaking-recordings}"
@@ -293,7 +288,6 @@ services:
     environment:
       <<: *spring-env
       SERVER_PORT: 8086
-      DEMO_DATA_ENABLED: "${DEMO_DATA_ENABLED:-true}"
       LEARNING_DB_URL: jdbc:postgresql://postgres:5432/learning_db
       LEARNING_DB_PASSWORD: "${POSTGRES_PASSWORD}"
       REDIS_HOST: redis
@@ -405,7 +399,6 @@ services:
     environment:
       <<: *spring-env
       SERVER_PORT: 8088
-      DEMO_DATA_ENABLED: "${DEMO_DATA_ENABLED:-true}"
       NOTIFICATION_DB_URL: jdbc:postgresql://postgres:5432/notification_db
       NOTIFICATION_DB_PASSWORD: "${POSTGRES_PASSWORD}"
       REDIS_HOST: redis

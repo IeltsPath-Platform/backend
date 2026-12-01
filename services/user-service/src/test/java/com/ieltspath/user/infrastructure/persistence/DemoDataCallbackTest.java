@@ -14,11 +14,9 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** The demo accounts the demo-data callback writes are verified, so every demo flow that needs a verified email works. */
+/** The test accounts the demo-data callback writes: one per role and one per learner state. */
 @Testcontainers(disabledWithoutDocker = true)
 class DemoDataCallbackTest {
-    private static final String DEMO_ACCOUNTS = "('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', "
-            + "'00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004')";
 
     private static Flyway flyway(PostgreSQLContainer<?> postgres, boolean demoData) {
         return Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
@@ -27,7 +25,7 @@ class DemoDataCallbackTest {
     }
 
     @Test
-    void aNewDemoDatabaseHasEveryDemoAccountVerified() throws Exception {
+    void everyRoleAndLearnerStateGetsOneAccountOnce() throws Exception {
         try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:15-alpine")) {
             postgres.start();
             flyway(postgres, false).migrate();
@@ -36,32 +34,44 @@ class DemoDataCallbackTest {
             flyway(postgres, true).migrate();
             flyway(postgres, true).migrate();
 
-            assertEquals(4, count(postgres, "SELECT count(*) FROM users WHERE id IN " + DEMO_ACCOUNTS
-                    + " AND email_verified_at IS NOT NULL"));
-            assertEquals(0, count(postgres, "SELECT count(*) FROM users WHERE email LIKE 'rival%@ielts.demo' "
-                    + "AND email_verified_at IS NULL"));
+            assertEquals(12, count(postgres, "SELECT count(*) FROM users WHERE email LIKE '%@ielts.demo'"));
+            assertEquals(12, count(postgres, "SELECT count(*) FROM user_roles"));
+            assertEquals(1, roleHolders(postgres, "ADMIN"));
+            assertEquals(1, roleHolders(postgres, "CONTENT_AUTHOR"));
+            assertEquals(2, roleHolders(postgres, "EXAMINER"));
+            assertEquals(1, roleHolders(postgres, "STAFF_MANAGER"));
+            assertEquals(2, roleHolders(postgres, "SALES_STAFF"));
+            assertEquals(5, roleHolders(postgres, "CUSTOMER"));
+            assertEquals(2, count(postgres, "SELECT count(*) FROM examiner_profiles"));
+            // Every account is verified and active except the two that test those states.
+            assertEquals(1, count(postgres, "SELECT count(*) FROM users WHERE email_verified_at IS NULL "
+                    + "AND email = 'unverified@ielts.demo'"));
+            assertEquals(11, count(postgres, "SELECT count(*) FROM users WHERE email_verified_at IS NOT NULL"));
+            assertEquals(1, count(postgres, "SELECT count(*) FROM users WHERE status = 'LOCKED' AND email = 'locked@ielts.demo'"));
         }
     }
 
     @Test
-    void anUnverifiedDemoLearnerFromAnEarlierSeedIsVerifiedOnlyWhileItKeepsTheDemoAddress() throws Exception {
+    void anOlderAccountHoldingASeededIdOrEmailGetsNoRole() throws Exception {
         try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:15-alpine")) {
             postgres.start();
-            Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
-                    .locations("classpath:db/migration").load().migrate();
+            flyway(postgres, false).migrate();
             try (Connection connection = connection(postgres); Statement statement = connection.createStatement()) {
                 statement.executeUpdate("INSERT INTO users (id, email, full_name, password_hash, status) VALUES "
-                        + "('00000000-0000-0000-0000-000000000001', 'learner@ielts.demo', 'Demo Learner', 'x', 'ACTIVE'), "
-                        + "('00000000-0000-0000-0000-000000000002', 'changed@example.com', 'Demo Admin', 'x', 'ACTIVE')");
+                        + "('00000000-0000-0000-0000-000000001001', 'someone@example.com', 'Someone', 'x', 'ACTIVE'), "
+                        + "('00000000-0000-0000-0000-00000000aaaa', 'author@ielts.demo', 'Author', 'x', 'ACTIVE')");
             }
 
             flyway(postgres, true).migrate();
 
-            assertEquals(1, count(postgres, "SELECT count(*) FROM users WHERE id = '00000000-0000-0000-0000-000000000001' "
-                    + "AND email_verified_at IS NOT NULL"));
-            assertEquals(1, count(postgres, "SELECT count(*) FROM users WHERE id = '00000000-0000-0000-0000-000000000002' "
-                    + "AND email_verified_at IS NULL"));
+            assertEquals(0, roleHolders(postgres, "ADMIN"));
+            assertEquals(0, roleHolders(postgres, "CONTENT_AUTHOR"));
+            assertEquals(10, count(postgres, "SELECT count(*) FROM user_roles"));
         }
+    }
+
+    private static long roleHolders(PostgreSQLContainer<?> postgres, String role) throws SQLException {
+        return count(postgres, "SELECT count(*) FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.name = '" + role + "'");
     }
 
     private static long count(PostgreSQLContainer<?> postgres, String sql) throws SQLException {

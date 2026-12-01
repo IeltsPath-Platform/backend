@@ -453,8 +453,8 @@ Claude sẽ ghi số request lỗi và thời gian dừng tới lỗi cuối sau
 
 - Root `docker-compose.yml` khởi chạy PostgreSQL, RabbitMQ, Config Server, Eureka, Gateway và tất cả service đã triển khai.
   PostgreSQL ở host port 5440, với database riêng mỗi bounded context; `infra/postgres/init-databases.sql` tạo database,
-  sau đó Flyway của từng service tạo schema và seed. User/Access nạp tài khoản/điểm demo mặc định; đặt
-  `DEMO_DATA_ENABLED=false` để tắt.
+  sau đó Flyway của từng service tạo schema và seed nội dung. User/Access ghi tài khoản test trừ khi
+  `DEMO_DATA_ENABLED=false` (production tắt).
 - Dùng `docker compose up -d --build` cho toàn stack. Khi chạy Java trên host, dùng `docker compose up -d postgres rabbitmq`
   rồi trỏ `*_DB_URL` tới `localhost:5440/<service>_db`. `.env` ở root được Compose và các service Java nghiệp vụ nạp;
   Config Server và Eureka không nạp file này. Bài Listening cần `CONTENT_MEDIA_BASE_URL`. Game chạy trên host cần đặt

@@ -201,7 +201,7 @@ class ProductionEnvironmentTest(unittest.TestCase):
                 # `config` escapes dollars for round-trippable Compose output.
                 self.assertEqual(services['content-service']['environment']['SUPABASE_SECRET_KEY'].replace('$$', '$'),
                                  config['SUPABASE_SECRET_KEY'])
-                self.assertEqual(services['content-service']['environment']['DEMO_DATA_ENABLED'], 'false')
+                self.assertEqual(services['access-service']['environment']['DEMO_DATA_ENABLED'], 'false')
                 result = compose.run('config', '--format', 'json', observability=True,
                                      tag='a' * 40, owner='owner', env_root=root / 'env',
                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE)

@@ -10,8 +10,8 @@ psql, and backend/.env.
 
 With the compose database, set PGPORT=5440 first.
 
-On a new machine, one command does everything (h2@gmail.com of DEMO_DATA_ENABLED=true, password in
-docs/local-development.md). It resets the account, fills it, waits while you restart LearningServiceApplication,
+On a new machine, one command does everything (h2@gmail.com, registered first through
+POST /api/users/register). It resets the account, fills it, waits while you restart LearningServiceApplication,
 finishes and saves the snapshot that restore (or reset-h2.cmd) puts back:
 
     python seed_demo_learner.py setup --email h2@gmail.com
@@ -446,7 +446,7 @@ def wait_for_scores(user_id):
 
 
 def drop_premium(user_id):
-    """The demo shows a free learner (Writing costs points, paid content locked), but a fresh machine seeds h2 as Premium."""
+    """The demo shows a free learner (Writing costs points, paid content locked); an older database may hold h2 as Premium."""
     ended = sql("access_db", f"""update subscriptions set status='CANCELLED', cancelled_at=now(), updated_at=now()
         where user_id={quote(user_id)} and status='ACTIVE' returning id;""")
     if ended:

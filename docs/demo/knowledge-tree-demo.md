@@ -1,8 +1,8 @@
 # Knowledge tree and assessment journey: demo script
 
 Eight steps, each through the Gateway (Swagger or curl). Roles: `CONTENT_AUTHOR` (R&D), `CUSTOMER` (learner), `EXAMINER`
-(Mentor), `ADMIN`. Start from a clean stack: `docker compose down -v && docker compose up -d --build`. Demo accounts exist
-when `DEMO_DATA_ENABLED=true`. Every request carries the Gateway JWT of the role named in the step. Request bodies are in
+(Mentor), `ADMIN`. Start from a clean stack: `docker compose down -v && docker compose up -d --build`. Use the test accounts of
+`docs/local-development.md` (one per role). Every request carries the Gateway JWT of the role named in the step. Request bodies are in
 the linked contracts.
 
 Preparation: a learner with the Reading course open, a lesson with a Practice set per knowledge point (KP), a topic test
