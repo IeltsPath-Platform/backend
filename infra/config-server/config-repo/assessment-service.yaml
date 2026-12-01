@@ -19,13 +19,8 @@ spring:
     # Renumbered migrations: db/callback/beforeValidate.sql moves their history rows, and the numbers that were never
     # run on an older developer database then have to be applied out of order.
     out-of-order: true
-    # db/callback holds afterMigrate__demo_data.sql: demo learner data written only when DEMO_DATA_ENABLED=true
-    # (dev/demo databases).
+    # db/callback holds beforeValidate.sql, which fixes renumbered migrations in the history.
     locations: classpath:db/migration,classpath:db/callback
-    placeholders:
-      demoData: ${DEMO_DATA_ENABLED:false}
-      # The learner the demo data belongs to: h2 by default; set DEMO_LEARNER_ID to give it to an existing account.
-      demoUserId: ${DEMO_LEARNER_ID:00000000-0000-0000-0000-000000000003}
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}

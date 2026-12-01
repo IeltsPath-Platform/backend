@@ -75,10 +75,10 @@ project Supabase chung, dưới `lesson-document/demo-seed-261201/`. Cần `SUPA
 Supabase khác thì tải file lên trước bằng `scripts/demo-lesson-files/upload_demo_lesson_files.py`. Audio của các bộ nghe số
 (`V158`, `listening/demo/trap-number-format-1..4.mp3`) cũng nằm trong project chung.
 
-**Demo luồng học thích ứng với `h2@gmail.com`** (cần Python 3 và `psql`). Đặt trong `.env` trước khi khởi động service: `DEMO_DATA_ENABLED=true`; `SUPABASE_URL`, `SUPABASE_SECRET_KEY` của project chung; để chấm Writing bằng AI thì thêm `LEARNING_LLM_BASE_URL`, `LEARNING_LLM_API_KEY`, `LEARNING_LLM_MODEL`. `setup` hỏi xác nhận trước khi xóa dữ liệu demo có sẵn của `h2` (gõ đúng mã tài khoản được in ra) và hủy gói Premium của `h2` để demo đúng như học viên thường.
+**Demo luồng học thích ứng với `h2@gmail.com`** (cần Python 3 và `psql`). Hệ thống không seed tài khoản: đăng ký `h2@gmail.com` qua `POST /api/users/register` trước. Đặt trong `.env` trước khi khởi động service: `SUPABASE_URL`, `SUPABASE_SECRET_KEY` của project chung; để chấm Writing bằng AI thì thêm `LEARNING_LLM_BASE_URL`, `LEARNING_LLM_API_KEY`, `LEARNING_LLM_MODEL`. `setup` hỏi xác nhận trước khi xóa dữ liệu demo có sẵn của `h2` (gõ đúng mã tài khoản được in ra) và hủy gói Premium của `h2` để demo đúng như học viên thường.
 
 1. Kéo code, chạy lại các service để Flyway nạp `V156`–`V159`.
-2. Chạy `scripts/demo-learner-state/setup-h2.cmd` (nhập mật khẩu demo của `h2`; với DB Compose đặt `PGPORT=5440` trước).
+2. Chạy `scripts/demo-learner-state/setup-h2.cmd` (nhập mật khẩu của `h2`; với DB Compose đặt `PGPORT=5440` trước).
    Khi script yêu cầu, chạy lại `LearningServiceApplication`; cửa sổ tự chạy tiếp và lưu bản chụp.
 3. Trước mỗi lần demo, chạy `scripts/demo-learner-state/reset-h2.cmd` (vài giây, không cần restart).
 
@@ -117,7 +117,7 @@ Nếu mật khẩu có ký tự đặc biệt, hãy percent-encode hoặc chọn
 **Thứ tự khởi động:**
 
 1. Chạy toàn stack trong container: `docker compose up -d --build`. Init script tạo database riêng cho từng service;
-   Flyway áp schema/seed. User và Access ghi tài khoản/điểm demo khi `DEMO_DATA_ENABLED=true` (mặc định local bật).
+   Flyway áp schema/seed nội dung và tài khoản test (bảng "Tài khoản test" bên dưới).
 2. Hoặc chạy Java từ IDE: `docker compose up -d postgres rabbitmq redis`, đặt từng `*_DB_URL` về
    `jdbc:postgresql://localhost:5440/<service>_db` và password bằng `POSTGRES_PASSWORD`; sau đó chạy Config Server →
    Eureka → Gateway → các business service. Các Spring module tự nạp `.env` ở root repository. Gateway và business
@@ -148,19 +148,6 @@ Listening cần 8 file mp3 upload
 đúng key dưới `CONTENT_MEDIA_BASE_URL` (danh sách trong `services/content-service/README.md`). Thư mục
 `third_party/deeptutor` chỉ là bản clone để **đọc**: công thức mastery của Learning Service được port từ đó, không
 service nào build hay import thư mục này.
-**Tài khoản demo cho frontend (chỉ dev/demo, mật khẩu công khai):** bật `DEMO_DATA_ENABLED=true` thì user-service và
-access-service tự ghi tài khoản demo sau mỗi lần Flyway chạy (callback `db/callback/afterMigrate__demo_data.sql`). Mặc
-định là `false`; Compose local bật sẵn (đặt `DEMO_DATA_ENABLED=false` để không ghi tài khoản/điểm demo); chạy service từ IDE thì
-thêm `DEMO_DATA_ENABLED=true` vào `.env`. Ghi một lần, khởi động lại không ghi trùng và không nạp lại point đã dùng.
-
-| Tài khoản            | userId                                 | Mật khẩu   | Ghi chú                                                     |
-| -------------------- | -------------------------------------- | ---------- | ----------------------------------------------------------- |
-| `learner@ielts.demo` | `00000000-0000-0000-0000-000000000001` | `Demo@123` | CUSTOMER, ví 30 point (10 lần chấm Writing)                 |
-| `admin@ielts.demo`   | `00000000-0000-0000-0000-000000000002` | `Demo@123` | ADMIN, nạp point qua `POST /api/access/admin/points/adjust` |
-
-Muốn tài khoản demo có Premium thì kích hoạt một mã Premium: Sales Manager tạo đợt và phát mã (`/api/access/manager/**`),
-học viên gọi `POST /api/access/me/keys/activate`.
-
 Content seed các bài Reading, Listening, Writing, topic nhiều skill và đề placement `PLACEMENT-4SKILLS` qua các Flyway
 migration (V9–V25). Placement không bắt buộc: học viên học được mọi course khi chưa làm; kết quả chỉ dùng để gợi ý course.
 Học viên chọn pool qua `GET /api/learning/placement-test/options` và tạo assignment bằng
@@ -169,10 +156,27 @@ ba lượt đã bắt đầu/24 giờ. Listening/Reading quy đổi theo số c�
 nặng gấp đôi Task 1); bài nộp chưa có band để kết quả partial sẽ không có Writing band. Speaking chỉ được tính khi
 `assessment.placement.speaking-band` được cấu hình; mặc định không có band Speaking. Kết quả bị giới hạn theo pool:
 3.0, 5.0 hoặc 9.0. Learning tự tạo lộ trình khi học viên gọi `GET /api/learning/topics` lần đầu, nên không cần seed thêm.
-Không bật cờ demo trên
-database dùng chung hoặc production.
 
-**Tài khoản có quyền (chỉ dev, chỉ trên DB local):**
+**Tài khoản test (chỉ dev, mật khẩu công khai `12345678`):** user-service và access-service ghi 12 tài khoản sau mỗi
+lần Flyway chạy (callback `db/callback/afterMigrate__demo_data.sql`), trừ khi `DEMO_DATA_ENABLED=false`. Mặc định bật;
+production đặt `false` (`scripts/production/render-env.py`). Ghi một lần: điểm đã tiêu và lượt chấm đã dùng không được nạp lại.
+
+| Tài khoản | Role | Trạng thái, dùng để test |
+| --- | --- | --- |
+| `admin@ielts.demo` | ADMIN | Quản trị hệ thống, gán role |
+| `author@ielts.demo` | CONTENT_AUTHOR | Soạn nội dung |
+| `examiner1@ielts.demo`, `examiner2@ielts.demo` | EXAMINER | Có hồ sơ band 8.5 / 7.5; học viên chọn examiner |
+| `manager@ielts.demo` | STAFF_MANAGER | Tạo đợt key, phân key cho sale |
+| `sale1@ielts.demo`, `sale2@ielts.demo` | SALES_STAFF | Phát key, chuyển key giữa hai sale |
+| `free@ielts.demo` | CUSTOMER | 0 điểm, không Premium: học viên mới, thiếu điểm phải nhập key |
+| `points@ielts.demo` | CUSTOMER | Ví 1000 điểm: chấm AI, mua mở khóa kỹ năng |
+| `premium@ielts.demo` | CUSTOMER | Premium 90 ngày, 12 lượt examiner chấm, ví 1000 điểm |
+| `unverified@ielts.demo` | CUSTOMER | Chưa xác minh email |
+| `locked@ielts.demo` | CUSTOMER | `LOCKED`, không đăng nhập được |
+
+Tài khoản đăng ký thêm luôn nhận role `CUSTOMER`; ADMIN cấp role khác qua `PUT /api/users/{id}/roles`.
+
+**Tài khoản có quyền trên DB không có tài khoản test (chỉ dev, chỉ trên DB local):**
 
 1. Đăng ký tài khoản qua `POST /api/users/register`. Mọi tài khoản mới đều nhận role `CUSTOMER`.
 2. Hệ thống không seed ADMIN. Gán ADMIN cho tài khoản đầu tiên bằng SQL trên `user_db` local:

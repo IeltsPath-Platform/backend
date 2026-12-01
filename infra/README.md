@@ -77,7 +77,7 @@ docker compose up -d --build
 Compose dùng `Dockerfile.spring-service` cho tất cả Spring Boot service và mount `config-repo` chỉ đọc vào Config Server.
 `infra/config-server/Dockerfile` vẫn dùng được khi build độc lập. PostgreSQL có một database riêng cho từng service;
 init script tạo database, sau đó Flyway
-chạy migration và seed của service. User/Access demo data chỉ được ghi khi `DEMO_DATA_ENABLED=true`.
+chạy migration và seed của service.
 
 ## Tài liệu chi tiết
 
