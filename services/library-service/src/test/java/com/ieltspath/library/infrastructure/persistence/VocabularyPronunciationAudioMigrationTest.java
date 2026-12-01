@@ -38,6 +38,8 @@ class VocabularyPronunciationAudioMigrationTest {
         assertEquals(KEYS + "uk/green-roof.mp3", text("audio_uk_reference FROM vocabulary_items WHERE normalized_lemma = 'green roof'"));
         assertEquals(KEYS + "us/green-roof.mp3", text("audio_us_reference FROM vocabulary_items WHERE normalized_lemma = 'green roof'"));
         assertEquals(KEYS + "us/we-ve.mp3", text("audio_us_reference FROM vocabulary_items WHERE normalized_lemma = 'we''ve'"));
+        // A topic word added without audio gets its keys from the lemma too.
+        assertEquals(KEYS + "uk/alphabet.mp3", text("audio_uk_reference FROM vocabulary_items WHERE normalized_lemma = 'alphabet'"));
     }
 
     @Test
