@@ -22,8 +22,8 @@ npm run dev                                 # http://localhost:5173
 ### 0.2 Tài khoản
 | Tên gọi trong kịch bản | Tài khoản | Ghi chú |
 | --- | --- | --- |
-| **A** (học viên) | `free@ielts.demo` / `Demo@123` | Cửa sổ trình duyệt thường |
-| **B** (ADMIN) | `admin@ielts.demo` / `Demo@123` | Cửa sổ **ẩn danh** |
+| **A** (học viên) | `free@ielts.demo` / `12345678` | Cửa sổ trình duyệt thường |
+| **B** (ADMIN) | `admin@ielts.demo` / `12345678` | Cửa sổ **ẩn danh** |
 | **C** (học viên mới) | Tự đăng ký ở trang đăng ký, ví dụ `c.test@example.com` | Cửa sổ ẩn danh thứ hai hoặc trình duyệt khác |
 
 Lưu ý: A và B dùng chung trình duyệt thì đăng nhập đè nhau, nên **bắt buộc dùng cửa sổ thường cho A và ẩn danh cho B**.
@@ -266,7 +266,7 @@ Vào "Tùy chọn" trong ngăn chuông hoặc `/notifications/preferences`. Dùn
 Tạo nhanh 25 bài mẫu bằng tài khoản B (PowerShell):
 ```powershell
 $api = 'http://localhost:8080'
-$t = (Invoke-RestMethod "$api/auth/login" -Method Post -ContentType 'application/json' -Body (@{email='admin@ielts.demo';password='Demo@123'} | ConvertTo-Json)).accessToken
+$t = (Invoke-RestMethod "$api/auth/login" -Method Post -ContentType 'application/json' -Body (@{email='admin@ielts.demo';password='12345678'} | ConvertTo-Json)).accessToken
 1..25 | ForEach-Object {
   Invoke-RestMethod "$api/api/community/posts" -Method Post -Headers @{Authorization="Bearer $t"} -ContentType 'application/json' `
     -Body (@{category='GENERAL';title="Bai mau $_";body="noi dung mau $_";imageUrls=@()} | ConvertTo-Json) | Out-Null

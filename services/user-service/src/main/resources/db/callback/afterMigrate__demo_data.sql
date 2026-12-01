@@ -1,5 +1,5 @@
 -- Test accounts, one per role and one per learner state, written after every Flyway migrate while DEMO_DATA_ENABLED is
--- true (the default; production sets it to false). The password of every account is Demo@123: never turn this on for a
+-- true (the default; production sets it to false). The password of every account is 12345678: never turn this on for a
 -- database real people use. Idempotent: an account whose id or email is already taken is skipped, and roles and
 -- profiles are only written for an account that holds both the seeded id and the seeded email.
 --   admin@ielts.demo       ...1001  ADMIN
@@ -14,7 +14,7 @@
 --   premium@ielts.demo     ...1013  CUSTOMER, Premium for 90 days and 1000 points (access callback)
 --   unverified@ielts.demo  ...1014  CUSTOMER, email not verified
 --   locked@ielts.demo      ...1015  CUSTOMER, LOCKED
--- Password hash: BCrypt (cost 10) of "Demo@123", as user-service's BCryptPasswordEncoder produces.
+-- Password hash: BCrypt (cost 10) of "12345678", as user-service's BCryptPasswordEncoder produces.
 
 DROP TABLE IF EXISTS pg_temp.demo_accounts;
 CREATE TEMP TABLE demo_accounts (id uuid, email text, full_name text, role_name text, status text, verified boolean);
@@ -34,7 +34,7 @@ INSERT INTO demo_accounts VALUES
     ('00000000-0000-0000-0000-000000001015', 'locked@ielts.demo', 'Học viên bị khóa', 'CUSTOMER', 'LOCKED', TRUE);
 
 INSERT INTO users (id, email, full_name, password_hash, status, email_verified_at)
-SELECT id, email, full_name, '$2a$10$/9tCVMZ4qDInCHlvrY8miOWMYJV7VlVc4XorRkPtQlJ8Lc2z2qtrG', status,
+SELECT id, email, full_name, '$2a$10$JqWjch5RgHFgGBIA8G5RHuoG3fmhoe2LV568DIBWB90uPn5TMaHl2', status,
        CASE WHEN verified THEN now() END
 FROM demo_accounts
 WHERE '${demoData}' = 'true'
