@@ -20,7 +20,7 @@ created: "2026-12-02T09:50:00.000Z"
 - Bản review `Review_Kien_Truc_Backend_IELTSPath_main_bf217e05.md` (13 finding, không có Critical).
 - Kết quả đối chiếu lại trên `main` @ `56627495`: [reports/architecture-review-recheck-261202-1650-main-56627495-report.md](reports/architecture-review-recheck-261202-1650-main-56627495-report.md). Cả 13 finding còn đúng, chưa cái nào được sửa.
 
-Mục tiêu: sửa cấu trúc, **không đổi nghiệp vụ, không đổi contract HTTP hay event**. Chỗ nào buộc phải đổi hành vi (retry consumer, outbox relay, thu hồi token) được ghi rõ trong phase và cần duyệt trước. Ngoại lệ duy nhất: phase 3 gỡ chức năng đánh giá AI đã bị bỏ cùng các endpoint của nó, và từ đó AI luôn chấm Writing theo rubric "Đang dùng" thay vì theo phiên bản được ghim. Phase 10 nằm ngoài bản review: nó gỡ "Việc cần làm" của content author và các số liệu chỉ phục vụ chức năng đó, theo yêu cầu.
+Mục tiêu: sửa cấu trúc, **không đổi nghiệp vụ, không đổi contract HTTP hay event**. Chỗ nào buộc phải đổi hành vi (retry consumer, outbox relay, thu hồi token) được ghi rõ trong phase và cần duyệt trước. Ngoại lệ duy nhất: phase 3 gỡ chức năng đánh giá AI đã bị bỏ cùng các endpoint của nó, và từ đó AI luôn chấm Writing theo rubric "Đang dùng" thay vì theo phiên bản được ghim. Phase 10 và 11 nằm ngoài bản review. Phase 10 gỡ "Việc cần làm" của content author và các số liệu chỉ phục vụ chức năng đó, theo yêu cầu.
 
 ## Nguyên tắc chung
 
@@ -45,6 +45,7 @@ Mục tiêu: sửa cấu trúc, **không đổi nghiệp vụ, không đổi con
 | 8 | [Module con cho learning](./phase-08-learning-module-con.md) | F7 | Medium | L | Đã duyệt: bản đồ 10 module, layer trước | Chưa làm |
 | 9 | [Dọn hạ tầng lặp và tài liệu lệch](./phase-09-don-ha-tang-lap.md) | F13 | Low | S | Không (đã bỏ mục jitter) | Chưa làm |
 | 10 | [Gỡ "Việc cần làm" của content author và các số liệu đi kèm](./phase-10-go-viec-can-lam-cua-content-author.md) | Ngoài review | — | M | Đã quyết | Chưa làm |
+| 11 | [Gỡ bộ chấm essay dự phòng của Assessment](./phase-11-go-bo-cham-essay-du-phong-cua-assessment.md) | Ngoài review | — | M | Đã quyết | Chưa làm |
 
 ## Thứ tự và phụ thuộc
 
@@ -68,6 +69,8 @@ Backend PR #263 (báo cáo kết quả AI) đã merge vào `main` (`e8996fd1`), 
 10     làm trước 8. PR web của 10 và của 3 cùng sửa AdminRoutes.tsx và adminMenu.ts:
        làm chung một PR hoặc nối tiếp nhau. Phase 10 có sửa DiagnosticFlow và WorkItemSync
        của learning: không làm cùng lúc với PR nào của phase 1 đụng hai lớp đó
+11     sau 3 (cùng sửa các lớp chấm của assessment). PR learning (thử lại, hạn mức) trước,
+       rồi PR assessment gỡ bộ chấm dự phòng, cuối cùng cấu hình và tài liệu
 ```
 
 ## Acceptance criteria
@@ -80,6 +83,7 @@ Backend PR #263 (báo cáo kết quả AI) đã merge vào `main` (`e8996fd1`), 
 - Một cài đặt outbox relay, cùng chính sách retry/backoff, cho mọi service có outbox.
 - Token đã thu hồi không còn dùng được khi một lần ghi Redis thất bại (theo quyết định ở phase 2).
 - Content author không còn "Việc cần làm" và khối "Khó nhất / Dễ nhất" trên web; hai endpoint `work-items` của learning chỉ còn cho giám khảo, và hàng việc của giám khảo chạy như cũ. Các endpoint `question-stats`, `tree-quality`, `work-item-subjects`, `question-labels` không còn; learning thôi ghi `content_gap_signals`.
+- Essay bài thi chỉ còn một bộ chấm AI (Learning), có hạn mức ngày 20 bài (Premium 40) đếm riêng với Writing luyện tập; Assessment không còn client AI hay biến `ASSESSMENT_LLM_*`.
 - Mọi test hiện có xanh; contract trong `docs/contracts/` không đổi, trừ nơi phase ghi rõ.
 
 ## Quyết định đã có (02/12/2026)
@@ -94,6 +98,7 @@ Backend PR #263 (báo cáo kết quả AI) đã merge vào `main` (`e8996fd1`), 
 - Phase 7: duyệt module `shared/common-outbox`. Giữ tên bảng `placement_speaking_outbox`, chỉ ghi chú trong tài liệu rằng bảng chở nhiều loại event. Số lần thử, backoff, thời gian giữ dòng đã phát: người làm đề xuất sau bước so sánh 7 relay, trình duyệt trong PR của module chung.
 - Phase 8: duyệt bản đồ 10 module con và cách đóng gói layer trước (`learning.<layer>.<module>`).
 - Phase 9: bỏ mục jitter cho `ResilientCall`; với 1 instance gần như không có lợi. Xem lại khi tăng instance.
+- Phase 11: gỡ bộ chấm essay dự phòng của Assessment. Learning thử lại tối đa 4 lần (tăng dần), Assessment gửi lại tối đa 2 lần khi Learning im lặng, hết lượt thì theo luật có sẵn (giám khảo; thi đầu vào ra kết quả một phần). Hạn mức essay bài thi chuyển sang Learning: 20 bài mỗi ngày, Premium 40, đếm riêng với Writing luyện tập. Essay có đề thiếu dữ liệu không cần xử lý riêng: Content đã không cho xuất bản.
 - Plan này nằm trong PR riêng, tách khỏi PR tính năng báo cáo kết quả AI.
 
 ## Việc còn phải chốt trong lúc làm
