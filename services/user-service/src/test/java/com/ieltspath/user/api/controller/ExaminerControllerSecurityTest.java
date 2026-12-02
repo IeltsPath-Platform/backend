@@ -157,6 +157,19 @@ class ExaminerControllerSecurityTest {
     }
 
     @Test
+    void notificationAsksForTheIdsOfEveryActiveExaminerWithAServiceToken() throws Exception {
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        when(useCase.activeIds()).thenReturn(List.of(first, second));
+
+        mvc.perform(get("/internal/users/examiner-ids")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/internal/users/examiner-ids")
+                        .header(HttpHeaders.AUTHORIZATION, token(UUID.randomUUID(), "CUSTOMER")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0]").value(first.toString())).andExpect(jsonPath("$[1]").value(second.toString()));
+    }
+
+    @Test
     void assessmentAsksAboutSeveralExaminersInOneCallAndEachAnswerHoldsOnlyWhatItNeeds() throws Exception {
         UUID first = UUID.randomUUID();
         UUID second = UUID.randomUUID();

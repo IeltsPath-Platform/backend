@@ -77,6 +77,23 @@ class JdbcExaminerDirectoryReaderTest {
     }
 
     @Test
+    void theIdListHoldsEveryActiveExaminerWhetherOrNotTheyTakeSubmissions() {
+        UUID taking = user("ACTIVE", "EXAMINER");
+        UUID resting = user("ACTIVE", "EXAMINER");
+        reader.saveProfile(resting, null, "[]", false);
+        UUID learner = user("ACTIVE", "CUSTOMER");
+        UUID locked = user("LOCKED", "EXAMINER");
+
+        var ids = reader.findActiveIds();
+
+        assertTrue(ids.contains(taking));
+        assertTrue(ids.contains(resting));
+        assertFalse(ids.contains(learner));
+        assertFalse(ids.contains(locked));
+        assertEquals(ids.size(), new java.util.HashSet<>(ids).size());
+    }
+
+    @Test
     void severalExaminersAreReadInOneQueryAndWhoIsNotAnActiveExaminerIsLeftOut() {
         UUID accepting = user("ACTIVE", "EXAMINER");
         UUID paused = user("ACTIVE", "EXAMINER");
