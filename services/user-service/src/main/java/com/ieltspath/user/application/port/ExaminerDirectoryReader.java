@@ -11,6 +11,9 @@ public interface ExaminerDirectoryReader {
     /** The active examiners who currently accept submissions, ordered by name. */
     List<Examiner> findAccepting();
 
+    /** The ids of every active examiner, accepting submissions or not, so each can be alerted. */
+    List<UUID> findActiveIds();
+
     /** An active examiner, accepting submissions or not. */
     Optional<Examiner> findActive(UUID userId);
 

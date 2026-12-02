@@ -34,6 +34,12 @@ public class ExaminerProfilesUseCase {
         return directory.findAccepting().stream().map(this::result).toList();
     }
 
+    /** Every active examiner, accepting submissions or not: who Notification alerts about reports of AI results. */
+    @Transactional(readOnly = true)
+    public List<UUID> activeIds() {
+        return directory.findActiveIds();
+    }
+
     /** One examiner, accepting or not, so a learner can still see who they chose. */
     @Transactional(readOnly = true)
     public ExaminerResult get(UUID examinerId) {

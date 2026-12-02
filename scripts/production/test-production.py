@@ -148,6 +148,41 @@ class ProductionEnvironmentTest(unittest.TestCase):
             if os.name != 'nt':
                 self.assertEqual((root / 'user-service.env').stat().st_mode & 0o777, 0o600)
 
+    def test_mail_settings_reach_notification_only_and_need_the_unsubscribe_secret(self):
+        def notification(config, directory):
+            renderer.render(config, Path(directory) / 'env')
+            env = Path(directory) / 'env'
+            read = lambda name: dict(line.split('=', 1) for line in (env / (name + '.env')).read_text().splitlines())
+            return read('notification-service'), read('user-service')
+
+        with tempfile.TemporaryDirectory() as directory:
+            off, _ = notification(configuration(), directory)
+            self.assertEqual(off['NOTIFICATION_MAIL_ENABLED'], 'false')
+            self.assertNotIn('SMTP_PASSWORD', off)
+            self.assertNotIn('NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET', off)
+
+        config = configuration()
+        config.update(NOTIFICATION_MAIL_ENABLED='true', SMTP_HOST='smtp.example.invalid',
+                      MAIL_FROM='no-reply@example.invalid', NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET=secrets.token_urlsafe(32))
+        with tempfile.TemporaryDirectory() as directory:
+            on, user = notification(config, directory)
+            self.assertEqual(on['NOTIFICATION_MAIL_ENABLED'], 'true')
+            self.assertEqual(on['SMTP_HOST'], 'smtp.example.invalid')
+            self.assertEqual(on['SMTP_PORT'], '587')
+            self.assertEqual(on['SMTP_PASSWORD'], config['SMTP_PASSWORD'])
+            self.assertEqual(on['NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET'], config['NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET'])
+            self.assertEqual(on['FRONTEND_BASE_URL'], 'https://app.example.invalid')
+            self.assertEqual(on['NOTIFICATION_API_BASE_URL'], 'https://api.example.invalid')
+            self.assertNotIn('SMTP_PASSWORD', user)
+            self.assertNotIn('NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET', user)
+
+        for key, value in [('NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET', ''), ('NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET', 'short'),
+                           ('SMTP_HOST', ''), ('MAIL_FROM', ''), ('NOTIFICATION_MAIL_ENABLED', 'yes')]:
+            with self.subTest(key=key, value=value), tempfile.TemporaryDirectory() as directory:
+                broken = dict(config, **{key: value})
+                with self.assertRaises(ValueError):
+                    renderer.render(broken, Path(directory) / 'env')
+
     def test_rejects_cross_site_origin_and_config_injection(self):
         for key, value in [('FRONTEND_ORIGIN', 'https://preview.example.invalid'),
                            ('REDIS_PASSWORD', 'password\nrequirepass injected'),

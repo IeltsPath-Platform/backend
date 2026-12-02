@@ -59,6 +59,16 @@ public class ExaminerController {
         return ExaminerResponse.from(examiners.setCapacity(id, request.dailyLimit()));
     }
 
+    /**
+     * For Notification: the ids of every active examiner, accepting submissions or not, so each can be alerted about
+     * learners' reports of AI results. Ids only; names and addresses stay here.
+     */
+    @Hidden
+    @GetMapping("/internal/users/examiner-ids")
+    public List<UUID> activeExaminerIds() {
+        return examiners.activeIds();
+    }
+
     /** For assessment: is this an active examiner, do they accept submissions, and how many may be open. */
     @Hidden
     @GetMapping("/internal/users/examiners/{id}")

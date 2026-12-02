@@ -32,8 +32,14 @@ Points are earned only through the `points.grant.requested` message below. Acces
 points: `/internal/**` accepts any verified internal JWT, so a credit route would let any service, or anyone holding a
 learner's internal token, mint unlimited points. `POST /internal/access/points/credit` does not exist and returns `404`.
 
-`reason` is one of `STREAK_MILESTONE`, `KP_MASTERED`, `DAILY_QUEST`, or `BADGE`. `amount` is 1 through 100,
+`reason` is one of `STREAK_MILESTONE`, `KP_MASTERED`, `DAILY_QUEST`, `BADGE`, or `AI_GRADING_REFUND`. `amount` is 1 through 100,
 `referenceId` is 1 through 100 characters, and the idempotency key (the grant ID) is at most 120 characters.
+
+`AI_GRADING_REFUND` gives back the points of an AI grading whose report an examiner accepted
+(`ai-result-report-v1.md`). Its `referenceId` is the id of the `AI_GRADING_DEBIT` ledger entry being refunded: the entry
+must belong to the same user and be at least `amount` points, and each debit is refunded at most once. Anything else is
+answered `FAILED` with `INVALID_PAYLOAD`. A refund is written as an `AI_GRADING_REFUND` ledger entry, is never capped and
+does not count toward the daily learning-reward limit.
 
 The daily learning-reward limit is shared by `STREAK_MILESTONE`, `KP_MASTERED`, and `DAILY_QUEST`, uses a rolling 24 hours (not a calendar day), and
 defaults to 20 points. `BADGE` grants are exempt from the limit and do not count toward the daily total. Configure the limit
