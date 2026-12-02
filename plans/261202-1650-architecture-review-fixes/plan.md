@@ -1,10 +1,10 @@
 ---
 title: "Sửa các điểm của review kiến trúc backend"
-description: "Sửa 13 finding (F1–F13) của bản review kiến trúc trên main, giữ nguyên nghiệp vụ: HTTP ra khỏi transaction, persistence ra khỏi application, thu hồi token, gỡ chức năng đánh giá AI đã bỏ, retry consumer và outbox dùng chung, chia module con cho learning."
+description: "Sửa 13 finding (F1–F13) của bản review kiến trúc trên main, giữ nguyên nghiệp vụ: HTTP ra khỏi transaction, persistence ra khỏi application, thu hồi token, gỡ chức năng đánh giá AI đã bỏ, retry consumer và outbox dùng chung, chia module con cho learning. Kèm một phase dọn chức năng đã ẩn của content author."
 status: proposed
 priority: P2
 branch: "main"
-tags: [architecture, clean-architecture, transaction, messaging, outbox, redis, refactor]
+tags: [architecture, clean-architecture, transaction, messaging, outbox, redis, refactor, feature-removal]
 blockedBy: []
 blocks: []
 related: [261031-2145-backend-reliability-patterns, 261202-0050-ai-result-report]
@@ -20,7 +20,7 @@ created: "2026-12-02T09:50:00.000Z"
 - Bản review `Review_Kien_Truc_Backend_IELTSPath_main_bf217e05.md` (13 finding, không có Critical).
 - Kết quả đối chiếu lại trên `main` @ `56627495`: [reports/architecture-review-recheck-261202-1650-main-56627495-report.md](reports/architecture-review-recheck-261202-1650-main-56627495-report.md). Cả 13 finding còn đúng, chưa cái nào được sửa.
 
-Mục tiêu: sửa cấu trúc, **không đổi nghiệp vụ, không đổi contract HTTP hay event**. Chỗ nào buộc phải đổi hành vi (retry consumer, outbox relay, thu hồi token) được ghi rõ trong phase và cần duyệt trước. Ngoại lệ duy nhất: phase 3 gỡ chức năng đánh giá AI đã bị bỏ cùng các endpoint của nó, và từ đó AI luôn chấm Writing theo rubric "Đang dùng" thay vì theo phiên bản được ghim.
+Mục tiêu: sửa cấu trúc, **không đổi nghiệp vụ, không đổi contract HTTP hay event**. Chỗ nào buộc phải đổi hành vi (retry consumer, outbox relay, thu hồi token) được ghi rõ trong phase và cần duyệt trước. Ngoại lệ duy nhất: phase 3 gỡ chức năng đánh giá AI đã bị bỏ cùng các endpoint của nó, và từ đó AI luôn chấm Writing theo rubric "Đang dùng" thay vì theo phiên bản được ghim. Phase 10 nằm ngoài bản review: nó gỡ "Việc cần làm" của content author theo yêu cầu.
 
 ## Nguyên tắc chung
 
@@ -44,6 +44,7 @@ Mục tiêu: sửa cấu trúc, **không đổi nghiệp vụ, không đổi con
 | 7 | [Outbox relay dùng chung](./phase-07-outbox-relay-dung-chung.md) | F5 | Medium | L | Có: module shared mới, chính sách retry | Chưa làm |
 | 8 | [Module con cho learning](./phase-08-learning-module-con.md) | F7 | Medium | L | Có: bản đồ module | Chưa làm |
 | 9 | [Dọn hạ tầng lặp và tài liệu lệch](./phase-09-don-ha-tang-lap.md) | F13 | Low | S | Phần jitter của `ResilientCall` | Chưa làm |
+| 10 | [Gỡ "Việc cần làm" của content author](./phase-10-go-viec-can-lam-cua-content-author.md) | Ngoài review | — | S–M | Đã quyết | Chưa làm |
 
 ## Thứ tự và phụ thuộc
 
@@ -64,6 +65,8 @@ Backend PR #263 (báo cáo kết quả AI) đã merge vào `main` (`e8996fd1`), 
 7      sau 3–6; bắt buộc xong trước khi chạy quá 1 instance
 8      làm cuối: chỉ di chuyển package, đụng nhiều file, dễ xung đột với nhánh đang mở
 9      làm khi tiện
+10     độc lập với các phase khác; làm trước 8. PR web của 10 và của 3 cùng sửa
+       AdminRoutes.tsx và adminMenu.ts: làm chung một PR hoặc nối tiếp nhau
 ```
 
 ## Acceptance criteria
@@ -75,6 +78,7 @@ Backend PR #263 (báo cáo kết quả AI) đã merge vào `main` (`e8996fd1`), 
 - Consumer chỉ còn một cơ chế retry; message chỉ được ack sau khi bản retry đã được broker xác nhận.
 - Một cài đặt outbox relay, cùng chính sách retry/backoff, cho mọi service có outbox.
 - Token đã thu hồi không còn dùng được khi một lần ghi Redis thất bại (theo quyết định ở phase 2).
+- Content author không còn "Việc cần làm" trên web; hai endpoint `work-items` của learning chỉ còn cho giám khảo, và hàng việc của giám khảo chạy như cũ.
 - Mọi test hiện có xanh; contract trong `docs/contracts/` không đổi, trừ nơi phase ghi rõ.
 
 ## Quyết định đã có (02/12/2026)
@@ -83,6 +87,7 @@ Backend PR #263 (báo cáo kết quả AI) đã merge vào `main` (`e8996fd1`), 
 - Chức năng "Đánh giá AI chấm Writing" (so sánh lệch điểm giữa giám khảo và AI) đã bị bỏ: phase 3 gỡ code thay vì tách port và dựng job. Câu hỏi hoàn hạn mức ngày không còn cần trả lời.
 - Gỡ luôn cơ chế ghim phiên bản prompt của màn hình đó: AI luôn chấm theo rubric "Đang dùng" trên trang "Rubric chấm Writing"; trang này không đổi. Chấp nhận mất bước "đánh giá đạt ngưỡng rồi mới cho AI dùng rubric mới".
 - Redis không trả lời khi Gateway kiểm tra thu hồi token: vẫn cho request đi qua; sửa phía ghi (thử lại và job ghi bù) ở phase 2.
+- Gỡ cả hai mục đang ẩn trong menu của content author khỏi web và backend: "Đánh giá AI chấm Writing" ở phase 3, "Việc cần làm" ở phase 10. "Việc cần làm" của giám khảo giữ nguyên.
 - Plan này nằm trong PR riêng, tách khỏi PR tính năng báo cáo kết quả AI.
 
 ## Câu hỏi mở (cần trả lời trước khi làm phase tương ứng)
