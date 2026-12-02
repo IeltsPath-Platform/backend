@@ -55,6 +55,8 @@ public class CreditPointsWriter {
             throw new DuplicateIdempotencyException(command.idempotencyKey());
         }
 
+        if (command.reason() == LearningRewardReason.AI_GRADING_REFUND) return refund(command);
+
         // A rolling 24 hours rather than a calendar day: a day boundary (UTC or the learner's) would let the limit be
         // used up just before it and again just after.
         long earnedToday = creditRequestRepository.sumGrantedSince(command.userId(), Instant.now().minus(WINDOW));
@@ -78,6 +80,44 @@ public class CreditPointsWriter {
         }
 
         PointCreditResult result = new PointCreditResult(granted, capped, wallet.getBalance(), transactionId);
+        creditRequestRepository.save(new PointCreditRequest(command.idempotencyKey(), command.userId(),
+                command.amount(), command.reason(), command.referenceId(), result.granted(), result.capped(),
+                result.balance(), result.transactionId()));
+        return result;
+    }
+
+    /**
+     * Gives back the points of one AI grading debit. The reference is that debit's ledger entry: it must belong to the
+     * learner, be an AI grading debit of at least the amount, and not be refunded yet. Refunds are not learning rewards,
+     * so the daily earning limit does not apply and they do not count towards it.
+     */
+    private PointCreditResult refund(CreditPointsCommand command) {
+        UUID debitId;
+        try {
+            debitId = UUID.fromString(command.referenceId());
+        } catch (IllegalArgumentException notAnId) {
+            throw new IllegalArgumentException("Refund reference is not a ledger entry id");
+        }
+        PointLedgerEntry debit = ledgerRepository.findById(debitId)
+                .filter(entry -> entry.getUserId().equals(command.userId()))
+                .filter(entry -> entry.getTransactionType() == PointTransactionType.AI_GRADING_DEBIT)
+                .filter(entry -> -entry.getDelta() >= command.amount())
+                .orElseThrow(() -> new IllegalArgumentException("Refund does not match an AI grading debit"));
+        if (creditRequestRepository.existsForReference(LearningRewardReason.AI_GRADING_REFUND, debit.getId().toString())) {
+            throw new IllegalArgumentException("AI grading debit already refunded");
+        }
+
+        PointWallet wallet = walletRepository.findByUserId(command.userId())
+                .orElseGet(() -> PointWallet.create(command.userId()));
+        wallet.credit(command.amount());
+        PointWallet savedWallet = walletRepository.save(wallet);
+        PointLedgerEntry ledgerEntry = ledgerRepository.save(PointLedgerEntry.create(
+                command.userId(), command.amount(), savedWallet.getBalance(), PointTransactionType.AI_GRADING_REFUND,
+                LearningRewardReason.AI_GRADING_REFUND.name(), command.referenceId(), command.idempotencyKey(), null));
+        entityManager.flush();
+
+        PointCreditResult result = new PointCreditResult(command.amount(), false, savedWallet.getBalance(),
+                ledgerEntry.getId());
         creditRequestRepository.save(new PointCreditRequest(command.idempotencyKey(), command.userId(),
                 command.amount(), command.reason(), command.referenceId(), result.granted(), result.capped(),
                 result.balance(), result.transactionId()));

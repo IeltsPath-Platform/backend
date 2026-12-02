@@ -46,6 +46,17 @@ public class JdbcExaminerDirectoryReader implements ExaminerDirectoryReader {
 
     @Override
     @Transactional(readOnly = true)
+    public List<UUID> findActiveIds() {
+        return jdbc.queryForList("""
+                SELECT DISTINCT u.id FROM users u
+                JOIN user_roles ur ON ur.user_id = u.id
+                JOIN roles r ON r.id = ur.role_id AND r.name = 'EXAMINER'
+                WHERE u.status = 'ACTIVE' ORDER BY u.id
+                """, new MapSqlParameterSource(), UUID.class);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Optional<Examiner> findActive(UUID userId) {
         return jdbc.query(SELECT + " AND u.id = :id", new MapSqlParameterSource("id", userId),
                 JdbcExaminerDirectoryReader::examiner).stream().findFirst();

@@ -93,6 +93,9 @@ notification:
         enabled: ${NOTIFICATION_MAIL_SUBSCRIPTION_GRANTED_ENABLED:true}
     unsubscribe-secret: ${NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET:}
     api-base-url: ${NOTIFICATION_API_BASE_URL:http://localhost:8080}
+  # Read once per digest run for the list of active examiners (GET /internal/users/examiner-ids).
+  user:
+    base-url: ${USER_SERVICE_URL:http://localhost:8085}
   push:
     enqueue-enabled: ${NOTIFICATION_PUSH_ENQUEUE_ENABLED:false}
     worker-enabled: ${NOTIFICATION_PUSH_WORKER_ENABLED:false}
