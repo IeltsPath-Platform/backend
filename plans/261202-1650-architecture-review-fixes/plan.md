@@ -40,10 +40,10 @@ Mục tiêu: sửa cấu trúc, **không đổi nghiệp vụ, không đổi con
 | 3 | [Gỡ chức năng đánh giá AI và cơ chế ghim phiên bản prompt](./phase-03-go-danh-gia-ai-va-ghim-phien-ban-prompt.md) | F2, F3 | High | M | Đã quyết: gỡ cả hai | Chưa làm |
 | 4 | [Persistence ra khỏi application, luật ArchUnit mới](./phase-04-persistence-ra-khoi-application.md) | F2 | High | M | Không | Chưa làm |
 | 5 | [Các vi phạm layer nhỏ](./phase-05-vi-pham-layer-nho.md) | F8, F9, F11, F12 | Medium/Low | S | Không | Chưa làm |
-| 6 | [Một cơ chế retry consumer](./phase-06-hop-nhat-retry-consumer.md) | F4, F6 | Medium | M | Có: đổi hành vi `MessageRetry` | Chưa làm |
-| 7 | [Outbox relay dùng chung](./phase-07-outbox-relay-dung-chung.md) | F5 | Medium | L | Có: module shared mới, chính sách retry | Chưa làm |
-| 8 | [Module con cho learning](./phase-08-learning-module-con.md) | F7 | Medium | L | Có: bản đồ module | Chưa làm |
-| 9 | [Dọn hạ tầng lặp và tài liệu lệch](./phase-09-don-ha-tang-lap.md) | F13 | Low | S | Phần jitter của `ResilientCall` | Chưa làm |
+| 6 | [Một cơ chế retry consumer](./phase-06-hop-nhat-retry-consumer.md) | F4, F6 | Medium | M | Đã duyệt | Chưa làm |
+| 7 | [Outbox relay dùng chung](./phase-07-outbox-relay-dung-chung.md) | F5 | Medium | L | Đã duyệt; con số retry chốt ở bước 1 của phase | Chưa làm |
+| 8 | [Module con cho learning](./phase-08-learning-module-con.md) | F7 | Medium | L | Đã duyệt: bản đồ 10 module, layer trước | Chưa làm |
+| 9 | [Dọn hạ tầng lặp và tài liệu lệch](./phase-09-don-ha-tang-lap.md) | F13 | Low | S | Không (đã bỏ mục jitter) | Chưa làm |
 | 10 | [Gỡ "Việc cần làm" của content author và các số liệu đi kèm](./phase-10-go-viec-can-lam-cua-content-author.md) | Ngoài review | — | M | Đã quyết | Chưa làm |
 
 ## Thứ tự và phụ thuộc
@@ -53,7 +53,7 @@ Production chạy 1 instance mỗi service trên một VPS (quyết định 02/1
 - Phase 6 vẫn làm sớm. Mất message khi retry không phụ thuộc số instance: kết nối tới broker rớt đúng lúc gửi bản retry thì một instance cũng mất. Lỗi hiếm, nhưng phase nhỏ.
 - Phase 7 lùi về sau. Phát trùng event do hai relay cùng chạy không xảy ra với 1 instance; phần còn lại của phase là gộp 7 bản relay lặp. Phase này phải xong **trước khi** tăng số instance của bất kỳ service nào có outbox.
 
-Backend PR #263 (báo cáo kết quả AI) đã merge vào `main` (`e8996fd1`), nên phase 6, 7 và mục token service của phase 9 không còn phải chờ. Số phase giữ nguyên để link không đổi; thứ tự làm:
+Backend PR #263 (báo cáo kết quả AI) đã merge vào `main` (`e8996fd1`), nên phase 6, 7 và mục token service của phase 9 không còn phải chờ. Mọi phase đã có đủ quyết định để bắt đầu. Số phase giữ nguyên để link không đổi; thứ tự làm:
 
 ```text
 1      trước tiên: rủi ro vận hành lớn nhất (cạn pool 8 kết nối khi Content chậm)
@@ -90,10 +90,15 @@ Backend PR #263 (báo cáo kết quả AI) đã merge vào `main` (`e8996fd1`), 
 - Redis không trả lời khi Gateway kiểm tra thu hồi token: vẫn cho request đi qua; sửa phía ghi (thử lại và job ghi bù) ở phase 2.
 - Gỡ cả hai mục đang ẩn trong menu của content author khỏi web và backend: "Đánh giá AI chấm Writing" ở phase 3, "Việc cần làm" ở phase 10. "Việc cần làm" của giám khảo giữ nguyên.
 - Phase 10 gỡ luôn những gì chỉ phục vụ bốn loại cảnh báo của content author: thống kê câu "Khó nhất / Dễ nhất" ở trang Tổng quan, API số liệu chất lượng cây, và việc ghi nhận "KP thiếu bài luyện". Không xóa bảng hay dữ liệu.
+- Phase 6: duyệt sửa `MessageRetry` (chờ broker xác nhận bản retry rồi mới ack bản gốc) và gộp các cơ chế retry về một helper trong `common-events`.
+- Phase 7: duyệt module `shared/common-outbox`. Giữ tên bảng `placement_speaking_outbox`, chỉ ghi chú trong tài liệu rằng bảng chở nhiều loại event. Số lần thử, backoff, thời gian giữ dòng đã phát: người làm đề xuất sau bước so sánh 7 relay, trình duyệt trong PR của module chung.
+- Phase 8: duyệt bản đồ 10 module con và cách đóng gói layer trước (`learning.<layer>.<module>`).
+- Phase 9: bỏ mục jitter cho `ResilientCall`; với 1 instance gần như không có lợi. Xem lại khi tăng instance.
 - Plan này nằm trong PR riêng, tách khỏi PR tính năng báo cáo kết quả AI.
 
-## Câu hỏi mở (cần trả lời trước khi làm phase tương ứng)
+## Việc còn phải chốt trong lúc làm
 
-1. Có luồng nào cần giữ thứ tự event theo aggregate không? Relay nhiều instance với `SKIP LOCKED` không bảo đảm thứ tự (phase 7). Người làm phase 7 tự trả lời bằng cách đọc code từng luồng; với 1 instance chưa có rủi ro.
-2. Có đổi tên bảng `placement_speaking_outbox` của learning (đang chở 4 loại event) khi chuyển sang relay chung không? (phase 7)
-3. Duyệt hai thay đổi ở code dùng chung: `MessageRetry` chờ broker xác nhận (phase 6) và module `shared/common-outbox` (phase 7).
+Không còn câu hỏi nào chặn việc bắt đầu một phase. Hai việc được chốt khi làm tới:
+
+1. Phase 7, bước 1: thứ tự event theo aggregate. Người làm đọc code từng luồng và ghi kết luận vào bảng so sánh; với 1 instance chưa có rủi ro.
+2. Phase 7, bước 1: con số chung cho số lần thử, backoff và thời gian giữ dòng đã phát, trình duyệt trong PR của module chung.

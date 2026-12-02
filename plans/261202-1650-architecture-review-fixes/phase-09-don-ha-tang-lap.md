@@ -1,6 +1,6 @@
 # Phase 09: Dọn hạ tầng lặp và tài liệu lệch
 
-Finding: F13 (Low) và các điểm nhỏ ghi nhận khi đối chiếu. Effort: S mỗi mục. Làm khi tiện, mỗi mục một PR. Mục 9.3 (jitter) **cần duyệt** vì đổi hành vi `ResilientCall`.
+Finding: F13 (Low) và các điểm nhỏ ghi nhận khi đối chiếu. Effort: S mỗi mục. Làm khi tiện, mỗi mục một PR. Mục 9.3 (jitter) **đã bỏ** (quyết định 02/12/2026).
 
 ## 9.1 Một factory cho `RestClient` giữa các service
 
@@ -13,10 +13,10 @@ Finding: F13 (Low) và các điểm nhỏ ghi nhận khi đối chiếu. Effort:
 - Hiện tại: `assessment/infrastructure/client/AssessmentServiceTokenProvider.java` ký token nội bộ sống 5 phút cho job không có caller; nhánh `feat/ai-result-report` chép đoạn này vào `notification/infrastructure/client/UserExaminerRosterClient.java`.
 - Sửa: một lớp trong `common-security` (ví dụ `ServiceTokenIssuer`, nhận tên service) dùng `InternalJwtProperties`; hai nơi trên dùng nó. Claim, thời hạn và role giữ nguyên. Làm sau khi nhánh đó merge.
 
-## 9.3 Jitter cho retry của `ResilientCall` (cần duyệt)
+## 9.3 Jitter cho retry của `ResilientCall`: đã bỏ
 
-- Hiện tại: retry cố định 200 ms (`infra/config-server/config-repo/application.yaml:61-62`).
-- Sửa: thêm jitter ngẫu nhiên để nhiều instance không thử lại cùng lúc. Đây là đổi hành vi pattern dùng chung: PR riêng, cập nhật `docs/system-architecture.md` mục resilience.
+- Retry giữ cố định 200 ms (`infra/config-server/config-repo/application.yaml:61-62`).
+- Bỏ ngày 02/12/2026: production chạy 1 instance, jitter gần như không có lợi mà phải đổi pattern dùng chung. Xem lại khi tăng số instance.
 
 ## 9.4 Một listener container factory ở notification
 
@@ -38,7 +38,6 @@ Finding: F13 (Low) và các điểm nhỏ ghi nhận khi đối chiếu. Effort:
 
 - 9.1, 9.2, 9.4: test hiện có của từng client và listener giữ xanh; `ServiceDependencyGraphTest` xanh.
 - 9.2: test so claim của token trước và sau.
-- 9.3: test đơn vị của `ResilientCall` cho khoảng trễ có jitter.
 
 ## Risks và rollback
 

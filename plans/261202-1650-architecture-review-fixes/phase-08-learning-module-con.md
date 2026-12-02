@@ -1,6 +1,6 @@
 # Phase 08: Module con cho learning
 
-Finding: F7 (Medium). Effort: L. **Cần duyệt bản đồ module** trước khi di chuyển file. Làm cuối cùng: chỉ di chuyển package, đụng rất nhiều file, dễ xung đột với nhánh đang mở.
+Finding: F7 (Medium). Effort: L. **Đã duyệt (02/12/2026)**: bản đồ 10 module bên dưới và cách đóng gói layer trước. Làm cuối cùng: chỉ di chuyển package, đụng rất nhiều file, dễ xung đột với nhánh đang mở.
 
 ## Context
 
@@ -10,12 +10,12 @@ Finding: F7 (Medium). Effort: L. **Cần duyệt bản đồ module** trước k
 
 ## Requirements
 
-1. Package của learning chia theo module con; mỗi module vẫn giữ đủ các layer `api`/`application`/`domain`/`infrastructure` theo quy ước hiện có của service (chọn một trong hai cách ở bước 2 và áp dụng nhất quán).
+1. Package của learning chia theo module con; mỗi module vẫn giữ đủ các layer `api`/`application`/`domain`/`infrastructure` theo quy ước hiện có của service (đóng gói layer trước, áp dụng nhất quán).
 2. Luật ArchUnit kiểm phụ thuộc giữa các module con: không vòng; vi phạm hiện có được đóng băng, vi phạm mới làm đỏ.
 3. `LearningContentClient` tách thành các port theo nhóm người dùng; một adapter cài đặt tất cả.
 4. Không đổi hành vi, route, bean name mà config tham chiếu, hay tên bảng.
 
-## Bản đồ module đề xuất (cần duyệt)
+## Bản đồ module (đã duyệt)
 
 | Module | Nội dung chính |
 | --- | --- |
@@ -27,13 +27,13 @@ Finding: F7 (Medium). Effort: L. **Cần duyệt bản đồ module** trước k
 | `speaking` | nộp và chấm Speaking |
 | `assessment` | giao đề, áp kết quả thi, placement, điểm khóa |
 | `gamification` | XP, tim, streak, nhiệm vụ, league, huy hiệu, grant thưởng |
-| `staff` | cờ bất thường, hàng việc, thống kê câu, chất lượng cây, báo cáo kết quả AI |
+| `staff` | cờ bất thường, hàng việc của giám khảo, báo cáo kết quả AI (thống kê câu và chất lượng cây đã gỡ ở phase 10) |
 | `study` | mục tiêu học, activity, thời gian học, báo cáo tiến độ, snapshot |
 
 ## Implementation steps
 
-1. **Phân loại, chưa sửa code.** Bảng trong `reports/`: mỗi use case, service, port, repository thuộc module nào; các lớp dùng chung (khóa learner, idempotency, hạn mức LLM) vào một package `shared` nội bộ. Dùng `graphify` để lấy đồ thị phụ thuộc hiện tại giữa các nhóm và đánh dấu các cạnh ngược. Trình bảng để duyệt.
-2. **Chốt cách đóng gói:** `learning.<module>.<layer>` (module trước) hoặc `learning.<layer>.<module>` (layer trước). Layer trước ít xáo trộn hơn và giữ nguyên các luật ArchUnit hiện có; module trước cho ranh giới rõ hơn. Đề xuất: layer trước.
+1. **Phân loại, chưa sửa code.** Bảng trong `reports/`: mỗi use case, service, port, repository thuộc module nào; các lớp dùng chung (khóa learner, idempotency, hạn mức LLM) vào một package `shared` nội bộ. Dùng `graphify` để lấy đồ thị phụ thuộc hiện tại giữa các nhóm và đánh dấu các cạnh ngược. Bảng dùng để chia PR; lớp nào khó xếp thì ghi lý do chọn.
+2. **Cách đóng gói: layer trước** (`learning.<layer>.<module>`, đã duyệt). Ít xáo trộn hơn và giữ nguyên các luật ArchUnit hiện có.
 3. **Thêm luật ArchUnit slices** với freeze, trước khi di chuyển, để mọi cạnh mới bị bắt:
 
    ```java

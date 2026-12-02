@@ -1,6 +1,6 @@
 # Phase 07: Outbox relay dùng chung
 
-Finding: F5 (Medium). Effort: L. **Cần duyệt trước**: module shared mới, chính sách retry thống nhất, và hai câu hỏi mở (thứ tự event, đổi tên bảng outbox của learning). Làm sau phase 6.
+Finding: F5 (Medium). Effort: L. **Đã duyệt (02/12/2026)**: module `shared/common-outbox`; giữ tên bảng `placement_speaking_outbox`. Còn chốt ở bước 1: thứ tự event và con số retry chung. Làm sau phase 6.
 
 Ưu tiên: sau phase 3–6. Production chạy 1 instance mỗi service (quyết định 02/12/2026), nên phát trùng event do hai relay cùng chạy không xảy ra; phần còn lại của phase là gộp 7 bản relay lặp. Phase này phải xong trước khi tăng số instance của bất kỳ service nào có outbox.
 
@@ -20,11 +20,11 @@ Bảy relay tự viết (đếm trên `main` @ `56627495`):
 
 Theo bản review: số lần thử tối đa khác nhau (5, 12, 20), chỉ community có backoff, và publish cùng chờ confirm nằm trong transaction đang giữ row lock. Năm bản `OutboxPurgeJob` gần giống nhau.
 
-## Câu hỏi phải trả lời trước
+## Quyết định và việc chốt ở bước 1
 
-1. Có luồng nào cần giữ thứ tự event theo aggregate không? Relay nhiều instance với `SKIP LOCKED` không bảo đảm thứ tự; nếu cần thì thiết kế phải có khóa theo aggregate.
-2. Đổi tên `placement_speaking_outbox` của learning thành tên trung tính (bảng đã chở 4 loại event)? Đổi tên bảng là thay đổi schema cần duyệt riêng.
-3. Chính sách chung: số lần thử, backoff, thời gian giữ dòng đã phát (hiện 30 ngày ở phần lớn service).
+- **Không đổi tên** `placement_speaking_outbox` (quyết định 02/12/2026). PR của learning ghi chú trong `AGENTS.md` §3.8 và `docs/system-architecture.md` rằng bảng chở kết quả chấm Speaking, kết quả chấm essay và hai event báo cáo kết quả AI.
+- **Thứ tự event theo aggregate:** người làm đọc code từng luồng và ghi kết luận vào bảng so sánh ở bước 1. Relay nhiều instance với `SKIP LOCKED` không bảo đảm thứ tự; luồng nào cần thì thiết kế phải có khóa theo aggregate. Với 1 instance chưa có rủi ro.
+- **Chính sách chung** (số lần thử, backoff, thời gian giữ dòng đã phát, hiện 30 ngày ở phần lớn service): đề xuất con số sau bước so sánh, trình duyệt trong PR của module chung.
 
 ## Requirements
 
@@ -36,15 +36,14 @@ Theo bản review: số lần thử tối đa khác nhau (5, 12, 20), chỉ comm
 
 ## Implementation steps
 
-1. **Bảng so sánh.** Ghi vào `reports/` cho từng relay: cột bảng, truy vấn claim, số lần thử, backoff, cách đánh dấu lỗi, metric, có nudge sau commit không. Đây là cơ sở để chốt chính sách chung (câu hỏi 3).
+1. **Bảng so sánh.** Ghi vào `reports/` cho từng relay: cột bảng, truy vấn claim, số lần thử, backoff, cách đánh dấu lỗi, metric, có nudge sau commit không. Đây là cơ sở để chốt chính sách chung và kết luận về thứ tự event.
 2. **Dựng `shared/common-outbox`** (đăng ký bằng `AutoConfiguration.imports`, chỉ chứa technical concern): port `OutboxStore`, engine `OutboxRelay`, `OutboxPurge`, cấu hình `app.outbox.*`. Test đơn vị và test Testcontainers (PostgreSQL + RabbitMQ) ngay trong module.
 3. **Chuyển từng service**, mỗi service một PR, theo thứ tự: user (nhỏ nhất) → library → access → community → assessment (có nudge) → learning (`placement_speaking_outbox`) → learning (`reward_grants`, có vòng đối soát riêng với access: chỉ chuyển phần relay, giữ nguyên logic gửi lại sau 5 phút). Mỗi PR:
    - migration thêm cột còn thiếu (`claimed_at`, `next_attempt_at`), không đổi dữ liệu cũ;
    - adapter của service implement `OutboxStore`;
    - xóa relay, scheduler và purge job cũ của service;
    - cập nhật dòng tương ứng trong bảng "Scheduler và nhiều instance".
-4. Nếu câu hỏi 2 là "có": migration `ALTER TABLE … RENAME` cho learning trong PR của learning, kèm cập nhật `AGENTS.md` §3.8 và contract.
-5. Cập nhật `AGENTS.md` (§1 bảng module, §2 số module, §3.9 dòng "Phát event"), `CLAUDE.md` §2, `README.md` bảng pattern, `docs/system-architecture.md`.
+4. Cập nhật `AGENTS.md` (§1 bảng module, §2 số module, §3.9 dòng "Phát event"), `CLAUDE.md` §2, `README.md` bảng pattern, `docs/system-architecture.md`.
 
 ## Tests
 
