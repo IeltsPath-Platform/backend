@@ -20,7 +20,7 @@ created: "2026-12-02T09:50:00.000Z"
 - Bản review `Review_Kien_Truc_Backend_IELTSPath_main_bf217e05.md` (13 finding, không có Critical).
 - Kết quả đối chiếu lại trên `main` @ `56627495`: [reports/architecture-review-recheck-261202-1650-main-56627495-report.md](reports/architecture-review-recheck-261202-1650-main-56627495-report.md). Cả 13 finding còn đúng, chưa cái nào được sửa.
 
-Mục tiêu: sửa cấu trúc, **không đổi nghiệp vụ, không đổi contract HTTP hay event**. Chỗ nào buộc phải đổi hành vi (retry consumer, outbox relay, thu hồi token) được ghi rõ trong phase và cần duyệt trước. Ngoại lệ duy nhất về contract: phase 3 gỡ các endpoint của chức năng đánh giá AI, vì chức năng này đã bị bỏ.
+Mục tiêu: sửa cấu trúc, **không đổi nghiệp vụ, không đổi contract HTTP hay event**. Chỗ nào buộc phải đổi hành vi (retry consumer, outbox relay, thu hồi token) được ghi rõ trong phase và cần duyệt trước. Ngoại lệ duy nhất: phase 3 gỡ chức năng đánh giá AI đã bị bỏ cùng các endpoint của nó, và từ đó AI luôn chấm Writing theo rubric "Đang dùng" thay vì theo phiên bản được ghim.
 
 ## Nguyên tắc chung
 
@@ -37,7 +37,7 @@ Mục tiêu: sửa cấu trúc, **không đổi nghiệp vụ, không đổi con
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [HTTP ra khỏi transaction và khóa ở learning](./phase-01-learning-http-ngoai-transaction.md) | F1 | High | L | Không | Chưa làm |
 | 2 | [Thu hồi access token qua Redis](./phase-02-thu-hoi-token-redis.md) | F10 | Medium (bảo mật) | S | Đã quyết: cho qua, sửa phía ghi | Chưa làm |
-| 3 | [Gỡ chức năng đánh giá AI khỏi assessment](./phase-03-assessment-go-danh-gia-ai.md) | F2, F3 | High | S–M | Có: cách đổi phiên bản prompt sau khi gỡ | Chưa làm |
+| 3 | [Gỡ chức năng đánh giá AI và cơ chế ghim phiên bản prompt](./phase-03-go-danh-gia-ai-va-ghim-phien-ban-prompt.md) | F2, F3 | High | M | Đã quyết: gỡ cả hai | Chưa làm |
 | 4 | [Persistence ra khỏi application, luật ArchUnit mới](./phase-04-persistence-ra-khoi-application.md) | F2 | High | M | Không | Chưa làm |
 | 5 | [Các vi phạm layer nhỏ](./phase-05-vi-pham-layer-nho.md) | F8, F9, F11, F12 | Medium/Low | S | Không | Chưa làm |
 | 6 | [Một cơ chế retry consumer](./phase-06-hop-nhat-retry-consumer.md) | F4, F6 | Medium | M | Có: đổi hành vi `MessageRetry` | Chưa làm |
@@ -58,7 +58,8 @@ Backend PR #263 (báo cáo kết quả AI) đã merge vào `main` (`e8996fd1`), 
 1      trước tiên: rủi ro vận hành lớn nhất (cạn pool 8 kết nối khi Content chậm)
 2      song song với 1: nhỏ, liên quan bảo mật, khác service
 6      ngay sau 1: nhỏ, sửa lỗi mất message khi retry
-3 → 4  song song với 6 (assessment, access, content; không đụng messaging)
+3 → 4  song song với 6 (assessment, access, content; không đụng messaging).
+       Phase 3 có sửa EssayGrader của learning: không làm cùng lúc với PR nào của phase 1 đụng luồng chấm essay
 5      song song, từng mục nhỏ độc lập
 7      sau 3–6; bắt buộc xong trước khi chạy quá 1 instance
 8      làm cuối: chỉ di chuyển package, đụng nhiều file, dễ xung đột với nhánh đang mở
@@ -70,7 +71,7 @@ Backend PR #263 (báo cáo kết quả AI) đã merge vào `main` (`e8996fd1`), 
 - Không use case nào của learning trong danh sách phase 1 gọi HTTP khi đang có transaction hoặc advisory lock; có test tự động bắt được vi phạm mới.
 - Không lớp nào ở `application` hoặc `domain` import `org.springframework.jdbc`, `jakarta.persistence.EntityManager`; luật ArchUnit mới xanh ở cả 9 service với store rỗng.
 - `archunit_store` của learning và content rỗng (hiện 4 và 10 dòng).
-- Chức năng đánh giá AI không còn trong code (endpoint, service, cấu hình, màn hình web); Learning và bộ chấm dự phòng của Assessment vẫn đọc được phiên bản prompt đang kích hoạt như trước.
+- Chức năng đánh giá AI không còn trong code (endpoint, service, cấu hình, màn hình web). Hai bộ chấm Writing luôn dùng rubric "Đang dùng" của Content; Learning không còn gọi Assessment trước mỗi lần chấm.
 - Consumer chỉ còn một cơ chế retry; message chỉ được ack sau khi bản retry đã được broker xác nhận.
 - Một cài đặt outbox relay, cùng chính sách retry/backoff, cho mọi service có outbox.
 - Token đã thu hồi không còn dùng được khi một lần ghi Redis thất bại (theo quyết định ở phase 2).
@@ -79,13 +80,13 @@ Backend PR #263 (báo cáo kết quả AI) đã merge vào `main` (`e8996fd1`), 
 ## Quyết định đã có (02/12/2026)
 
 - Production chạy 1 instance mỗi service trên một VPS (thay câu trả lời "từ 2 instance" trước đó cùng ngày): phase 6 vẫn làm sớm, phase 7 lùi về sau. Code vẫn phải an toàn khi nhiều instance cùng chạy (`AGENTS.md` §3.9), để tăng instance sau này không phải sửa lại.
-- Chức năng "Đánh giá AI chấm Writing" đã bị bỏ: phase 3 gỡ code thay vì tách port và dựng job. Câu hỏi hoàn hạn mức ngày không còn cần trả lời.
+- Chức năng "Đánh giá AI chấm Writing" (so sánh lệch điểm giữa giám khảo và AI) đã bị bỏ: phase 3 gỡ code thay vì tách port và dựng job. Câu hỏi hoàn hạn mức ngày không còn cần trả lời.
+- Gỡ luôn cơ chế ghim phiên bản prompt của màn hình đó: AI luôn chấm theo rubric "Đang dùng" trên trang "Rubric chấm Writing"; trang này không đổi. Chấp nhận mất bước "đánh giá đạt ngưỡng rồi mới cho AI dùng rubric mới".
 - Redis không trả lời khi Gateway kiểm tra thu hồi token: vẫn cho request đi qua; sửa phía ghi (thử lại và job ghi bù) ở phase 2.
 - Plan này nằm trong PR riêng, tách khỏi PR tính năng báo cáo kết quả AI.
 
 ## Câu hỏi mở (cần trả lời trước khi làm phase tương ứng)
 
-1. Có luồng nào cần giữ thứ tự event theo aggregate không? Relay nhiều instance với `SKIP LOCKED` không bảo đảm thứ tự (phase 7).
-2. Sau khi gỡ chức năng đánh giá AI, đổi phiên bản prompt đang kích hoạt bằng cách nào? Mặc định của plan: bằng migration trong PR đưa prompt mới vào; `docs/ai-policy.md` viết lại theo đó. (phase 3)
-3. Có đổi tên bảng `placement_speaking_outbox` của learning (đang chở 4 loại event) khi chuyển sang relay chung không? (phase 7)
-4. Duyệt hai thay đổi ở code dùng chung: `MessageRetry` chờ broker xác nhận (phase 6) và module `shared/common-outbox` (phase 7).
+1. Có luồng nào cần giữ thứ tự event theo aggregate không? Relay nhiều instance với `SKIP LOCKED` không bảo đảm thứ tự (phase 7). Người làm phase 7 tự trả lời bằng cách đọc code từng luồng; với 1 instance chưa có rủi ro.
+2. Có đổi tên bảng `placement_speaking_outbox` của learning (đang chở 4 loại event) khi chuyển sang relay chung không? (phase 7)
+3. Duyệt hai thay đổi ở code dùng chung: `MessageRetry` chờ broker xác nhận (phase 6) và module `shared/common-outbox` (phase 7).
