@@ -340,8 +340,8 @@ src/main/java/com/ieltspath/<service>
   `sampleAnswer` (lấy từ `explanation`) ngay khi mở bài, để học viên bật xem bài mẫu trong lúc viết; essay của lesson thì
   vẫn chỉ có sau khi block đạt. Package đã nộp ở Practice hoặc đã giao trong
   bài ôn không bao giờ được giao lại làm set ôn cho chính học viên đó (hết package thì bài ôn `SKIPPED`).
-- Báo cáo kết quả AI (`ai-result-report-v1.md`): học viên báo cáo một kết quả AI chấm (Writing, Speaking, essay bài thi do
-  Learning chấm), mỗi kết quả một lần, tối đa `learning.ai-result-report.daily-limit` (5) báo cáo trong 24 giờ trượt và chỉ kết
+- Báo cáo kết quả AI (`ai-result-report-v1.md`): học viên báo cáo một kết quả AI chấm (Writing, Speaking, essay bài thi và
+  Speaking thi đầu vào do Learning chấm), mỗi kết quả một lần, tối đa `learning.ai-result-report.daily-limit` (5) báo cáo trong 24 giờ trượt và chỉ kết
   quả chấm trong `max-age-days` (30) ngày. Giám khảo xử lý qua hàng việc (`work_items` loại `AI_RESULT_REPORT`, chỉ đóng bằng
   quyết định). Ghi nhận phải chọn lỗi: `SCORE` thì bỏ bằng chứng của đúng kết quả đó, dựng lại mastery, bài ôn tùy chọn sinh từ
   nó thành `CANCELLED` (không tính là đã làm hay bỏ qua), bài ôn `PRACTICE` chặn của đúng câu đó thành không chặn; `FEEDBACK`
