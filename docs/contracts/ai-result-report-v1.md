@@ -180,14 +180,16 @@ Both queues are bound to `learning.events` with routing key `AiResultReportResol
 
   | Field | Value |
   | --- | --- |
-  | `title` | "Giám khảo đã phản hồi báo cáo kết quả AI" |
+  | `title` | "Giáo viên đã phản hồi báo cáo kết quả AI" |
   | `body` | accepted + `SCORE`: "AI chấm sai điểm, đã hoàn N point." (only "AI chấm sai điểm." when `refundedPoints` is 0); accepted + `FEEDBACK`: "Nhận xét của AI chưa phù hợp, đã hoàn N point." (only "Nhận xét của AI chưa phù hợp." when 0); dismissed: "Kết quả AI được giữ nguyên." |
   | `data` | `{ "reportId", "subjectType", "subjectId", "attemptId" }`, the same values as the event (`attemptId` null unless `ASSESSMENT_ESSAY`), so the client opens the result |
 
   The WebSocket push on `/user/queue/notifications` carries the usual fields plus `title`, `body` and `data`. The FCM push
-  has a fixed title ("Giám khảo đã phản hồi báo cáo kết quả AI") and body ("Mở IELTSPath để xem phản hồi của giám khảo.").
+  has a fixed title ("Giáo viên đã phản hồi báo cáo kết quả AI") and body ("Mở IELTSPath để xem phản hồi của giáo viên."),
+  and its data carries `reportId`, `subjectType`, `subjectId` and, for an `ASSESSMENT_ESSAY`, `attemptId` (all strings), so a
+  tap opens the reported result without going through the inbox.
   The examiner's note is not part of the inbox item;
-- sends the learner one email through the learning-mail path (`LearningMailUseCase`): subject "Giám khảo đã phản hồi
+- sends the learner one email through the learning-mail path (`LearningMailUseCase`): subject "Giáo viên đã phản hồi
   báo cáo kết quả AI của bạn", the outcome sentence above, the examiner's note and a link, built from
   `notification.mail.frontend-base-url`. The note is HTML-escaped in the HTML part and kept as written in the text part; a
   missing note leaves the note section out. The link is `/practice/writing/submissions/{subjectId}/result` for
