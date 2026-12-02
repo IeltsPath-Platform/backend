@@ -30,6 +30,11 @@ public class PointLedgerRepositoryAdapter implements PointLedgerRepository {
     }
 
     @Override
+    public Optional<PointLedgerEntry> findById(UUID id) {
+        return pointLedgerJpaRepository.findById(id).map(mapper::toDomain);
+    }
+
+    @Override
     public List<PointLedgerEntry> findByUserId(UUID userId, int offset, int limit) {
         int page = offset / Math.max(limit, 1);
         Pageable pageable = PageRequest.of(page, limit);
