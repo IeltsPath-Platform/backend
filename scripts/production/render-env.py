@@ -13,7 +13,7 @@ BROKER = {'user', 'content', 'library', 'assessment', 'access', 'learning', 'gam
 STORAGE = {'user', 'content', 'library', 'assessment', 'learning', 'community'}
 LINKS = {'content': ['library'], 'library': ['access'], 'assessment': ['content', 'user'],
          'learning': ['assessment', 'content', 'access', 'user'], 'game': ['content', 'library'],
-         'community': ['user', 'learning']}
+         'community': ['user', 'learning'], 'notification': ['user']}
 OPTIONAL = {
     'user': ['USER_AVATAR_BUCKET'],
     'content': ['CONTENT_MEDIA_BASE_URL', 'CONTENT_MEDIA_BUCKET', 'CONTENT_PREMIUM_MEDIA_BUCKET'],
@@ -26,6 +26,27 @@ OPTIONAL = {
                  'LEARNING_TOPIC_CACHE_ENABLED'],
     'community': ['COMMUNITY_MEDIA_BUCKET', 'COMMUNITY_IMAGE_HOSTS', 'COMMUNITY_VIDEO_HOSTS'],
 }
+
+
+MAIL_OPTIONAL = ('SMTP_PORT', 'SMTP_USERNAME', 'SMTP_PASSWORD', 'SMTP_AUTH', 'SMTP_STARTTLS')
+
+
+def mail_settings(get, required, origin, api_host):
+    """Notification is the only service that sends email. With mail on, every mail needs SMTP and a sender, and the
+    learning mails also need the secret that signs their opt-out link: without it they would stay off silently."""
+    enabled = get('NOTIFICATION_MAIL_ENABLED') or 'false'
+    if enabled not in ('true', 'false'):
+        raise ValueError('NOTIFICATION_MAIL_ENABLED must be true or false')
+    if enabled == 'false':
+        return {'NOTIFICATION_MAIL_ENABLED': 'false'}
+    secret = required('NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET')
+    if len(secret) < 32:
+        raise ValueError('NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET must contain at least 32 characters')
+    values = {'NOTIFICATION_MAIL_ENABLED': 'true', 'SMTP_HOST': required('SMTP_HOST'), 'MAIL_FROM': required('MAIL_FROM'),
+              'NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET': secret, 'FRONTEND_BASE_URL': origin,
+              'NOTIFICATION_API_BASE_URL': 'https://' + api_host}
+    values.update({key: get(key) for key in MAIL_OPTIONAL if get(key)})
+    return values
 
 
 def render(config, output):
@@ -95,6 +116,7 @@ def render(config, output):
             values['GAME_WEBSOCKET_ALLOWED_ORIGINS'] = origin
         if name == 'notification':
             values['FRONTEND_ORIGIN'] = origin
+            values.update(mail_settings(get, required, origin, api_host))
         files[name + '-service'] = values
     files['api-gateway'] = dict(common, SERVER_PORT='8080', FRONTEND_ORIGIN=origin,
                                 EXTERNAL_JWT_SECRET=required('EXTERNAL_JWT_SECRET'))

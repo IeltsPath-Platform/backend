@@ -97,6 +97,7 @@ Chạy trên host: mỗi service đọc `.env` gốc (đánh đổi của môi t
 | `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`                                    | Broker trong compose; assessment và Learning Service trên host phải dùng đúng cặp này (mặc định `guest` sẽ fail)                                                                                                                                                                                                      |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTH`, `SMTP_STARTTLS`, `MAIL_FROM` | SMTP cho email đặt lại mật khẩu; lưu trong `.env`, không commit mật khẩu. Local Mailpit dùng host `mailpit`, cổng `1025`, không bật auth/STARTTLS. |
 | `NOTIFICATION_MAIL_ENABLED`, `FRONTEND_BASE_URL` | Bật consumer email và đặt origin dùng cho liên kết `/reset-password?token=...`; local bật bằng `NOTIFICATION_MAIL_ENABLED=true` cùng profile `dev-mail`. |
+| `NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET`, `NOTIFICATION_API_BASE_URL` | Khóa ký link hủy nhận mail (ít nhất 32 ký tự ngẫu nhiên, ví dụ `openssl rand -base64 48`; không commit) và địa chỉ Gateway đặt trước `/mail/unsubscribe` (Compose mặc định `http://localhost:<MVP_GATEWAY_PORT>`). Thiếu khóa thì mọi email học tập (chấm bài, kết quả thi, phản hồi báo cáo kết quả AI) tắt và queue của chúng không được khai báo; email mật khẩu và xác minh vẫn gửi. |
 | `NOTIFICATION_PUSH_ENQUEUE_ENABLED`, `NOTIFICATION_PUSH_WORKER_ENABLED`, `FIREBASE_PROJECT_ID`, `FIREBASE_CREDENTIALS_FILE` | Push FCM cho app mobile, mặc định tắt. Muốn thử local: đặt hai cờ `true`, `FIREBASE_PROJECT_ID` là project Firebase của app, `FIREBASE_CREDENTIALS_FILE` là đường dẫn trên máy tới file service-account JSON (nên để trong thư mục `secrets/`, đã gitignore; không commit). Compose mount file này read-only vào notification-service và chỉ set `GOOGLE_APPLICATION_CREDENTIALS` khi biến được đặt. Sau khi đổi credential hoặc cờ, recreate notification-service. Chi tiết: `docs/notification-push-operations.md` |
 | `GATEWAY_INTERNAL_JWT_SECRET`                                               | Gateway và toàn bộ downstream service phải dùng cùng giá trị, lệch sẽ trả 401                                                                                                                                                                                                                                         |
 | `EXTERNAL_JWT_SECRET`                                                       | User Service ký token, Gateway xác thực                                                                                                                                                                                                                                                                               |
@@ -128,7 +129,10 @@ Nếu mật khẩu có ký tự đặc biệt, hãy percent-encode hoặc chọn
 
 Để thử email đặt lại mật khẩu local, chạy `docker compose --profile dev-mail up -d mailpit`, đặt
 `NOTIFICATION_MAIL_ENABLED=true` trong `.env`, rồi khởi động Notification Service và User Service. Mailpit nhận SMTP ở
-`localhost:1025` và hiển thị thư tại `http://localhost:8025`. Cấu hình Gmail production dùng `SMTP_HOST=smtp.gmail.com`,
+`localhost:1025` và hiển thị thư tại `http://localhost:8025`. Email học tập cần thêm `NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET`
+trong `.env`. Notification chỉ biết email của học viên qua event xác minh email, nên tài khoản test seed bằng SQL không có
+địa chỉ cho tới khi User Service chạy backfill một lần: khởi động nó với `USER_BACKFILL_VERIFICATIONSTATE_ENABLED=true`
+(Notification phải đang chạy với email bật để queue đã có), rồi bỏ biến này. Cấu hình Gmail production dùng `SMTP_HOST=smtp.gmail.com`,
 `SMTP_PORT=587`, `SMTP_AUTH=true`, `SMTP_STARTTLS=true`, App Password qua `SMTP_PASSWORD` và `MAIL_FROM` đúng tài khoản.
 
 Gateway giữ path công khai: `/api/content/videos/**`, `/api/content/vocabulary/**` và
