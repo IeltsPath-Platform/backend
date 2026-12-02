@@ -1,8 +1,8 @@
 # Phase 06: Một cơ chế retry consumer
 
-Finding: F4, F6 (Medium). Effort: M. **Cần duyệt trước**: đổi hành vi `MessageRetry` là đổi pattern dùng chung (`AGENTS.md` §5). Làm sau khi `feat/ai-result-report` merge (nhánh đó thêm hai consumer dùng `MessageRetry`).
+Finding: F4, F6 (Medium). Effort: M. **Cần duyệt trước**: đổi hành vi `MessageRetry` là đổi pattern dùng chung (`AGENTS.md` §5). `feat/ai-result-report` đã merge (PR #263); hai consumer nhánh đó thêm cũng dùng `MessageRetry` và nằm trong phạm vi phase này.
 
-Ưu tiên: production chạy từ 2 instance mỗi service (quyết định 02/12/2026), nên lỗi phase này xử lý xảy ra được thật. Làm ngay sau phase 1.
+Ưu tiên: làm ngay sau phase 1. Production chạy 1 instance mỗi service (quyết định 02/12/2026), nhưng lỗi mất message khi retry không phụ thuộc số instance: kết nối tới broker rớt đúng lúc gửi bản retry thì một instance cũng mất.
 
 ## Context
 

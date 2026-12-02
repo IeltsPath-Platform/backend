@@ -2,7 +2,7 @@
 
 Finding: F5 (Medium). Effort: L. **Cần duyệt trước**: module shared mới, chính sách retry thống nhất, và hai câu hỏi mở (thứ tự event, đổi tên bảng outbox của learning). Làm sau phase 6.
 
-Ưu tiên: production chạy từ 2 instance mỗi service (quyết định 02/12/2026), nên lỗi phase này xử lý xảy ra được thật. Làm ngay sau phase 1.
+Ưu tiên: sau phase 3–6. Production chạy 1 instance mỗi service (quyết định 02/12/2026), nên phát trùng event do hai relay cùng chạy không xảy ra; phần còn lại của phase là gộp 7 bản relay lặp. Phase này phải xong trước khi tăng số instance của bất kỳ service nào có outbox.
 
 ## Context
 

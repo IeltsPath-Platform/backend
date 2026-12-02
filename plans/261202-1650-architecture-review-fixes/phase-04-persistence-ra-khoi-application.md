@@ -4,7 +4,7 @@ Finding: F2 (phần còn lại sau phase 3). Effort: M. Không cần duyệt tr�
 
 ## Context
 
-Trên `main` @ `56627495` có 5 file ở tầng application import JDBC/JPA. Hai file của phần đánh giá AI (`AiEvaluationService`, `AiEvaluationReadService`) do phase 3 xử lý; còn 3 file:
+Trên `main` @ `56627495` có 5 file ở tầng application import JDBC/JPA. Hai file của phần đánh giá AI (`AiEvaluationService`, `AiEvaluationReadService`) bị xóa ở phase 3 cùng với chức năng; còn 3 file:
 
 | File | Dùng gì |
 | --- | --- |

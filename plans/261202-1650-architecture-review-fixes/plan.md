@@ -1,6 +1,6 @@
 ---
 title: "Sửa các điểm của review kiến trúc backend"
-description: "Sửa 13 finding (F1–F13) của bản review kiến trúc trên main, giữ nguyên nghiệp vụ: HTTP ra khỏi transaction, persistence ra khỏi application, thu hồi token, retry consumer và outbox dùng chung, chia module con cho learning."
+description: "Sửa 13 finding (F1–F13) của bản review kiến trúc trên main, giữ nguyên nghiệp vụ: HTTP ra khỏi transaction, persistence ra khỏi application, thu hồi token, gỡ chức năng đánh giá AI đã bỏ, retry consumer và outbox dùng chung, chia module con cho learning."
 status: proposed
 priority: P2
 branch: "main"
@@ -20,7 +20,7 @@ created: "2026-12-02T09:50:00.000Z"
 - Bản review `Review_Kien_Truc_Backend_IELTSPath_main_bf217e05.md` (13 finding, không có Critical).
 - Kết quả đối chiếu lại trên `main` @ `56627495`: [reports/architecture-review-recheck-261202-1650-main-56627495-report.md](reports/architecture-review-recheck-261202-1650-main-56627495-report.md). Cả 13 finding còn đúng, chưa cái nào được sửa.
 
-Mục tiêu: sửa cấu trúc, **không đổi nghiệp vụ, không đổi contract HTTP hay event**. Chỗ nào buộc phải đổi hành vi (retry consumer, outbox relay, thu hồi token) được ghi rõ trong phase và cần duyệt trước.
+Mục tiêu: sửa cấu trúc, **không đổi nghiệp vụ, không đổi contract HTTP hay event**. Chỗ nào buộc phải đổi hành vi (retry consumer, outbox relay, thu hồi token) được ghi rõ trong phase và cần duyệt trước. Ngoại lệ duy nhất về contract: phase 3 gỡ các endpoint của chức năng đánh giá AI, vì chức năng này đã bị bỏ.
 
 ## Nguyên tắc chung
 
@@ -37,7 +37,7 @@ Mục tiêu: sửa cấu trúc, **không đổi nghiệp vụ, không đổi con
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [HTTP ra khỏi transaction và khóa ở learning](./phase-01-learning-http-ngoai-transaction.md) | F1 | High | L | Không | Chưa làm |
 | 2 | [Thu hồi access token qua Redis](./phase-02-thu-hoi-token-redis.md) | F10 | Medium (bảo mật) | S | Đã quyết: cho qua, sửa phía ghi | Chưa làm |
-| 3 | [Đánh giá AI của assessment: port và job bền](./phase-03-assessment-danh-gia-ai-port-va-job.md) | F2, F3 | High | M | Không | Chưa làm |
+| 3 | [Gỡ chức năng đánh giá AI khỏi assessment](./phase-03-assessment-go-danh-gia-ai.md) | F2, F3 | High | S–M | Có: cách đổi phiên bản prompt sau khi gỡ | Chưa làm |
 | 4 | [Persistence ra khỏi application, luật ArchUnit mới](./phase-04-persistence-ra-khoi-application.md) | F2 | High | M | Không | Chưa làm |
 | 5 | [Các vi phạm layer nhỏ](./phase-05-vi-pham-layer-nho.md) | F8, F9, F11, F12 | Medium/Low | S | Không | Chưa làm |
 | 6 | [Một cơ chế retry consumer](./phase-06-hop-nhat-retry-consumer.md) | F4, F6 | Medium | M | Có: đổi hành vi `MessageRetry` | Chưa làm |
@@ -47,17 +47,22 @@ Mục tiêu: sửa cấu trúc, **không đổi nghiệp vụ, không đổi con
 
 ## Thứ tự và phụ thuộc
 
-Production chạy từ 2 instance mỗi service (quyết định 02/12/2026), nên mất message khi retry và phát trùng event xảy ra được thật: phase 6 và 7 được đẩy lên ngay sau phase 1. Số phase giữ nguyên để link không đổi; thứ tự làm:
+Production chạy 1 instance mỗi service trên một VPS (quyết định 02/12/2026). Hệ quả cho thứ tự:
+
+- Phase 6 vẫn làm sớm. Mất message khi retry không phụ thuộc số instance: kết nối tới broker rớt đúng lúc gửi bản retry thì một instance cũng mất. Lỗi hiếm, nhưng phase nhỏ.
+- Phase 7 lùi về sau. Phát trùng event do hai relay cùng chạy không xảy ra với 1 instance; phần còn lại của phase là gộp 7 bản relay lặp. Phase này phải xong **trước khi** tăng số instance của bất kỳ service nào có outbox.
+
+Backend PR #263 (báo cáo kết quả AI) đã merge vào `main` (`e8996fd1`), nên phase 6, 7 và mục token service của phase 9 không còn phải chờ. Số phase giữ nguyên để link không đổi; thứ tự làm:
 
 ```text
 1      trước tiên: rủi ro vận hành lớn nhất (cạn pool 8 kết nối khi Content chậm)
 2      song song với 1: nhỏ, liên quan bảo mật, khác service
-6 → 7  ngay sau 1, và sau khi backend PR #263 (feat/ai-result-report) đã merge
-       (cùng sửa listener của notification và relay của learning)
-3 → 4  song song với 6 và 7 (assessment, access, content; không đụng messaging)
+6      ngay sau 1: nhỏ, sửa lỗi mất message khi retry
+3 → 4  song song với 6 (assessment, access, content; không đụng messaging)
 5      song song, từng mục nhỏ độc lập
+7      sau 3–6; bắt buộc xong trước khi chạy quá 1 instance
 8      làm cuối: chỉ di chuyển package, đụng nhiều file, dễ xung đột với nhánh đang mở
-9      làm khi tiện; mục token service làm sau khi PR #263 đã merge
+9      làm khi tiện
 ```
 
 ## Acceptance criteria
@@ -65,7 +70,7 @@ Production chạy từ 2 instance mỗi service (quyết định 02/12/2026), n�
 - Không use case nào của learning trong danh sách phase 1 gọi HTTP khi đang có transaction hoặc advisory lock; có test tự động bắt được vi phạm mới.
 - Không lớp nào ở `application` hoặc `domain` import `org.springframework.jdbc`, `jakarta.persistence.EntityManager`; luật ArchUnit mới xanh ở cả 9 service với store rỗng.
 - `archunit_store` của learning và content rỗng (hiện 4 và 10 dòng).
-- Run đánh giá AI bị bỏ dở được job nhận lại hoặc đóng `FAILED`; không còn run kẹt `RUNNING`.
+- Chức năng đánh giá AI không còn trong code (endpoint, service, cấu hình, màn hình web); Learning và bộ chấm dự phòng của Assessment vẫn đọc được phiên bản prompt đang kích hoạt như trước.
 - Consumer chỉ còn một cơ chế retry; message chỉ được ack sau khi bản retry đã được broker xác nhận.
 - Một cài đặt outbox relay, cùng chính sách retry/backoff, cho mọi service có outbox.
 - Token đã thu hồi không còn dùng được khi một lần ghi Redis thất bại (theo quyết định ở phase 2).
@@ -73,13 +78,14 @@ Production chạy từ 2 instance mỗi service (quyết định 02/12/2026), n�
 
 ## Quyết định đã có (02/12/2026)
 
-- Production chạy từ 2 instance mỗi service: phase 6 và 7 làm ngay sau phase 1.
+- Production chạy 1 instance mỗi service trên một VPS (thay câu trả lời "từ 2 instance" trước đó cùng ngày): phase 6 vẫn làm sớm, phase 7 lùi về sau. Code vẫn phải an toàn khi nhiều instance cùng chạy (`AGENTS.md` §3.9), để tăng instance sau này không phải sửa lại.
+- Chức năng "Đánh giá AI chấm Writing" đã bị bỏ: phase 3 gỡ code thay vì tách port và dựng job. Câu hỏi hoàn hạn mức ngày không còn cần trả lời.
 - Redis không trả lời khi Gateway kiểm tra thu hồi token: vẫn cho request đi qua; sửa phía ghi (thử lại và job ghi bù) ở phase 2.
 - Plan này nằm trong PR riêng, tách khỏi PR tính năng báo cáo kết quả AI.
 
 ## Câu hỏi mở (cần trả lời trước khi làm phase tương ứng)
 
 1. Có luồng nào cần giữ thứ tự event theo aggregate không? Relay nhiều instance với `SKIP LOCKED` không bảo đảm thứ tự (phase 7).
-2. Run đánh giá AI thất bại giữa chừng có hoàn hạn mức ngày đã trừ không? (phase 3)
+2. Sau khi gỡ chức năng đánh giá AI, đổi phiên bản prompt đang kích hoạt bằng cách nào? Mặc định của plan: bằng migration trong PR đưa prompt mới vào; `docs/ai-policy.md` viết lại theo đó. (phase 3)
 3. Có đổi tên bảng `placement_speaking_outbox` của learning (đang chở 4 loại event) khi chuyển sang relay chung không? (phase 7)
 4. Duyệt hai thay đổi ở code dùng chung: `MessageRetry` chờ broker xác nhận (phase 6) và module `shared/common-outbox` (phase 7).
