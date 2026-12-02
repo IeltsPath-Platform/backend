@@ -35,17 +35,24 @@ Mục tiêu: sửa cấu trúc, **không đổi nghiệp vụ, không đổi con
 
 | Phase | Nội dung | Finding | Mức | Effort | Cần duyệt trước | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [HTTP ra khỏi transaction và khóa ở learning](./phase-01-learning-http-ngoai-transaction.md) | F1 | High | L | Không | Chưa làm |
-| 2 | [Thu hồi access token qua Redis](./phase-02-thu-hoi-token-redis.md) | F10 | Medium (bảo mật) | S | Đã quyết: cho qua, sửa phía ghi | Chưa làm |
-| 3 | [Gỡ chức năng đánh giá AI và cơ chế ghim phiên bản prompt](./phase-03-go-danh-gia-ai-va-ghim-phien-ban-prompt.md) | F2, F3 | High | M | Đã quyết: gỡ cả hai | Chưa làm |
+| 1 | [HTTP ra khỏi transaction và khóa ở learning](./phase-01-learning-http-ngoai-transaction.md) | F1 | High | L | Không | Đang làm: có lớp bọc đếm lời gọi trong transaction ([#267](https://github.com/IeltsPath-Platform/backend/pull/267)); chưa sửa use case nào |
+| 2 | [Thu hồi access token qua Redis](./phase-02-thu-hoi-token-redis.md) | F10 | Medium (bảo mật) | S | Đã quyết: cho qua, sửa phía ghi | Xong ([#268](https://github.com/IeltsPath-Platform/backend/pull/268)) |
+| 3 | [Gỡ chức năng đánh giá AI và cơ chế ghim phiên bản prompt](./phase-03-go-danh-gia-ai-va-ghim-phien-ban-prompt.md) | F2, F3 | High | M | Đã quyết: gỡ cả hai | Web xong ([frontend #142](https://github.com/IeltsPath-Platform/frontend/pull/142)); backend chưa làm |
 | 4 | [Persistence ra khỏi application, luật ArchUnit mới](./phase-04-persistence-ra-khoi-application.md) | F2 | High | M | Không | Chưa làm |
 | 5 | [Các vi phạm layer nhỏ](./phase-05-vi-pham-layer-nho.md) | F8, F9, F11, F12 | Medium/Low | S | Không | Chưa làm |
-| 6 | [Một cơ chế retry consumer](./phase-06-hop-nhat-retry-consumer.md) | F4, F6 | Medium | M | Đã duyệt | Chưa làm |
+| 6 | [Một cơ chế retry consumer](./phase-06-hop-nhat-retry-consumer.md) | F4, F6 | Medium | M | Đã duyệt | Xong phần chờ xác nhận của `MessageRetry` ([#269](https://github.com/IeltsPath-Platform/backend/pull/269)); chưa gộp helper park DLQ và 8 bản `UserDeletedListener` |
 | 7 | [Outbox relay dùng chung](./phase-07-outbox-relay-dung-chung.md) | F5 | Medium | L | Đã duyệt; con số retry chốt ở bước 1 của phase | Chưa làm |
 | 8 | [Module con cho learning](./phase-08-learning-module-con.md) | F7 | Medium | L | Đã duyệt: bản đồ 10 module, layer trước | Chưa làm |
 | 9 | [Dọn hạ tầng lặp và tài liệu lệch](./phase-09-don-ha-tang-lap.md) | F13 | Low | S | Không (đã bỏ mục jitter) | Chưa làm |
-| 10 | [Gỡ "Việc cần làm" của content author và các số liệu đi kèm](./phase-10-go-viec-can-lam-cua-content-author.md) | Ngoài review | — | M | Đã quyết | Chưa làm |
+| 10 | [Gỡ "Việc cần làm" của content author và các số liệu đi kèm](./phase-10-go-viec-can-lam-cua-content-author.md) | Ngoài review | — | M | Đã quyết | Web xong ([frontend #142](https://github.com/IeltsPath-Platform/frontend/pull/142)); backend chưa làm |
 | 11 | [Gỡ bộ chấm essay dự phòng của Assessment](./phase-11-go-bo-cham-essay-du-phong-cua-assessment.md) | Ngoài review | — | M | Đã quyết | Chưa làm |
+
+## Tiến độ (03/12/2026)
+
+- Phase 2 xong. Phase 6 xong phần chính (bản gốc chỉ ack sau khi broker xác nhận bản retry); các bước gộp helper còn lại làm riêng.
+- Phase 1: đã có lớp bọc đếm lời gọi sang service khác trong transaction và bản rà soát. Chạy ở chế độ `FAIL`, test có context Spring chỉ bắt được `AccessClient#premium` (qua `ListCoursesUseCase` và `HeartsService.maxFor`); quét tĩnh thấy 37 lớp transactional giữ client từ xa, nhiều lớp qua `LessonAccess`, `PaywallGate`, `PracticeAccess`, `RefreshLearningTopicsUseCase` trộn lời gọi từ xa, đọc DB và ghi trong một hàm. Các cổng chung này phải tách trước, từng use case một.
+- Phase 3 và 10: phần web đã xong. Phần Learning của phase 3 buộc phải viết lại các test chấm Writing đang dùng "ghim" để chọn mẫu prompt (`EssayGraderSecondTemplateTest`, `EssayGraderTaskChecksTest`: khoảng 25 chỗ), nên làm riêng với `WritingSettings.defaultTemplate`.
+- Chưa bắt đầu: phase 4, 5, 7, 8, 9, 11.
 
 ## Thứ tự và phụ thuộc
 
