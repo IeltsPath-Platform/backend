@@ -10,6 +10,7 @@ dismisses the report. Learning owns reports. Google Play requires in-app reporti
 | `WRITING_SUBMISSION` | writing submission id (`lesson_writing_submissions.id`; lesson essay, revision, Practice essay, free writing) | Learning `EssayGrader` | `point_cost` when > 0 and `debit_ledger_entry_id` is set | lesson essay / revision: `lesson_writing` evidence of the submission; Practice essay: evidence of that question in the attempt (`practice_set`, `error_trap`); free writing: none |
 | `SPEAKING_SUBMISSION` | speaking submission id (`speaking_submissions.id`; free Speaking, Practice Speaking) | Learning `SpeakingGrader` | as above | Practice Speaking: evidence of that question in the attempt (`lesson_speaking`, `error_trap`); free Speaking: none |
 | `ASSESSMENT_ESSAY` | `attemptItemId` of an essay Learning graded for Assessment (`essay_grading_jobs`; placement, topic test, course test, official practice) | Learning `EssayGrader` | never (free) | `assessment` evidence of that essay item; placement has none |
+| `PLACEMENT_SPEAKING` | placement attempt id (`placement_speaking_jobs.attempt_id`; the Speaking part of a placement test, graded for Assessment) | Learning `SpeakingGrader` | never (free) | none: the placement test writes no learning evidence |
 
 Evidence and reviews change only when the examiner accepts with `fault = SCORE` (below). A report never changes the band, the test score, topic completion, course score, placement band, XP, streak, quests,
 badges or a Practice pass. Mastery profiles of the learner are rebuilt after evidence is dropped. Reviews created by the
@@ -22,7 +23,7 @@ reported grading:
 - reviews already done or skipped are left as they are.
 
 Only a result graded by AI and visible to the learner can be reported (status `GRADED`; for `ASSESSMENT_ESSAY`, a
-completed Learning grading job). One report per subject, ever.
+completed Learning grading job; for `PLACEMENT_SPEAKING`, a placement Speaking job in status `GRADED` with a result). One report per subject, ever.
 
 ## Learner API (role `CUSTOMER`)
 
@@ -53,7 +54,7 @@ báo cáo trong 24 giờ qua. Hãy thử lại sau." and "Chỉ báo cáo đư�
 or `404` with `AI_RESULT_REPORT_NOT_FOUND` when none.
 
 `GET /api/learning/ai-result-reports/mine?page=0&size=20` lists the caller's reports, newest first: `{items, page, size,
-hasNext}`, each item the report view plus `attemptId` (the assessment attempt, `ASSESSMENT_ESSAY` only, else null) and `promptPreview` (at most 160 characters of the question or the test title, as
+hasNext}`, each item the report view plus `attemptId` (the assessment attempt for `ASSESSMENT_ESSAY`, the placement attempt for `PLACEMENT_SPEAKING`, else null) and `promptPreview` (at most 160 characters of the question or the test title, as
 the submission history shows it) so the list needs no other call. `size` 1–50, default 20.
 
 Report view:
@@ -154,7 +155,7 @@ null on a dismissal; `resolvedAt` is an ISO-8601 string. Payload:
 
 ```json
 { "eventId": "<UUIDv5 of the report id>", "reportId": "<uuid>", "userId": "<learner>",
-  "subjectType": "WRITING_SUBMISSION", "subjectId": "<uuid>", "attemptId": "<uuid, ASSESSMENT_ESSAY only, else null>",
+  "subjectType": "WRITING_SUBMISSION", "subjectId": "<uuid>", "attemptId": "<uuid, ASSESSMENT_ESSAY and PLACEMENT_SPEAKING only, else null>",
   "status": "ACCEPTED", "fault": "SCORE", "refundedPoints": 3, "resolutionNote": "<examiner note>",
   "resolvedAt": "2026-12-02T09:30:00Z" }
 ```
@@ -180,19 +181,21 @@ Both queues are bound to `learning.events` with routing key `AiResultReportResol
 
   | Field | Value |
   | --- | --- |
-  | `title` | "Giám khảo đã phản hồi báo cáo kết quả AI" |
+  | `title` | "Giáo viên đã phản hồi báo cáo kết quả AI" |
   | `body` | accepted + `SCORE`: "AI chấm sai điểm, đã hoàn N point." (only "AI chấm sai điểm." when `refundedPoints` is 0); accepted + `FEEDBACK`: "Nhận xét của AI chưa phù hợp, đã hoàn N point." (only "Nhận xét của AI chưa phù hợp." when 0); dismissed: "Kết quả AI được giữ nguyên." |
-  | `data` | `{ "reportId", "subjectType", "subjectId", "attemptId" }`, the same values as the event (`attemptId` null unless `ASSESSMENT_ESSAY`), so the client opens the result |
+  | `data` | `{ "reportId", "subjectType", "subjectId", "attemptId" }`, the same values as the event (`attemptId` null unless `ASSESSMENT_ESSAY` or `PLACEMENT_SPEAKING`), so the client opens the result |
 
   The WebSocket push on `/user/queue/notifications` carries the usual fields plus `title`, `body` and `data`. The FCM push
-  has a fixed title ("Giám khảo đã phản hồi báo cáo kết quả AI") and body ("Mở IELTSPath để xem phản hồi của giám khảo.").
+  has a fixed title ("Giáo viên đã phản hồi báo cáo kết quả AI") and body ("Mở IELTSPath để xem phản hồi của giáo viên."),
+  and its data carries `reportId`, `subjectType`, `subjectId` and, for an `ASSESSMENT_ESSAY` or a `PLACEMENT_SPEAKING`, `attemptId` (all strings), so a
+  tap opens the reported result without going through the inbox.
   The examiner's note is not part of the inbox item;
-- sends the learner one email through the learning-mail path (`LearningMailUseCase`): subject "Giám khảo đã phản hồi
+- sends the learner one email through the learning-mail path (`LearningMailUseCase`): subject "Giáo viên đã phản hồi
   báo cáo kết quả AI của bạn", the outcome sentence above, the examiner's note and a link, built from
   `notification.mail.frontend-base-url`. The note is HTML-escaped in the HTML part and kept as written in the text part; a
   missing note leaves the note section out. The link is `/practice/writing/submissions/{subjectId}/result` for
   `WRITING_SUBMISSION`, `/practice/speaking/submissions/{subjectId}/result` for `SPEAKING_SUBMISSION`,
-  `/learn/results/{attemptId}` for `ASSESSMENT_ESSAY`, and `/submission-history?tab=ai-reports` (the learner's list of
+  `/learn/results/{attemptId}` for `ASSESSMENT_ESSAY`, `/placement/results/{subjectId}` for `PLACEMENT_SPEAKING`, and `/submission-history?tab=ai-reports` (the learner's list of
   reports) for an `ASSESSMENT_ESSAY` without `attemptId`. As for every learning mail, the learner's learning-mail switch
   applies (off: inbox item yes, email no), a learner without a stored address gets no email, the daily cap of 3
   non-security mails per learner applies, and one email is sent per `eventId` however often the event is delivered.

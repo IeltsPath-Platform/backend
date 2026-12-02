@@ -200,7 +200,7 @@ src/main/java/com/ieltspath/<service>
   `learning.flags.*` (ngưỡng cờ bất thường), `learning.tree-quality.*` (ngưỡng cạnh đáng ngờ, câu quá dễ/khó),
   `content.ai.*` (bản nháp AI và hạn mức của khu author), `learning.work-items.*` (chu kỳ đồng bộ hàng việc), `learning.writing.*` (hạn mức chấm essay), `learning.free-practice.*`
   (số gói dự trữ cho bài ôn), `learning.gamification.*` (múi giờ mặc định, XP, tim, nhiệm vụ), `learning.rewards.*` (gửi
-  điểm thưởng sang access), `learning.snapshots.*` (bản chụp tuần/tháng, giữ 12 tuần/36 tháng), `learning.league.*` (chốt
+  điểm thưởng sang access, relay chạy mỗi 5 giây), `learning.snapshots.*` (bản chụp tuần/tháng, giữ 12 tuần/36 tháng), `learning.league.*` (chốt
   tuần), `learning.user.base-url` (gọi user-service), `assessment.ai-eval.*` (đánh giá AI), `assessment.qa.*` (tỷ lệ lấy mẫu QA
   Mentor). Trọng số và ngưỡng điểm khóa nằm trong DB (`course_score_configs`), không trong yaml. Chính sách dùng AI:
   `docs/ai-policy.md`.
@@ -340,8 +340,8 @@ src/main/java/com/ieltspath/<service>
   `sampleAnswer` (lấy từ `explanation`) ngay khi mở bài, để học viên bật xem bài mẫu trong lúc viết; essay của lesson thì
   vẫn chỉ có sau khi block đạt. Package đã nộp ở Practice hoặc đã giao trong
   bài ôn không bao giờ được giao lại làm set ôn cho chính học viên đó (hết package thì bài ôn `SKIPPED`).
-- Báo cáo kết quả AI (`ai-result-report-v1.md`): học viên báo cáo một kết quả AI chấm (Writing, Speaking, essay bài thi do
-  Learning chấm), mỗi kết quả một lần, tối đa `learning.ai-result-report.daily-limit` (5) báo cáo trong 24 giờ trượt và chỉ kết
+- Báo cáo kết quả AI (`ai-result-report-v1.md`): học viên báo cáo một kết quả AI chấm (Writing, Speaking, essay bài thi và
+  Speaking thi đầu vào do Learning chấm), mỗi kết quả một lần, tối đa `learning.ai-result-report.daily-limit` (5) báo cáo trong 24 giờ trượt và chỉ kết
   quả chấm trong `max-age-days` (30) ngày. Giám khảo xử lý qua hàng việc (`work_items` loại `AI_RESULT_REPORT`, chỉ đóng bằng
   quyết định). Ghi nhận phải chọn lỗi: `SCORE` thì bỏ bằng chứng của đúng kết quả đó, dựng lại mastery, bài ôn tùy chọn sinh từ
   nó thành `CANCELLED` (không tính là đã làm hay bỏ qua), bài ôn `PRACTICE` chặn của đúng câu đó thành không chặn; `FEEDBACK`

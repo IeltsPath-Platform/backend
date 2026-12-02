@@ -34,6 +34,8 @@ library, game, community và notification. `docker compose down` giữ dữ li�
 
 **Cạm bẫy khi dùng volume PostgreSQL cũ:** `infra/postgres/init-databases.sql` chỉ chạy khi volume `postgres-data` được khởi tạo lần đầu. Nếu đã có volume trước khi thêm Notification Service, cần tạo database một lần thủ công nếu chưa có: `docker compose exec postgres psql -U postgres -d postgres -c "CREATE DATABASE notification_db;"`. Không chạy lệnh nếu database đã tồn tại.
 
+**Sau khi `git pull`, build lại mọi service, không chỉ service bạn sửa.** Cấu hình ở Config Server và các file dữ liệu demo trong image đi cùng nhau: image cũ chứa `afterMigrate__demo_data.sql` cần biến `${demoUserId}` mà cấu hình mới không còn cung cấp, nên `access-service` và `assessment-service` khởi động lại liên tục cho tới khi được build lại (đổi từ commit `1a660e92`). Chạy `docker compose up -d --build` cho cả stack, hoặc ít nhất `config-server` cùng mọi service có file dữ liệu demo.
+
 Sau khi tạo lại container Gateway, chờ khoảng 1–2 phút để Eureka cập nhật định tuyến trước khi kiểm tra các route qua Gateway.
 
 **Stack quan sát (tùy chọn):** log tập trung và trace (Loki, Tempo, Alloy, Grafana) chạy bằng profile riêng, mặc định tắt. Cần `GRAFANA_ADMIN_PASSWORD` trong `.env`, và bật thêm `TRACING_ENABLED=true` nếu muốn gửi trace:
