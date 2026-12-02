@@ -7,8 +7,9 @@ import java.util.UUID;
 
 /**
  * An examiner accepted or dismissed a learner's report of an AI grading result, so the learner can be told; see
- * docs/contracts/ai-result-report-v1.md. {@code subjectType} is {@code WRITING_SUBMISSION}, {@code SPEAKING_SUBMISSION} or
- * {@code ASSESSMENT_ESSAY}; {@code attemptId} is the Assessment attempt of an {@code ASSESSMENT_ESSAY} and null otherwise.
+ * docs/contracts/ai-result-report-v1.md. {@code subjectType} is {@code WRITING_SUBMISSION}, {@code SPEAKING_SUBMISSION},
+ * {@code ASSESSMENT_ESSAY} or {@code PLACEMENT_SPEAKING}; {@code attemptId} is the Assessment attempt of an
+ * {@code ASSESSMENT_ESSAY} or the placement attempt of a {@code PLACEMENT_SPEAKING}, and null otherwise.
  * {@code status} is {@code ACCEPTED} or {@code DISMISSED}; {@code fault} is {@code SCORE} or {@code FEEDBACK} when accepted
  * and null when dismissed. {@code refundedPoints} is what was queued for refund, 0 when nothing was charged. The event id
  * is derived from the report, so a repeat is dropped by the outbox and by the consumer.
