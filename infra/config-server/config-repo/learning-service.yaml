@@ -280,6 +280,9 @@ learning:
     # Points owed to learners (streak, quests, badges) go to Access over RabbitMQ. A grant with no answer after resend-after
     # is sent again; after max-sends sends it is given up and kept as failed.
     relay-enabled: true
+    # How often waiting grants are sent; a refund of AI grading points should reach the learner within seconds.
+    relay-interval: PT5S
+    relay-initial-delay: PT10S
     batch: 100
     resend-after: PT5M
     max-sends: 10
