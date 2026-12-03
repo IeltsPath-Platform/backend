@@ -4,28 +4,16 @@ import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.ieltspath.commonsecurity.currentuser.CurrentUserProvider;
 import com.ieltspath.commonsecurity.role.CanonicalRoles;
-import com.ieltspath.community.api.dto.request.CommentRequest;
-import com.ieltspath.community.api.dto.request.CreateContentReportRequest;
 import com.ieltspath.community.api.dto.request.ModerationRequest;
-import com.ieltspath.community.api.dto.request.PostRequest;
-import com.ieltspath.community.api.dto.request.ResolveContentReportRequest;
-import com.ieltspath.community.api.dto.request.UpdateCommentRequest;
-import com.ieltspath.community.api.dto.response.CommentResponse;
-import com.ieltspath.community.api.dto.response.ContentReportQueueItemResponse;
-import com.ieltspath.community.api.dto.response.ContentReportResponse;
+import com.ieltspath.community.api.dto.request.ShareAchievementRequest;
 import com.ieltspath.community.api.dto.response.PageResponse;
 import com.ieltspath.community.api.dto.response.PostResponse;
 import com.ieltspath.community.api.dto.response.CursorResponse;
 import com.ieltspath.community.application.CommunityActor;
-import com.ieltspath.community.application.port.PublicProfileClient;
 import com.ieltspath.community.application.command.*;
 import com.ieltspath.community.application.query.PageQuery;
-import com.ieltspath.community.application.result.CommentResult;
-import com.ieltspath.community.application.result.PageResult;
-import com.ieltspath.community.application.result.PostResult;
 import com.ieltspath.community.application.usecase.*;
 import com.ieltspath.community.domain.vo.ReactionType;
-import com.ieltspath.community.domain.vo.PostCategory;
 import com.ieltspath.community.domain.vo.Relationship;
 import com.ieltspath.community.domain.vo.FeedScope;
 import jakarta.validation.Valid;
@@ -36,130 +24,55 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
+/**
+ * The community feed of verified share cards: share an achievement, read the feed, cheer a card, follow and block.
+ * Routes of the retired free-posting community live in {@link RetiredCommunityController}.
+ */
 @RestController
 @RequestMapping("/api/community")
 @RequiredArgsConstructor
 @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
 public class CommunityController {
     private final CurrentUserProvider currentUserProvider;
-    private final CreatePostUseCase createPostUseCase;
+    private final ShareAchievementUseCase shareAchievementUseCase;
     private final GetPostUseCase getPostUseCase;
-    private final ListPostsUseCase listPostsUseCase;
-    private final EditPostUseCase editPostUseCase;
     private final DeletePostUseCase deletePostUseCase;
     private final ModeratePostUseCase moderatePostUseCase;
-    private final CreateCommentUseCase createCommentUseCase;
-    private final ListCommentsUseCase listCommentsUseCase;
-    private final EditCommentUseCase editCommentUseCase;
-    private final DeleteCommentUseCase deleteCommentUseCase;
-    private final ModerateCommentUseCase moderateCommentUseCase;
     private final AddReactionUseCase addReactionUseCase;
     private final RemoveReactionUseCase removeReactionUseCase;
-    private final AddCommentReactionUseCase addCommentReactionUseCase;
-    private final RemoveCommentReactionUseCase removeCommentReactionUseCase;
     private final CommunityQueriesUseCase queries;
     private final ManageSocialUseCase social;
     private final ManageBlocksUseCase blocks;
-    private final PublicProfileClient profiles;
-    private final SubmitContentReportUseCase submitContentReportUseCase;
-    private final ListPendingContentReportsUseCase listPendingContentReportsUseCase;
-    private final ResolveContentReportUseCase resolveContentReportUseCase;
 
-    @PostMapping("/reports")
-    @ResponseStatus(HttpStatus.CREATED)
-    public ContentReportResponse report(@Valid @RequestBody CreateContentReportRequest request) {
-        var result = submitContentReportUseCase.execute(actor(), new SubmitContentReportCommand(
-                request.contentType(), request.contentId(), request.reason()));
-        return ContentReportResponse.from(result);
-    }
-
-    @GetMapping("/admin/reports")
-    public PageResponse<ContentReportQueueItemResponse> pendingReports(
-            @RequestParam(name = "status", required = false) String status,
-            @RequestParam(name = "page", defaultValue = "0") int page,
-            @RequestParam(name = "size", defaultValue = "20") int size) {
-        boolean allStatuses = "ALL".equalsIgnoreCase(status != null ? status.trim() : "");
-        com.ieltspath.community.domain.vo.ReportStatus parsedStatus = com.ieltspath.community.domain.vo.ReportStatus.PENDING;
-        if (status != null && !status.isBlank() && !allStatuses) {
-            try {
-                parsedStatus = com.ieltspath.community.domain.vo.ReportStatus.valueOf(status.trim().toUpperCase());
-            } catch (IllegalArgumentException invalid) {
-                throw new com.ieltspath.community.domain.exception.CommunityException("Trạng thái báo cáo không hợp lệ");
-            }
-        }
-        var result = (status == null || status.isBlank())
-                ? listPendingContentReportsUseCase.execute(administrator(), new PageQuery(page, size))
-                : listPendingContentReportsUseCase.execute(administrator(), parsedStatus, allStatuses, new PageQuery(page, size));
-        return new PageResponse<>(result.content().stream().map(ContentReportQueueItemResponse::from).toList(),
-                result.page(), result.size(), result.totalElements(), result.totalPages(), "createdAt,asc;id,asc");
-    }
-
-    @PutMapping("/admin/reports/{reportId}/decision")
-    public ContentReportResponse resolveReport(@PathVariable("reportId") UUID reportId,
-                                                @Valid @RequestBody ResolveContentReportRequest request) {
-        var result = resolveContentReportUseCase.execute(administrator(), new ResolveContentReportCommand(reportId, request.decision()));
-        return ContentReportResponse.from(result);
-    }
-
-    @PostMapping("/posts")
-    @ResponseStatus(HttpStatus.CREATED)
-    public PostResponse create(@Valid @RequestBody PostRequest request) {
+    /** 201 with a new card, or 200 with the card already shared for this achievement. */
+    @PostMapping("/shares")
+    public ResponseEntity<PostResponse> share(@Valid @RequestBody ShareAchievementRequest request) {
         var currentActor = actor();
-        PostResult result = createPostUseCase.execute(currentActor, new CreatePostCommand(
-                request.category(), request.title(), request.body(), request.imageUrls(), request.videoUrl(), request.targetBand(), request.background()
-        ));
-        return PostResponse.from(queries.enrichPosts(currentActor, java.util.List.of(result)).getFirst());
+        var outcome = shareAchievementUseCase.execute(currentActor,
+                new ShareAchievementCommand(request.type(), request.code()));
+        var body = PostResponse.from(queries.enrichPosts(currentActor, java.util.List.of(outcome.post())).getFirst());
+        return ResponseEntity.status(outcome.created() ? HttpStatus.CREATED : HttpStatus.OK).body(body);
     }
 
+    /**
+     * The feed, newest first, by cursor. {@code pagination}, {@code page}, {@code category} and {@code q} are still
+     * accepted from older clients and ignored: cards have no category and no text to search.
+     */
     @GetMapping("/posts")
-    public ResponseEntity<?> list(
-            @RequestParam(name = "page", defaultValue = "0") int page,
-            @RequestParam(name = "size", required = false) Integer size,
-            @RequestParam(name = "pagination", required = false) String pagination,
-            @RequestParam(name = "category", required = false) PostCategory category,
+    public CursorResponse<PostResponse> list(
+            @RequestParam(name = "size", defaultValue = "10") int size,
             @RequestParam(name = "cursor", required = false) String cursor,
-            @RequestParam(name = "scope", defaultValue = "ALL") FeedScope scope,
-            @RequestParam(name = "q", required = false) String searchQuery
+            @RequestParam(name = "scope", defaultValue = "ALL") FeedScope scope
     ) {
-        int pageSize = size == null ? ("cursor".equals(pagination) ? 10 : 20) : size;
-        if ("cursor".equals(pagination)) {
-            var currentActor = actor();
-            var result = searchQuery == null || searchQuery.isBlank()
-                    ? queries.feed(currentActor, null, false, scope == FeedScope.FOLLOWING, category, cursor, pageSize)
-                    : queries.searchFeed(currentActor, searchQuery, scope == FeedScope.FOLLOWING, category, cursor, pageSize);
-            return ResponseEntity.ok(new CursorResponse<>(result.content().stream().map(PostResponse::from).toList(),
-                    result.nextCursor(), result.hasNext(), result.size()));
-        }
-        if (searchQuery != null && !searchQuery.isBlank()) {
-            throw new com.ieltspath.community.domain.exception.CommunityException("Search requires cursor pagination");
-        }
-        if (scope == FeedScope.FOLLOWING) throw new com.ieltspath.community.domain.exception.CommunityException("Following feed requires cursor pagination");
-        var currentActor = actor();
-        var query = new PageQuery(page, pageSize);
-        PageResult<PostResult> result = category == null
-                ? listPostsUseCase.execute(currentActor, query)
-                : listPostsUseCase.execute(currentActor, query, category);
-        var enrichedPosts = queries.enrichPosts(currentActor, result.content());
-        return ResponseEntity.ok(new PageResponse<>(
-                enrichedPosts.stream().map(PostResponse::from).toList(),
-                result.page(), result.size(), result.totalElements(), result.totalPages(),
-                "createdAt,desc;id,desc"
-        ));
+        var result = queries.feed(actor(), null, false, scope == FeedScope.FOLLOWING, null, cursor, size);
+        return new CursorResponse<>(result.content().stream().map(PostResponse::from).toList(),
+                result.nextCursor(), result.hasNext(), result.size());
     }
 
     @GetMapping("/posts/{id:[a-fA-F0-9\\-]{36}}")
     public PostResponse get(@PathVariable("id") UUID id) {
         var currentActor = actor();
         var result = getPostUseCase.execute(id, currentActor);
-        return PostResponse.from(queries.enrichPosts(currentActor, java.util.List.of(result)).getFirst());
-    }
-
-    @PutMapping("/posts/{id:[a-fA-F0-9\\-]{36}}")
-    public PostResponse edit(@PathVariable("id") UUID id, @Valid @RequestBody PostRequest request) {
-        var currentActor = actor();
-        PostResult result = editPostUseCase.execute(currentActor, new EditPostCommand(
-                id, request.category(), request.title(), request.body(), request.imageUrls(), request.videoUrl(), request.targetBand(), request.background()
-        ));
         return PostResponse.from(queries.enrichPosts(currentActor, java.util.List.of(result)).getFirst());
     }
 
@@ -172,60 +85,6 @@ public class CommunityController {
     @PutMapping("/posts/{id:[a-fA-F0-9\\-]{36}}/status")
     public PostResponse moderate(@PathVariable("id") UUID id, @Valid @RequestBody ModerationRequest request) {
         return PostResponse.from(moderatePostUseCase.execute(actor(), new ModeratePostCommand(id, request.status())));
-    }
-
-    @PostMapping("/posts/{postId}/comments")
-    @ResponseStatus(HttpStatus.CREATED)
-    public CommentResponse comment(
-            @PathVariable("postId") UUID postId,
-            @Valid @RequestBody CommentRequest request
-    ) {
-        var currentActor = actor();
-        CommentResult result = createCommentUseCase.execute(currentActor, new CreateCommentCommand(
-                postId, request.parentCommentId(), request.body()
-        ));
-        return CommentResponse.from(queries.enrichComments(currentActor, java.util.List.of(result)).getFirst());
-    }
-
-    @GetMapping("/users/mention-suggestions")
-    public java.util.List<com.ieltspath.community.application.result.PublicProfile> mentionSuggestions(
-            @RequestParam("q") String query) {
-        var actor = actor();
-        var normalized = query == null ? "" : query.trim();
-        if (normalized.length() < 2 || normalized.length() > 80)
-            throw new com.ieltspath.community.domain.exception.CommunityException("Mention search must contain 2 to 80 characters");
-        return queries.mentionSuggestions(actor, normalized);
-    }
-
-    @GetMapping("/posts/{postId}/comments")
-    public PageResponse<CommentResponse> comments(
-            @PathVariable("postId") UUID postId,
-            @RequestParam(name = "page", defaultValue = "0") int page,
-            @RequestParam(name = "size", defaultValue = "20") int size,
-            @RequestParam(name = "threaded", defaultValue = "false") boolean threaded
-    ) {
-        if (threaded) {
-            var result = queries.thread(actor(), postId, null, new PageQuery(page, size));
-            return new PageResponse<>(result.content().stream().map(CommentResponse::from).toList(),
-                    result.page(), result.size(), result.totalElements(), result.totalPages(), "createdAt,asc;id,asc");
-        }
-        var currentActor = actor();
-        PageResult<CommentResult> result = listCommentsUseCase.execute(currentActor, postId, new PageQuery(page, size));
-        var enrichedComments = queries.enrichComments(currentActor, result.content());
-        return new PageResponse<>(
-                enrichedComments.stream().map(CommentResponse::from).toList(),
-                result.page(), result.size(), result.totalElements(), result.totalPages(),
-                "createdAt,asc;id,asc"
-        );
-    }
-
-    @GetMapping("/comments/{commentId}/replies")
-    public PageResponse<CommentResponse> replies(@PathVariable("commentId") UUID commentId,
-            @RequestParam(name = "page", defaultValue = "0") int page,
-            @RequestParam(name = "size", defaultValue = "10") int size) {
-        var result = queries.thread(actor(), null, commentId, new PageQuery(page, size));
-        return new PageResponse<>(result.content().stream().map(CommentResponse::from).toList(),
-                result.page(), result.size(), result.totalElements(), result.totalPages(), "createdAt,asc;id,asc");
     }
 
     @GetMapping("/users/{userId}/profile")
@@ -243,22 +102,6 @@ public class CommunityController {
         return new CursorResponse<>(result.content().stream().map(PostResponse::from).toList(),
                 result.nextCursor(), result.hasNext(), result.size());
     }
-
-    @GetMapping("/posts/bookmarked")
-    public CursorResponse<PostResponse> bookmarked(@RequestParam(name = "cursor", required = false) String cursor,
-            @RequestParam(name = "size", defaultValue = "10") int size) {
-        var result = queries.feed(actor(), null, true, false, null, cursor, size);
-        return new CursorResponse<>(result.content().stream().map(PostResponse::from).toList(),
-                result.nextCursor(), result.hasNext(), result.size());
-    }
-
-    @PostMapping("/posts/{postId}/bookmark")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void bookmark(@PathVariable("postId") UUID postId) { social.bookmark(actor(), postId); }
-
-    @DeleteMapping("/posts/{postId}/bookmark")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void unbookmark(@PathVariable("postId") UUID postId) { social.unbookmark(actor(), postId); }
 
     @PostMapping("/users/{userId}/follow")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -318,44 +161,7 @@ public class CommunityController {
         return queries.relationship(currentActor, userId);
     }
 
-    @PutMapping("/comments/{id}")
-    public CommentResponse editComment(
-            @PathVariable("id") UUID id,
-            @Valid @RequestBody UpdateCommentRequest request
-    ) {
-        var currentActor = actor();
-        var result = editCommentUseCase.execute(currentActor, new EditCommentCommand(id, request.body()));
-        return CommentResponse.from(queries.enrichComments(currentActor, java.util.List.of(result)).getFirst());
-    }
-
-    @DeleteMapping("/comments/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteComment(@PathVariable("id") UUID id) {
-        deleteCommentUseCase.execute(actor(), new DeleteCommentCommand(id));
-    }
-
-    @PutMapping("/comments/{id}/status")
-    public CommentResponse moderateComment(
-            @PathVariable("id") UUID id,
-            @Valid @RequestBody ModerationRequest request
-    ) {
-        var currentActor = actor();
-        var result = moderateCommentUseCase.execute(currentActor, new ModerateCommentCommand(id, request.status()));
-        return CommentResponse.from(queries.enrichComments(currentActor, java.util.List.of(result)).getFirst());
-    }
-
-    @PutMapping("/comments/{commentId}/reactions/{type}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void reactComment(@PathVariable("commentId") UUID commentId, @PathVariable("type") ReactionType type) {
-        addCommentReactionUseCase.execute(actor(), new AddCommentReactionCommand(commentId, type));
-    }
-
-    @DeleteMapping("/comments/{commentId}/reactions/{type}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void unreactComment(@PathVariable("commentId") UUID commentId, @PathVariable("type") ReactionType type) {
-        removeCommentReactionUseCase.execute(actor(), new RemoveCommentReactionCommand(commentId, type));
-    }
-
+    /** {@code type} is HEART, CONGRATS, CHEER or FIRE; a learner holds one reaction per card and may switch it. */
     @PutMapping("/posts/{postId}/reactions/{type}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void react(@PathVariable("postId") UUID postId, @PathVariable("type") ReactionType type) {
@@ -371,13 +177,5 @@ public class CommunityController {
     private CommunityActor actor() {
         var user = currentUserProvider.requireCurrentUser();
         return new CommunityActor(user.id(), user.hasRole(CanonicalRoles.ADMIN));
-    }
-
-    private CommunityActor administrator() {
-        var currentActor = actor();
-        if (!currentActor.administrator()) {
-            throw new com.ieltspath.community.domain.exception.CommunityForbiddenException("Administrator role is required");
-        }
-        return currentActor;
     }
 }

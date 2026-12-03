@@ -13,6 +13,9 @@ public interface PostRepository {
 
     Optional<Post> findById(UUID id);
 
+    /** The learner's share card for this achievement that is not deleted, if any. */
+    Optional<Post> findTemplate(UUID authorId, String shareType, String shareCode);
+
     CommunityPage<Post> findByStatus(ContentStatus status, int page, int size);
 
     CommunityPage<Post> findByStatusAndCategory(ContentStatus status, PostCategory category, int page, int size);

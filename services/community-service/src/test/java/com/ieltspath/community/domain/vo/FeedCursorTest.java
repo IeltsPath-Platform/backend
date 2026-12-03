@@ -42,7 +42,7 @@ class FeedCursorTest {
         };
         for (String value : bad) {
             var error = assertThrows(CommunityException.class, () -> FeedCursor.parse(value));
-            assertEquals("Invalid cursor", error.getMessage());
+            assertEquals("Vị trí tải tiếp không hợp lệ, vui lòng tải lại bảng tin", error.getMessage());
         }
     }
 }

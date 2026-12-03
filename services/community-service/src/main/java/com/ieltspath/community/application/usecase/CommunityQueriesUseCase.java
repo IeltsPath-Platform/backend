@@ -64,11 +64,13 @@ public class CommunityQueriesUseCase {
  public List<PostResult> enrichPosts(CommunityActor actor,List<PostResult> content) {
  if(content.isEmpty())return List.of();
  var ids=content.stream().map(PostResult::id).collect(Collectors.toSet());
- var authors=content.stream().map(PostResult::authorId).collect(Collectors.toSet());
- var people=profiles.findProfiles(authors);
  var interactions=reads.interactions(ids,actor.userId());
+ // Authors and recent reactors are looked up together, in one call to the profile service.
+ var peopleIds=content.stream().map(PostResult::authorId).collect(Collectors.toCollection(HashSet::new));
+ interactions.values().forEach(i->peopleIds.addAll(i.recentReactorIds()));
+ var people=profiles.findProfiles(peopleIds);
  return content.stream().map(p->p.withDetails(people.getOrDefault(p.authorId(),PublicProfile.anonymous(p.authorId())),
- interactions.getOrDefault(p.id(),PostInteractions.empty()))).toList();
+ interactions.getOrDefault(p.id(),PostInteractions.empty()),people)).toList();
  }
  public List<CommentResult> enrichComments(CommunityActor actor,List<CommentResult> content) {
  if(content.isEmpty())return List.of();

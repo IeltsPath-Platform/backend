@@ -10,7 +10,6 @@ import com.ieltspath.community.application.usecase.AddReactionUseCase;
 import com.ieltspath.community.application.usecase.CreateCommentUseCase;
 import com.ieltspath.community.application.usecase.CreatePostUseCase;
 import com.ieltspath.community.application.usecase.CommunityQueriesUseCase;
-import com.ieltspath.community.domain.vo.PostBackground;
 import com.ieltspath.community.application.usecase.ManageSocialUseCase;
 import com.ieltspath.community.domain.aggregate.Post;
 import com.ieltspath.community.domain.aggregate.Comment;
@@ -221,9 +220,9 @@ class CommunityOutboxUseCaseIntegrationTest {
 
     @Test
     void reactionUseCaseWritesTimestampedOutboxEventToPostgres() {
-        Post post = savePost();
+        Post post = saveCard(AUTHOR);
 
-        reactions.execute(new CommunityActor(ACTOR, false), new AddReactionCommand(post.getId(), ReactionType.LIKE));
+        reactions.execute(new CommunityActor(ACTOR, false), new AddReactionCommand(post.getId(), ReactionType.HEART));
 
         assertEquals(1, outboxCount("community.post-reacted.v1"));
         assertNotNull(outboxCreatedAt("community.post-reacted.v1"));
@@ -239,31 +238,29 @@ class CommunityOutboxUseCaseIntegrationTest {
     }
 
     @Test
-    void createPostWithBackgroundCanBeReadAgainThroughFeed() {
-        var created = posts.execute(new CommunityActor(AUTHOR, false),
-                new CreatePostCommand(PostCategory.GENERAL, "Background post", "Short body",
-                        java.util.List.of(), null, null, PostBackground.AURORA));
+    void aShareCardReadsBackThroughTheFeedsAndAFreePostStaysOut() {
+        Post card = saveCard(AUTHOR);
+        Post free = savePost();
 
         var viewer = new CommunityActor(ACTOR, false);
-        var feed = queries.feed(viewer, null, false, false,
-                PostCategory.GENERAL, null, 10);
-
-        var returned = feed.content().stream().filter(post -> post.id().equals(created.id())).findFirst().orElseThrow();
-        assertEquals(PostBackground.AURORA, returned.background());
+        var feed = queries.feed(viewer, null, false, false, null, null, 10);
+        var returned = feed.content().stream().filter(post -> post.id().equals(card.getId())).findFirst().orElseThrow();
+        assertEquals(com.ieltspath.community.domain.vo.PostKind.TEMPLATE, returned.kind());
+        assertEquals("STREAK_7", returned.share().code());
+        assertEquals(7, returned.share().value());
+        assertEquals(false, feed.content().stream().anyMatch(post -> post.id().equals(free.getId())));
 
         jdbc.update("INSERT INTO user_follows(follower_id,followee_id,created_at) VALUES (?,?,now())", ACTOR, AUTHOR);
-        var following = queries.feed(viewer, null, false, true, PostCategory.GENERAL, null, 10);
-        assertEquals(PostBackground.AURORA, following.content().stream()
-                .filter(post -> post.id().equals(created.id())).findFirst().orElseThrow().background());
+        var following = queries.feed(viewer, null, false, true, null, null, 10);
+        assertEquals(java.util.List.of(card.getId()), following.content().stream().map(post -> post.id()).toList());
+    }
 
-        jdbc.update("INSERT INTO post_bookmarks(user_id,post_id) VALUES (?,?)", ACTOR, created.id());
-        var bookmarked = queries.feed(viewer, null, true, false, PostCategory.GENERAL, null, 10);
-        assertEquals(PostBackground.AURORA, bookmarked.content().stream()
-                .filter(post -> post.id().equals(created.id())).findFirst().orElseThrow().background());
-
-        var search = queries.searchFeed(viewer, "Background post", true, PostCategory.GENERAL, null, 10);
-        assertEquals(PostBackground.AURORA, search.content().stream()
-                .filter(post -> post.id().equals(created.id())).findFirst().orElseThrow().background());
+    @Test
+    void theSameAchievementCannotBeStoredTwiceForOneLearner() {
+        saveCard(AUTHOR);
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> saveCard(AUTHOR));
+        assertEquals(true, postRepository.findTemplate(AUTHOR, "BADGE", "STREAK_7").isPresent());
     }
 
     @Test
@@ -298,6 +295,11 @@ class CommunityOutboxUseCaseIntegrationTest {
 
     private Post savePost() {
         return postRepository.save(Post.create(AUTHOR, PostCategory.GENERAL, "title", "body"));
+    }
+
+    private Post saveCard(UUID author) {
+        return postRepository.save(Post.template(author, new com.ieltspath.community.domain.vo.ShareCard(
+                "BADGE", "STREAK_7", 7, java.time.Instant.parse("2026-12-01T00:00:00Z"))));
     }
 
     private int outboxCount(String eventType) {

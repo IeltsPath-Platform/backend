@@ -13,6 +13,9 @@ import java.util.UUID;
 
 public interface PostJpaRepository extends JpaRepository<PostJpaEntity, UUID> {
     Page<PostJpaEntity> findByStatus(ContentStatus status, Pageable pageable);
+    java.util.Optional<PostJpaEntity> findFirstByAuthorIdAndKindAndShareTypeAndShareCodeAndStatusNot(
+            UUID authorId, com.ieltspath.community.domain.vo.PostKind kind, String shareType, String shareCode,
+            ContentStatus status);
     Page<PostJpaEntity> findByStatusAndCategory(ContentStatus status, PostCategory category, Pageable pageable);
 
     @Query(
