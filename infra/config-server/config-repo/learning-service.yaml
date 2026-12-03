@@ -25,7 +25,11 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
-    locations: classpath:db/migration
+    # db/callback/afterMigrate__demo_data.sql gives the test learners badges unless DEMO_DATA_ENABLED=false;
+    # production sets it to false.
+    locations: classpath:db/migration,classpath:db/callback
+    placeholders:
+      demoData: ${DEMO_DATA_ENABLED:true}
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
