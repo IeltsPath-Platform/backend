@@ -22,6 +22,8 @@ class EventNamesContractTest {
         assertEquals("SpeakingGradingCompleted.v1", AssessmentMessaging.SPEAKING_GRADING_COMPLETED_ROUTING_KEY);
         assertEquals("assessment.grading-overdue.v1", AssessmentMessaging.GRADING_OVERDUE_ROUTING_KEY);
         assertEquals("assessment.grading-overdue.v1", com.ieltspath.events.assessment.GradingOverdueV1.EVENT_TYPE);
+        assertEquals("assessment.grading-expiry.v1", AssessmentMessaging.GRADING_EXPIRY_ROUTING_KEY);
+        assertEquals("assessment.grading-expiry.v1", com.ieltspath.events.assessment.GradingExpiryV1.EVENT_TYPE);
         assertEquals("assessment.grading-due-soon.v1", AssessmentMessaging.GRADING_DUE_SOON_ROUTING_KEY);
         assertEquals("assessment.grading-due-soon.v1", com.ieltspath.events.assessment.GradingDueSoonV1.EVENT_TYPE);
         assertEquals("assessment.grading-requested.v1", AssessmentMessaging.GRADING_REQUESTED_ROUTING_KEY);

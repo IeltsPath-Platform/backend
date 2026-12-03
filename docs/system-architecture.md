@@ -394,7 +394,7 @@ Backend hiện có 42 phương thức `@Scheduled` trong 41 file. Cơ chế ch�
 | community | `OutboxPurgeJob` | Chỉ xóa dòng đã phát quá 30 ngày; dòng `failed_at` được giữ; từng lô dùng `FOR UPDATE SKIP LOCKED` | Không |
 | library | `OutboxPurgeJob` | Chỉ xóa dòng `PUBLISHED` quá 30 ngày theo lô; mỗi lô khóa bằng `FOR UPDATE SKIP LOCKED` | Không |
 | assessment | `GateEssayGradingScheduler` | Claim batch bằng `FOR UPDATE SKIP LOCKED` trong transaction; cập nhật job hoàn tất trong transaction riêng | LLM ngoài transaction claim và transaction ghi kết quả |
-| assessment | `GradingDeadlineScheduler` | Store chọn các job bằng `FOR UPDATE SKIP LOCKED`; ghi thông báo/outbox trong transaction | Không |
+| assessment | `GradingDeadlineScheduler` | Store chọn các job bằng `FOR UPDATE SKIP LOCKED`; ghi thông báo/outbox trong transaction. Gồm nhắc giám khảo (36h), báo học viên quá hạn (48h) và tự hủy bài Mentor 48h sau thông báo quá hạn nếu học viên không làm gì; hoàn lượt do Access xử lý qua `assessment.grading-expiry.v1` (`grading-expiry-v1.md`) | Không |
 | assessment | `SpeakingRecordingRetentionScheduler` | Xóa theo ngưỡng thời gian; chạy lặp an toàn | Không |
 | assessment | `PlacementSpeakingTimeoutScheduler` | Quét hạn bằng `FOR UPDATE SKIP LOCKED`; kết quả quá 10 phút thành `FAILED` một lần | Không |
 | content | `ScheduledPublishJob` | Advisory lock tránh hai instance publish cùng đợt | Không |

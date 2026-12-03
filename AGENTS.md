@@ -161,7 +161,10 @@ src/main/java/com/ieltspath/<service>
   `notification.grading-{requested,completed,due-soon,overdue}.v1` (tên nằm trong các lớp
   `Grading{Requested,Completed,DueSoon,Overdue}Topology` của `common-events`). Ngoại lệ: bốn queue chấm bài được khai báo
   ở cả Assessment lẫn Notification từ cùng các lớp đó, và cả hai luôn dùng `AssessmentMessaging.EXCHANGE`, để thông báo
-  không mất khi Notification chưa từng khởi động. Consumer assessment của Learning và consumer Community của Notification
+  không mất khi Notification chưa từng khởi động. Hai queue của `assessment.grading-expiry.v1`
+  (`notification.grading-expiry.v1` ở Notification, `access.grading-expiry-refund.v1` ở Access; `GradingExpiry{,Refund}Topology`,
+  `docs/contracts/grading-expiry-v1.md`) cũng được Assessment khai báo cùng consumer để thông báo và lượt chấm hoàn lại không mất.
+  Consumer assessment của Learning và consumer Community của Notification
   vẫn giữ retry/topology riêng; không dùng hai helper này. Đổi tên queue hoặc payload của bốn queue chấm bài phải sửa
   `common-events` và contract tương ứng (`docs/contracts/grading-*-v1.md`) cùng lúc.
 - Chưa có API version prefix. Giữ path tương thích; đánh giá mọi consumer trước khi đổi API, event hoặc JWT claim contract.
