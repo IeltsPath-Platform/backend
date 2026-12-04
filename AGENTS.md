@@ -197,11 +197,10 @@ src/main/java/com/ieltspath/<service>
   Game chọn snapshot `VOCABULARY` từ library và `GRAMMAR` từ content; trong Compose các base URL trỏ theo tên service.
   Chi tiết: `docs/local-development.md`, `docs/system-architecture.md` §7.
 - Nhóm cấu hình nghiệp vụ: `learning.mastery.*` (ngưỡng mastery, lịch ôn; Admin ghi đè ở `learning_rule_configs`),
-  `learning.flags.*` (ngưỡng cờ bất thường), `learning.tree-quality.*` (ngưỡng cạnh đáng ngờ, câu quá dễ/khó),
-  `content.ai.*` (bản nháp AI và hạn mức của khu author), `learning.work-items.*` (chu kỳ đồng bộ hàng việc), `learning.writing.*` (hạn mức chấm essay), `learning.free-practice.*`
+  `learning.flags.*` (ngưỡng cờ bất thường), `content.ai.*` (bản nháp AI và hạn mức của khu author), `learning.work-items.*` (chu kỳ đồng bộ hàng việc), `learning.writing.*` (hạn mức chấm essay), `learning.free-practice.*`
   (số gói dự trữ cho bài ôn), `learning.gamification.*` (múi giờ mặc định, XP, tim, nhiệm vụ), `learning.rewards.*` (gửi
   điểm thưởng sang access, relay chạy mỗi 5 giây), `learning.snapshots.*` (bản chụp tuần/tháng, giữ 12 tuần/36 tháng), `learning.league.*` (chốt
-  tuần), `learning.user.base-url` (gọi user-service), `assessment.ai-eval.*` (đánh giá AI), `assessment.qa.*` (tỷ lệ lấy mẫu QA
+  tuần), `learning.user.base-url` (gọi user-service), `assessment.qa.*` (tỷ lệ lấy mẫu QA
   Mentor). Trọng số và ngưỡng điểm khóa nằm trong DB (`course_score_configs`), không trong yaml. Chính sách dùng AI:
   `docs/ai-policy.md`.
 - `learning.error-trap.*` configures the optional parent review generated when a trap child enters `PRIORITY` and its
@@ -249,7 +248,7 @@ src/main/java/com/ieltspath/<service>
   chỉ có một phiên chẩn đoán; bài ôn sinh từ chẩn đoán không bị chẩn đoán lại. GET bài ôn có thể giao set, tự hoàn tất bước
   lý thuyết không còn nội dung, đánh dấu `SKIPPED` khi không còn gói chưa xem, hoặc mở phiên chẩn đoán. `diagnosticSessionId`
   là null khi phiên kết thúc mà không có probe. Phiên chẩn đoán chỉ được bỏ qua sau khi đã có ít nhất một probe `ANSWERED`;
-  probe `SKIPPED` hoặc `NO_SET` là chưa biết, không được tính là KP hổng; probe không có set ghi `content_gap_signals`.
+  probe `SKIPPED` hoặc `NO_SET` là chưa biết, không được tính là KP hổng; probe không có set không ghi nhận gì (bảng `content_gap_signals` giữ nguyên, không ai ghi hay đọc).
   Khi mở chẩn đoán, lỗi Content trả 503 và không giao set; không có KP tiên quyết thì phiên kết luận `NO_PREREQUISITES`
   không có probe. Bài ôn `DIAGNOSTIC` cho KP không thuộc bài học trả lý thuyết rỗng (`NO_LESSON`) và bỏ qua bước đó.
   Số set trượt được đếm từ `review_sets` sau mốc `review_items.failures_counted_from` (mốc null nghĩa là đếm toàn bộ);
@@ -272,16 +271,15 @@ src/main/java/com/ieltspath/<service>
   quyết (tối đa 3 tầng, 6 probe). Phiên chỉ được chẩn đoán một lần trên mỗi bài ôn gốc; KP gốc chỉ nhận bài ôn chặn
   `DIAGNOSTIC` khi có kết luận tìm thấy KP hổng, và bài ôn gốc chờ các bài đó (`PrerequisiteDiagnosis`, `DiagnosticFlow`).
   Bỏ qua cần ít nhất một probe đã trả lời; `SKIPPED`/`NO_SET` là kết quả chưa biết. Không có KP tiên quyết thì lưu phiên
-  `NO_PREREQUISITES` không probe và không đưa `diagnosticSessionId` vào response bài ôn. Probe không có gói ghi content gap;
-  replay probe trả response đã lưu trước khi gọi Content.
+  `NO_PREREQUISITES` không probe và không đưa `diagnosticSessionId` vào response bài ôn. Replay probe trả response đã lưu trước khi gọi Content.
 - Mastery theo KP: `kp_mastery_profiles` ghi cùng transaction với bằng chứng (`MasteryProfileUpdater`), ba mức
   `PRIORITY`/`CONSOLIDATE`/`MAINTAIN` và hạn ôn; Admin đổi ngưỡng ở `learning_rule_configs` và chạy lại nền.
   `ReviewReevaluation` dùng điểm mastery lưu trong hồ sơ này theo `learning.mastery.policy`; `GET /api/learning/mastery`
   tiếp tục dùng `MasteryCalculator` (SRS FT-26). `MasteryDecayJob` đánh dấu KP từng đủ dữ liệu nhưng decay xuống
   `INSUFFICIENT` bằng `decayed_from_tier`; chỉ ghi từ lúc triển khai, không backfill. Giỏ ôn có tối đa 10 KP decay cũ nhất.
   Mọi câu trả lời ghi một dòng vào `question_attempt_events` (thời gian, mã lỗi). Báo cáo `GET /api/learning/report`.
-- Khu quản trị: cờ bất thường (`learner_flags`, `FlagDetector` chạy sau commit, transaction riêng), hàng việc theo vai
-  trò (`work_items`, `WorkItemSync` đồng bộ khi mở danh sách và mỗi 3 giờ qua `WorkItemSyncJob`, khóa advisory để chỉ một instance chạy), thống kê câu và chất lượng cây (`learning-staff-area-v1.md`).
+- Khu quản trị: cờ bất thường (`learner_flags`, `FlagDetector` chạy sau commit, transaction riêng), hàng việc của giám khảo
+  (`work_items`, `WorkItemSync` đồng bộ khi mở danh sách và mỗi 3 giờ qua `WorkItemSyncJob`, khóa advisory để chỉ một instance chạy; không còn hàng việc của content author, thống kê câu hay chất lượng cây; `learning-staff-area-v1.md`).
 - Essay: sửa và nộp lại essay lesson tối đa 3 lần, chỉ từ bản mới nhất (`essay-revision-v1.md`); học viên có tín dụng
   nhờ Mentor chữa essay lesson/Practice đã chấm (`human-review-v1.md`): kết quả của giám khảo thay bằng chứng Writing do AI ghi
   (`lesson_writing`, `practice_set`) cho các KP tiêu chí giám khảo chấm, dựng lại hồ sơ mastery và đóng bài ôn tùy chọn
@@ -363,7 +361,7 @@ Gặp code cũ lệch pattern: giữ nguyên hành vi, không sửa lây trong t
 | --- | --- | --- |
 | Gọi HTTP sang service khác hoặc LLM | LLM đi qua `common-llm` (vẫn dùng `ResilientCall`); HTTP khác bọc trong `ResilientCall.call(target, CallKind, ...)` của `common-resilience`: `target` là tên service đích (LLM là `llm`); `READ` và `IDEMPOTENT_WRITE` được retry một lần, `WRITE` không retry; bắt `DownstreamUnavailableException` rồi đổi về contract lỗi của service gọi; chạy ngoài transaction và ngoài khóa | `docs/system-architecture.md` §3 |
 | Phát event | Ghi bảng outbox cùng transaction với dữ liệu, relay publish có publisher confirm; bảng outbox có `correlation_id` và `trace_context`; job dọn chỉ xóa dòng đã phát quá `retention-days`, giữ dòng chưa phát, `FAILED` và `NOT_RELAYED`; tên exchange, routing key, payload nằm ở `common-events`, tên có version, contract ở `docs/contracts/`; đổi hình dạng event đã có cần duyệt (§5) | §3.5 |
-| Thêm consumer | Idempotent theo khóa tự nhiên (`eventId` hoặc `(attempt, result_version)`); lỗi tạm đi retry queue có TTL, lỗi contract hoặc hết lượt vào DLQ; service consumer sở hữu queue, retry queue, DLQ; chỉ ack sau khi ghi xong; mẫu là consumer của learning-service | §3.5 |
+| Thêm consumer | Idempotent theo khóa tự nhiên (`eventId` hoặc `(attempt, result_version)`); lỗi tạm đi retry queue có TTL qua `MessageRetry`, chỉ ack bản gốc sau khi broker đã xác nhận bản retry (template phải bật `publisher-confirm-type: correlated`, `MessageRetry` báo lỗi khi khởi động nếu thiếu), lỗi contract hoặc hết lượt vào DLQ; service consumer sở hữu queue, retry queue, DLQ; chỉ ack sau khi ghi xong; mẫu là consumer của learning-service | §3.5 |
 | Trừ hoặc cộng điểm, cấp quyền (Premium), mở khóa trả phí | Bắt buộc `Idempotency-Key` hoặc khóa ổn định tương đương (như submission ID); lưu khóa cùng thông tin để phát hiện dùng lại khác payload trong cùng transaction với tác động: cùng khóa và payload trả kết quả cũ, khác payload trả `409`. Cần gọi service khác sau khi ghi thì ghi intent `PENDING` trước rồi đối soát (reconcile) | `docs/saga-course-unlock-and-human-grading.md`, `docs/contracts/subscription-granted-v1.md` |
 | Thêm `@Scheduled` hoặc job nền | An toàn khi nhiều instance cùng chạy: claim hàng bằng `FOR UPDATE SKIP LOCKED`, hoặc advisory lock, hoặc thao tác lặp an toàn; HTTP và LLM chạy ngoài khóa và transaction; thêm một dòng vào bảng "Scheduler và nhiều instance" | `docs/system-architecture.md` |
 | Ghi dữ liệu học của một học viên (learning-service) | Transaction mở đầu bằng `pg_advisory_xact_lock` theo user | §3.8 |

@@ -69,18 +69,9 @@ kế tiếp, và `prompt_version` lưu kèm bài chấm cho biết bài đó dù
 và `TASK_2` ở trạng thái `ACTIVE`, nhưng `source_note` vẫn ghi rõ đây là bản nháp do AI soạn, chưa được chuyên gia IELTS
 duyệt. `ACTIVE` không phải chứng nhận chuyên môn. Không đọc được rubric là lỗi dịch vụ, không có bản dự phòng.
 
-Lần đánh giá ứng viên luôn dùng rubric `ACTIVE` hiện tại, độc lập phiên bản đang dùng để chấm. Đổi phiên bản đã
-kích hoạt chỉ sau khi có lần đánh giá AI đạt ngưỡng và ADMIN kích hoạt; API từ chối bằng `409 EVALUATION_NOT_PASSED`
-nếu lần chạy chưa có `passed=true`.
-Lần chạy ghi số bài, within-half-band, MAE, QWK, per-criterion và false-positive
-error-code; mặc định yêu cầu within-half-band ít nhất `0.80` và QWK ít nhất `0.60`.
-QWK dùng band làm tròn theo bước `0.5`. Trước khi prompt mới đạt, Assessment tiếp
-tục dùng prompt version đã kích hoạt gần nhất. API gold set, đánh giá và kích hoạt
-chỉ dành cho ADMIN; gold set có thể nhập thủ công hoặc lấy từ comparison đã đủ
-điểm giám khảo. Chi tiết request/response: [assessment-grading-v1](contracts/assessment-grading-v1.md).
-
-Phase 11 còn `in_progress`: cần gold set do chuyên gia chấm và lần đánh giá thật có chỉ số lưu lại. Seed bootstrap
-và test tự động không hoàn thành tiêu chí nghiệm thu này.
+Chức năng đánh giá AI bằng gold set (so sánh lệch điểm giữa giám khảo và AI, rồi kích hoạt phiên bản prompt) đã bị gỡ cùng các
+API của nó. Các bảng `ai_gold_essays`, `ai_eval_runs`, `ai_eval_items`, `ai_eval_daily_usage` và `ai_prompt_activations` còn
+trong database nhưng không còn ai đọc hay ghi.
 
 ## Ai trả tiền cho lượt chấm AI
 

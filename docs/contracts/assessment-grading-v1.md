@@ -124,78 +124,14 @@ after a model failure, essays may be empty. After examiner finalization,
 `pendingExaminer` is false and the message explains the comments remain provisional.
 The normal learner result endpoint continues to return only completed results.
 
-## AI rubric evaluation and activation (phase 11)
+## AI rubric evaluation and activation (removed)
 
-The AI evaluation routes below require `CONTENT_AUTHOR`. Gold essays and comparisons remain internal; the examiner queue never
-exposes AI grades or comparison data.
-
-| Method | Path | Behavior |
-| --- | --- | --- |
-| POST | `/api/assessments/admin/ai-gold-essays` | Add a manually rated gold essay; returns `201 {id}`. |
-| POST | `/api/assessments/admin/ai-gold-essays/import-comparisons` | Import comparison rows with an examiner band; returns `{imported}` and skips submissions already imported. |
-| POST | `/api/assessments/admin/ai-evaluations` | Start an asynchronous evaluation, optionally scoped to `{task:"TASK_1"}` or `{task:"TASK_2"}`; returns `202 {id}`. If task is omitted, Assessment chooses the task with the largest gold set. |
-| GET | `/api/assessments/admin/ai-evaluations/{id}` | Read run metrics and per-essay comparisons, plus `thresholds` (below). |
-| POST | `/api/assessments/admin/ai-prompt-activations` | Activate a passed evaluation with `{runId}`; returns `204`. Otherwise returns `409 EVALUATION_NOT_PASSED`. |
-| GET | `/api/assessments/admin/ai-gold-essays?task=&page=&size=` | List the gold set (below). |
-| GET | `/api/assessments/admin/ai-evaluations?task=&page=&size=` | List evaluation runs, newest first (below). |
-| GET | `/api/assessments/admin/ai-prompt-activations` | The prompt version each task currently uses (below). |
-
-### Read routes
-
-All three lists are `CONTENT_AUTHOR` only, filtered and ordered in the database. `task` is optional (`TASK_1` or `TASK_2`,
-otherwise `400`); `page` defaults to 0 and `size` to 20 (1 to 100, otherwise `400`). Pages are `{content, page, size,
-totalElements}`.
-
-- Gold essays, newest first: `{id, task, examinerBand, source, essayPreview, createdAt}`. `source` is `MANUAL` or
-  `COMPARISON` (imported from a comparison row). `essayPreview` is the first 200 characters; the prompt, chart facts and
-  criteria are not listed.
-- Runs, newest first: `{id, task, model, promptVersion, status, n, withinHalfBand, mae, qwk, passed, startedAt,
-  finishedAt}`. `status` is `RUNNING`, `DONE` or `FAILED`; metrics and `passed` are `null` until the run is done. The detail
-  stays at `GET …/ai-evaluations/{id}`.
-- Activations: always two entries, `TASK_1` then `TASK_2`: `{task, promptVersion, runId, activatedAt}`. A task never
-  activated has `null` in the last three fields: it is still graded by Content's `ACTIVE` rubric, which no evaluation has
-  approved (see "bootstrap" below).
-- `GET …/ai-evaluations/{id}` also returns `thresholds: {withinHalfBand, qwk}`, the values in force
-  (`assessment.ai-eval.min-within-half-band`, `assessment.ai-eval.min-qwk`).
-
-Nothing here logs essay or prompt text.
-
-Manual gold request fields are `task`, `prompt`, optional `chartFacts`, `essay`, `examinerBand`, optional
-`examinerCriteria`, and optional `examinerErrorCodes`. Task 1 requires chart facts when sent to the grader. The examiner
-band must be 0–9 in half-band steps. Imported rows are limited to `essay_grade_comparisons` with a final examiner band.
-
-Evaluation runs record `model`, the prompt version used, `status`, `n`, `withinHalfBand`, `mae`, `qwk`,
-`perCriterion`, `errorCodeFalsePositive`, `passed`, timestamps and item-level AI-versus-examiner differences. Metrics
-use only the requested task's gold essays. QWK uses bands rounded to 0.5; pass defaults are `withinHalfBand >= 0.80`
-and `qwk >= 0.60`, configurable as `assessment.ai-eval.min-within-half-band` and `assessment.ai-eval.min-qwk`.
-Evaluation uses its own daily cap (`assessment.ai-eval.daily-limit`, default `100`) and does not consume a learner's
-grading quota. Evaluation candidates always use the task's current Content `ACTIVE` rubric, independently of the
-version used for runtime grading. Activation requires `passed=true`; otherwise it returns `409 EVALUATION_NOT_PASSED`.
-
-Before a task has its first `ai_prompt_activations` row, Assessment's `GradeGateEssayJobUseCase` and Learning's
-`EssayGrader` both use Content's current `ACTIVE` rubric. Missing activation alone does not produce
-`PROMPT_NOT_ACTIVATED`. V39 seeds both tasks as `ACTIVE` for bootstrap, with `source_note` identifying them as AI drafts
-that have not been reviewed by an IELTS expert.
-
-After the task's first activation, both graders use only its activated `promptVersion`. Changing Content's active
-rubric does not switch either grader until a new passed run is activated. Historical lookup includes `RETIRED` rubrics
-and excludes `DRAFT`. Failure to load activation state or the required rubric never triggers bootstrap fallback:
-Assessment hands the job to an EXAMINER and Learning returns a temporary grading failure.
-
-### Internal activation lookup
-
-`GET /internal/assessments/ai-prompt-activations?task=TASK_1` requires an authenticated internal JWT and accepts
-`TASK_1` or `TASK_2`. This route is separate from the admin activation command and is not exposed through the gateway.
-It returns `{"task":"TASK_1","promptVersion":null}` when the task has no activation row, or
-`{"task":"TASK_1","promptVersion":"IELTS_WRITING_TASK_1@1+tplv1"}` for an activated version. Only a successful response
-with a null version permits bootstrap; an outage is an error.
-
-Learning calls this route using `learning.assessment.base-url`, default `http://localhost:8083`, then loads a non-null
-version through Content's `GET /internal/learning-content/rubrics/{code}/{version}`.
-See [internal Content rubric contract](./learning-content-internal-v1.md#essay-rubrics-phase-11).
-
-Phase 11 remains `in_progress` until an expert-rated gold set and a real evaluation run with persisted metrics exist.
-Bootstrap seed data and automated test fixtures do not satisfy that acceptance criterion.
+The AI evaluation routes (`/api/assessments/admin/ai-gold-essays`, `/ai-gold-essays/import-comparisons`, `/ai-evaluations`,
+`/ai-prompt-activations`), the internal `GET /internal/assessments/ai-prompt-activations` lookup and the `assessment.ai-eval.*`
+settings no longer exist; they answer `404`. Both essay graders read Content's `ACTIVE` rubric when they grade, so a rubric
+made active takes effect on the next grading and no prompt version is pinned. The tables `ai_gold_essays`, `ai_eval_runs`,
+`ai_eval_items`, `ai_eval_daily_usage` and `ai_prompt_activations` are kept but unused. V39 seeded both tasks as `ACTIVE`, with
+`source_note` identifying them as AI drafts that have not been reviewed by an IELTS expert.
 
 ## Placement grading and retakes
 

@@ -36,7 +36,7 @@ import static org.mockito.Mockito.when;
 /** How the consumer sorts a failure: a temporary one goes to the retry queue, a refusal is dead-lettered. */
 class LearningPointsGrantListenerFailureTest {
     private final CreditPointsUseCase credits = mock(CreditPointsUseCase.class);
-    private final RabbitTemplate rabbit = mock(RabbitTemplate.class);
+    private final RabbitTemplate rabbit = confirmingBroker();
     private final MessageRetry retry = new MessageRetry(rabbit, LearningPointsMessagingConfig.GRANT_RETRY_QUEUE, 2);
     private final LearningPointsGrantListener listener =
             new LearningPointsGrantListener(new ObjectMapper(), credits, rabbit, retry);
@@ -59,7 +59,7 @@ class LearningPointsGrantListenerFailureTest {
 
         listener.onPointsGrantRequested(message);
 
-        verify(rabbit).send(eq(""), eq(LearningPointsMessagingConfig.GRANT_RETRY_QUEUE), eq(message));
+        verify(rabbit).send(eq(""), eq(LearningPointsMessagingConfig.GRANT_RETRY_QUEUE), eq(message), org.mockito.ArgumentMatchers.any(org.springframework.amqp.rabbit.connection.CorrelationData.class));
         assertEquals(1, MessageRetry.retries(message));
         verify(rabbit, never()).convertAndSend(anyString(), anyString(), any(Object.class));
     }
@@ -110,6 +110,19 @@ class LearningPointsGrantListenerFailureTest {
 
         listener.onPointsGrantRequested(message);
 
-        verify(rabbit).send(eq(""), eq(LearningPointsMessagingConfig.GRANT_RETRY_QUEUE), eq(message));
+        verify(rabbit).send(eq(""), eq(LearningPointsMessagingConfig.GRANT_RETRY_QUEUE), eq(message), org.mockito.ArgumentMatchers.any(org.springframework.amqp.rabbit.connection.CorrelationData.class));
+    }
+
+    /** A broker that confirms every retry copy, as a real one does. */
+    private static RabbitTemplate confirmingBroker() {
+        RabbitTemplate template = mock(RabbitTemplate.class);
+        org.mockito.Mockito.doAnswer(call -> {
+            org.springframework.amqp.rabbit.connection.CorrelationData correlation = call.getArgument(3);
+            correlation.getFuture().complete(new org.springframework.amqp.rabbit.connection.CorrelationData.Confirm(true, null));
+            return null;
+        }).when(template).send(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(org.springframework.amqp.core.Message.class),
+                org.mockito.ArgumentMatchers.any(org.springframework.amqp.rabbit.connection.CorrelationData.class));
+        return template;
     }
 }
