@@ -70,7 +70,17 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(KeyDistributionException.class)
     public ResponseEntity<ErrorResponse> handleKeyDistribution(KeyDistributionException ex, HttpServletRequest request) {
-        return buildResponse(ex.status(), ex.getMessage(), request.getRequestURI(), ex.details(), ex.code());
+        return buildResponse(statusOf(ex.kind()), ex.getMessage(), request.getRequestURI(), ex.details(), ex.code());
+    }
+
+    private static HttpStatus statusOf(KeyDistributionException.Kind kind) {
+        return switch (kind) {
+            case INVALID -> HttpStatus.BAD_REQUEST;
+            case NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case CONFLICT -> HttpStatus.CONFLICT;
+            case REJECTED -> HttpStatus.UNPROCESSABLE_ENTITY;
+            case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+        };
     }
 
     @ExceptionHandler(DownstreamUnavailableException.class)
