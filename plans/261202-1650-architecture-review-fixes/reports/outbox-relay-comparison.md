@@ -51,8 +51,8 @@ Chưa đọc hết mọi consumer của access (`SubscriptionGranted` và các e
 | Giành lô | Lease: một câu `UPDATE ... SET claimed_at/next_attempt_at ... RETURNING` trong transaction ngắn (mẫu của community) | Cho publish ra ngoài transaction giữ khóa; đã chạy ổn ở community |
 | Publish | Ngoài transaction, chờ confirm 5 giây, có `mandatory` (như hiện tại) | Giữ hành vi cũ |
 | Đánh dấu | Transaction ngắn thứ hai: `published_at` | |
-| Số lần thử tối đa | **12** | Với backoff `2^n` giây trần 1 giờ, 12 lần bao khoảng 8 giờ; đủ cho một sự cố broker dài mà không thử mãi. 5 của user quá ngắn nếu không có backoff; 20 lần không backoff chỉ phủ khoảng 40 giây |
-| Backoff | `LEAST(3600, 2^retry_count)` giây (như community) | Thay cho thử lại sau mỗi chu kỳ 2 giây |
+| Số lần thử tối đa | **12** | Với backoff `2^n` giây, 12 lần trải khoảng 34 phút (1+2+4+...+1024 giây giữa 12 lần thử); bản đầu của báo cáo ghi nhầm 8 giờ, đã sửa sau khi viết mã. Hiện nay 20 lần không backoff chỉ phủ khoảng 40 giây. Muốn chịu sự cố broker cỡ 8 giờ thì đặt 20 lần (`app.outbox.relay.max-attempts`) |
+| Backoff | `LEAST(3600, 2^retry_count)` giây; community cũ chặn số mũ ở 11 nên trần thực tế của nó là 2048 giây, module chung sửa lại cho đúng 1 giờ | Thay cho thử lại sau mỗi chu kỳ 2 giây |
 | Đủ lượt | `failed_at = now()`, giữ lại, không xóa, có metric và log lỗi | `AGENTS.md` §3.9 |
 | Lỗi broker | Dừng cả lô như community | Một lần sự cố tốn một timeout, không tốn một timeout mỗi dòng |
 | Thời gian giữ dòng đã phát | 30 ngày (giữ nguyên) | Đang đồng nhất ở 5 service |
@@ -62,7 +62,7 @@ Chưa đọc hết mọi consumer của access (`SubscriptionGranted` và các e
 
 Hậu quả của hợp nhất cần nêu khi duyệt:
 
-- Số lần thử của user giảm từ 5 lên 12 và có backoff; của access/assessment/library giảm từ 20 xuống 12 nhưng kèm backoff, nên thời gian chịu lỗi dài hơn hiện tại (hiện 20 lần × 2 giây ≈ 40 giây).
+- Số lần thử của user giảm từ 5 lên 12 và có backoff; của access/assessment/library giảm từ 20 xuống 12 nhưng kèm backoff, nên thời gian chịu lỗi dài hơn hiện tại (hiện 20 lần × 2 giây ≈ 40 giây; mới 12 lần ≈ 34 phút).
 - `placement_speaking_outbox` bắt đầu có giới hạn thử và `failed_at`. Cần cột `failed_at`, `next_attempt_at` và một job purge mới cho bảng này.
 - Library thêm cột `trace_context`.
 - Assessment thêm trạng thái "hết lượt" (hiện chỉ ngừng giành dòng khi `retry_count >= max`, không đánh dấu).
