@@ -12,7 +12,6 @@ import com.ieltspath.learning.domain.vo.PendingReview;
 import com.ieltspath.learning.domain.vo.PracticeStatus;
 import com.ieltspath.learning.domain.vo.TopicStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -40,7 +39,6 @@ public class GetTopicLessonsUseCase {
         this.paywall = paywall;
     }
 
-    @Transactional
     public TopicLessonsResult execute(UUID userId, UUID topicId) {
         var topic = access.topic(userId, topicId);
         TopicStatus topicStatus = access.status(userId, topicId);
