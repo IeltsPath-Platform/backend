@@ -129,7 +129,7 @@ CI (`.github/workflows/ci.yml`) chạy `mvn -B -ntp verify` trên 4 job song son
 - Essay đã nộp trong `TOPIC_GATE`/`COURSE_GATE` được Learning chấm miễn phí điểm (hạn mức ngày riêng, 20 và Premium 40); thiếu cấu hình,
   LLM lỗi hoặc hết quota ngày thì chuyển ngay sang hàng chờ EXAMINER. Essay không được nộp qua `/api/assessments/submissions` sẽ nhận 0 điểm và không tạo job.
   `MOCK` vẫn do EXAMINER chấm.
-- Content và game không còn bảng outbox (đã xóa). Access, assessment, community, library (`outbox_events`, V43) và learning (`reward_grants`) có outbox và relay.
+- Content và game không còn bảng outbox (đã xóa). User, access, assessment, community, library và learning (`placement_speaking_outbox`) dùng relay chung `common-outbox`; learning còn `reward_grants` với job gửi riêng.
 - Role chuẩn là `ADMIN`, `CUSTOMER`, `CONTENT_AUTHOR`, `EXAMINER`, `SALES_STAFF` (`LEARNER` cũ đã đổi thành `CUSTOMER`).
 - `graphify-out/` không được commit.
 - Bài Listening seed (content V12, reference dạng key) trả 500 `INVALID_MEDIA_REFERENCE` khi thiếu `CONTENT_MEDIA_BASE_URL`;
