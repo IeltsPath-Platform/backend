@@ -26,7 +26,7 @@ Reactor gồm 19 module: 3 infra, 7 shared, 9 business. Bảy module shared là 
 | `infra/eureka-server` | Java | 8761 | — | — |
 | `infra/api-gateway` | Java (WebFlux) | 8080 | — | — |
 | `shared/common-security` | Java lib | — | — | — |
-| `shared/common-events` | Java lib (tên/hình dạng event, `MessageRetry`, `RetryTopology`) | — | — | — |
+| `shared/common-events` | Java lib (tên/hình dạng event, `MessageRetry`, `RetryTopology`, `DeadLetterParking`, `UserDeletedMessageHandler`) | — | — | — |
 | `shared/common-storage` | Java lib | — | — | — |
 | `shared/common-llm` | Java lib (client LLM, metric thời gian/token) | — | — | — |
 | `shared/common-test` | Java lib chỉ cho test (đóng Spring context sau mỗi lớp test) | — | — | — |
