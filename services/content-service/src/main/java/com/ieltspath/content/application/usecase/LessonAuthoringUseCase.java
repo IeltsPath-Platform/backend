@@ -1,5 +1,6 @@
 package com.ieltspath.content.application.usecase;
 
+import com.ieltspath.content.application.exception.SectionDraftException.Kind;
 import com.ieltspath.content.application.port.VocabularySenseLookup;
 import com.ieltspath.content.application.result.LessonAuthoringResult;
 import com.ieltspath.content.application.result.LessonAuthoringSummaryResult;
@@ -134,7 +135,7 @@ public class LessonAuthoringUseCase {
         if (blockType == BlockType.EXERCISE && expectedQuestionVersionIds != null
                 && !block.getQuestionVersionIds().equals(expectedQuestionVersionIds)) {
             throw new com.ieltspath.content.application.exception.SectionDraftException(
-                    org.springframework.http.HttpStatus.CONFLICT, "BLOCK_CHANGED",
+                    Kind.CONFLICT, "BLOCK_CHANGED",
                     "Danh sách câu hỏi của khối đã thay đổi. Tải lại bài học rồi thử lại.", java.util.Map.of());
         }
         if (blockType == BlockType.EXERCISE && !block.getQuestionVersionIds().equals(requestedQuestions)) {

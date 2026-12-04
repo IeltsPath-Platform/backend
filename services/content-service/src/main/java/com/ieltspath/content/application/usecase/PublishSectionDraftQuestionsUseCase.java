@@ -1,5 +1,6 @@
 package com.ieltspath.content.application.usecase;
 
+import com.ieltspath.content.application.exception.SectionDraftException.Kind;
 import com.ieltspath.content.application.exception.SectionDraftException;
 import com.ieltspath.content.domain.aggregate.ContentPackage;
 import com.ieltspath.content.domain.aggregate.Question;
@@ -9,7 +10,6 @@ import com.ieltspath.content.domain.exception.QuestionVersionNotPublishableExcep
 import com.ieltspath.content.domain.repository.ContentPackageRepository;
 import com.ieltspath.content.domain.repository.QuestionRepository;
 import com.ieltspath.content.domain.vo.PublicationStatus;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
@@ -36,7 +36,7 @@ public class PublishSectionDraftQuestionsUseCase {
         if (ownerByVersion.keySet().stream().filter(versionIds::contains).count() != versionIds.size()) {
             List<Map<String, Object>> missing = versionIds.stream().filter(id -> !ownerByVersion.containsKey(id))
                     .map(id -> Map.<String, Object>of("questionVersionId", id)).toList();
-            throw new SectionDraftException(HttpStatus.UNPROCESSABLE_ENTITY, "QUESTION_VERSION_NOT_PUBLISHABLE",
+            throw new SectionDraftException(Kind.REJECTED, "QUESTION_VERSION_NOT_PUBLISHABLE",
                     "Một số câu hỏi chưa đủ điều kiện xuất bản.", Map.of("questions", missing));
         }
         List<QuestionVersion> drafts = versionIds.stream().map(ownerByVersion::get).filter(Objects::nonNull)
@@ -48,7 +48,7 @@ public class PublishSectionDraftQuestionsUseCase {
             try { publisher.validateForPublishing(question.getQuestionType(), version); }
             catch (QuestionVersionNotPublishableException failure) { invalid.add(Map.of("questionId", question.getId(), "questionVersionId", version.getId())); }
         }
-        if (!invalid.isEmpty()) throw new SectionDraftException(HttpStatus.UNPROCESSABLE_ENTITY,
+        if (!invalid.isEmpty()) throw new SectionDraftException(Kind.REJECTED,
                 "QUESTION_VERSION_NOT_PUBLISHABLE", "Một số câu hỏi chưa đủ điều kiện xuất bản.", Map.of("questions", invalid));
         for (QuestionVersion version : drafts) {
             Question question = ownerByVersion.get(version.getId());

@@ -150,7 +150,15 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleSectionDraft(SectionDraftException ex, HttpServletRequest request) {
         Map<String, Object> details = new HashMap<>(ex.details());
         details.put("code", ex.code());
-        return buildResponse(ex.status(), ex.getMessage(), request.getRequestURI(), details);
+        return buildResponse(statusOf(ex.kind()), ex.getMessage(), request.getRequestURI(), details);
+    }
+
+    private static HttpStatus statusOf(SectionDraftException.Kind kind) {
+        return switch (kind) {
+            case INVALID -> HttpStatus.BAD_REQUEST;
+            case CONFLICT -> HttpStatus.CONFLICT;
+            case REJECTED -> HttpStatus.UNPROCESSABLE_ENTITY;
+        };
     }
 
     @ExceptionHandler(DuplicateImportRefException.class)
