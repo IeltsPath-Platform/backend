@@ -21,7 +21,8 @@ import static org.mockito.Mockito.when;
 
 /** A new sign-in session records the device and address of the request, which the session list shows. */
 class AuthTokenIssuerTest {
-    private final JwtTokenService jwt = mock(JwtTokenService.class);
+    private final com.ieltspath.user.application.port.AccessTokenIssuer jwt =
+            mock(com.ieltspath.user.application.port.AccessTokenIssuer.class);
     private final RefreshTokenRepository tokens = mock(RefreshTokenRepository.class);
     private final TokenHashService hashes = mock(TokenHashService.class);
     private final AuthTokenProperties properties = mock(AuthTokenProperties.class);
