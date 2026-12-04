@@ -146,7 +146,7 @@ Service consumer sở hữu queue, retry queue và DLQ của mình, kể cả t�
 assessment: SubmitAssessmentAttemptUseCase -> AutoGradeAttemptService (mọi câu tự chấm được)
             hoặc FinalizeAssessmentResultUseCase (người chấm)
   -> AssessmentResultCompleter -> AssessmentCompletedEventFactory -> outbox_events (cùng transaction)
-  -> OutboxRelayScheduler / OutboxRelay -> RabbitOutboxEventPublisher (publisher confirm)
+  -> OutboxRelayScheduler / OutboxRelay (`common-outbox`) -> AmqpOutboxPublisher (publisher confirm)
   -> exchange assessment.events, routing key assessment.completed.v2
 assessment: khi bật `assessment.placement.speaking-grading.enabled`, ghi `SpeakingGradingRequested.v1` vào outbox cùng transaction;
             consumer kết quả chấm lưu trạng thái idempotent rồi chỉ hoàn tất placement khi Writing và Speaking đã xong
@@ -381,9 +381,8 @@ Bảng dưới liệt kê các job nền và cách mỗi job tránh xử lý tr�
 | game | `RoomEventChannelSupervisor` | Mỗi instance tự đăng ký lại Redis pub/sub của nó | Không |
 | notification | `NoticePushChannelConfig` | Mỗi instance tự đăng ký lại Redis pub/sub của nó | Không |
 | notification | `PushDeliveryScheduler` | Claim batch bằng `FOR UPDATE SKIP LOCKED`; lease/fencing lưu trong Notification DB | Firebase call ngoài transaction; delivery bền trong PostgreSQL |
-| assessment | `OutboxRelayScheduler` | `FOR UPDATE SKIP LOCKED`; publish broker trong transaction ngắn để giữ claim tới khi gửi xong | Broker trong transaction ngắn |
-| các service đã chuyển sang `common-outbox` (user, library, access, community) | `OutboxRelayScheduler` | Giành lô bằng lease: một câu `UPDATE ... SET next_attempt_at = now()+lease ... FOR UPDATE SKIP LOCKED RETURNING` trong transaction ngắn; publish có confirm **ngoài** transaction, không giữ khóa dòng; lỗi thì backoff `2^n` giây (trần 1 giờ) tới `max-attempts` (12) rồi `failed_at`; lỗi broker dừng cả lô. Instance chết sau khi publish thì phát lại một lần sau khi lease hết (consumer idempotent) | Broker ngoài transaction |
-| các service đã chuyển sang `common-outbox` (user, library, access, community) | `OutboxPurgeJob` | Chỉ xóa dòng đã phát quá 30 ngày theo lô (`FOR UPDATE SKIP LOCKED`); dòng chờ và `failed_at` được giữ | Không |
+| các service đã chuyển sang `common-outbox` (user, library, access, community, assessment) | `OutboxRelayScheduler` | Giành lô bằng lease: một câu `UPDATE ... SET next_attempt_at = now()+lease ... FOR UPDATE SKIP LOCKED RETURNING` trong transaction ngắn; publish có confirm **ngoài** transaction, không giữ khóa dòng; lỗi thì backoff `2^n` giây (trần 1 giờ) tới `max-attempts` (12) rồi `failed_at`; lỗi broker dừng cả lô. Instance chết sau khi publish thì phát lại một lần sau khi lease hết (consumer idempotent) | Broker ngoài transaction |
+| các service đã chuyển sang `common-outbox` (user, library, access, community, assessment) | `OutboxPurgeJob` | Chỉ xóa dòng đã phát quá 30 ngày theo lô (`FOR UPDATE SKIP LOCKED`); dòng chờ và `failed_at` được giữ | Không |
 | user | `LinkPayloadExpiryScheduler` | Một câu `UPDATE` xóa token thô khỏi event link đặt lại mật khẩu (15 phút) và xác minh email (60 phút) chưa phát được, rồi đánh `failed_at`; chạy lặp an toàn | Không |
 | access | `SubscriptionExpiryNoticeScheduler` | Mỗi bộ (subscription, stage, ngày hết hạn) được giành bằng `INSERT ... ON CONFLICT DO NOTHING` trước khi phát event; hai lịch trùng chỉ phát một lần, gia hạn thì được báo lại cho hạn mới | Không |
 | access | `SubscriptionLapseScheduler` | Một câu cập nhật theo lô chuyển subscription `ACTIVE` đã quá hạn sang `EXPIRED`; chạy lặp vẫn an toàn | Không |
@@ -391,7 +390,6 @@ Bảng dưới liệt kê các job nền và cách mỗi job tránh xử lý tr�
 | notification | `LearningMailScheduler` | Mỗi giám khảo được nhận job bằng một lệnh `DELETE ... RETURNING`; hai instance không nhận cùng job, job đến sau nằm cho lần sau | SMTP ngoài claim; job bị giữ lại nếu gửi lỗi hoặc chạm giới hạn ngày |
 | notification | `LearningMailScheduler.flushAiReportDigests` (mỗi giờ) | Báo cáo mới được giành bằng một lệnh `UPDATE ... WHERE digested_at IS NULL RETURNING`; instance không giành được gì thì không gửi. Mỗi email có id cố định theo (giám khảo, giờ) hoặc (giám khảo, ngày) và log gửi chỉ nhận một lần | Gọi user-service trước khi giành, ngoài transaction; SMTP ngoài transaction |
 | notification | `NotificationRetentionScheduler` | Xóa theo cutoff và lô giới hạn; chạy lặp an toàn | Không |
-| assessment | `OutboxPurgeJob` | Chỉ xóa dòng có `published_at` quá 30 ngày theo lô với `FOR UPDATE SKIP LOCKED` | Không |
 | assessment | `EssayGradingResendScheduler` | Khóa các job đang chờ từng dòng (`FOR UPDATE SKIP LOCKED`); gửi lại cùng mã yêu cầu, hết lượt thì chuyển giám khảo trong cùng transaction | Không gọi HTTP |
 | assessment | `GradingDeadlineScheduler` | Store chọn các job bằng `FOR UPDATE SKIP LOCKED`; ghi thông báo/outbox trong transaction. Gồm nhắc giám khảo (36h), báo học viên quá hạn (48h) và tự hủy bài Mentor 48h sau thông báo quá hạn nếu học viên không làm gì; hoàn lượt do Access xử lý qua `assessment.grading-expiry.v1` (`grading-expiry-v1.md`) | Không |
 | assessment | `SpeakingRecordingRetentionScheduler` | Xóa theo ngưỡng thời gian; chạy lặp an toàn | Không |
