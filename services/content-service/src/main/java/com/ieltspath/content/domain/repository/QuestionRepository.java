@@ -12,6 +12,11 @@ import java.util.UUID;
 public interface QuestionRepository {
     Question save(Question question);
     Optional<Question> findById(UUID id);
+    /**
+     * Writes the pending changes of the running transaction first, then reads the question, so a version added a moment
+     * ago in this transaction is part of what comes back.
+     */
+    Optional<Question> findByIdAfterPendingWrites(UUID id);
     Optional<Question> findByIdForUpdate(UUID id);
     List<Question> findByIds(List<UUID> ids);
     List<Question> findByVersionIdsForUpdate(List<UUID> versionIds);

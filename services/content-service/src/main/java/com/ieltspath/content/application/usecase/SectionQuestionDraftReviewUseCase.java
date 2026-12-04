@@ -31,7 +31,6 @@ import com.ieltspath.content.domain.vo.QuestionPurpose;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -50,15 +49,14 @@ public class SectionQuestionDraftReviewUseCase {
     private final ObjectMapper json;
     private final SectionQuestionRules rules;
     private final java.time.Clock clock;
-    private final EntityManager entityManager;
 
     public SectionQuestionDraftReviewUseCase(AiDraftRepository drafts, ContentPackageRepository packages,
             LearningContentReader content, CreateQuestionUseCase createQuestion, AddQuestionVersionUseCase addVersion,
             AddSectionQuestionUseCase addToSection, QuestionRepository questions, ObjectMapper json,
-            SectionQuestionRules rules, java.time.Clock clock, EntityManager entityManager) {
+            SectionQuestionRules rules, java.time.Clock clock) {
         this.drafts = drafts; this.packages = packages; this.content = content; this.createQuestion = createQuestion;
         this.addVersion = addVersion; this.addToSection = addToSection; this.questions = questions;
-        this.json = json; this.rules = rules; this.clock = clock; this.entityManager = entityManager;
+        this.json = json; this.rules = rules; this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -199,8 +197,7 @@ public class SectionQuestionDraftReviewUseCase {
                     purpose(request.purpose()), "ai-" + id + "-" + itemId));
             addVersion.execute(new AddQuestionVersionCommand(question.id(), 1, item.path("stem").asText(), options(item),
                     item.path("answerSpec").toString(), item.path("explanation").asText(), null, QuestionDifficulty.MEDIUM, null));
-            entityManager.flush();
-            Question saved = questions.findById(question.id()).orElseThrow();
+            Question saved = questions.findByIdAfterPendingWrites(question.id()).orElseThrow();
             UUID versionId = saved.getVersions().getLast().getId();
             var attached = addToSection.execute(pkg.getId(), request.versionId(), section.getId(), versionId, BigDecimal.ONE);
             approved.add(json.createObjectNode().put("itemId", itemId.toString()).put("questionId", question.id().toString())
