@@ -166,3 +166,50 @@ writes evidence or reviews.
 ## Free Speaking practice tests
 
 Creating a Speaking submission for a tagged free practice test requires an active Premium subscription before a submission or upload is opened. A missing subscription returns HTTP 403 PREMIUM_REQUIRED; an unavailable entitlement lookup returns HTTP 503 ENTITLEMENT_UNAVAILABLE. Both responses contain details.code and a Vietnamese user message. Existing submission uploads, grading and settlement do not repeat the check.
+
+## Grading by an examiner
+
+A learner with an active Premium subscription can have a practice answer graded by the examiner they choose instead of the
+AI. The choice is made when the submission is opened, before anything is recorded.
+
+- `POST /api/learning/speaking-practice/submissions` takes an optional `gradingMode`, `AI` (default) or `EXAMINER`.
+  `EXAMINER` needs consent and Premium: without Premium it answers `403 PREMIUM_REQUIRED` and stores nothing; when Access
+  cannot be reached, `503 ENTITLEMENT_UNAVAILABLE`. It costs no points (`pointCost: 0`) and does not depend on the AI grading
+  feature being switched on. A learner who still has an earlier answer to the same test (any of the requested parts) waiting for
+  its examiner is refused with `409 EXAMINER_REVIEW_PENDING` and that submission's id, until that review is graded or
+  cancelled.
+- Recordings are stored exactly as for the AI. `POST .../submissions/{id}/complete` on an `EXAMINER` submission answers
+  `409 NOT_AI_SUBMISSION`.
+- `POST /api/learning/speaking-practice/submissions/{id}/send-to-examiner` with `{"examinerId": "..."}` (`202`) hands the
+  submission to that examiner once every question has its recording (`422 SPEAKING_RECORDINGS_MISSING` otherwise). The
+  submission becomes `AWAITING_EXAMINER`; Learning spends one examiner credit in Access, idempotent by submission, and has
+  Assessment create the review (see `human-review-v1`, "Speaking reviews"). Without a credit left the answer is `402
+  HUMAN_GRADING_CREDIT_REQUIRED`; when the examiner cannot take it `409 EXAMINER_UNAVAILABLE` and the credit this call spent
+  is given back. The submission stays `AWAITING_EXAMINER`, so the learner sends it again, possibly to another examiner,
+  without recording again. Sending again after success changes nothing: no second credit, no second review. An `AI`
+  submission answers `409 NOT_EXAMINER_SUBMISSION`.
+- `GET .../submissions/{id}/human-review` answers the examiner's review (status `PENDING`, `DONE` or `CANCELLED`, the band,
+  the four criteria with their comments and the feedback once `DONE`).
+- `AWAITING_EXAMINER` is not an active status: it does not stop the learner from opening another submission and the AI
+  worker never takes it. Its recordings are kept 30 days longer than `retention-days` (the examiner needs them until the
+  review is over).
+- `GET /api/learning/examiner-reviews` lists essays and Speaking answers together, newest first; each item has `skill`
+  (`WRITING` or `SPEAKING`). For a Speaking answer `source` is `SPEAKING_PRACTICE`, `task` is the scope (`PART` or `FULL`),
+  `promptPreview` the title of the test and `wordCount` 0. `POST /api/learning/examiner-reviews/{reviewSubmissionId}/cancel`
+  works for both kinds.
+
+An answer inside a lesson's practice set stays AI-only.
+
+## Listening again to one's own recording
+
+`GET /api/learning/speaking-practice/submissions/{submissionId}/recordings/{questionVersionId}/url` answers
+`{url, expiresInSeconds}`: a signed download URL valid for 15 minutes for the learner's own stored recording of that question. Only
+the owner of the submission gets it (`404 SPEAKING_RECORDING_NOT_FOUND` for anyone else's, for a question with no stored
+recording, or for a key outside the learner's own folder); the URL is neither stored nor logged. Each entry of `recordings` in a
+submission answer also carries `question`, the text of the question as it was asked (null for a submission that predates the text
+being kept), so a result page can name what each recording answers.
+
+`GET /api/learning/speaking-practice/submissions/{submissionId}/human-review/model-answers/{index}/url` answers `{url, expiresInSeconds}` for the
+examiner's recorded model answer to question `index` (its position in the review's recordings) of the learner's own finished review.
+Learning forwards it to Assessment's internal endpoint (see `human-review-v1`); `404 MODEL_ANSWER_NOT_FOUND` when the examiner recorded none
+for that question or the file is past its retention, `404 NO_HUMAN_REVIEW` when the submission was not sent to an examiner.

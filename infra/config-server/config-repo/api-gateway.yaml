@@ -234,6 +234,18 @@ spring:
                   args:
                     tier: upload
 
+            - id: assessment-model-answer-upload-limited
+              uri: lb://ASSESSMENT-SERVICE
+              metadata:
+                connect-timeout: 2000
+                response-timeout: 120000
+              predicates:
+                - Path=/api/assessments/grading-jobs/*/model-answers
+              filters:
+                - name: ClientRateLimit
+                  args:
+                    tier: upload
+
             - id: assessment-ai-actions-limited
               uri: lb://ASSESSMENT-SERVICE
               metadata:

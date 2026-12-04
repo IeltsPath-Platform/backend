@@ -168,10 +168,17 @@ Role `CUSTOMER`, own jobs only.
 
 - `GET /api/assessments/grading-jobs/mine` — the learner's human grading jobs:
   `{ id, reviewSubmissionId, skill, source, state, examinerId, requestedAt, deadline, canChoose, changesLeft, createdAt,
-  band, completedAt, canCancel }`.
+  band, completedAt, canCancel, cancelAt, autoCancelled, keptWaiting }`.
+  `cancelAt` is when an open Mentor review is closed if nobody grades it (`null` once the learner chose to keep waiting),
+  `autoCancelled` is true when the system closed it and `keptWaiting` is true once the learner chose to keep waiting for a late
+  examiner (see [`grading-expiry-v1.md`](grading-expiry-v1.md)).
   `state` is `AWAITING_CHOICE` (no examiner yet), `WAITING`, `OVERDUE` (no result 48 hours after `requestedAt`),
   `COMPLETED`, `CANCELLED` (the learner gave the job up, see below) or `CLOSED`. `deadline` is `requestedAt` + 48 hours;
   `changesLeft` starts at 2; `canCancel` is true for an `OVERDUE` job with `changesLeft` 0.
+- `POST /api/assessments/grading-jobs/{id}/keep-waiting` — no body; returns the updated job with `keptWaiting: true` and no
+  `cancelAt`. The learner, told the examiner is late, keeps waiting for them; the review is then not closed for lack of an
+  answer. Allowed while the job is open, has an examiner and is `OVERDUE`; repeating it changes nothing. Replacing the examiner
+  clears it. Errors: `404` (not the caller's job), `409` when the job was cancelled, is already graded, or is not late yet.
 - `POST /api/assessments/grading-jobs/{id}/examiner` — body `{ "examinerId": "…" }`; returns the updated job. Allowed
   when the state is `AWAITING_CHOICE`, or `OVERDUE` with `changesLeft > 0`. The whole attempt moves to the new examiner
   (one examiner grades all the open jobs of an attempt) and their 48 hours start again. Errors: `404` (not the
@@ -201,11 +208,15 @@ The flow of one job, from the moment the learner chooses the examiner:
    [`grading-due-soon-v1.md`](grading-due-soon-v1.md)).
 2. **48 hours**: the job becomes `OVERDUE`. Assessment announces it once to the **learner** through the notification service
    (see [`grading-overdue-v1.md`](grading-overdue-v1.md)). The late examiner is not told again.
-3. The learner has two choices: **keep waiting** for the same examiner (nothing to call: the job stays with them and can still
-   be graded) or **ask for another examiner** with `POST …/{id}/examiner`, at most twice and without another credit. The job
+3. The learner has two choices: **keep waiting** for the same examiner (`POST …/{id}/keep-waiting`: the job stays with them,
+   can still be graded, and is never closed for lack of an answer) or **ask for another examiner** with `POST …/{id}/examiner`, at most twice and without another credit. The job
    then goes to the examiner the learner picked, not to a shared queue, and the 36 and 48 hours start again.
    Once both changes are used and the job is late again, the learner may instead **cancel** it and take the credit back
    (`POST /api/learning/examiner-reviews/{reviewSubmissionId}/cancel`, above).
+3b. **The learner does nothing** (no new examiner, no "keep waiting", no cancel): a Mentor review is not left open for ever.
+   **48 hours after the late notice** Assessment
+   closes it (`CANCELLED`, `autoCancelled`): it leaves the examiner's queue, the learner is told, and Access gives the credit
+   back. Exam attempts are not closed this way. See [`grading-expiry-v1.md`](grading-expiry-v1.md).
 4. **Done**: when the examiner finishes, Assessment tells the **learner** (see
    [`grading-completed-v1.md`](grading-completed-v1.md)); the bell opens the list of graded essays, and each essay shows the
    comments and the marked errors.
@@ -319,3 +330,99 @@ The admin screen shows them under the tab "Đã chấm" of the queue, in a block
 These `/internal/assessments/...` endpoints require the gateway-signed internal service JWT. If a request has already
 consumed a credit but Assessment cannot create the review, Learning calls the Access refund endpoint documented in
 [`admin-area-v1.md`](admin-area-v1.md).
+
+## Speaking reviews
+
+A review can be for a Speaking practice answer. The flow is the same (credit, examiner chosen by the learner, one queue
+entry, blind to the learner); what differs is the content.
+
+`POST /internal/assessments/human-reviews` takes `"skill": "SPEAKING"` (`"WRITING"` when left out, so every Writing
+request is unchanged). A Speaking request has **no** `task` and **no** `essay`; it has `recordings` instead, one entry per
+answered question, in the order they were given (at most 60):
+
+```json
+{
+  "requestId": "8a8ead2e-91cc-42a0-a981-4f7f475f0b2b",
+  "sourceSubmissionId": "9d272143-3d16-4ed8-ad24-f641eab4f906",
+  "source": "PRACTICE",
+  "skill": "SPEAKING",
+  "promptSnapshot": {"stem": "Part 1: Hometown"},
+  "rubric": {"code": "IELTS_SPEAKING", "version": 3, "criteria": []},
+  "recordings": [
+    {"partNo": 1, "questionNo": 1, "question": "Do you work or study?",
+     "objectKey": "practice/{learnerId}/2026-12-02_{submissionId}/part1_q01_ab12cd34.wav", "durationMs": 12000}
+  ],
+  "examinerId": "5b1f0c6e-3d0a-4a43-9c0e-0f1d9a7d2c11"
+}
+```
+
+A request that mixes the two shapes (a Speaking request with an essay or task, a Writing request with recordings, or no
+recordings for Speaking) answers `400`. Every `objectKey` must be a safe object key inside the authenticated learner's own
+folder `practice/{learnerId}/` of the speaking bucket (the bucket Learning stores practice recordings in, so
+`LEARNING_SPEAKING_BUCKET` and `ASSESSMENT_SPEAKING_BUCKET` must name the same bucket); any other key answers `400` and
+nothing is created. The job is queued with skill `SPEAKING`, and `GradingRequestedV1.skill` is `SPEAKING`.
+Idempotency, the examiner checks and the `409` answers are exactly those of a Writing review; the stored payload includes the
+skill and recordings, so reusing a `requestId` for a different payload is still a `409`.
+
+For the examiner:
+
+- `GET /api/assessments/grading-jobs/{jobId}/essay` answers `skill: "SPEAKING"`, `essay: null` and
+  `recordings: [{index, partNo, questionNo, question, durationMs}]`. The storage key is never in the answer; `index` is the
+  position in the list.
+- `GET /api/assessments/grading-jobs/{jobId}/recordings/{index}/url` (role `EXAMINER`) answers `{url, expiresInSeconds}`: a
+  signed download URL valid for `assessment.speaking.recording-url-ttl-seconds` (default 900). Only the examiner who holds the
+  job gets it (`403` for any other, also before the job is claimed). The URL is neither stored nor logged.
+- `POST /api/assessments/grading-jobs/{jobId}/human-review` for a Speaking job takes exactly the four criteria `FC`, `LR`,
+  `GRA` and `PR`, each once (`400` otherwise), and no `annotations` (there is no text to mark). `errorCodes` may be empty.
+  Repeating the identical grade is idempotent, as for Writing.
+
+A finished Speaking review announces `GradingCompleted` with skill `SPEAKING` to the learner; it does not send
+`HumanReviewCompleted.v1`, because a Speaking answer outside a lesson changes no mastery. The learner reads the result through
+`GET /internal/assessments/human-reviews/{id}` (same shape as for Writing, `annotations` null). Cancelling works as for
+Writing.
+
+### What a Speaking examiner adds to the bands (`speakingDetail`)
+
+`POST /api/assessments/grading-jobs/{jobId}/human-review` for a Speaking job takes an optional `speakingDetail` object (a Writing
+job refuses it with `400`); every part of it is optional. A recording is named by its position `recordingIndex` in the list the
+examiner reads (`GET .../essay`); an index the review does not have answers `400` and nothing is stored.
+
+```json
+{
+  "notes": [
+    {"recordingIndex": 0, "atMs": 4200, "category": "PRONUNCIATION", "note": "Âm cuối bị nuốt.", "suggestion": "Đọc rõ /d/ ở worked."}
+  ],
+  "questions": [
+    {"recordingIndex": 1, "comment": "Trả lời ngắn.", "modelAnswerAudio": "model-answer/0b1f…/9c2e….webm"}
+  ],
+  "summary": {"strengths": "Tự tin.", "fixFirst": ["Mở rộng câu trả lời", "Đọc rõ âm cuối"], "nextBand": "Thêm lý do và ví dụ cho mỗi câu."}
+}
+```
+
+- `notes` (at most 60): a note pinned to a moment `atMs` (milliseconds from the start of that recording). `category` is one of
+  `FLUENCY`, `VOCABULARY`, `GRAMMAR`, `PRONUNCIATION`; `note` is required (at most 500 characters), `suggestion` is optional (at most 500).
+- `questions` (at most 60): per question, a short `comment` (at most 1000) and `modelAnswerAudio`, the key returned by the model-answer
+  upload below: the examiner's own recording of a better way to say it. A key that is not one this examiner uploaded answers `400`.
+  The earlier text field `modelAnswer` is no longer accepted (it is ignored) and is not shown to learners; reviews finished before
+  keep it in storage but Learning's clients no longer display it.
+- `summary`: `strengths` (at most 1500), `fixFirst` (at most 3 entries of at most 300 characters) and `nextBand` (at most 1500).
+
+### Model answers recorded by the examiner
+
+- `POST /api/assessments/grading-jobs/{jobId}/model-answers` (role `EXAMINER`, multipart field `file`: `audio/webm`, `audio/mp4` or
+  `audio/ogg`, at most 3 MB; the client stops a take at 60 seconds) stores one take and answers `201`
+  `{mediaReference, contentType, sizeBytes}`; `mediaReference` is the key to put in `questions[].modelAnswerAudio`. Only the examiner
+  who holds a Speaking job may upload (`403` otherwise). The key is `model-answer/{examinerId}/{uuid}.{ext}` in the speaking bucket;
+  Gateway rate limit tier `upload`.
+- `GET /api/assessments/grading-jobs/{jobId}/model-answer-url?key=…` (role `EXAMINER`, holder of the job) answers `{url, expiresInSeconds}`
+  to play back one of their own takes (`404` for any other key).
+- `GET /internal/assessments/human-reviews/{id}/model-answers/{index}/url` (the learner's bearer) answers `{url, expiresInSeconds}` for
+  question `index` of the learner's own `DONE` review; `404` when the examiner recorded none for it or the file is past its retention.
+- Files are deleted after `assessment.speaking.retention-days` (default 90) from upload, like the learner's own recordings, whether or
+  not a review kept them (table `human_review_model_answers`, migration V33). After that the learner has the notes but not the audio.
+
+It is stored with the review (`human_review_submissions.speaking_detail`) and returned as `speakingDetail` by
+`GET /internal/assessments/human-reviews/{id}` once the review is `DONE`; Learning passes it on unchanged in
+`GET /api/learning/speaking-practice/submissions/{id}/human-review`. A review completed without it has none. Repeating the identical
+grade, detail included, is idempotent; a different detail after completion is a `409`. A body that is not valid JSON or has an
+unknown category answers `400`. The draft (`PUT .../human-review/draft`) takes the same object under the same key.
