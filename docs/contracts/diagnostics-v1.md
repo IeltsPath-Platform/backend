@@ -10,8 +10,7 @@ base KP").
 For a **blocking** review of B, at the first of:
 
 1. its **second failed set** (the set after the theory step also failed);
-2. **no unseen set left** for B (the review ends `SKIPPED`; Content is told through a content gap signal, even when no
-   diagnosis follows).
+2. **no unseen set left** for B (the review ends `SKIPPED`, even when no diagnosis follows).
 
 and only if B has at least one active prerequisite does it open a probing diagnosis (Content,
 `POST /internal/learning-content/knowledge-points/prerequisites`).
@@ -22,7 +21,7 @@ After the second failed set, the next review GET opens the diagnosis. If Content
 Learning Service records a concluded session with `conclusionKind = NO_PREREQUISITES`, no probes, and an empty conclusion
 in the same transaction as the review decision; the review response keeps `state = ACTIVE` and
 `diagnosticSessionId = null`. The empty session prevents repeated prerequisite lookups from turning every later GET into
-another diagnosis attempt. The no-unseen-set path still skips the review and records a content gap, whether or not
+another diagnosis attempt. The no-unseen-set path still skips the review, whether or not
 prerequisite probes can be opened.
 
 ## How it runs
@@ -124,7 +123,5 @@ An incorrect probe answer with a recognized active error code may include `error
 Unknown codes or a failed Content lookup omit the field; the diagnostic submission still succeeds. Correct and untagged
 answers omit `error`.
 
-## Content gap signals
-
-`content_gap_signals` counts, per KP, the reviews that ran out of unseen sets. It is an internal table for the content team;
-there is no public API in this version.
+A missing set is not recorded anywhere. Earlier versions counted these in `content_gap_signals`; the table stays but nothing
+writes or reads it any more.
