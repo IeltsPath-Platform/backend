@@ -184,15 +184,15 @@ supplies `criteria`, `judgments` (right after `criteria`), `corrections`, `summa
 `studyPoints` entry of kind `KNOWLEDGE_POINT` without `criterionCode` and `band`, after the criterion entries and before the
 model's `focus` entries; its `practiceKnowledgePointId` is the point itself when it has a practice set, otherwise absent.
 This applies to course essays, Practice essays and free writing alike. `promptVersion` is
-`<rubricCode>@<rubricVersion>+tplv1` for band activation, or `+tplv2` when an administrator has activated a run made with the
-second template (`docs/contracts/essay-prompt-template-v2.txt`), or `+tplv3` for the third (`docs/contracts/essay-prompt-template-v3.txt`,
-which asks for `taskChecks` first and for the sentence rules of the corrections); with nothing activated, `v1` is used and an unknown template
-version is `PROMPT_VERSION_UNAVAILABLE`. The default template is set by `learning.writing.default-template` and has been `v3` since 2026-11-14 (`v2` from 2026-11-12), chosen by the product owner without an examiner gold set. Template `v2` additionally returns, and the grade JSON stores (not yet exposed by the API),
+`<rubricCode>@<rubricVersion>+tplv1`, `+tplv2` (second template, `docs/contracts/essay-prompt-template-v2.txt`) or `+tplv3` (third,
+`docs/contracts/essay-prompt-template-v3.txt`, which asks for `taskChecks` first and for the sentence rules of the corrections), where the
+rubric is the one Content marks `ACTIVE` when the essay is graded and the template is the configured default; an administrator no longer pins a
+version. The default template is set by `learning.writing.default-template` and has been `v3` since 2026-11-14 (`v2` from 2026-11-12), chosen by the product owner without an examiner gold set. Template `v2` additionally returns, and the grade JSON stores (not yet exposed by the API),
 per correction a `reason` (at most 300 characters, optional) and `certainty` (`ERROR` or `SUGGESTION`; missing or unknown reads as
 `ERROR`; a `SUGGESTION` never creates a knowledge-point `FAIL` and is not counted in the essay event's `error_code`), per criterion
 `evidence` (exact quotations, at most 3; a quotation not in the essay is dropped and the band is kept) and `descriptor`, at most 3
 `priorities` and one `errorExamples` entry per error code in `corrections`. Missing optional parts never make the grade `INVALID_GRADE`.
-Band activation is unchanged; internal grade JSON stores `judgmentVersion=kpj3` whenever the prompt carried the judgments
+Internal grade JSON stores `judgmentVersion=kpj3` whenever the prompt carried the judgments
 block (even if the response has no judgments array), otherwise null; grades stored as `kpj2` keep that value. This version is not
 exposed by the API. `EssayKnowledgeJudge` validates the received data without LLM or clock
 dependencies; the grader supplies a lazy Content catalog, loaded at most once per grading and only when the question has

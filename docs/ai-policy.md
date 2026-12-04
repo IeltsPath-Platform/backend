@@ -38,7 +38,7 @@ và Assessment đọc dữ liệu rubric qua API nội bộ; hai bộ chấm dù
 `v1` tại [essay-prompt-template-v1](contracts/essay-prompt-template-v1.txt). Mỗi lần
 chấm lưu `prompt_version` theo dạng `<rubricCode>@<rubricVersion>+tpl<templateVersion>`.
 Learning trả lỗi tạm thời nếu không đọc được rubric. Với course essay, Assessment
-chuyển job cho EXAMINER khi rubric hoặc prompt đã được kích hoạt không khả dụng.
+chuyển job cho EXAMINER khi không đọc được rubric.
 
 LLM chỉ được gắn `errorCode` trong danh mục `ACTIVE` của Content; mã không tồn tại
 hoặc đã bị loại khỏi danh mục sẽ bị bỏ khỏi kết quả của LLM. Không dùng các mã
@@ -47,11 +47,10 @@ do mô hình tự tạo làm bằng chứng lỗi. Learning còn không đưa ch
 correction nào dùng chúng, vì các lỗi đó không có đoạn văn để trích và đã có `taskChecks` báo cáo (từ 2026-11-14;
 Assessment chưa đọc cờ này).
 
-Learning gửi đúng một request LLM cho mỗi lần thực thi chấm: template band theo activation của Assessment, không có
-activation thì theo `learning.writing.default-template` (mặc định `v3` từ 2026-11-14, `v2` từ 2026-11-12; chưa qua gold set của giám khảo), nối hướng dẫn
+Learning gửi đúng một request LLM cho mỗi lần thực thi chấm: template band theo `learning.writing.default-template` (mặc định `v3` từ 2026-11-14, `v2` từ 2026-11-12; chưa qua gold set của giám khảo), nối hướng dẫn
 `essay-kp-judgment-v3` (`kpj3`) để cùng JSON trả `criteria`, `corrections`, `summary`, `focus` và `judgments`, đặt `judgments`
 ngay sau `criteria`. Khối `judgments` chỉ chứa KP gắn với đề (tối đa 4); đề không có KP thì không có khối này. `prompt_version`
-(`+tplv1`, `+tplv2` hoặc `+tplv3`) và activation vẫn nhận diện template band; `judgmentVersion=kpj3` lưu trong JSON grade bất cứ khi nào
+(`+tplv1`, `+tplv2` hoặc `+tplv3`) nhận diện template band; `judgmentVersion=kpj3` lưu trong JSON grade bất cứ khi nào
 prompt có khối `judgments`, kể cả khi mô hình không trả mảng `judgments`; không có KP của đề thì version null. Không phát qua API.
 Mỗi lần chấm dùng một lượt quota ngày và
 timeout chung `learning.writing.grading-timeout-seconds` (cấu hình 25 giây; code mặc định 20) và ngân sách output
@@ -64,14 +63,11 @@ không phải hai đánh giá AI độc lập. `EssayKnowledgeJudge` không gọ
 supplier do grader cung cấp, tối đa một lần và chỉ khi đề có KP; KP mà catalog không tra được bị bỏ khỏi prompt.
 Không log essay, prompt hay output LLM. `kpj3` chưa có gold set để đo độ chính xác; bài `kpj2` cũ vẫn đọc được.
 
-Trước khi từng task có dòng đầu tiên trong `ai_prompt_activations`, cả Learning `EssayGrader` và Assessment
-`GradeGateEssayJobUseCase` dùng rubric `ACTIVE` của Content để bootstrap; không báo `PROMPT_NOT_ACTIVATED` chỉ vì
-chưa có dòng. Migration `V50__rubrics.sql` seed cả `TASK_1` và `TASK_2` ở trạng thái `ACTIVE`, nhưng `source_note`
-vẫn ghi rõ đây là bản nháp do AI soạn, chưa được chuyên gia IELTS duyệt. `ACTIVE` không phải chứng nhận chuyên môn.
-
-Sau activation đầu tiên của task, cả hai bộ chấm chỉ dùng `promptVersion` đã kích hoạt, kể cả rubric `RETIRED`.
-Learning đọc activation qua API nội bộ Assessment bằng internal JWT, rồi lấy đúng phiên bản rubric từ Content.
-Không đọc được activation hoặc rubric là lỗi dịch vụ; không quay về rubric `ACTIVE` để bootstrap.
+Mỗi lần chấm, Learning `EssayGrader` và Assessment `GradeGateEssayJobUseCase` đọc rubric `ACTIVE` của Content cho task đó;
+không còn bước ghim một phiên bản rubric. Rubric chuyển sang `ACTIVE` ở trang "Rubric chấm Writing" có hiệu lực ở lần chấm
+kế tiếp, và `prompt_version` lưu kèm bài chấm cho biết bài đó dùng phiên bản nào. Migration `V50__rubrics.sql` seed cả `TASK_1`
+và `TASK_2` ở trạng thái `ACTIVE`, nhưng `source_note` vẫn ghi rõ đây là bản nháp do AI soạn, chưa được chuyên gia IELTS
+duyệt. `ACTIVE` không phải chứng nhận chuyên môn. Không đọc được rubric là lỗi dịch vụ, không có bản dự phòng.
 
 Lần đánh giá ứng viên luôn dùng rubric `ACTIVE` hiện tại, độc lập phiên bản đang dùng để chấm. Đổi phiên bản đã
 kích hoạt chỉ sau khi có lần đánh giá AI đạt ngưỡng và ADMIN kích hoạt; API từ chối bằng `409 EVALUATION_NOT_PASSED`
