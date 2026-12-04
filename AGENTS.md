@@ -162,12 +162,14 @@ src/main/java/com/ieltspath/<service>
   `Grading{Requested,Completed,DueSoon,Overdue}Topology` của `common-events`). Ngoại lệ: bốn queue chấm bài được khai báo
   ở cả Assessment lẫn Notification từ cùng các lớp đó, và cả hai luôn dùng `AssessmentMessaging.EXCHANGE`, để thông báo
   không mất khi Notification chưa từng khởi động. Consumer assessment của Learning và consumer Community của Notification
-  vẫn giữ retry/topology riêng; không dùng hai helper này: họ retry bằng `nack` không requeue để broker chuyển message
-  qua DLX sang retry queue có TTL rồi về queue gốc, và đếm số lần từ `x-death`; `MessageRetry` thì tự gửi bản retry
-  kèm header đếm lần, nên đổi sang nó là đổi cách đếm và định tuyến. Việc đưa message vào DLQ thì mọi consumer ack thủ
-  công dùng chung `DeadLetterParking` (đếm lần `x-death`, chép sang DLQ có publisher confirm rồi mới ack; không xác
-  nhận được thì `nack` không requeue); tám consumer `user.deleted.v1` dùng thêm `UserDeletedMessageHandler`. Consumer
-  mới không tự viết lại hai việc này. Đổi tên queue hoặc payload của bốn queue chấm bài phải sửa
+  vẫn giữ retry/topology riêng; không dùng hai helper này. Consumer assessment của Learning retry bằng `nack` không
+  requeue để broker chuyển message qua DLX sang retry queue có TTL và đếm số lần từ `x-death`, còn `MessageRetry` tự
+  gửi bản retry kèm header đếm lần. Consumer Community tự đếm bằng header `community-retry-count`, chép sang retry
+  exchange có confirm và requeue bản gốc khi không xác nhận được, trong khi `DeadLetterParking` từ chối không requeue;
+  đổi sang helper là đổi cách đếm và định tuyến. Việc đưa message vào DLQ của các consumer ack thủ công khác (kể cả
+  consumer assessment của Learning) dùng chung `DeadLetterParking` (đếm lần `x-death`, chép sang DLQ có publisher
+  confirm rồi mới ack; không xác nhận được thì `nack` không requeue); tám consumer `user.deleted.v1` dùng thêm
+  `UserDeletedMessageHandler`. Consumer mới không tự viết lại hai việc này. Đổi tên queue hoặc payload của bốn queue chấm bài phải sửa
   `common-events` và contract tương ứng (`docs/contracts/grading-*-v1.md`) cùng lúc.
 - Chưa có API version prefix. Giữ path tương thích; đánh giá mọi consumer trước khi đổi API, event hoặc JWT claim contract.
 - Gateway chỉ chứa routing, security, CORS, filter, observability; KHÔNG chứa business logic.
