@@ -4,7 +4,7 @@ import com.ieltspath.library.application.exception.StudyRequestException;
 import com.ieltspath.library.application.port.*;
 import com.ieltspath.library.application.port.StudyGamificationRepository.Purchase;
 import com.ieltspath.library.application.result.StudyGamificationResult.PurchaseResult;
-import org.springframework.http.HttpStatus;
+import com.ieltspath.library.application.exception.StudyRequestException.Kind;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.*;
@@ -42,11 +42,11 @@ public class StudyPurchaseCoordinator {
             debit=access.debit(user,intent.amount(),kind,request,"vocab-study:"+request,kind.equals("HEART_REFILL")?"Hồi tim (từ vựng)":"Đóng băng streak (từ vựng)");
         } catch(StudyAccessClient.InsufficientPointsException e) {
             transactions.executeWithoutResult(status->{lock.lock(user);repository.deletePendingPurchase(request);});
-            throw new StudyRequestException(HttpStatus.PAYMENT_REQUIRED,"INSUFFICIENT_POINTS","Bạn chưa đủ điểm để thực hiện giao dịch.");
+            throw new StudyRequestException(Kind.PAYMENT_REQUIRED,"INSUFFICIENT_POINTS","Bạn chưa đủ điểm để thực hiện giao dịch.");
         } catch(StudyAccessClient.PointsIdempotencyConflictException e) {
             throw StudyRequestException.conflict("IDEMPOTENCY_CONFLICT","requestId đã được dùng cho giao dịch khác.");
         } catch(StudyAccessClient.AccessUnavailableException e) {
-            throw new StudyRequestException(HttpStatus.SERVICE_UNAVAILABLE,"ACCESS_UNAVAILABLE","Dịch vụ điểm đang bận. Vui lòng thử lại với cùng requestId.");
+            throw new StudyRequestException(Kind.UNAVAILABLE,"ACCESS_UNAVAILABLE","Dịch vụ điểm đang bận. Vui lòng thử lại với cùng requestId.");
         }
         return transactions.execute(status->{
             lock.lock(user);var current=requireOwner(repository.purchase(request).orElseThrow(),user,kind);

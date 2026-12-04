@@ -5,7 +5,7 @@ import com.ieltspath.library.application.port.*;
 import com.ieltspath.library.application.port.StudyAttemptRepository.*;
 import com.ieltspath.library.application.result.StudyAttemptResult.*;
 import com.ieltspath.library.domain.study.*;
-import org.springframework.http.HttpStatus;
+import com.ieltspath.library.application.exception.StudyRequestException.Kind;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -30,7 +30,7 @@ public class StudyAttemptService {
         this.gamification=gamification;this.plans=plans;
     }
     public Start start(UUID user,UUID unitId,UUID request,String mode) {
-        if(mode==null || !List.of("RESUME_OR_START","REPLAY").contains(mode))throw new StudyRequestException(HttpStatus.BAD_REQUEST,"VOCAB_UNIT_INVALID","Chế độ học không hợp lệ.");
+        if(mode==null || !List.of("RESUME_OR_START","REPLAY").contains(mode))throw new StudyRequestException(Kind.INVALID,"VOCAB_UNIT_INVALID","Chế độ học không hợp lệ.");
         String hash=hashes.start(unitId,mode);
         if(!mode.equals("REPLAY"))plans.ensureFresh(user);
         return write(user,()->{
@@ -47,7 +47,7 @@ public class StudyAttemptService {
             boolean completed=state.status().equals("COMPLETED");
             if(mode.equals("REPLAY") && !completed)throw StudyRequestException.conflict("VOCAB_UNIT_NOT_COMPLETED","Hãy hoàn thành bài trước khi ôn lại.");
             if(active!=null){repository.rememberStart(user,request,active.id(),hash);return new Start(view(active),false);}
-            if(state.status().equals("LOCKED"))throw new StudyRequestException(HttpStatus.CONFLICT,"VOCAB_UNIT_LOCKED","Hoàn thành bài trước để tiếp tục.",Map.of("requiredUnitId",state.prerequisiteUnitId().toString()));
+            if(state.status().equals("LOCKED"))throw new StudyRequestException(Kind.CONFLICT,"VOCAB_UNIT_LOCKED","Hoàn thành bài trước để tiếp tục.",Map.of("requiredUnitId",state.prerequisiteUnitId().toString()));
             if(!mode.equals("REPLAY") && completed)throw StudyRequestException.conflict("VOCAB_UNIT_COMPLETED","Bài đã hoàn thành. Hãy chọn ôn lại.");
             if(!mode.equals("REPLAY"))gamification.requireHearts(user);
             var words=units.words(unitId,unit.revision(),true);
@@ -77,7 +77,7 @@ public class StudyAttemptService {
             var profile=attempt.mode().equals("FIRST_COMPLETION") && step.snapshot().graded()?gamification.requireHearts(user):null;
             AnswerGrader.Grade grade;
             try{grade=new AnswerGrader().grade(step.snapshot(),answer);}
-            catch(InvalidStudyAnswer e){throw new StudyRequestException(HttpStatus.UNPROCESSABLE_ENTITY,"INVALID_ANSWER",e.getMessage(),Map.of("field",e.field()));}
+            catch(InvalidStudyAnswer e){throw new StudyRequestException(Kind.REJECTED,"INVALID_ANSWER",e.getMessage(),Map.of("field",e.field()));}
             boolean correct=!grade.outcome().equals("INCORRECT");boolean first=step.firstTryCorrect()==null;
             Instant now=clock.instant();repository.applyAnswer(id,stepId,correct,first,step.snapshot().graded(),now);
             int done=(int)steps.stream().filter(s->s.completedAt()!=null).count()+(correct?1:0);

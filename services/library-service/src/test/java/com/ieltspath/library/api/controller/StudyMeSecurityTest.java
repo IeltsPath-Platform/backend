@@ -102,7 +102,7 @@ class StudyMeSecurityTest {
         }
         verifyNoInteractions(settings);
         when(settings.execute(USER, "invalid/zone")).thenThrow(new StudyRequestException(
-                HttpStatus.BAD_REQUEST, "INVALID_TIMEZONE", "Múi giờ không hợp lệ.", Map.of()));
+                StudyRequestException.Kind.INVALID, "INVALID_TIMEZONE", "Múi giờ không hợp lệ.", Map.of()));
         mvc.perform(put(ROOT + "/settings").header(HttpHeaders.AUTHORIZATION, token())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"timezone\":\"invalid/zone\"}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_TIMEZONE"));
@@ -141,14 +141,16 @@ class StudyMeSecurityTest {
 
     @Test
     void purchaseBusinessFailuresKeepTheirStatusCodeAndDetails() throws Exception {
-        for (var failure : List.of(
-                new StudyRequestException(HttpStatus.CONFLICT, "HEARTS_FULL", "Đã đủ tim.", Map.of()),
-                new StudyRequestException(HttpStatus.PAYMENT_REQUIRED, "INSUFFICIENT_POINTS", "Không đủ Points.", Map.of()),
-                new StudyRequestException(HttpStatus.SERVICE_UNAVAILABLE, "ACCESS_UNAVAILABLE", "Vui lòng thử lại.", Map.of("retry", "true")))) {
+        record Case(StudyRequestException failure, int status) { }
+        for (var testCase : List.of(
+                new Case(new StudyRequestException(StudyRequestException.Kind.CONFLICT, "HEARTS_FULL", "Đã đủ tim.", Map.of()), 409),
+                new Case(new StudyRequestException(StudyRequestException.Kind.PAYMENT_REQUIRED, "INSUFFICIENT_POINTS", "Không đủ Points.", Map.of()), 402),
+                new Case(new StudyRequestException(StudyRequestException.Kind.UNAVAILABLE, "ACCESS_UNAVAILABLE", "Vui lòng thử lại.", Map.of("retry", "true")), 503))) {
+            var failure = testCase.failure();
             doThrow(failure).when(refill).execute(USER, REQUEST);
             mvc.perform(post(ROOT + "/hearts/refill").header(HttpHeaders.AUTHORIZATION, token())
                             .contentType(MediaType.APPLICATION_JSON).content("{\"requestId\":\"" + REQUEST + "\"}"))
-                    .andExpect(status().is(failure.status().value()))
+                    .andExpect(status().is(testCase.status()))
                     .andExpect(jsonPath("$.code").value(failure.code()));
         }
         verify(refill, times(3)).execute(USER, REQUEST);

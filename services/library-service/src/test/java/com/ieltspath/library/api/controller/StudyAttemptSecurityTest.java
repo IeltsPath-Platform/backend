@@ -118,7 +118,7 @@ class StudyAttemptSecurityTest {
     @Test
     void businessAnswerErrorsIncludeTheirCodeAndStringDetails() throws Exception {
         when(answer.execute(eq(USER), eq(ATTEMPT), eq(STEP), eq(REQUEST), any()))
-                .thenThrow(new StudyRequestException(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_ANSWER",
+                .thenThrow(new StudyRequestException(StudyRequestException.Kind.REJECTED, "INVALID_ANSWER",
                         "Phương án không hợp lệ.", Map.of("field", "answer.optionId")));
         mvc.perform(post(ROOT + "/attempts/{id}/steps/{step}/answers", ATTEMPT, STEP)
                         .header(HttpHeaders.AUTHORIZATION, token()).contentType(MediaType.APPLICATION_JSON)
