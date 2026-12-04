@@ -23,6 +23,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
@@ -535,6 +537,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> methodNotAllowed(HttpRequestMethodNotSupportedException ex,
                                                           HttpServletRequest request) {
         return buildResponse(HttpStatus.METHOD_NOT_ALLOWED, "Phương thức này không được hỗ trợ.", request.getRequestURI(), null);
+    }
+
+    /** A path no controller serves is a missing resource, not a server fault. */
+    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
+    public ResponseEntity<ErrorResponse> noResource(Exception ex, HttpServletRequest request) {
+        return buildResponse(HttpStatus.NOT_FOUND, "Không tìm thấy dữ liệu được yêu cầu.", request.getRequestURI(), null);
     }
 
     @ExceptionHandler(Exception.class)

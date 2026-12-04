@@ -320,28 +320,7 @@ Difficulty values are `EASY`, `MEDIUM`, or `HARD`. Unknown IDs and versions whos
 questions that belong to a course: the authoring API refuses a new version without it (`400 DIFFICULTY_REQUIRED`) and the
 backfill sets it from the course. Questions used only in library practice tests belong to no course, so they may stay
 `NULL`, and nothing guesses a value for them. Learning treats a missing tag as untagged: an untagged correct answer earns
-the unknown-difficulty XP, the too-easy/too-hard check uses the general limits, and staff statistics leave the field out. Invalid or oversized input returns `400`.
-
-## `POST /work-item-subjects`
-
-Names the knowledge points and questions that Learning's staff work items are about, in two database queries. Like the
-other `/internal/learning-content/**` routes it needs an authenticated internal JWT.
-
-Request: `knowledgePointIds` and `questionVersionIds`, each 0–500 UUIDs without `null` (either may be omitted).
-
-```json
-{"knowledgePointIds":["10000000-0000-4000-8000-000000000002"],"questionVersionIds":["20000000-0000-4000-8000-000000000201"]}
-```
-
-Response:
-
-```json
-{"knowledgePoints":{"10000000-0000-4000-8000-000000000002":{"code":"R-PARA","name":"Paraphrase"}},
- "questions":{"20000000-0000-4000-8000-000000000201":{"questionId":"20000000-0000-4000-8000-000000000101","stemPreview":"Which sentence best…"}}}
-```
-
-Unknown ids are absent from the maps. `stemPreview` is the first 120 characters of the stem. More than 500 ids in a list
-returns `400`.
+the unknown-difficulty XP. Invalid or oversized input returns `400`.
 
 ## `POST /suggestions/candidates`
 
