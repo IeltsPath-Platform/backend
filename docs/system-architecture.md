@@ -419,6 +419,7 @@ Backend hiện có 42 phương thức `@Scheduled` trong 41 file. Cơ chế ch�
 | user | `LoginHistoryPurgeScheduler` | Xóa theo cutoff thời gian; chạy lặp an toàn | Không |
 | user | `AuthAuditPurgeScheduler` | Xóa từng lô bằng `FOR UPDATE SKIP LOCKED`; giữ dữ liệu 365 ngày theo mặc định | Không |
 | user | `RefreshTokenCleanupJob` | Xóa tối đa 1000 token hết hạn hoặc đã thu hồi quá 30 ngày bằng `FOR UPDATE SKIP LOCKED`; nhiều instance không giữ cùng hàng | Không |
+| user | `RevocationReconcileJob` | Mỗi phút ghi lại vào Redis các dòng `access_token_revocations` còn trong vòng đời access token (ghi lại cùng giá trị thì vô hại, nên mọi instance cùng chạy được); xóa dòng quá vòng đời | Ghi Redis, không giữ khóa hay transaction |
 | learning, assessment, library, access, notification, game, community, content | `UserDeletionJobWorker` | Claim job từ `user_deletion_jobs` bằng `FOR UPDATE SKIP LOCKED` với lease, tối đa 10 lần rồi `FAILED`; job crash ở lần cuối thành `FAILED` khi hết lease; xóa/ẩn danh theo lô | Xóa file Supabase Storage (`speaking-recordings`, `flashcards`) ngoài transaction |
 | user | `AvatarDeletionJob` | Claim `pending_avatar_deletions` bằng `FOR UPDATE SKIP LOCKED` với lease; xóa hàng khi storage xác nhận (404 chỉ được tính khi kiểm tra tồn tại xác nhận bucket còn dùng được); lỗi thì thử lại với độ trễ gấp đôi, tối đa 6 giờ, không bỏ cuộc, từ lần thứ 10 ghi `log.error` | Xóa ảnh đại diện trên Supabase Storage ngoài transaction |
 
@@ -552,9 +553,16 @@ hoạt động upload.
 Library owns curated vocabulary units, immutable revisions, attempt snapshots, unit progress, and the independent `vocabulary_study_*` XP/streak/hearts ledgers. Completion and real flashcard reviews maintain this vocabulary streak; only first unit completion can award vocabulary XP. Learning web state is neither imported nor called. The shared Access wallet charges heart/freeze purchases through a durable PENDING intent, an HTTP debit outside transactions/locks, and an idempotent effect transaction. Access plan reads also occur outside transactions and are cached per profile for ten minutes; failures retain the stored heart capacity. Public unit GET paths require explicit allowlists at both Gateway and Library.
 # Thu hồi access token
 
-Gateway xác thực external JWT, sau đó kiểm tra các khóa `auth:revoked:*` trong Redis trước khi chuyển tiếp request; cùng
-lớp kiểm tra áp dụng cho WebSocket notifications. User-service chỉ ghi dấu thu hồi sau commit. Mặc định Redis lỗi được
-xử lý fail-open và ghi metric; cờ `gateway.auth.revocation.fail-closed` cho phép trả 503 khi cần.
+Gateway xác thực external JWT, sau đó kiểm tra hai khóa `auth:revoked:sid:<phiên>` và `auth:revoked:user:<tài khoản>` trong
+Redis trước khi chuyển tiếp request; cùng lớp kiểm tra áp dụng cho WebSocket notifications. Tên khóa nằm ở
+`RevocationKeys` (`common-security`), dùng chung cho cả hai bên. Mặc định Redis lỗi được xử lý fail-open và ghi metric;
+cờ `gateway.auth.revocation.fail-closed` cho phép trả 503 khi cần.
+
+User-service ghi mỗi lần thu hồi thành một dòng `access_token_revocations` trong cùng transaction, rồi ghi khóa Redis sau
+commit, thử lại tối đa 3 lần. Nếu Redis vẫn không nhận, `RevocationReconcileJob` ghi lại dòng đó trong vòng một phút (mọi
+dòng còn trong vòng đời access token), nên một lần Redis lỗi không làm mất việc thu hồi. Redis ngừng hẳn thì token đã thu hồi
+vẫn dùng được tới khi Redis hồi phục hoặc token hết hạn; theo dõi bằng counter `auth.revocation.write.errors` (user-service)
+và `gateway.auth.revocation.errors` (Gateway).
 
 Dấu Redis hết hạn theo thời gian sống của access token, nên service khác không dựa vào chúng để biết phiên đã kết thúc.
 Cùng transaction thu hồi refresh token, user-service ghi `user.sessions-revoked.v1` vào outbox; Notification dùng event
