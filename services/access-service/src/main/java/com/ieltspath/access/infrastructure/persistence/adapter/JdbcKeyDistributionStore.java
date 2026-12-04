@@ -2,7 +2,6 @@ package com.ieltspath.access.infrastructure.persistence.adapter;
 
 import com.ieltspath.access.application.exception.KeyDistributionException;
 import com.ieltspath.access.application.port.KeyDistributionStore;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
@@ -453,7 +452,7 @@ public class JdbcKeyDistributionStore implements KeyDistributionStore {
                 rs.getString("code_ciphertext"), rs.getString("code_hint"), rs.getString("batch_code")));
         Replay first = found.isEmpty() ? null : found.get(0);
         if (first == null || !first.actor().equals(actor) || !first.product().equals(productId) || first.keyId() == null) {
-            throw new KeyDistributionException(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED",
+            throw new KeyDistributionException(KeyDistributionException.Kind.CONFLICT, "IDEMPOTENCY_KEY_REUSED",
                     "Mã chống gửi trùng này đã được dùng cho một yêu cầu khác.");
         }
         return new IssuedKey(first.keyId(), first.ciphertext(), first.hint(), first.batch());
