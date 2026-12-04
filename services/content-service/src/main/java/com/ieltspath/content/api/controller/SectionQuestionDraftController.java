@@ -1,15 +1,12 @@
 package com.ieltspath.content.api.controller;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ieltspath.commonsecurity.currentuser.CurrentUserProvider;
 import com.ieltspath.content.api.dto.request.SectionQuestionDraftRequests;
 import com.ieltspath.content.api.dto.response.AiDraftResponse;
 import com.ieltspath.content.application.command.SectionQuestionDraftRequest;
+import com.ieltspath.content.application.usecase.ListOpenSectionQuestionDraftsUseCase;
 import com.ieltspath.content.application.usecase.RequestSectionQuestionDraftUseCase;
-import com.ieltspath.content.domain.repository.AiDraftRepository;
-import com.ieltspath.content.domain.vo.DraftKind;
-import com.ieltspath.content.domain.vo.DraftStatus;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -23,13 +20,13 @@ import java.util.UUID;
 @PreAuthorize("hasRole('CONTENT_AUTHOR')")
 public class SectionQuestionDraftController {
     private final RequestSectionQuestionDraftUseCase request;
-    private final AiDraftRepository drafts;
+    private final ListOpenSectionQuestionDraftsUseCase openDrafts;
     private final CurrentUserProvider currentUser;
     private final ObjectMapper json;
 
-    public SectionQuestionDraftController(RequestSectionQuestionDraftUseCase request, AiDraftRepository drafts,
-            CurrentUserProvider currentUser, ObjectMapper json) {
-        this.request = request; this.drafts = drafts; this.currentUser = currentUser; this.json = json;
+    public SectionQuestionDraftController(RequestSectionQuestionDraftUseCase request,
+            ListOpenSectionQuestionDraftsUseCase openDrafts, CurrentUserProvider currentUser, ObjectMapper json) {
+        this.request = request; this.openDrafts = openDrafts; this.currentUser = currentUser; this.json = json;
     }
 
     @PostMapping
@@ -41,14 +38,7 @@ public class SectionQuestionDraftController {
 
     @GetMapping("/open")
     public List<AiDraftResponse> open(@RequestParam UUID versionId) {
-        return drafts.findByRequester(currentUser.requireUserId(), DraftKind.SECTION_QUESTIONS, null, 0, 100).stream()
-                .filter(draft -> draft.getStatus() == DraftStatus.QUEUED || draft.getStatus() == DraftStatus.GENERATING
-                        || draft.getStatus() == DraftStatus.READY)
-                .filter(draft -> versionId.toString().equals(read(draft).path("versionId").asText()))
+        return openDrafts.execute(currentUser.requireUserId(), versionId).stream()
                 .map(draft -> AiDraftResponse.summary(draft, json)).toList();
-    }
-
-    private JsonNode read(com.ieltspath.content.domain.aggregate.AiDraft draft) {
-        try { return json.readTree(draft.getRequestJson()); } catch (Exception invalid) { return json.createObjectNode(); }
     }
 }
