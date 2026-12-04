@@ -163,6 +163,14 @@ Build, biến môi trường, chạy service trên IDE, tài khoản demo, Swagg
 
 ---
 
+## 🌿 Quy Trình Nhánh
+
+- `main`: nhánh được deploy. Chỉ nhận PR từ `dev` (do người phụ trách release tạo) và PR `hotfix/`.
+- `dev`: nhánh tích hợp. Mọi nhánh làm việc tạo từ `dev` và mở PR vào `dev`; CI chạy trên PR vào `dev` và trên mỗi lần push vào `dev`.
+- Release: người phụ trách tạo PR `dev` → `main`, dùng merge commit (không squash) để hai nhánh không lệch lịch sử.
+- `hotfix/`: tách từ `main`, PR vào `main`, sau đó merge `main` ngược lại vào `dev`.
+- Image và deploy chỉ chạy cho `main`; push vào `dev` không build image hay deploy.
+
 ## 🌿 Quy Chuẩn Đặt Tên Nhánh
 
 Dạng `<type>/<module>-<mô-tả-ngắn>` hoặc `<type>/<issue-id>-<mô-tả-ngắn>`; chữ thường, không dấu, `kebab-case`, ngắn nhưng rõ ý.
