@@ -16,7 +16,6 @@ import java.util.UUID;
 @Repository
 @RequiredArgsConstructor
 public class OutboxEventRepositoryAdapter implements OutboxEventRepository {
-    private static final int MAX_ERROR_LENGTH = 500;
     private final OutboxEventJpaRepository jpa;
     private final OutboxTraceContext traceContext;
 
@@ -27,17 +26,6 @@ public class OutboxEventRepositoryAdapter implements OutboxEventRepository {
         row.setRetryCount(event.retryCount()); row.setCreatedAt(event.createdAt());
         row.setCorrelationId(Correlation.current()); row.setTraceContext(traceContext.capture());
         return toDomain(jpa.save(row));
-    }
-
-    @Override public List<OutboxEvent> claimPending(int limit, int maxAttempts) {
-        return jpa.claimPending(limit, maxAttempts).stream().map(this::toDomain).toList();
-    }
-
-    @Override public void markPublished(UUID id, Instant at) { jpa.markPublished(id, at); }
-
-    @Override public void recordFailure(UUID id, String errorType, int maxAttempts) {
-        String safe = errorType == null ? "unknown" : errorType;
-        jpa.recordFailure(id, safe.substring(0, Math.min(safe.length(), MAX_ERROR_LENGTH)), maxAttempts);
     }
 
     @Override public int expireLinkPayloads(Instant resetBefore, Instant verificationBefore) {
