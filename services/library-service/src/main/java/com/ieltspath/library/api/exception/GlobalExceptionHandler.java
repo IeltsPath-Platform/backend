@@ -45,8 +45,20 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(com.ieltspath.library.application.exception.StudyRequestException.class)
     public ResponseEntity<ErrorResponse> handleStudyRequest(com.ieltspath.library.application.exception.StudyRequestException ex,
                                                            HttpServletRequest request) {
-        return ResponseEntity.status(ex.status()).body(new ErrorResponse(LocalDateTime.now(), ex.status().value(),
-                ex.status().getReasonPhrase(), ex.getMessage(), request.getRequestURI(), ex.details(), ex.code()));
+        HttpStatus status = statusOf(ex.kind());
+        return ResponseEntity.status(status).body(new ErrorResponse(LocalDateTime.now(), status.value(),
+                status.getReasonPhrase(), ex.getMessage(), request.getRequestURI(), ex.details(), ex.code()));
+    }
+
+    private static HttpStatus statusOf(com.ieltspath.library.application.exception.StudyRequestException.Kind kind) {
+        return switch (kind) {
+            case INVALID -> HttpStatus.BAD_REQUEST;
+            case NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case CONFLICT -> HttpStatus.CONFLICT;
+            case REJECTED -> HttpStatus.UNPROCESSABLE_ENTITY;
+            case PAYMENT_REQUIRED -> HttpStatus.PAYMENT_REQUIRED;
+            case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+        };
     }
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);

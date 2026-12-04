@@ -15,7 +15,6 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.core.env.EnumerablePropertySource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
@@ -154,7 +153,7 @@ class StudyUnitSecurityTest {
 
     @Test
     void publishValidationUsesStringDetailsAndBusinessCode() throws Exception {
-        when(publish.execute(UNIT)).thenThrow(new StudyRequestException(HttpStatus.UNPROCESSABLE_ENTITY,
+        when(publish.execute(UNIT)).thenThrow(new StudyRequestException(StudyRequestException.Kind.REJECTED,
                 "VOCAB_UNIT_INVALID", "Bài học chưa hợp lệ.", Map.of("errors[0]", "TOO_FEW_WORDS")));
         mvc.perform(post(AUTHOR + "/study-units/{id}/publish", UNIT)
                         .header(HttpHeaders.AUTHORIZATION, token("CONTENT_AUTHOR")))

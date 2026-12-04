@@ -284,13 +284,14 @@ class CommunityUseCaseTest {
     void addReactionUsesAuthenticatedActorIdAfterVisibilityCheck() {
         UUID userId = UUID.randomUUID();
         UUID postId = UUID.randomUUID();
-        Post post = Post.create(userId, PostCategory.GENERAL, null, "body");
+        Post post = Post.template(userId, new com.ieltspath.community.domain.vo.ShareCard(
+                "BADGE", "COURSE_PASSED", null, java.time.Instant.now()));
         when(posts.findById(postId)).thenReturn(Optional.of(post));
         var actor = new CommunityActor(userId, false);
 
-        new AddReactionUseCase(posts, reactions, outbox).execute(actor, new AddReactionCommand(postId, ReactionType.LIKE));
+        new AddReactionUseCase(posts, reactions, outbox).execute(actor, new AddReactionCommand(postId, ReactionType.HEART));
 
-        verify(reactions).add(postId, userId, ReactionType.LIKE);
+        verify(reactions).add(postId, userId, ReactionType.HEART);
     }
 
     @Test

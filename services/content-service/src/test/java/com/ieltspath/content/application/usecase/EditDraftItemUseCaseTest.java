@@ -208,7 +208,7 @@ class EditDraftItemUseCaseTest {
         assertEquals(1, resultOf(draft).path("revision").asInt());
         var stale = assertThrows(com.ieltspath.content.application.exception.SectionDraftException.class,
                 () -> useCase().remove(author, draft.getId(), stableItemId, 0));
-        assertEquals(org.springframework.http.HttpStatus.CONFLICT, stale.status());
+        assertEquals(com.ieltspath.content.application.exception.SectionDraftException.Kind.CONFLICT, stale.kind());
     }
 
     @Test

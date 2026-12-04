@@ -70,7 +70,7 @@ Chỉ liệt kê pattern đã có trong code. Cột "Xem" trỏ tới nơi đọ
 | Pattern | Cách áp dụng | Xem |
 | :-- | :-- | :-- |
 | **Transactional Outbox + Relay** | Event ghi vào outbox cùng transaction với dữ liệu; relay publish với publisher confirm. Áp dụng ở assessment, access, community và learning (`reward_grants`, `placement_speaking_outbox`) | `OutboxRelay*` trong từng service |
-| **Retry queue + Dead-letter queue + Replay** | Consumer ack thủ công; lỗi tạm đi qua retry queue có TTL, lỗi contract hoặc hết lượt vào DLQ. Replay gửi lại đúng exchange và routing key gốc (`x-original-routing-key`) | `shared/common-events` (`MessageRetry`, `RetryTopology`) |
+| **Retry queue + Dead-letter queue + Replay** | Consumer ack thủ công; lỗi tạm đi qua retry queue có TTL, lỗi contract hoặc hết lượt vào DLQ (qua `DeadLetterParking`, chỉ ack sau khi broker xác nhận bản chép). Replay gửi lại đúng exchange và routing key gốc (`x-original-routing-key`) | `shared/common-events` (`MessageRetry`, `RetryTopology`) |
 | **Idempotent consumer** | Notification chống trùng theo `eventId`; Learning áp kết quả theo `(attempt, result_version)` | listener của notification, learning |
 | **Event có version** | Tên exchange, routing key, payload nằm ở `common-events`, có hậu tố `.v1`, `.v2`; đổi event phải đổi contract cùng lúc | `docs/contracts/` |
 

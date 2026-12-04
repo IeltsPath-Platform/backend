@@ -327,14 +327,19 @@ class PostAndCommentUseCaseRulesTest {
 
     // ---- reactions ------------------------------------------------------------------------------------------
 
+    private static Post card(UUID author) {
+        return Post.template(author, new com.ieltspath.community.domain.vo.ShareCard(
+                "BADGE", "STREAK_7", 7, java.time.Instant.parse("2026-12-01T00:00:00Z")));
+    }
+
     @Test
     void firstReactionOnAnotherUsersPostNotifiesTheAuthor() {
         UUID postAuthor = UUID.randomUUID(), reactor = UUID.randomUUID();
-        Post p = post(postAuthor);
+        Post p = card(postAuthor);
         when(posts.findById(p.getId())).thenReturn(Optional.of(p));
-        when(reactions.add(p.getId(), reactor, ReactionType.LIKE)).thenReturn(true);
+        when(reactions.add(p.getId(), reactor, ReactionType.HEART)).thenReturn(true);
 
-        new AddReactionUseCase(posts, reactions, outbox).execute(user(reactor), new AddReactionCommand(p.getId(), ReactionType.LIKE));
+        new AddReactionUseCase(posts, reactions, outbox).execute(user(reactor), new AddReactionCommand(p.getId(), ReactionType.HEART));
 
         verify(outbox).record(CommunityEventTypes.POST_REACTED, reactor, postAuthor, p.getId(), null);
     }
@@ -342,18 +347,30 @@ class PostAndCommentUseCaseRulesTest {
     @Test
     void repeatingTheSameReactionChangesNothingAndSendsNoEvent() {
         UUID reactor = UUID.randomUUID();
-        Post p = post(UUID.randomUUID());
+        Post p = card(UUID.randomUUID());
         when(posts.findById(p.getId())).thenReturn(Optional.of(p));
-        when(reactions.add(p.getId(), reactor, ReactionType.LIKE)).thenReturn(false);
+        when(reactions.add(p.getId(), reactor, ReactionType.CHEER)).thenReturn(false);
 
-        new AddReactionUseCase(posts, reactions, outbox).execute(user(reactor), new AddReactionCommand(p.getId(), ReactionType.LIKE));
+        new AddReactionUseCase(posts, reactions, outbox).execute(user(reactor), new AddReactionCommand(p.getId(), ReactionType.CHEER));
 
         verifyNoInteractions(outbox);
     }
 
     @Test
-    void reactionOnAHiddenPostByANormalUserIsNotFound() {
+    void aFreePostFromBeforeShareCardsTakesNoNewReaction() {
         Post p = post(UUID.randomUUID());
+        when(posts.findById(p.getId())).thenReturn(Optional.of(p));
+
+        var error = assertThrows(CommunityException.class, () -> new AddReactionUseCase(posts, reactions, outbox)
+                .execute(user(UUID.randomUUID()), new AddReactionCommand(p.getId(), ReactionType.HEART)));
+
+        assertEquals("Chỉ có thể thả tim hoặc cổ vũ (Chúc mừng, Cố lên, Đỉnh quá) cho thẻ thành tích", error.getMessage());
+        verify(reactions, never()).add(any(), any(), any());
+    }
+
+    @Test
+    void reactionOnAHiddenPostByANormalUserIsNotFound() {
+        Post p = card(UUID.randomUUID());
         p.moderate(ContentStatus.HIDDEN);
         UUID missing = UUID.randomUUID();
         when(posts.findById(p.getId())).thenReturn(Optional.of(p));
@@ -367,14 +384,18 @@ class PostAndCommentUseCaseRulesTest {
     }
 
     @Test
-    void allFourReactionTypesAreAccepted() {
+    void aShareCardTakesTheHeartAndTheThreeCheersOnly() {
         UUID reactor = UUID.randomUUID();
-        Post p = post(reactor);
+        Post p = card(reactor);
         when(posts.findById(p.getId())).thenReturn(Optional.of(p));
-        assertEquals(4, ReactionType.values().length);
-        for (ReactionType type : ReactionType.values()) {
+        for (ReactionType type : List.of(ReactionType.HEART, ReactionType.CONGRATS, ReactionType.CHEER, ReactionType.FIRE)) {
             new AddReactionUseCase(posts, reactions, outbox).execute(user(reactor), new AddReactionCommand(p.getId(), type));
             verify(reactions).add(p.getId(), reactor, type);
+        }
+        for (ReactionType retired : List.of(ReactionType.LIKE, ReactionType.LOVE, ReactionType.HELPFUL, ReactionType.ACCURATE)) {
+            assertThrows(CommunityException.class, () -> new AddReactionUseCase(posts, reactions, outbox)
+                    .execute(user(reactor), new AddReactionCommand(p.getId(), retired)));
+            verify(reactions, never()).add(p.getId(), reactor, retired);
         }
     }
 

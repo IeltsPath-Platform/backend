@@ -26,6 +26,11 @@ Durable topic exchange: `community.events`. Each message uses JSON UTF-8, persis
 | community.post-reacted.v1 | Post author | postId |
 | community.user-followed.v1 | Followed user | actorId for profile navigation; postId/commentId null |
 
+**Since 2026-12-02** comments are retired (`docs/contracts/community-share-v1.md`), so Community no longer emits
+`community.post-commented.v1`, `community.comment-replied.v1` or `community.comment-mentioned.v1`. The names stay in
+`common-events` and Notification keeps its consumer, so messages already queued are still handled. The payload of
+`community.post-reacted.v1` is unchanged; it now covers the heart and the three cheers on share cards.
+
 Self-interactions do not emit notifications. A comment may mention at most five distinct visible existing users; mentioning the author creates no notification. Repeated mention tokens for the same user in one comment produce one event. When a comment mentions a user who is also the post author or the parent comment author, the system prioritizes the mention event (`community.comment-mentioned.v1`) and suppresses `community.post-commented.v1` or `community.comment-replied.v1` for that recipient, ensuring each recipient receives at most one notification per comment. Notification storage also enforces uniqueness by `(commentId, recipientId)` for mention events. Repeating the same reaction or follow without changing state emits no new event. Removing a reaction or follow does not retract delivered notifications. A changed reaction is a new interaction. Comment/reply/mention events contain identifiers only, never body text, private profile data, credentials or tokens.
 
 ## Delivery guarantees

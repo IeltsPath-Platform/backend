@@ -11,7 +11,7 @@ class PageQueryTest {
     @Test
     void sizeZeroIsRejected() {
         var error = assertThrows(CommunityException.class, () -> new PageQuery(0, 0));
-        assertEquals("Size must be between 1 and 100", error.getMessage());
+        assertEquals("Mỗi trang chỉ được lấy từ 1 đến 100 mục", error.getMessage());
     }
 
     @Test
@@ -23,12 +23,12 @@ class PageQueryTest {
     @Test
     void sizeOneHundredAndOneIsRejected() {
         var error = assertThrows(CommunityException.class, () -> new PageQuery(0, 101));
-        assertEquals("Size must be between 1 and 100", error.getMessage());
+        assertEquals("Mỗi trang chỉ được lấy từ 1 đến 100 mục", error.getMessage());
     }
 
     @Test
     void negativePageIsRejected() {
         var error = assertThrows(CommunityException.class, () -> new PageQuery(-1, 10));
-        assertEquals("Page must be non-negative", error.getMessage());
+        assertEquals("Số trang không được âm", error.getMessage());
     }
 }

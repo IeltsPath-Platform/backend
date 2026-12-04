@@ -26,7 +26,7 @@ import com.ieltspath.content.domain.vo.QuestionPurpose;
 import com.ieltspath.content.domain.vo.PublicationStatus;
 import com.ieltspath.content.domain.vo.Skill;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
+import com.ieltspath.content.application.exception.SectionDraftException;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -69,7 +69,7 @@ class ApproveLessonQuestionDraftUseCaseTest {
 
         assertThatThrownBy(() -> approve().execute(author, draft.getId(), List.of(itemId), 0))
                 .isInstanceOfSatisfying(com.ieltspath.content.application.exception.SectionDraftException.class, failure -> {
-                    org.assertj.core.api.Assertions.assertThat(failure.status()).isEqualTo(HttpStatus.CONFLICT);
+                    org.assertj.core.api.Assertions.assertThat(failure.kind()).isEqualTo(SectionDraftException.Kind.CONFLICT);
                     org.assertj.core.api.Assertions.assertThat(failure.code()).isEqualTo("LESSON_CHANGED");
                 });
         verify(create, never()).execute(any());
@@ -83,7 +83,7 @@ class ApproveLessonQuestionDraftUseCaseTest {
 
         assertThatThrownBy(() -> approve().execute(author, draft.getId(), List.of(itemId), 0))
                 .isInstanceOfSatisfying(com.ieltspath.content.application.exception.SectionDraftException.class, failure -> {
-                    org.assertj.core.api.Assertions.assertThat(failure.status()).isEqualTo(HttpStatus.CONFLICT);
+                    org.assertj.core.api.Assertions.assertThat(failure.kind()).isEqualTo(SectionDraftException.Kind.CONFLICT);
                     org.assertj.core.api.Assertions.assertThat(failure.code()).isEqualTo("LESSON_CHANGED");
                 });
         verify(create, never()).execute(any());
@@ -97,7 +97,7 @@ class ApproveLessonQuestionDraftUseCaseTest {
 
         assertThatThrownBy(() -> approve().execute(author, draft.getId(), List.of(itemId), 0))
                 .isInstanceOfSatisfying(com.ieltspath.content.application.exception.SectionDraftException.class, failure -> {
-                    org.assertj.core.api.Assertions.assertThat(failure.status()).isEqualTo(HttpStatus.CONFLICT);
+                    org.assertj.core.api.Assertions.assertThat(failure.kind()).isEqualTo(SectionDraftException.Kind.CONFLICT);
                     org.assertj.core.api.Assertions.assertThat(failure.code()).isEqualTo("LESSON_CHANGED");
                 });
         verify(create, never()).execute(any());
@@ -113,7 +113,7 @@ class ApproveLessonQuestionDraftUseCaseTest {
                 .isSameAs(draft);
         assertThatThrownBy(() -> approve().execute(author, draft.getId(), List.of(UUID.randomUUID()), 0))
                 .isInstanceOfSatisfying(com.ieltspath.content.application.exception.SectionDraftException.class, failure -> {
-                    org.assertj.core.api.Assertions.assertThat(failure.status()).isEqualTo(HttpStatus.CONFLICT);
+                    org.assertj.core.api.Assertions.assertThat(failure.kind()).isEqualTo(SectionDraftException.Kind.CONFLICT);
                     org.assertj.core.api.Assertions.assertThat(failure.code()).isEqualTo("DRAFT_ALREADY_REVIEWED");
                 });
         verify(create, never()).execute(any());
@@ -132,7 +132,7 @@ class ApproveLessonQuestionDraftUseCaseTest {
 
         assertThatThrownBy(() -> approve().execute(author, draft.getId(), List.of(itemId), 0))
                 .isInstanceOfSatisfying(com.ieltspath.content.application.exception.SectionDraftException.class, failure -> {
-                    org.assertj.core.api.Assertions.assertThat(failure.status()).isEqualTo(HttpStatus.CONFLICT);
+                    org.assertj.core.api.Assertions.assertThat(failure.kind()).isEqualTo(SectionDraftException.Kind.CONFLICT);
                     org.assertj.core.api.Assertions.assertThat(failure.code()).isEqualTo("LESSON_CHANGED");
                 });
         verify(create, never()).execute(any());
@@ -149,7 +149,7 @@ class ApproveLessonQuestionDraftUseCaseTest {
 
         assertThatThrownBy(() -> approve().execute(author, draft.getId(), List.of(itemId), 0))
                 .isInstanceOfSatisfying(com.ieltspath.content.application.exception.SectionDraftException.class, failure -> {
-                    org.assertj.core.api.Assertions.assertThat(failure.status()).isEqualTo(HttpStatus.CONFLICT);
+                    org.assertj.core.api.Assertions.assertThat(failure.kind()).isEqualTo(SectionDraftException.Kind.CONFLICT);
                     org.assertj.core.api.Assertions.assertThat(failure.code()).isEqualTo("BLOCK_MISSING");
                 });
         verify(create, never()).execute(any());

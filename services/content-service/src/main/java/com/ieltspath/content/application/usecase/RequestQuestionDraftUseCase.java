@@ -1,5 +1,6 @@
 package com.ieltspath.content.application.usecase;
 
+import com.ieltspath.content.application.exception.SectionDraftException.Kind;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ieltspath.content.application.command.QuestionDraftRequest;
@@ -13,7 +14,6 @@ import com.ieltspath.content.domain.repository.KnowledgePointRepository;
 import com.ieltspath.content.domain.repository.LessonAuthoringRepository;
 import com.ieltspath.content.domain.repository.AiDraftRepository;
 import com.ieltspath.content.application.exception.SectionDraftException;
-import org.springframework.http.HttpStatus;
 import com.ieltspath.content.domain.vo.BlockType;
 import com.ieltspath.content.domain.vo.LessonStatus;
 import com.ieltspath.content.domain.vo.ContentStatus;
@@ -80,7 +80,7 @@ public class RequestQuestionDraftUseCase {
                 if (block.getType() != BlockType.EXERCISE) throw new IllegalArgumentException("Khối đích không phải khối bài tập.");
             }
             var open = drafts.findOpenLessonQuestionDraft(author, request.lessonId());
-            if (open.isPresent()) throw new SectionDraftException(HttpStatus.CONFLICT, "LESSON_DRAFT_OPEN",
+            if (open.isPresent()) throw new SectionDraftException(Kind.CONFLICT, "LESSON_DRAFT_OPEN",
                     "Bài học đã có một lượt sinh câu hỏi đang mở.", java.util.Map.of("draftId", open.get().getId()));
         } else if (request.blockId() != null) {
             throw new IllegalArgumentException("Cần chọn bài học cho khối bài tập.");

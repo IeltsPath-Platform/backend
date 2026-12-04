@@ -112,7 +112,7 @@ class QuestionDraftControllerTest {
     @Test
     void aMissingItemIsNotFoundAndADraftNotReadyIsBadRequest() throws Exception {
         when(edit.remove(author, id, itemId, 0)).thenThrow(new DraftItemNotFoundException(-1));
-        when(edit.remove(author, id, itemId, 1)).thenThrow(new SectionDraftException(org.springframework.http.HttpStatus.CONFLICT,
+        when(edit.remove(author, id, itemId, 1)).thenThrow(new SectionDraftException(SectionDraftException.Kind.CONFLICT,
                 "DRAFT_CHANGED", "Bản nháp đã được thay đổi. Tải lại rồi thử lại.", Map.of()));
 
         mockMvc.perform(delete("/api/content/admin/ai-drafts/{id}/items/{itemId}?revision=0", id, itemId))

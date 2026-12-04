@@ -36,10 +36,11 @@ public class AddReactionUseCase {
 
     @Transactional
     public void execute(CommunityActor actor, AddReactionCommand command) {
-        var post = posts.findById(command.postId())
-                .orElseThrow(() -> new CommunityNotFoundException("Không tìm thấy bài viết"));
-        if (post.getStatus() != com.ieltspath.community.domain.vo.ContentStatus.ACTIVE && !actor.administrator()) {
-            CommunityApplicationSupport.requireVisiblePost(posts, command.postId(), actor);
+        var post = CommunityApplicationSupport.requireVisiblePost(posts, command.postId(), actor);
+        // Share cards take only the heart and the three cheers; free posts no longer take new reactions.
+        if (post.getKind() != com.ieltspath.community.domain.vo.PostKind.TEMPLATE || !command.type().cheer()) {
+            throw new com.ieltspath.community.domain.exception.CommunityException(
+                    "Chỉ có thể thả tim hoặc cổ vũ (Chúc mừng, Cố lên, Đỉnh quá) cho thẻ thành tích");
         }
         if (blocks.isBlockedEitherWay(actor.userId(), post.getAuthorId())) {
             throw new CommunityForbiddenException("Không thể tương tác do có thiết lập chặn giữa hai người dùng", "USER_BLOCKED");

@@ -32,7 +32,13 @@ class CommentReactionMigrationTest {
 
         Flyway.configure().dataSource(source).load().migrate();
 
-        assertEquals(beforePost, jdbc.queryForMap("SELECT * FROM posts WHERE id=?", post));
+        var afterPost = new java.util.LinkedHashMap<>(jdbc.queryForMap("SELECT * FROM posts WHERE id=?", post));
+        // Later migrations add share-card columns; an existing post keeps every value and becomes a FREE post.
+        assertEquals("FREE", afterPost.remove("kind"));
+        for (String column : java.util.List.of("share_type", "share_code", "share_value", "achieved_at")) {
+            assertEquals(null, afterPost.remove(column), column);
+        }
+        assertEquals(beforePost, afterPost);
         assertEquals(beforeComments, jdbc.queryForList("SELECT * FROM comments ORDER BY id"));
         assertEquals(beforeReaction, jdbc.queryForMap("SELECT * FROM post_reactions WHERE post_id=?", post));
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM comment_reactions", Integer.class));

@@ -35,6 +35,13 @@ public class PostJpaEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "background_style")
     public com.ieltspath.community.domain.vo.PostBackground background;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    public com.ieltspath.community.domain.vo.PostKind kind = com.ieltspath.community.domain.vo.PostKind.FREE;
+    @Column(name = "share_type") public String shareType;
+    @Column(name = "share_code") public String shareCode;
+    @Column(name = "share_value") public Integer shareValue;
+    @Column(name = "achieved_at") public Instant achievedAt;
     @Version
     public Long version;
 

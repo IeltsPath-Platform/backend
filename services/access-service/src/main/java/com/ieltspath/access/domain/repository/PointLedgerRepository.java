@@ -17,4 +17,10 @@ public interface PointLedgerRepository {
     long countByUserId(UUID userId);
 
     PointLedgerEntry save(PointLedgerEntry entry);
+
+    /**
+     * Saves the entry and writes every pending change of the running transaction to the database now, so statements
+     * that follow in the same transaction (a credit request written by SQL, say) see them and a constraint breaks here.
+     */
+    PointLedgerEntry saveAndFlush(PointLedgerEntry entry);
 }

@@ -1,5 +1,6 @@
 package com.ieltspath.content.application.usecase;
 
+import com.ieltspath.content.application.exception.SectionDraftException.Kind;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -28,7 +29,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.nio.charset.StandardCharsets;
 import java.util.stream.Collectors;
-import org.springframework.http.HttpStatus;
 
 /**
  * Lets the author change or drop one question of a draft that is still waiting for review. An edited question is
@@ -140,7 +140,7 @@ public class EditDraftItemUseCase {
 
     private void requireRevision(ObjectNode result, int revision) {
         int current = result.path("revision").asInt(0);
-        if (revision != current) throw new SectionDraftException(HttpStatus.CONFLICT, "DRAFT_CHANGED",
+        if (revision != current) throw new SectionDraftException(Kind.CONFLICT, "DRAFT_CHANGED",
                 "Bản nháp đã được thay đổi. Tải lại rồi thử lại.", java.util.Map.of());
     }
 

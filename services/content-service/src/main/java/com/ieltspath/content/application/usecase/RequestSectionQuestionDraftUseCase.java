@@ -1,5 +1,6 @@
 package com.ieltspath.content.application.usecase;
 
+import com.ieltspath.content.application.exception.SectionDraftException.Kind;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ieltspath.content.application.command.SectionQuestionDraftRequest;
@@ -30,7 +31,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.Map;
-import org.springframework.http.HttpStatus;
 
 @Service
 public class RequestSectionQuestionDraftUseCase {
@@ -58,7 +58,7 @@ public class RequestSectionQuestionDraftUseCase {
         ContentSection section = pkg.requireSectionInVersion(request.versionId(), request.sectionId());
         if (!SUPPORTED_PACKAGES.contains(pkg.getPackageType()) || section.getSkill() == null
                 || !supported(section.getSkill(), request.questionType())) {
-            throw new SectionDraftException(HttpStatus.BAD_REQUEST, "SECTION_NOT_SUPPORTED",
+            throw new SectionDraftException(Kind.INVALID, "SECTION_NOT_SUPPORTED",
                     "Loại đề, kỹ năng hoặc dạng câu hỏi này chưa được hỗ trợ.", Map.of());
         }
         if (request.count() < 1 || request.count() > rules.maxCount()) {
@@ -78,15 +78,15 @@ public class RequestSectionQuestionDraftUseCase {
         String source = normalize(section.getSkill() == Skill.LISTENING
                 ? sourceSection.audio() == null ? null : sourceSection.audio().transcript()
                 : sourceSection.passage());
-        if (source == null || source.isBlank()) throw new SectionDraftException(HttpStatus.UNPROCESSABLE_ENTITY,
+        if (source == null || source.isBlank()) throw new SectionDraftException(Kind.REJECTED,
                 "SECTION_SOURCE_REQUIRED", "Phần chưa có nội dung nguồn để tạo câu hỏi.", Map.of());
         if (source.length() > rules.maxSourceChars()) {
-            throw new SectionDraftException(HttpStatus.UNPROCESSABLE_ENTITY, "SECTION_SOURCE_TOO_LONG",
+            throw new SectionDraftException(Kind.REJECTED, "SECTION_SOURCE_TOO_LONG",
                     "Nội dung nguồn vượt quá giới hạn 20.000 ký tự.", Map.of());
         }
         long words = source.split("\\s+").length;
         if (words < rules.minSourceWords()) {
-            throw new SectionDraftException(HttpStatus.UNPROCESSABLE_ENTITY, "SECTION_SOURCE_TOO_SHORT",
+            throw new SectionDraftException(Kind.REJECTED, "SECTION_SOURCE_TOO_SHORT",
                     "Nội dung nguồn phải có ít nhất 80 từ.", Map.of());
         }
         String requestJson = write(new StoredRequest(pkg.getId(), version.getId(), section.getId(), request.questionType(),

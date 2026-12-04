@@ -1,5 +1,6 @@
 package com.ieltspath.content.application.usecase;
 
+import com.ieltspath.content.application.exception.SectionDraftException.Kind;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -32,7 +33,6 @@ import com.ieltspath.content.domain.vo.QuestionOptionPayload;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -128,7 +128,7 @@ public class ApproveQuestionDraftUseCase {
         AiDraft draft = drafts.findByIdForUpdate(draftId).filter(found -> found.getRequestedBy().equals(reviewer))
                 .orElseThrow(() -> new AiDraftNotFoundException(draftId));
         if (lesson != null && lesson.getStatus() != LessonStatus.DRAFT) {
-            throw new SectionDraftException(HttpStatus.CONFLICT, "LESSON_CHANGED",
+            throw new SectionDraftException(Kind.CONFLICT, "LESSON_CHANGED",
                     "Bài học đã được xuất bản hoặc lưu trữ.", java.util.Map.of());
         }
         if (draft.getStatus() == DraftStatus.APPROVED) return alreadyApproved(draft, itemIds);
@@ -160,12 +160,12 @@ public class ApproveQuestionDraftUseCase {
         lesson.ensureExerciseEditable();
         KnowledgePoint currentPoint = knowledgePoints == null ? null : knowledgePoints.findById(request.knowledgePointId()).orElse(null);
         if (!lesson.getKnowledgePointIds().contains(request.knowledgePointId()) || currentPoint == null || currentPoint.getStatus() != ContentStatus.ACTIVE)
-            throw new SectionDraftException(HttpStatus.CONFLICT, "LESSON_CHANGED",
+            throw new SectionDraftException(Kind.CONFLICT, "LESSON_CHANGED",
                     "Điểm kiến thức không còn khả dụng trong bài học.", java.util.Map.of("reason", "KNOWLEDGE_POINT_CHANGED"));
         LessonBlock target = null;
         if (request.blockId() != null && !createNewBlock) {
             target = lesson.getBlocks().stream().filter(block -> block.getId().equals(request.blockId())).findFirst()
-                    .orElseThrow(() -> new SectionDraftException(HttpStatus.CONFLICT, "BLOCK_MISSING",
+                    .orElseThrow(() -> new SectionDraftException(Kind.CONFLICT, "BLOCK_MISSING",
                             "Khối bài tập không còn tồn tại.", java.util.Map.of()));
             if (target.getType() != BlockType.EXERCISE) throw new InvalidContentStateException("Khối đích không phải khối bài tập.");
         }
@@ -221,7 +221,7 @@ public class ApproveQuestionDraftUseCase {
         });
         if (itemIds != null && !itemIds.isEmpty() && new java.util.HashSet<>(itemIds).size() == itemIds.size()
                 && previously.equals(new java.util.HashSet<>(itemIds))) return draft;
-        throw new SectionDraftException(HttpStatus.CONFLICT, "DRAFT_ALREADY_REVIEWED",
+        throw new SectionDraftException(Kind.CONFLICT, "DRAFT_ALREADY_REVIEWED",
                 "Bản nháp đã được duyệt với danh sách câu khác.", java.util.Map.of());
     }
 

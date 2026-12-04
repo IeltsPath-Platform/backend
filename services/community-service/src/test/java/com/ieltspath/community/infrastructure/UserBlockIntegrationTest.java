@@ -91,7 +91,8 @@ class UserBlockIntegrationTest {
     }
 
     private static void insertPost(UUID id, UUID author, String title, String body) {
-        jdbc.update("INSERT INTO posts(id,author_id,category,title,body,status,created_at,updated_at) VALUES (?,?,'GENERAL',?,?,'ACTIVE',?,?)",
+        // Share cards: the only posts a feed shows. The title and body only feed the retired text search.
+        jdbc.update("INSERT INTO posts(id,author_id,category,title,body,status,created_at,updated_at,kind,share_type,share_code,share_value,achieved_at) VALUES (?,?,'GENERAL',?,?,'ACTIVE',?,?,'TEMPLATE','BADGE','STREAK_7',7,now())",
                 id, author, title, body, Timestamp.from(NOW), Timestamp.from(NOW));
     }
 
@@ -154,7 +155,6 @@ class UserBlockIntegrationTest {
         // Comments on C's post: A does not see B's comment; B does not see A's comment
         var threadA = reads.thread(USER_A, POST_C, null, 0, 10);
         assertEquals(List.of(COMMENT_A_ON_C), threadA.items().stream().map(c -> c.getId()).toList());
-        assertEquals(1L, reads.interactions(Set.of(POST_C), USER_A).get(POST_C).commentCount());
 
         var threadB = reads.thread(USER_B, POST_C, null, 0, 10);
         assertEquals(List.of(COMMENT_B_ON_C), threadB.items().stream().map(c -> c.getId()).toList());

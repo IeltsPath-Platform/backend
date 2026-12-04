@@ -17,6 +17,11 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+    # db/callback/afterMigrate__demo_data.sql writes a small feed of share cards for the test learners unless
+    # DEMO_DATA_ENABLED=false; production sets it to false.
+    locations: classpath:db/migration,classpath:db/callback
+    placeholders:
+      demoData: ${DEMO_DATA_ENABLED:true}
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}

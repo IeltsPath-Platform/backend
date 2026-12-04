@@ -1,5 +1,6 @@
 package com.ieltspath.content.application.usecase;
 
+import com.ieltspath.content.application.exception.SectionDraftException.Kind;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -28,10 +29,8 @@ import com.ieltspath.content.domain.vo.PublicationStatus;
 import com.ieltspath.content.domain.vo.QuestionDifficulty;
 import com.ieltspath.content.domain.vo.QuestionOptionPayload;
 import com.ieltspath.content.domain.vo.QuestionPurpose;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -50,15 +49,14 @@ public class SectionQuestionDraftReviewUseCase {
     private final ObjectMapper json;
     private final SectionQuestionRules rules;
     private final java.time.Clock clock;
-    private final EntityManager entityManager;
 
     public SectionQuestionDraftReviewUseCase(AiDraftRepository drafts, ContentPackageRepository packages,
             LearningContentReader content, CreateQuestionUseCase createQuestion, AddQuestionVersionUseCase addVersion,
             AddSectionQuestionUseCase addToSection, QuestionRepository questions, ObjectMapper json,
-            SectionQuestionRules rules, java.time.Clock clock, EntityManager entityManager) {
+            SectionQuestionRules rules, java.time.Clock clock) {
         this.drafts = drafts; this.packages = packages; this.content = content; this.createQuestion = createQuestion;
         this.addVersion = addVersion; this.addToSection = addToSection; this.questions = questions;
-        this.json = json; this.rules = rules; this.clock = clock; this.entityManager = entityManager;
+        this.json = json; this.rules = rules; this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -124,7 +122,7 @@ public class SectionQuestionDraftReviewUseCase {
         String reason = SectionQuestionChecks.reason(candidate, request.questionType(), source, currentSectionStems(request), otherStems,
                 rules.duplicateThreshold(), rules.sameAnswerThreshold(), rules.maxAnswerWords(),
                 rules.maxCopiedWords(), rules.maxStemChars());
-        if (reason != null) throw sectionError(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_DRAFT_ITEM",
+        if (reason != null) throw sectionError(Kind.REJECTED, "INVALID_DRAFT_ITEM",
                 "Câu hỏi chưa hợp lệ.", Map.of("reason", cleanReason(reason)));
         copyCandidate(stored, candidate);
         result.put("revision", revision + 1);
@@ -149,26 +147,26 @@ public class SectionQuestionDraftReviewUseCase {
         if (draft.getKind() != DraftKind.SECTION_QUESTIONS) throw missing(id);
         ObjectNode result = result(draft);
         if (draft.getStatus() == DraftStatus.APPROVED) return alreadyApproved(draft, result, itemIds);
-        if (draft.getStatus() != DraftStatus.READY) throw sectionError(HttpStatus.CONFLICT, "DRAFT_NOT_READY", "Bản nháp chưa sẵn sàng để duyệt.", Map.of());
+        if (draft.getStatus() != DraftStatus.READY) throw sectionError(Kind.CONFLICT, "DRAFT_NOT_READY", "Bản nháp chưa sẵn sàng để duyệt.", Map.of());
         requireRevision(result, revision);
         if (itemIds == null || itemIds.isEmpty() || new HashSet<>(itemIds).size() != itemIds.size()) {
             throw new IllegalArgumentException("Cần chọn ít nhất một câu hỏi khác nhau.");
         }
         var version = pkg.requireVersion(request.versionId());
-        if (version.getStatus() != PublicationStatus.DRAFT) throw sectionError(HttpStatus.BAD_REQUEST, "VERSION_NOT_DRAFT", "Phiên bản đề không còn là bản nháp.", Map.of());
+        if (version.getStatus() != PublicationStatus.DRAFT) throw sectionError(Kind.INVALID, "VERSION_NOT_DRAFT", "Phiên bản đề không còn là bản nháp.", Map.of());
         ContentSection section;
         try { section = pkg.requireSectionInVersion(request.versionId(), request.sectionId()); }
         catch (RuntimeException removed) { throw new com.ieltspath.content.domain.exception.ContentSectionNotFoundException(request.sectionId()); }
-        if (section.getSkill() != request.skill()) throw sectionError(HttpStatus.CONFLICT, "SECTION_CHANGED", "Kỹ năng của phần đã thay đổi.", Map.of());
+        if (section.getSkill() != request.skill()) throw sectionError(Kind.CONFLICT, "SECTION_CHANGED", "Kỹ năng của phần đã thay đổi.", Map.of());
         PackageVersionContentResult latest = content.packageVersionContent(request.versionId())
                 .orElseThrow(() -> new com.ieltspath.content.domain.exception.PackageVersionNotFoundException(request.versionId()));
         PackageVersionContentResult.Section latestSection = latest.sections().stream().filter(s -> s.sectionId().equals(section.getId())).findFirst().orElse(null);
         String currentSource = latestSection == null ? null : (request.skill().name().equals("LISTENING")
                 ? latestSection.audio() == null ? null : latestSection.audio().transcript() : latestSection.passage());
         String normalized = currentSource == null ? null : currentSource.replace("\r\n", "\n").replace('\r', '\n').strip();
-        if (normalized == null || normalized.isBlank()) throw sectionError(HttpStatus.CONFLICT, "SECTION_SOURCE_CHANGED", "Nguồn của phần đã bị gỡ.", Map.of());
+        if (normalized == null || normalized.isBlank()) throw sectionError(Kind.CONFLICT, "SECTION_SOURCE_CHANGED", "Nguồn của phần đã bị gỡ.", Map.of());
         boolean sourceChanged = !sha256(normalized).equals(request.source().sha256());
-        if (sourceChanged && !acceptSourceChange) throw sectionError(HttpStatus.CONFLICT, "SECTION_SOURCE_CHANGED", "Nguồn của phần đã thay đổi. Hãy xác nhận trước khi duyệt.", Map.of("sourceChanged", true));
+        if (sourceChanged && !acceptSourceChange) throw sectionError(Kind.CONFLICT, "SECTION_SOURCE_CHANGED", "Nguồn của phần đã thay đổi. Hãy xác nhận trước khi duyệt.", Map.of("sourceChanged", true));
         ArrayNode items = (ArrayNode) result.path("items");
         Map<UUID, JsonNode> byId = new LinkedHashMap<>();
         for (JsonNode item : items) byId.put(UUID.fromString(item.path("itemId").asText()), item);
@@ -188,8 +186,8 @@ public class SectionQuestionDraftReviewUseCase {
             else if (reason != null) invalidItems.add(Map.of("itemId", itemId, "reason", reason));
             else selectedStems.add(item.path("stem").asText());
         }
-        if (!duplicateItems.isEmpty()) throw sectionError(HttpStatus.CONFLICT, "DRAFT_ITEMS_DUPLICATED", "Một số câu bị trùng với câu đang có trong phần.", Map.of("items", duplicateItems));
-        if (!invalidItems.isEmpty()) throw sectionError(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_DRAFT_ITEM", "Một số câu hỏi chưa hợp lệ.", Map.of("items", invalidItems));
+        if (!duplicateItems.isEmpty()) throw sectionError(Kind.CONFLICT, "DRAFT_ITEMS_DUPLICATED", "Một số câu bị trùng với câu đang có trong phần.", Map.of("items", duplicateItems));
+        if (!invalidItems.isEmpty()) throw sectionError(Kind.REJECTED, "INVALID_DRAFT_ITEM", "Một số câu hỏi chưa hợp lệ.", Map.of("items", invalidItems));
         ArrayNode approved = json.createArrayNode();
         for (int order = 0; order < items.size(); order++) {
             JsonNode item = items.get(order);
@@ -199,8 +197,7 @@ public class SectionQuestionDraftReviewUseCase {
                     purpose(request.purpose()), "ai-" + id + "-" + itemId));
             addVersion.execute(new AddQuestionVersionCommand(question.id(), 1, item.path("stem").asText(), options(item),
                     item.path("answerSpec").toString(), item.path("explanation").asText(), null, QuestionDifficulty.MEDIUM, null));
-            entityManager.flush();
-            Question saved = questions.findById(question.id()).orElseThrow();
+            Question saved = questions.findByIdAfterPendingWrites(question.id()).orElseThrow();
             UUID versionId = saved.getVersions().getLast().getId();
             var attached = addToSection.execute(pkg.getId(), request.versionId(), section.getId(), versionId, BigDecimal.ONE);
             approved.add(json.createObjectNode().put("itemId", itemId.toString()).put("questionId", question.id().toString())
@@ -216,22 +213,22 @@ public class SectionQuestionDraftReviewUseCase {
         Set<UUID> previously = new HashSet<>();
         result.path("approved").forEach(item -> previously.add(UUID.fromString(item.path("itemId").asText())));
         if (itemIds != null && previously.equals(new HashSet<>(itemIds))) return draft;
-        throw sectionError(HttpStatus.CONFLICT, "DRAFT_ALREADY_REVIEWED", "Bản nháp đã được duyệt với danh sách câu khác.", Map.of());
+        throw sectionError(Kind.CONFLICT, "DRAFT_ALREADY_REVIEWED", "Bản nháp đã được duyệt với danh sách câu khác.", Map.of());
     }
     private AiDraft owned(UUID author, UUID id) { return drafts.findById(id).filter(d -> d.getRequestedBy().equals(author) && d.getKind() == DraftKind.SECTION_QUESTIONS).orElseThrow(() -> missing(id)); }
     private AiDraft readyForUpdate(UUID author, UUID id) {
         AiDraft draft = drafts.findByIdForUpdate(id).filter(d -> d.getRequestedBy().equals(author) && d.getKind() == DraftKind.SECTION_QUESTIONS).orElseThrow(() -> missing(id));
-        if (draft.getStatus() != DraftStatus.READY) throw sectionError(HttpStatus.CONFLICT, "DRAFT_NOT_READY", "Bản nháp chưa sẵn sàng để sửa.", Map.of());
+        if (draft.getStatus() != DraftStatus.READY) throw sectionError(Kind.CONFLICT, "DRAFT_NOT_READY", "Bản nháp chưa sẵn sàng để sửa.", Map.of());
         return draft;
     }
     private static AiDraftNotFoundException missing(UUID id) { return new AiDraftNotFoundException(id); }
-    private ObjectNode result(AiDraft draft) { try { return (ObjectNode) json.readTree(draft.getResultJson()); } catch (Exception e) { throw sectionError(HttpStatus.CONFLICT, "INVALID_DRAFT", "Không đọc được bản nháp.", Map.of()); } }
-    private void requireRevision(ObjectNode result, int revision) { int actual = result.path("revision").asInt(0); if (actual != revision) throw sectionError(HttpStatus.CONFLICT, "DRAFT_CHANGED", "Bản nháp đã được thay đổi ở nơi khác.", Map.of("revision", actual)); }
+    private ObjectNode result(AiDraft draft) { try { return (ObjectNode) json.readTree(draft.getResultJson()); } catch (Exception e) { throw sectionError(Kind.CONFLICT, "INVALID_DRAFT", "Không đọc được bản nháp.", Map.of()); } }
+    private void requireRevision(ObjectNode result, int revision) { int actual = result.path("revision").asInt(0); if (actual != revision) throw sectionError(Kind.CONFLICT, "DRAFT_CHANGED", "Bản nháp đã được thay đổi ở nơi khác.", Map.of("revision", actual)); }
     private int findItem(ArrayNode items, UUID id) { for (int i=0;i<items.size();i++) if (id.toString().equals(items.get(i).path("itemId").asText())) return i; return -1; }
     private AiDraft saveResult(AiDraft draft, ObjectNode result) { draft.replaceResult(write(result)); return drafts.save(draft); }
     private String write(JsonNode node) { try { return json.writeValueAsString(node); } catch (Exception e) { throw new IllegalStateException("Không lưu được bản nháp", e); } }
-    private RequestSectionQuestionDraftUseCase.StoredRequest request(AiDraft draft) { try { return json.readValue(draft.getRequestJson(), RequestSectionQuestionDraftUseCase.StoredRequest.class); } catch (Exception e) { throw sectionError(HttpStatus.CONFLICT, "INVALID_DRAFT", "Không đọc được yêu cầu đã lưu.", Map.of()); } }
-    private static SectionDraftException sectionError(HttpStatus status, String code, String message, Map<String,Object> details) { return new SectionDraftException(status, code, message, details); }
+    private RequestSectionQuestionDraftUseCase.StoredRequest request(AiDraft draft) { try { return json.readValue(draft.getRequestJson(), RequestSectionQuestionDraftUseCase.StoredRequest.class); } catch (Exception e) { throw sectionError(Kind.CONFLICT, "INVALID_DRAFT", "Không đọc được yêu cầu đã lưu.", Map.of()); } }
+    private static SectionDraftException sectionError(Kind kind, String code, String message, Map<String,Object> details) { return new SectionDraftException(kind, code, message, details); }
     private static String cleanReason(String reason) { int colon=reason.indexOf(':'); return colon<0?reason:reason.substring(0,colon); }
     private QuestionPurpose purpose(String purpose) { return "PLACEMENT".equals(purpose)?QuestionPurpose.PLACEMENT:"PRACTICE".equals(purpose)?QuestionPurpose.LEARNING:QuestionPurpose.EXAM; }
     private List<QuestionOptionPayload> options(JsonNode item) { List<QuestionOptionPayload> out=new ArrayList<>(); for (JsonNode option:item.path("options")) out.add(new QuestionOptionPayload(option.path("optionKey").asText(),option.path("content").asText(),option.path("sortOrder").asInt())); return out; }
