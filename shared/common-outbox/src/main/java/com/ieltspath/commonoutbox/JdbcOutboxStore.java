@@ -22,7 +22,8 @@ import java.util.regex.Pattern;
  * <p>Two options exist for tables that predate this store. {@code clearPayloadWhenPublished} erases the payload once the
  * broker has the event, for tables whose payload holds a secret that must not outlive its delivery. {@code syncStatus} also
  * writes the old {@code status} column ({@code PUBLISHED} or {@code FAILED}), so the rows stay correct for the code that
- * read it before and a rollback to that code does not publish them again.
+ * read it before and a rollback to that code does not publish them again. {@code claimOnly} keeps rows out of the relay's
+ * reach unless a column has a given value, for tables that hold events a service never sends.
  */
 public class JdbcOutboxStore implements OutboxStore {
     private static final Pattern IDENTIFIER = Pattern.compile("[a-z_][a-z0-9_]*");
@@ -32,21 +33,27 @@ public class JdbcOutboxStore implements OutboxStore {
     private static final String BACKOFF = "LEAST(3600, power(2, LEAST(retry_count, 12))::integer)";
 
     /** @param extraColumns more columns to read into {@link OutboxRecord#extra()} */
-    public record Options(List<String> extraColumns, boolean clearPayloadWhenPublished, boolean syncStatus) {
+    public record Options(List<String> extraColumns, boolean clearPayloadWhenPublished, boolean syncStatus,
+                          String claimColumn, String claimValue) {
         public static Options none() {
-            return new Options(List.of(), false, false);
+            return new Options(List.of(), false, false, null, null);
         }
 
         public Options withExtraColumns(String... columns) {
-            return new Options(List.of(columns), clearPayloadWhenPublished, syncStatus);
+            return new Options(List.of(columns), clearPayloadWhenPublished, syncStatus, claimColumn, claimValue);
         }
 
         public Options clearingPayloadWhenPublished() {
-            return new Options(extraColumns, true, syncStatus);
+            return new Options(extraColumns, true, syncStatus, claimColumn, claimValue);
         }
 
         public Options syncingStatus() {
-            return new Options(extraColumns, clearPayloadWhenPublished, true);
+            return new Options(extraColumns, clearPayloadWhenPublished, true, claimColumn, claimValue);
+        }
+
+        /** Only rows whose {@code column} equals {@code value} are ever claimed. */
+        public Options claimingOnly(String column, String value) {
+            return new Options(extraColumns, clearPayloadWhenPublished, syncStatus, column, value);
         }
     }
 
@@ -55,6 +62,8 @@ public class JdbcOutboxStore implements OutboxStore {
     private final List<String> extraColumns;
     private final boolean clearPayloadWhenPublished;
     private final boolean syncStatus;
+    private final String claimColumn;
+    private final String claimValue;
 
     public JdbcOutboxStore(JdbcTemplate jdbc, String table) {
         this(jdbc, table, Options.none());
@@ -70,6 +79,8 @@ public class JdbcOutboxStore implements OutboxStore {
         this.extraColumns = options.extraColumns().stream().map(JdbcOutboxStore::identifier).toList();
         this.clearPayloadWhenPublished = options.clearPayloadWhenPublished();
         this.syncStatus = options.syncStatus();
+        this.claimColumn = options.claimColumn() == null ? null : identifier(options.claimColumn());
+        this.claimValue = options.claimValue();
     }
 
     private static String identifier(String name) {
@@ -83,24 +94,29 @@ public class JdbcOutboxStore implements OutboxStore {
     public List<OutboxRecord> claim(int limit, Duration lease) {
         String extra = extraColumns.stream().map(column -> ", " + column + "::text AS " + column)
                 .reduce("", String::concat);
+        String onlyWhere = claimColumn == null ? "" : "\n                      AND " + claimColumn + " = ?";
+        List<Object> arguments = new ArrayList<>();
+        arguments.add(lease.toSeconds());
+        if (claimColumn != null) arguments.add(claimValue);
+        arguments.add(limit);
         List<OutboxRecord> rows = jdbc.query("""
                 UPDATE %1$s
                 SET next_attempt_at = now() + make_interval(secs => ?)
                 WHERE id IN (
                     SELECT id FROM %1$s
                     WHERE published_at IS NULL AND failed_at IS NULL
-                      AND (next_attempt_at IS NULL OR next_attempt_at <= now())
+                      AND (next_attempt_at IS NULL OR next_attempt_at <= now())%3$s
                     ORDER BY created_at, id
                     LIMIT ? FOR UPDATE SKIP LOCKED)
                 RETURNING id, event_type, payload::text AS payload, created_at, retry_count, correlation_id,
                           trace_context%2$s
-                """.formatted(table, extra), (rs, row) -> {
+                """.formatted(table, extra, onlyWhere), (rs, row) -> {
             Map<String, String> more = new LinkedHashMap<>();
             for (String column : extraColumns) more.put(column, rs.getString(column));
             return new OutboxRecord(rs.getObject("id", UUID.class), rs.getString("event_type"), rs.getString("payload"),
                     rs.getTimestamp("created_at").toInstant(), rs.getInt("retry_count"),
                     rs.getString("correlation_id"), rs.getString("trace_context"), more);
-        }, lease.toSeconds(), limit);
+        }, arguments.toArray());
         // UPDATE ... RETURNING does not promise an order.
         return rows.stream().sorted(Comparator.comparing(OutboxRecord::createdAt).thenComparing(OutboxRecord::id)).toList();
     }
