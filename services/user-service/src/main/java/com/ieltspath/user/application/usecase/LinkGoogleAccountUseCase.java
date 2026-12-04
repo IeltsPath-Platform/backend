@@ -151,15 +151,8 @@ public class LinkGoogleAccountUseCase {
         if (roles.isEmpty()) {
             throw new RoleNotFoundException("Vai trò CUSTOMER không tồn tại");
         }
-        User user = User.builder()
-                .email(new Email(email))
-                .passwordHash(null)
-                .fullName(resolveFullName(google.name(), email))
-                .phoneNumber(PhoneNumber.parse(null))
-                .status(UserStatus.ACTIVE)
-                .roles(new HashSet<>(roles))
-                .emailVerifiedAt(LocalDateTime.now())
-                .build();
+        User user = User.registerWithGoogle(new Email(email), resolveFullName(google.name(), email),
+                new HashSet<>(roles), LocalDateTime.now());
         User saved = userRepository.save(user);
         return lockAndReload(saved.getId());
     }

@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.user.application.command.ChangePasswordCommand;
 import com.ieltspath.user.application.port.UserLock;
 import com.ieltspath.user.application.port.AccessTokenRevocationStore;
@@ -59,7 +60,7 @@ class ChangePasswordUseCaseTest {
     }
 
     private User userWithHash(UUID id) {
-        return User.builder().id(id).email(new Email("person@example.com")).passwordHash("old-hash").emailVerifiedAt(java.time.LocalDateTime.now())
+        return UserFixtures.user().id(id).email(new Email("person@example.com")).passwordHash("old-hash").emailVerifiedAt(java.time.LocalDateTime.now())
                 .fullName("Person").status(UserStatus.ACTIVE).build();
     }
 

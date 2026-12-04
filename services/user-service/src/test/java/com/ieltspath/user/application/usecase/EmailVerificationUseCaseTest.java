@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.user.application.port.UserLock;
 import com.ieltspath.user.domain.aggregate.AccountActionToken;
 import com.ieltspath.user.domain.aggregate.User;
@@ -41,7 +42,7 @@ class EmailVerificationUseCaseTest {
     void resendNeverSendsToAnAccountThatIsAlreadyVerified() {
         useCase = new EmailVerificationUseCase(users, tokens, tokenHashService, userLock, notices);
         UUID userId = UUID.randomUUID();
-        User verified = User.builder().id(userId).email(new Email("learner@example.com")).fullName("An")
+        User verified = UserFixtures.user().id(userId).email(new Email("learner@example.com")).fullName("An")
                 .status(UserStatus.ACTIVE).emailVerifiedAt(LocalDateTime.now()).build();
         when(users.findByEmail("learner@example.com")).thenReturn(Optional.of(verified));
         when(users.findById(userId)).thenReturn(Optional.of(verified));
@@ -55,7 +56,7 @@ class EmailVerificationUseCaseTest {
     void verifyMarksTheAccountVerifiedOnceTheTokenIsConsumed() {
         useCase = new EmailVerificationUseCase(users, tokens, tokenHashService, userLock, notices);
         UUID userId = UUID.randomUUID();
-        User unverified = User.builder().id(userId).email(new Email("learner@example.com")).fullName("An")
+        User unverified = UserFixtures.user().id(userId).email(new Email("learner@example.com")).fullName("An")
                 .status(UserStatus.ACTIVE).build();
         AccountActionToken token = AccountActionToken.builder().userId(userId)
                 .purpose(ActionTokenPurpose.EMAIL_VERIFICATION).tokenHash("hash")
@@ -78,7 +79,7 @@ class EmailVerificationUseCaseTest {
         when(tokens.findByTokenHashAndPurpose("hash", ActionTokenPurpose.EMAIL_VERIFICATION)).thenReturn(Optional.empty());
 
         assertThrows(InvalidActionTokenException.class, () -> useCase.verify("raw-token"));
-        User unverified = User.builder().id(UUID.randomUUID()).email(new Email("x@example.com")).status(UserStatus.ACTIVE).build();
+        User unverified = UserFixtures.user().id(UUID.randomUUID()).email(new Email("x@example.com")).status(UserStatus.ACTIVE).build();
         assertFalse(unverified.isEmailVerified());
     }
 }

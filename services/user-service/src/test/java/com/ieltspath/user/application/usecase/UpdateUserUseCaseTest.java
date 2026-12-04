@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.never;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -36,7 +37,7 @@ class UpdateUserUseCaseTest {
     @Test
     void updatesProfileWhenUserExistsAndPhoneIsUnique() {
         UUID userId = UUID.randomUUID();
-        User existing = User.builder()
+        User existing = UserFixtures.user()
                 .id(userId)
                 .email(new Email("john@example.com"))
                 .fullName("John Doe")
@@ -54,7 +55,7 @@ class UpdateUserUseCaseTest {
     }
 
     private User existingUser(UUID userId) {
-        return User.builder().id(userId).email(new Email("john@example.com")).fullName("John Doe")
+        return UserFixtures.user().id(userId).email(new Email("john@example.com")).fullName("John Doe")
                 .phoneNumber(new PhoneNumber("0111111111")).status(UserStatus.ACTIVE).build();
     }
 
@@ -86,7 +87,7 @@ class UpdateUserUseCaseTest {
     @Test
     void readsTheAccountOnlyAfterTakingItsLockSoADeletionCannotBeOverwritten() {
         UUID userId = UUID.randomUUID();
-        when(userRepository.findById(userId)).thenReturn(Optional.of(User.builder().id(userId)
+        when(userRepository.findById(userId)).thenReturn(Optional.of(UserFixtures.user().id(userId)
                 .email(new Email("deleted+x@deleted.local")).fullName("Người dùng đã xóa").status(UserStatus.DELETED).build()));
 
         assertThatThrownBy(() -> useCase.execute(new UpdateUserCommand(userId, "John Back", null)))

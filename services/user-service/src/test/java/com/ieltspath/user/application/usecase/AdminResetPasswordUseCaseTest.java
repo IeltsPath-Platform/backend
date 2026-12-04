@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.events.user.PasswordChangedV1;
 import com.ieltspath.user.application.command.AdminResetPasswordCommand;
 import com.ieltspath.user.application.command.LoginContext;
@@ -67,8 +68,8 @@ class AdminResetPasswordUseCaseTest {
                 accessTokens, sessionRevocations, new AuthAuditSupport(auditRecorder, () -> LoginContext.UNKNOWN), metrics);
     }
 
-    private User.UserBuilder account() {
-        return User.builder().id(userId).email(new Email("person@example.com")).fullName("Person")
+    private UserFixtures.Builder account() {
+        return UserFixtures.user().id(userId).email(new Email("person@example.com")).fullName("Person")
                 .status(UserStatus.LOCKED).passwordHash(ENCODER.encode("Cu-Matkhau-2026"));
     }
 

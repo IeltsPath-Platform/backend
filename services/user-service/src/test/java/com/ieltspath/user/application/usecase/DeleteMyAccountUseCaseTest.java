@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.events.user.UserDeletedV1;
 import com.ieltspath.user.application.exception.AccountDeletionConfirmationException;
 import com.ieltspath.user.application.exception.GoogleIdTokenInvalidException;
@@ -88,7 +89,7 @@ class DeleteMyAccountUseCaseTest {
     @Test
     void deletesPasswordAccountAndEnqueuesEvent() {
         UUID userId = UUID.randomUUID();
-        User user = User.builder()
+        User user = UserFixtures.user()
                 .id(userId)
                 .email(new Email("learner@example.com"))
                 .passwordHash("hashed")
@@ -119,7 +120,7 @@ class DeleteMyAccountUseCaseTest {
     @Test
     void rejectsWrongPasswordWithVietnameseMessage() {
         UUID userId = UUID.randomUUID();
-        User user = User.builder()
+        User user = UserFixtures.user()
                 .id(userId)
                 .email(new Email("learner@example.com"))
                 .passwordHash("hashed")
@@ -142,7 +143,7 @@ class DeleteMyAccountUseCaseTest {
     @Test
     void deletesGoogleOnlyAccountWithValidIdToken() {
         UUID userId = UUID.randomUUID();
-        User user = User.builder()
+        User user = UserFixtures.user()
                 .id(userId)
                 .email(new Email("gg@example.com"))
                 .passwordHash(null)
@@ -168,7 +169,7 @@ class DeleteMyAccountUseCaseTest {
     @Test
     void rejectsInvalidGoogleIdTokenAndMismatch() {
         UUID userId = UUID.randomUUID();
-        User user = User.builder()
+        User user = UserFixtures.user()
                 .id(userId)
                 .email(new Email("gg@example.com"))
                 .passwordHash(null)
@@ -196,7 +197,7 @@ class DeleteMyAccountUseCaseTest {
     @Test
     void idempotentWhenAlreadyDeleted() {
         UUID userId = UUID.randomUUID();
-        User user = User.builder()
+        User user = UserFixtures.user()
                 .id(userId)
                 .email(new Email("deleted+" + userId + "@deleted.local"))
                 .fullName("Người dùng đã xóa")
@@ -213,7 +214,7 @@ class DeleteMyAccountUseCaseTest {
     @Test
     void blocksMissingConfirmationAndLastAdmin() {
         UUID adminId = UUID.randomUUID();
-        User admin = User.builder()
+        User admin = UserFixtures.user()
                 .id(adminId)
                 .email(new Email("admin@example.com"))
                 .passwordHash("hashed")
@@ -229,7 +230,7 @@ class DeleteMyAccountUseCaseTest {
                 .extracting("code").isEqualTo("STAFF_ACCOUNT_SELF_DELETION");
 
         UUID userId = UUID.randomUUID();
-        User user = User.builder()
+        User user = UserFixtures.user()
                 .id(userId)
                 .email(new Email("u@example.com"))
                 .passwordHash("hashed")
@@ -247,7 +248,7 @@ class DeleteMyAccountUseCaseTest {
     @Test
     void refusesStaffAccountsWithAStableCode() {
         UUID examinerId = UUID.randomUUID();
-        User examiner = User.builder()
+        User examiner = UserFixtures.user()
                 .id(examinerId)
                 .email(new Email("examiner@example.com"))
                 .passwordHash("hashed")
@@ -268,7 +269,7 @@ class DeleteMyAccountUseCaseTest {
     @Test
     void queuesTheOwnedAvatarForDeletionInsteadOfDroppingIt() {
         UUID userId = UUID.randomUUID();
-        User user = User.builder()
+        User user = UserFixtures.user()
                 .id(userId)
                 .email(new Email("learner@example.com"))
                 .passwordHash("hashed")

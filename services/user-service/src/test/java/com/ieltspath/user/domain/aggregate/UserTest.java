@@ -1,5 +1,6 @@
 package com.ieltspath.user.domain.aggregate;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.user.domain.vo.Email;
 import com.ieltspath.user.domain.vo.UserStatus;
 import org.junit.jupiter.api.Test;
@@ -14,7 +15,7 @@ class UserTest {
 
     @Test
     void roleSetIsDefensiveAndMutationTouchesTimestamp() {
-        User user = User.builder()
+        User user = UserFixtures.user()
                 .email(new Email("user@example.com"))
                 .fullName("User")
                 .status(UserStatus.ACTIVE)
@@ -30,7 +31,7 @@ class UserTest {
 
     @Test
     void aDeletedAccountCannotBeReopenedEditedOrSetToDeletedByHand() {
-        User active = User.builder().id(java.util.UUID.randomUUID()).email(new Email("a@example.com")).fullName("A")
+        User active = UserFixtures.user().id(java.util.UUID.randomUUID()).email(new Email("a@example.com")).fullName("A")
                 .status(UserStatus.ACTIVE).roles(new HashSet<>()).build();
         assertThatThrownBy(() -> active.changeStatus(UserStatus.DELETED))
                 .isInstanceOf(com.ieltspath.user.domain.exception.UserManagementRuleViolationException.class)

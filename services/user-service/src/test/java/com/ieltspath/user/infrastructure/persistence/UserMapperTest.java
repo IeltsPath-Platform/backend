@@ -1,5 +1,6 @@
 package com.ieltspath.user.infrastructure.persistence;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.user.domain.aggregate.User;
 import com.ieltspath.user.domain.vo.Email;
 import com.ieltspath.user.domain.vo.PhoneNumber;
@@ -60,7 +61,7 @@ class UserMapperTest {
     void toEntity_mapsDomainToEntityCorrectly() {
         UUID userId = UUID.randomUUID();
 
-        User domain = User.builder()
+        User domain = UserFixtures.user()
                 .id(userId)
                 .email(new Email("learner@example.com"))
                 .passwordHash("hashed-pw")

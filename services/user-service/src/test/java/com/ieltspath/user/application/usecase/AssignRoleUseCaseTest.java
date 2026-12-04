@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.never;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -52,7 +53,7 @@ class AssignRoleUseCaseTest {
     @Test
     void assignsExistingRolesToUser() {
         UUID userId = UUID.randomUUID();
-        User user = User.builder()
+        User user = UserFixtures.user()
                 .id(userId)
                 .email(new Email("admin@example.com"))
                 .fullName("Admin One")
@@ -74,7 +75,7 @@ class AssignRoleUseCaseTest {
     @Test
     void rejectsAnEmptyOrMissingRoleSetWithoutSaving() {
         UUID userId = UUID.randomUUID();
-        User user = User.builder()
+        User user = UserFixtures.user()
                 .id(userId)
                 .email(new Email("user@example.com"))
                 .fullName("User One")

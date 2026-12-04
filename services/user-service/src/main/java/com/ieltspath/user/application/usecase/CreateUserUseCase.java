@@ -44,14 +44,9 @@ public class CreateUserUseCase {
         if (phoneNumber.value() != null && userRepository.existsByPhoneNumber(phoneNumber.value())) {
             throw new PhoneAlreadyExistsException("Số điện thoại đã tồn tại: " + phoneNumber.value());
         }
-        User user = User.builder()
-                .email(email)
-                .passwordHash(passwordEncoder.encode(requirePassword(command.password(), email.value(), command.fullName(), phoneNumber.value())))
-                .fullName(new FullName(command.fullName()).value())
-                .phoneNumber(phoneNumber)
-                .status(UserStatus.ACTIVE)
-                .roles(resolveRoles(command.roles()))
-                .build();
+        User user = User.register(email,
+                passwordEncoder.encode(requirePassword(command.password(), email.value(), command.fullName(), phoneNumber.value())),
+                new FullName(command.fullName()).value(), phoneNumber, resolveRoles(command.roles()));
         User savedUser = userRepository.save(user);
         log.info("Create local user completed userId={} status={}", savedUser.getId(), savedUser.getStatus());
         return savedUser;

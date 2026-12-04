@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.events.user.GoogleAccountUnlinkedV1;
 import com.ieltspath.user.application.exception.ReauthRequiredException;
 import com.ieltspath.user.application.port.ReauthTokenStore;
@@ -43,7 +44,7 @@ class UnlinkOAuthIdentityUseCaseTest {
         useCase = new UnlinkOAuthIdentityUseCase(identities, users, tokens, notices);
         when(identities.findByUserIdAndProvider(userId, OAuthProvider.GOOGLE)).thenReturn(Optional.of(
                 OAuthIdentity.builder().userId(userId).provider(OAuthProvider.GOOGLE).providerSubject("sub").build()));
-        when(users.findById(userId)).thenReturn(Optional.of(User.builder().id(userId)
+        when(users.findById(userId)).thenReturn(Optional.of(UserFixtures.user().id(userId)
                 .email(new Email("person@example.test")).fullName("Person").passwordHash("hash")
                 .status(UserStatus.ACTIVE).build()));
     }
@@ -96,7 +97,7 @@ class UnlinkOAuthIdentityUseCaseTest {
 
     @Test
     void keepsTheLastIdentityWhenNoPasswordHasBeenSet() {
-        when(users.findById(userId)).thenReturn(Optional.of(User.builder().id(userId)
+        when(users.findById(userId)).thenReturn(Optional.of(UserFixtures.user().id(userId)
                 .email(new Email("person@example.test")).fullName("Person").status(UserStatus.ACTIVE).build()));
         when(identities.findByUserId(userId)).thenReturn(List.of(OAuthIdentity.builder().build()));
 

@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.user.config.AuthTokenProperties;
 import com.ieltspath.user.domain.aggregate.Role;
 import com.ieltspath.user.domain.aggregate.User;
@@ -37,7 +38,7 @@ class JwtTokenServiceTest {
                 new AuthTokenProperties("issuer", "secret", 3600, 604800, 10, 0));
         UUID userId = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
-        User user = User.builder().id(userId).roles(Set.of(Role.builder().name(RoleName.CUSTOMER).build())).build();
+        User user = UserFixtures.user().id(userId).roles(Set.of(Role.builder().name(RoleName.CUSTOMER).build())).build();
 
         service.createAccessToken(user, sessionId);
         service.createAccessToken(user, sessionId);

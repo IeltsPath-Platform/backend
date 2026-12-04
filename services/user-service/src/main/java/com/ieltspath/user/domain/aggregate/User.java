@@ -6,19 +6,20 @@ import com.ieltspath.user.domain.vo.FullName;
 import com.ieltspath.user.domain.vo.PhoneNumber;
 import com.ieltspath.user.domain.vo.UserStatus;
 import lombok.AccessLevel;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
 import lombok.Getter;
 
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * A user account. A new account is made with {@link #register} or {@link #registerWithGoogle}, which give it the state
+ * the rules allow; {@link #restore} rebuilds one that was stored, as the persistence mapper does.
+ */
 @Getter
-@Builder
-@AllArgsConstructor
 public class User {
     private UUID id;
     private Email email;
@@ -27,13 +28,52 @@ public class User {
     private PhoneNumber phoneNumber;
     private UserStatus status;
     @Getter(AccessLevel.NONE)
-    @Builder.Default
     private Set<Role> roles = new HashSet<>();
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private LocalDateTime emailVerifiedAt;
     private LocalDateTime passwordClearedAt;
     private LocalDateTime deletedAt;
+
+    private User(UUID id, Email email, String passwordHash, String fullName, PhoneNumber phoneNumber, UserStatus status,
+                 Set<Role> roles, LocalDateTime createdAt, LocalDateTime updatedAt, LocalDateTime emailVerifiedAt,
+                 LocalDateTime passwordClearedAt, LocalDateTime deletedAt) {
+        this.id = id;
+        this.email = email;
+        this.passwordHash = passwordHash;
+        this.fullName = fullName;
+        this.phoneNumber = phoneNumber;
+        this.status = status;
+        this.roles = roles == null ? new HashSet<>() : new HashSet<>(roles);
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
+        this.emailVerifiedAt = emailVerifiedAt;
+        this.passwordClearedAt = passwordClearedAt;
+        this.deletedAt = deletedAt;
+    }
+
+    /** A new account created by an administrator or the sign-up form: active, with a password hash and its roles. */
+    public static User register(Email email, String passwordHash, String fullName, PhoneNumber phoneNumber,
+                                Set<Role> roles) {
+        return new User(null, Objects.requireNonNull(email, "email"), Objects.requireNonNull(passwordHash, "passwordHash"),
+                Objects.requireNonNull(fullName, "fullName"), phoneNumber, UserStatus.ACTIVE, roles, null, null, null,
+                null, null);
+    }
+
+    /** A new account made by Google sign-in: active, no password, and an address Google has already proven. */
+    public static User registerWithGoogle(Email email, String fullName, Set<Role> roles, LocalDateTime verifiedAt) {
+        return new User(null, Objects.requireNonNull(email, "email"), null, Objects.requireNonNull(fullName, "fullName"),
+                PhoneNumber.parse(null), UserStatus.ACTIVE, roles, null, null,
+                Objects.requireNonNull(verifiedAt, "verifiedAt"), null, null);
+    }
+
+    /** Rebuilds an account from what was stored; it checks nothing, since stored state was valid when it was written. */
+    public static User restore(UUID id, Email email, String passwordHash, String fullName, PhoneNumber phoneNumber,
+                               UserStatus status, Set<Role> roles, LocalDateTime createdAt, LocalDateTime updatedAt,
+                               LocalDateTime emailVerifiedAt, LocalDateTime passwordClearedAt, LocalDateTime deletedAt) {
+        return new User(id, email, passwordHash, fullName, phoneNumber, status, roles, createdAt, updatedAt,
+                emailVerifiedAt, passwordClearedAt, deletedAt);
+    }
 
     public void updateProfile(String fullName, PhoneNumber phoneNumber) {
         requireNotDeleted();

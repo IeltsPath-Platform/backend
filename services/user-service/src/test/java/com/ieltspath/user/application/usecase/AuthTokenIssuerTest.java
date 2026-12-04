@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.user.application.command.LoginContext;
 import com.ieltspath.user.application.port.AuthAuditContextProvider;
 import com.ieltspath.user.config.AuthTokenProperties;
@@ -27,7 +28,7 @@ class AuthTokenIssuerTest {
     private final AuthTokenProperties properties = mock(AuthTokenProperties.class);
     private final AuthAuditContextProvider context = mock(AuthAuditContextProvider.class);
     private final AuthTokenIssuer issuer = new AuthTokenIssuer(jwt, tokens, hashes, properties, context);
-    private final User user = User.builder().id(UUID.randomUUID()).build();
+    private final User user = UserFixtures.user().id(UUID.randomUUID()).build();
 
     @BeforeEach
     void stubCollaborators() {

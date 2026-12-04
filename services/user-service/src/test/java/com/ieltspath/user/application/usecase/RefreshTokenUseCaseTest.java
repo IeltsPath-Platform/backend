@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.user.application.command.LoginContext;
 import com.ieltspath.user.application.result.AuthTokenResult;
 import com.ieltspath.user.application.port.UserLock;
@@ -127,7 +128,7 @@ class RefreshTokenUseCaseTest {
     void inactiveUserCannotRefresh() {
         UUID userId = UUID.randomUUID();
         RefreshToken token = token(userId, UUID.randomUUID(), LocalDateTime.now().minusHours(1), null, null);
-        User user = User.builder().id(userId).email(new Email("inactive@example.com"))
+        User user = UserFixtures.user().id(userId).email(new Email("inactive@example.com"))
                 .fullName("Inactive User").status(UserStatus.INACTIVE).build();
         when(hashes.hash("raw")).thenReturn("hash");
         when(tokens.findUserIdByTokenHash("hash")).thenReturn(Optional.of(token.getUserId()));
@@ -153,7 +154,7 @@ class RefreshTokenUseCaseTest {
     }
 
     private User activeUser(UUID id) {
-        return User.builder().id(id).email(new Email("active@example.com")).fullName("Active User")
+        return UserFixtures.user().id(id).email(new Email("active@example.com")).fullName("Active User")
                 .status(UserStatus.ACTIVE).build();
     }
 }

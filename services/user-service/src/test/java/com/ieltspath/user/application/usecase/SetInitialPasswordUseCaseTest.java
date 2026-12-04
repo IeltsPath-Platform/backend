@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.events.user.PasswordChangedV1;
 import com.ieltspath.user.application.exception.PasswordAlreadySetException;
 import com.ieltspath.user.application.exception.ReauthRequiredException;
@@ -44,7 +45,7 @@ class SetInitialPasswordUseCaseTest {
     private SetInitialPasswordUseCase useCase;
     private final UUID userId = UUID.randomUUID();
     private final UUID sessionId = UUID.randomUUID();
-    private final User user = User.builder().id(userId).email(new Email("person@example.test"))
+    private final User user = UserFixtures.user().id(userId).email(new Email("person@example.test"))
             .fullName("Person").status(UserStatus.ACTIVE).emailVerifiedAt(LocalDateTime.now())
             .passwordClearedAt(LocalDateTime.now()).build();
 

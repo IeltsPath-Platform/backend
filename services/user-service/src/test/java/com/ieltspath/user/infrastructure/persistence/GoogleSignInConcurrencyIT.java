@@ -1,5 +1,6 @@
 package com.ieltspath.user.infrastructure.persistence;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.user.application.command.LoginContext;
 import com.ieltspath.user.application.port.GoogleIdTokenVerifier;
 import com.ieltspath.user.application.result.AuthTokenResult;
@@ -159,7 +160,7 @@ class GoogleSignInConcurrencyIT {
     @Test
     void concurrentRefreshAndGoogleLinkLeaveOnlyTheNewGoogleSessionActive() throws Exception {
         Set<Role> customerRole = new HashSet<>(roles.findByNames(Set.of(RoleName.CUSTOMER.name())));
-        User passwordUser = users.save(User.builder().email(new Email("existing@gmail.com"))
+        User passwordUser = users.save(UserFixtures.user().email(new Email("existing@gmail.com"))
                 .passwordHash("existing-hash").fullName("Existing Learner").status(UserStatus.ACTIVE)
                 .roles(customerRole).build());
         UUID userId = passwordUser.getId();
@@ -210,7 +211,7 @@ class GoogleSignInConcurrencyIT {
     @Test
     void concurrentRefreshRequestsUsingTheSameTokenHaveOnlyOneSuccess() throws Exception {
         Set<Role> customerRole = new HashSet<>(roles.findByNames(Set.of(RoleName.CUSTOMER.name())));
-        User user = users.save(User.builder().email(new Email("refresh-race@example.com"))
+        User user = users.save(UserFixtures.user().email(new Email("refresh-race@example.com"))
                 .passwordHash("existing-hash").fullName("Refresh Race").status(UserStatus.ACTIVE)
                 .roles(customerRole).build());
         String raw = "one-time-refresh-token";
