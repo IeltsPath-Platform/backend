@@ -24,6 +24,7 @@ suy diễn khả năng nghiệp vụ ngoài các module dưới đây.
 | `shared/common-resilience` | Thư viện `ResilientCall` (circuit breaker, retry, bulkhead bằng Resilience4j) cho lời gọi HTTP đồng bộ giữa service và tới LLM; không deploy độc lập. |
 | `shared/common-llm` | Client OpenAI-compatible dùng chung cho Learning, Assessment và Content; luật model, lỗi an toàn, metric thời gian/token; không chứa prompt hay parser nghiệp vụ. |
 | `shared/common-test` | Hỗ trợ test: đóng Spring context sau mỗi lớp test, trước khi Testcontainers dừng container (đăng ký bằng `META-INF/spring.factories`); chỉ dùng ở scope `test`. |
+| `shared/common-outbox` | Relay outbox dùng chung: `JdbcOutboxStore` (giành lô bằng lease), `OutboxRelay` (publish ngoài transaction, backoff, `failed_at`), `AmqpOutboxPublisher` (confirm và mandatory), job dọn dòng đã phát; cấu hình `app.outbox.*`; mỗi service khai báo bảng và định tuyến của mình; không deploy độc lập. |
 | `shared/common-observability` | Thư viện `correlationId` (MDC, header HTTP, header AMQP), metric outbox và DLQ, trace context cho outbox; không deploy độc lập. |
 | `services/user-service` | Tài khoản, role, auth token, hồ sơ học viên (có múi giờ). Mục tiêu học, activity và thời gian học do learning-service giữ; streak cũng vậy. |
 | `services/content-service` | Curriculum: topic, knowledge point, câu hỏi, gói nội dung, asset. Khu author: soạn gói và đề cuối, tải audio, bản nháp AI (câu hỏi, bộ luyện tập), soạn course tay từ cây tri thức, import Excel. Nội dung AI luôn qua bản nháp (`ai_drafts`) và người duyệt; AI không dựng course. |
@@ -45,7 +46,7 @@ phần hạ tầng hoặc architectural pattern mới nếu chưa được phê 
 
 | Khu vực | Công nghệ đã được xác minh |
 | --- | --- |
-| Java build | Java 21; Maven multi-module (19 module trong reactor: 3 infra, 7 shared, 9 business); Maven Compiler Plugin 3.14.0; Surefire 3.5.3 ở module đã cấu hình. |
+| Java build | Java 21; Maven multi-module (20 module trong reactor: 3 infra, 8 shared, 9 business); Maven Compiler Plugin 3.14.0; Surefire 3.5.3 ở module đã cấu hình. |
 | Java framework | Spring Boot 3.5.14; Spring Cloud 2025.0.0 (Config, Netflix Eureka, Gateway Server WebFlux + Reactor). |
 | Persistence (Java) | Spring Data JPA, Hibernate, PostgreSQL JDBC, Flyway (chạy khi service khởi động). |
 | Bảo mật | Spring Security, OAuth2 Resource Server, Nimbus JWT, HMAC-SHA256 JWT, BCrypt. |
@@ -366,7 +367,7 @@ Gặp code cũ lệch pattern: giữ nguyên hành vi, không sửa lây trong t
 | Khi bạn... | PHẢI | Chi tiết |
 | --- | --- | --- |
 | Gọi HTTP sang service khác hoặc LLM | LLM đi qua `common-llm` (vẫn dùng `ResilientCall`); HTTP khác bọc trong `ResilientCall.call(target, CallKind, ...)` của `common-resilience`: `target` là tên service đích (LLM là `llm`); `READ` và `IDEMPOTENT_WRITE` được retry một lần, `WRITE` không retry; bắt `DownstreamUnavailableException` rồi đổi về contract lỗi của service gọi; chạy ngoài transaction và ngoài khóa | `docs/system-architecture.md` §3 |
-| Phát event | Ghi bảng outbox cùng transaction với dữ liệu, relay publish có publisher confirm; bảng outbox có `correlation_id` và `trace_context`; job dọn chỉ xóa dòng đã phát quá `retention-days`, giữ dòng chưa phát, `FAILED` và `NOT_RELAYED`; tên exchange, routing key, payload nằm ở `common-events`, tên có version, contract ở `docs/contracts/`; đổi hình dạng event đã có cần duyệt (§5) | §3.5 |
+| Phát event | Ghi bảng outbox cùng transaction với dữ liệu; relay là `common-outbox` (`app.outbox.*`), không tự viết relay mới: giành lô bằng lease, publish ngoài transaction và khóa với publisher confirm, backoff `2^n` giây trần 1 giờ, tối đa 12 lần rồi `failed_at` (giữ lại); service chỉ khai báo `OutboxStore` (bảng) và `OutboxPublisher` (định tuyến); bảng outbox có `correlation_id`, `trace_context`, `failed_at`, `next_attempt_at`; job dọn chỉ xóa dòng đã phát quá `retention-days`, giữ dòng chưa phát, `failed_at` và `NOT_RELAYED`; tên exchange, routing key, payload nằm ở `common-events`, tên có version, contract ở `docs/contracts/`; đổi hình dạng event đã có cần duyệt (§5) | §3.5 |
 | Thêm consumer | Idempotent theo khóa tự nhiên (`eventId` hoặc `(attempt, result_version)`); lỗi tạm đi retry queue có TTL qua `MessageRetry`, chỉ ack bản gốc sau khi broker đã xác nhận bản retry (template phải bật `publisher-confirm-type: correlated`, `MessageRetry` báo lỗi khi khởi động nếu thiếu), lỗi contract hoặc hết lượt vào DLQ qua `DeadLetterParking` (ack thủ công); service consumer sở hữu queue, retry queue, DLQ; chỉ ack sau khi ghi xong; mẫu là consumer của learning-service | §3.5 |
 | Trừ hoặc cộng điểm, cấp quyền (Premium), mở khóa trả phí | Bắt buộc `Idempotency-Key` hoặc khóa ổn định tương đương (như submission ID); lưu khóa cùng thông tin để phát hiện dùng lại khác payload trong cùng transaction với tác động: cùng khóa và payload trả kết quả cũ, khác payload trả `409`. Cần gọi service khác sau khi ghi thì ghi intent `PENDING` trước rồi đối soát (reconcile) | `docs/saga-course-unlock-and-human-grading.md`, `docs/contracts/subscription-granted-v1.md` |
 | Thêm `@Scheduled` hoặc job nền | An toàn khi nhiều instance cùng chạy: claim hàng bằng `FOR UPDATE SKIP LOCKED`, hoặc advisory lock, hoặc thao tác lặp an toàn; HTTP và LLM chạy ngoài khóa và transaction; thêm một dòng vào bảng "Scheduler và nhiều instance" | `docs/system-architecture.md` |
@@ -498,7 +499,7 @@ mvn -q compile -DskipTests                        # cả reactor; không dùng c
 docker compose config --quiet
 ```
 
-Kiểm tra kiến trúc (ArchUnit): sáu luật layer và pattern, vi phạm cũ nằm trong `src/test/resources/archunit_store`.
+Kiểm tra kiến trúc (ArchUnit): bảy luật layer và pattern (gồm luật application và domain không dùng JDBC hay `EntityManager`), vi phạm cũ nằm trong `src/test/resources/archunit_store`.
 Chỉ vi phạm mới làm đỏ. Không tự tạo hay cập nhật store khi chạy thường; xem `archunit.properties` của từng service.
 
 Không kiểm tĩnh được: HTTP/LLM có nằm ngoài transaction và khóa không, ResilientCall có bọc mọi lời gọi không, URL HTTP cụ thể.
@@ -525,6 +526,6 @@ Những điểm ảnh hưởng trực tiếp tới quy tắc:
   `infrastructure` và không đưa dependency dạng này vào `domain`.
 - `CONTENT_SERVICE_URL` của game mặc định `http://content-service:8082` trong config-repo; khi chạy game trên host,
   đặt `http://localhost:8082`. `LIBRARY_SERVICE_URL` đã mặc định `http://localhost:8081`.
-- Content và game không còn bảng outbox (đã xóa). Access có `AccessOutboxRelay`; user, assessment, community, library (`outbox_events`, V43) và learning (`reward_grants`) cũng có relay. User, access, assessment, community và library dọn dòng đã phát sau 30 ngày; lỗi và dòng chưa phát được giữ.
+- Content và game không còn bảng outbox (đã xóa). User, access, assessment, community, library (`outbox_events`) và learning (`placement_speaking_outbox`) phát event qua relay dùng chung `common-outbox` và dọn dòng đã phát sau 30 ngày; lỗi và dòng chưa phát được giữ. `reward_grants` của learning không phải outbox một lần (gửi rồi chờ Access trả lời, gửi lại sau 5 phút) nên giữ `RewardGrantRelayJob` riêng. `placement_speaking_outbox` chở kết quả chấm Speaking, kết quả chấm essay và hai event báo cáo kết quả AI; tên bảng giữ nguyên.
 - Config-repo yêu cầu JWT, mật khẩu DB, RabbitMQ và Redis qua biến môi trường; không thêm giá trị dự phòng. Thiếu biến bắt buộc thì service không khởi động; `.env.example` chỉ chứa tên và giá trị rỗng.
 - Chưa xác định: nơi lưu bản sao lưu DB ngoài VPS, tên miền production, frontend contract, API versioning. CD đã có (workflow chạy tay); chưa chạy lần nào.

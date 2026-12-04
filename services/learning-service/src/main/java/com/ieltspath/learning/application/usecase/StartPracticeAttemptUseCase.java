@@ -10,7 +10,8 @@ import com.ieltspath.learning.application.service.PracticeAttemptViewAssembler;
 import com.ieltspath.learning.domain.aggregate.PracticeAttempt;
 import com.ieltspath.learning.domain.repository.PracticeAttemptRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.util.UUID;
@@ -24,11 +25,14 @@ public class StartPracticeAttemptUseCase {
     private final PracticeAttemptViewAssembler view;
     private final Clock clock = Clock.systemUTC();
 
+    private final TransactionTemplate transaction;
     private final HeartsService hearts;
 
     public StartPracticeAttemptUseCase(LearnerLock lock, PracticeAccess access, LearningContentClient content,
                                        PracticeAttemptRepository attempts, PracticeAttemptViewAssembler view,
-                                       HeartsService hearts) {
+                                       HeartsService hearts,
+            PlatformTransactionManager transactionManager) {
+        this.transaction = new TransactionTemplate(transactionManager);
         this.hearts = hearts;
         this.lock = lock;
         this.access = access;
@@ -37,12 +41,22 @@ public class StartPracticeAttemptUseCase {
         this.view = view;
     }
 
-    @Transactional
     public PracticeAttemptView execute(UUID userId, UUID lessonId, UUID packageId) {
+        int heartsMax = hearts.planMax(userId); // Access answers before any transaction opens
+        var lesson = access.load(lessonId); // Content answers before any transaction or lock
+        var sets = content.lessonPracticeSets(lessonId);
+        PracticeAttempt attempt = transaction.execute(status -> executeLocked(userId, lessonId, packageId, heartsMax,
+                lesson, sets));
+        return view.assemble(attempt, content.getPackageVersion(attempt.packageVersionId()));
+    }
+
+    private PracticeAttempt executeLocked(UUID userId, UUID lessonId, UUID packageId, int heartsMax,
+                                          LearningContentClient.Lesson lessonFromContent,
+                                          java.util.List<LearningContentClient.LessonPracticeSet> sets) {
         lock.lock(userId);
-        hearts.requireHearts(userId);
-        var lesson = access.require(userId, lessonId);
-        var set = content.lessonPracticeSets(lessonId).stream()
+        hearts.requireHearts(userId, heartsMax);
+        var lesson = access.require(userId, lessonFromContent);
+        var set = sets.stream()
                 .filter(item -> item.packageId().equals(packageId)).findFirst()
                 .orElseThrow(() -> new LearningRequestException(404, "NOT_FOUND",
                         "Không tìm thấy bộ bài luyện tập này trong bài học."));
@@ -53,6 +67,6 @@ public class StartPracticeAttemptUseCase {
                     set.packageVersionId(), clock.instant());
             attempts.insert(attempt);
         }
-        return view.assemble(attempt, content.getPackageVersion(attempt.packageVersionId()));
+        return attempt;
     }
 }

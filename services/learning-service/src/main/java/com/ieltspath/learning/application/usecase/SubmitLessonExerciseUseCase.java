@@ -36,7 +36,8 @@ import com.ieltspath.learning.domain.vo.KnowledgeEvidence;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.util.*;
@@ -61,6 +62,7 @@ public class SubmitLessonExerciseUseCase {
     private final QuestionEvents questionEvents;
     private final MasteryProfileUpdater masteryProfiles;
     private final GamificationRecorder gamificationRecorder;
+    private final TransactionTemplate transaction;
     private final HeartsService hearts;
     private final ErrorTrapEvidence errorTrapEvidence;
     private final AnswerSpecGrader grader = new AnswerSpecGrader();
@@ -72,7 +74,9 @@ public class SubmitLessonExerciseUseCase {
                                        PracticeProgress practice, LessonViewAssembler view,
                                        TopicCompletion topicCompletion, QuestionEvents questionEvents,
                                        MasteryProfileUpdater masteryProfiles, GamificationRecorder gamificationRecorder,
-                                       HeartsService hearts, ErrorTrapEvidence errorTrapEvidence) {
+                                       HeartsService hearts, ErrorTrapEvidence errorTrapEvidence,
+            PlatformTransactionManager transactionManager) {
+        this.transaction = new TransactionTemplate(transactionManager);
         this.lock = lock;
         this.access = access;
         this.submissions = submissions;
@@ -88,18 +92,32 @@ public class SubmitLessonExerciseUseCase {
         this.errorTrapEvidence = errorTrapEvidence;
     }
 
-    @Transactional
     public SubmissionResult execute(UUID userId, UUID lessonId, UUID blockId, SubmitExerciseCommand command) {
+        // A repeat of a request already answered needs neither Access nor Content.
+        var replayed = submissions.find(command.requestId());
+        if (replayed.isPresent()) return replay(replayed.get(), userId, lessonId, blockId);
+        int heartsMax = hearts.planMax(userId); // Access answers before any transaction opens
+        LessonAccess.Remote remote = access.load(userId, lessonId); // so does Content
+        var topicOrder = remote.sequence() != null ? remote.sequence()
+                : access.sequenceForKnowledgePoints(userId, exerciseKnowledgePoints(remote.lesson()));
+        return transaction.execute(status -> executeLocked(userId, lessonId, blockId, command, heartsMax, remote,
+                topicOrder));
+    }
+
+    private SubmissionResult replay(ExerciseSubmissionLog.Stored submission, UUID userId, UUID lessonId, UUID blockId) {
+        if (!submission.userId().equals(userId) || !submission.lessonId().equals(lessonId)
+                || !submission.blockId().equals(blockId)) throw requestConflict();
+        return submission.response();
+    }
+
+    private SubmissionResult executeLocked(UUID userId, UUID lessonId, UUID blockId, SubmitExerciseCommand command,
+                                           int heartsMax, LessonAccess.Remote remote,
+                                           java.util.List<com.ieltspath.learning.application.port.LearningContentClient.Topic> topicOrder) {
         lock.lock(userId);
         var saved = submissions.find(command.requestId());
-        if (saved.isPresent()) {
-            var submission = saved.get();
-            if (!submission.userId().equals(userId) || !submission.lessonId().equals(lessonId)
-                    || !submission.blockId().equals(blockId)) throw requestConflict();
-            return submission.response();
-        }
-        hearts.requireHearts(userId);
-        LessonAccess.Context context = access.authorize(userId, lessonId);
+        if (saved.isPresent()) return replay(saved.get(), userId, lessonId, blockId);
+        hearts.requireHearts(userId, heartsMax);
+        LessonAccess.Context context = access.authorize(userId, remote);
         Lesson lesson = context.lesson();
         Block block = lesson.blocks().stream().filter(item -> item.blockId().equals(blockId)
                         && "EXERCISE".equals(item.blockType())).findFirst()
@@ -133,7 +151,7 @@ public class SubmitLessonExerciseUseCase {
                     command.requestId(), firstSubmission));
         }
         questionEvents.record(events);
-        Set<UUID> knownKps = firstSubmission ? access.knownKnowledgePoints(userId, exerciseKnowledgePoints(lesson))
+        Set<UUID> knownKps = firstSubmission ? access.knownKnowledgePoints(userId, exerciseKnowledgePoints(lesson), topicOrder)
                 : Set.of();
         // Refresh may change the first unpassed topic; authorize again before changing progress.
         if (firstSubmission) access.reauthorize(userId, context);

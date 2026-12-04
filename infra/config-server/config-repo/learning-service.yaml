@@ -37,6 +37,16 @@ spring:
     password: ${RABBITMQ_PASSWORD}
 
 app:
+  # Outbox relay (shared, see common-outbox): the events of placement_speaking_outbox (grade results, report events).
+  outbox:
+    relay:
+      enabled: ${LEARNING_OUTBOX_RELAY_ENABLED:true}
+    purge:
+      enabled: ${LEARNING_OUTBOX_PURGE_ENABLED:true}
+      retention-days: ${LEARNING_OUTBOX_PURGE_RETENTION_DAYS:30}
+      batch-size: 1000
+      max-batches-per-run: 20
+      cron: ${LEARNING_OUTBOX_PURGE_CRON:0 43 3 * * *}
   auth:
     internal-jwt-issuer: ${INTERNAL_JWT_ISSUER:urn:code-base:api-gateway}
     internal-jwt-secret: ${GATEWAY_INTERNAL_JWT_SECRET}
@@ -66,8 +76,6 @@ learning:
     retry-delay-seconds: ${LEARNING_PLACEMENT_SPEAKING_GRADING_RETRY_DELAY_SECONDS:30}
     retry-delay-ms: ${LEARNING_PLACEMENT_SPEAKING_GRADING_RETRY_DELAY_MS:30000}
     max-delivery-attempts: ${LEARNING_PLACEMENT_SPEAKING_GRADING_MAX_DELIVERY_ATTEMPTS:5}
-    confirm-timeout: ${LEARNING_PLACEMENT_SPEAKING_GRADING_CONFIRM_TIMEOUT:PT5S}
-    outbox-poll-ms: ${LEARNING_PLACEMENT_SPEAKING_GRADING_OUTBOX_POLL_MS:1000}
   essay-grading:
     # Essays of Assessment tests: up to this many tries, the wait between them doubling from retry-delay-seconds
     # (30, 60, 120). A try that gives no grade gives its unit of the daily allowance back.

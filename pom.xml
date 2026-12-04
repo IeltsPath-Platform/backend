@@ -29,6 +29,7 @@
         <module>shared/common-resilience</module>
         <module>shared/common-llm</module>
         <module>shared/common-test</module>
+        <module>shared/common-outbox</module>
         <module>infra/api-gateway</module>
         <module>infra/config-server</module>
         <module>infra/eureka-server</module>
