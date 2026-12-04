@@ -350,7 +350,7 @@ src/main/java/com/ieltspath/<service>
   nhắc, không tự quyết định. Notification gửi email tổng hợp mỗi giờ cho mọi giám khảo đang hoạt động (danh sách id từ
   user-service `/internal/users/examiner-ids`); chỉ còn báo cáo quá hạn thì nhắc tối đa một lần mỗi ngày.
 - Consumer không gọi HTTP; ACK sau khi transaction commit; vi phạm contract hoặc hết lượt thử → DLQ.
-- Tác vụ LLM cho học viên phải có hạn mức theo ngày; Writing và Speaking áp dụng quota riêng cho Premium và không trừ điểm khi Premium được xác nhận.
+- Tác vụ LLM cho học viên phải có hạn mức theo ngày; Writing và Speaking áp dụng quota riêng cho Premium và không trừ điểm khi Premium được xác nhận. Essay bài thi do Learning chấm (`EssayGradingJob`) có hạn mức riêng kind `ASSESSMENT_ESSAY` (20 mỗi ngày, Premium 40, không trừ điểm), thử lại tối đa 4 lần với khoảng cách tăng gấp đôi từ 30 giây, và trả lại lượt khi lần chấm không ra điểm.
 ### 3.9 Pattern hệ thống: bắt buộc áp dụng
 
 Mỗi thay đổi thuộc các tình huống dưới đây PHẢI dùng pattern đã có và đúng thư viện dùng chung; không tự dựng cơ chế

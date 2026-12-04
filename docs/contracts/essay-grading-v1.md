@@ -2,7 +2,7 @@
 
 Essays of placement (`PLACEMENT`), topic (`TOPIC_GATE`), course (`COURSE_GATE`) and official practice
 (`OFFICIAL_PRACTICE`) tests are graded by Learning's essay grader, the one used for course and free Writing practice,
-so every test result can show the same detail. Grading is free and records no learning evidence: the test result that
+so every test result can show the same detail. Grading costs no points and records no learning evidence: the test result that
 Assessment publishes carries it. Assessment keeps its own essay grader as the fallback.
 
 Until 2026-11-28 the events were called `PlacementWritingGradingRequested.v1` and `PlacementWritingGradingCompleted.v1`
@@ -26,8 +26,20 @@ and served the placement test only; they were renamed before any deployment.
 4. A job Learning never answers is picked up again by the local grader after `stuck-after` (10 minutes), like any stuck
    AI job. A late answer for a job already completed changes nothing.
 
-Learning retries a run only when no essay was graded (default 2 attempts, 30 seconds apart), so a graded essay is never
-graded twice.
+Learning retries a run only when no essay was graded, so a graded essay is never graded twice. It makes up to 4 attempts
+(`learning.essay-grading.max-attempts`), waiting 30 seconds after the first, then 60 and 120
+(`learning.essay-grading.retry-delay-seconds`, doubling). After the last attempt the items are published as `FAILED` with
+the failure code of the last try.
+
+### Daily allowance
+
+Each grading takes one unit of the learner's allowance for test essays: 20 a day, 40 for a Premium learner
+(`learning.essay-grading.daily-limit`, `premium-daily-limit`), counted under the kind `ASSESSMENT_ESSAY`, apart from Writing
+practice, and over the same day as Writing practice (`learning.writing.quota-timezone`). Learning asks Access whether the
+learner has Premium (`premiumOf`, outside any transaction or lock); when Access does not answer the ordinary limit applies.
+A try that gives no grade gives its unit back, so a model fault does not cost the learner's day. A learner past the
+allowance gets no grade: the item is published as `FAILED` with `failure_code` `DAILY_LIMIT_REACHED`, and the run is not
+tried again, since waiting does not change that. No points are charged either way.
 
 ## EssayGradingRequested.v1
 

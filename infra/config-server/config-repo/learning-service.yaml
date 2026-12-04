@@ -64,6 +64,14 @@ learning:
     max-delivery-attempts: ${LEARNING_PLACEMENT_SPEAKING_GRADING_MAX_DELIVERY_ATTEMPTS:5}
     confirm-timeout: ${LEARNING_PLACEMENT_SPEAKING_GRADING_CONFIRM_TIMEOUT:PT5S}
     outbox-poll-ms: ${LEARNING_PLACEMENT_SPEAKING_GRADING_OUTBOX_POLL_MS:1000}
+  essay-grading:
+    # Essays of Assessment tests: up to this many tries, the wait between them doubling from retry-delay-seconds
+    # (30, 60, 120). A try that gives no grade gives its unit of the daily allowance back.
+    max-attempts: ${LEARNING_ESSAY_GRADING_MAX_ATTEMPTS:4}
+    retry-delay-seconds: ${LEARNING_ESSAY_GRADING_RETRY_DELAY_SECONDS:30}
+    # Gradings a learner may use per day on test essays, counted apart from Writing practice.
+    daily-limit: ${LEARNING_ESSAY_GRADING_DAILY_LIMIT:20}
+    premium-daily-limit: ${LEARNING_ESSAY_GRADING_PREMIUM_DAILY_LIMIT:40}
   review:
     # After this many failed sets a blocking review remains available as optional practice.
     unblock-after-failed-sets: 4
