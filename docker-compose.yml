@@ -228,6 +228,7 @@ services:
     environment:
       <<: *spring-env
       SERVER_PORT: 8084
+      USER_SERVICE_URL: http://user-service:8085
       ACCESS_DB_URL: jdbc:postgresql://postgres:5432/access_db
       ACCESS_DB_PASSWORD: "${POSTGRES_PASSWORD}"
       RABBITMQ_HOST: rabbitmq
