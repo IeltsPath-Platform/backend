@@ -104,7 +104,7 @@ learning:
     grading-timeout-seconds: 25
     # Corrections kept per essay with the second prompt template; the first template keeps its own ceiling of 10.
     max-corrections: ${LEARNING_WRITING_MAX_CORRECTIONS:30}
-    # Prompt template when assessment has no activation for the task (an activation always wins). The product owner
+    # Prompt template the grader uses; the rubric is always the one Content marks active. The product owner
     # switched the default to v2 on 2026-11-12 and to v3 on 2026-11-14, both without an examiner gold set; set v2 or v1
     # to roll back.
     default-template: ${LEARNING_WRITING_DEFAULT_TEMPLATE:v3}

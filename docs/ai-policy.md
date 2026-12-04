@@ -47,11 +47,10 @@ do mô hình tự tạo làm bằng chứng lỗi. Learning còn không đưa ch
 correction nào dùng chúng, vì các lỗi đó không có đoạn văn để trích và đã có `taskChecks` báo cáo (từ 2026-11-14;
 Assessment chưa đọc cờ này).
 
-Learning gửi đúng một request LLM cho mỗi lần thực thi chấm: template band theo activation của Assessment, không có
-activation thì theo `learning.writing.default-template` (mặc định `v3` từ 2026-11-14, `v2` từ 2026-11-12; chưa qua gold set của giám khảo), nối hướng dẫn
+Learning gửi đúng một request LLM cho mỗi lần thực thi chấm: template band theo `learning.writing.default-template` (mặc định `v3` từ 2026-11-14, `v2` từ 2026-11-12; chưa qua gold set của giám khảo), nối hướng dẫn
 `essay-kp-judgment-v3` (`kpj3`) để cùng JSON trả `criteria`, `corrections`, `summary`, `focus` và `judgments`, đặt `judgments`
 ngay sau `criteria`. Khối `judgments` chỉ chứa KP gắn với đề (tối đa 4); đề không có KP thì không có khối này. `prompt_version`
-(`+tplv1`, `+tplv2` hoặc `+tplv3`) và activation vẫn nhận diện template band; `judgmentVersion=kpj3` lưu trong JSON grade bất cứ khi nào
+(`+tplv1`, `+tplv2` hoặc `+tplv3`) nhận diện template band; `judgmentVersion=kpj3` lưu trong JSON grade bất cứ khi nào
 prompt có khối `judgments`, kể cả khi mô hình không trả mảng `judgments`; không có KP của đề thì version null. Không phát qua API.
 Mỗi lần chấm dùng một lượt quota ngày và
 timeout chung `learning.writing.grading-timeout-seconds` (cấu hình 25 giây; code mặc định 20) và ngân sách output

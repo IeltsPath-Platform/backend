@@ -300,7 +300,7 @@ src/main/java/com/ieltspath/<service>
   LLM/clock; catalog Content được lấy qua supplier do grader cung cấp, tối đa một lần mỗi lần chấm, và chỉ khi đề có KP.
   Không có call sửa JSON hay HTTP retry tự động cho 429/503; JSON/band sai là `INVALID_GRADE`, không thu points. Timeout chung
   `learning.writing.grading-timeout-seconds` mặc định 20 giây, không còn timeout/skip riêng cho judgment; quota một lượt.
-  `promptVersion` vẫn `+tplv1`/`+tplv2`/`+tplv3` cho activation band; `judgmentVersion=kpj3` ở JSON lưu bất cứ khi nào prompt có
+  `promptVersion` vẫn `+tplv1`/`+tplv2`/`+tplv3` cho template band (rubric luôn là bản `ACTIVE` lúc chấm, không còn ghim phiên bản); `judgmentVersion=kpj3` ở JSON lưu bất cứ khi nào prompt có
   khối `judgments`, kể cả khi mô hình không trả mảng. API không phát `judgmentVersion`. Luyện tập tự do (`PT-WRITING-*`, kho đề
   `SubmitFreeWritingUseCase`) cũng nhận judgments và gợi ý học nhưng **không ghi mastery**.
   Event essay vẫn một dòng cho KP của đề, `error_code` là mã lỗi gặp nhiều nhất. Bằng chứng tiêu chí và KP con của essay
