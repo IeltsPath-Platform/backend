@@ -37,7 +37,7 @@ class ScheduledJobsTest {
         var scheduled = holders.stream().flatMap(holder -> holder.getScheduledTasks().stream())
                 .map(task -> task.getTask().toString()).toList();
 
-        for (String job : List.of("AccessOutboxRelayScheduler", "OutboxPurgeJob", "SubscriptionLapseScheduler",
+        for (String job : List.of("OutboxRelayScheduler", "OutboxPurgeJob", "SubscriptionLapseScheduler",
                 "SubscriptionExpiryNoticeScheduler", "UserDeletionJobWorker", "WalletReconciliationScheduler")) {
             assertThat(scheduled).as(job).anyMatch(task -> task.contains(job));
         }
