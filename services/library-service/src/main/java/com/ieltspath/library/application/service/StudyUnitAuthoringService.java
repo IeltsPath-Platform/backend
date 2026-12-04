@@ -6,7 +6,7 @@ import com.ieltspath.library.application.port.StudyUnitRepository.*;
 import com.ieltspath.library.application.result.StudyContentResult.*;
 import com.ieltspath.library.domain.study.StudyUnitRules;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
+import com.ieltspath.library.application.exception.StudyRequestException.Kind;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Isolation;
@@ -40,7 +40,7 @@ public class StudyUnitAuthoringService {
         var report=validation(unit);
         if(!report.canPublish()) {
             var details=new LinkedHashMap<String,String>(); for(int i=0;i<report.errors().size();i++) details.put("errors["+i+"]",report.errors().get(i).code());
-            throw new StudyRequestException(HttpStatus.UNPROCESSABLE_ENTITY,"VOCAB_UNIT_INVALID","Bài học chưa đủ điều kiện phát hành.",details);
+            throw new StudyRequestException(Kind.REJECTED,"VOCAB_UNIT_INVALID","Bài học chưa đủ điều kiện phát hành.",details);
         }
         repository.publish(unit,report.preview()==null?null:report.preview().exerciseTypes(),report.preview()==null?null:report.preview().gradedStepCount(),clock.instant());
         repository.bumpVersion(unit.topicId(),clock.instant());return view(require(id,false));
@@ -51,7 +51,7 @@ public class StudyUnitAuthoringService {
     @Transactional public List<AuthorUnit> reorder(UUID topic,List<UUID> ids) {
         requireTopic(topic);repository.lockTopic(topic);
         var current=repository.list(topic,true).stream().filter(u->u.archivedAt()==null).map(Unit::id).toList();
-        if(ids.size()!=new HashSet<>(ids).size() || !new HashSet<>(ids).equals(new HashSet<>(current))) throw new StudyRequestException(HttpStatus.BAD_REQUEST,"VOCAB_UNIT_INVALID","unitIds phải chứa đúng các bài chưa lưu trữ.",Map.of("field","unitIds"));
+        if(ids.size()!=new HashSet<>(ids).size() || !new HashSet<>(ids).equals(new HashSet<>(current))) throw new StudyRequestException(Kind.INVALID,"VOCAB_UNIT_INVALID","unitIds phải chứa đúng các bài chưa lưu trữ.",Map.of("field","unitIds"));
         repository.reorder(ids,clock.instant());repository.bumpVersion(topic,clock.instant());return list(topic);
     }
     private Validation validation(Unit unit) {
@@ -63,8 +63,8 @@ public class StudyUnitAuthoringService {
     }
     private void validateDraft(Draft d) {
         if(d.title()==null || d.title().isBlank() || d.title().length()>120 || d.description()!=null && d.description().length()>500 || d.introductionVi()==null || d.introductionVi().isBlank() || d.kind()==null || !List.of("LEARN","REVIEW").contains(d.kind()) || d.senseIds()==null || d.senseIds().size()<4 || d.senseIds().size()>60 || new HashSet<>(d.senseIds()).size()!=d.senseIds().size() || d.senseIds().stream().anyMatch(Objects::isNull))
-            throw new StudyRequestException(HttpStatus.BAD_REQUEST,"VOCAB_UNIT_INVALID","Nội dung bài học không hợp lệ; cần 4–60 nghĩa khác nhau.",Map.of("field","senseIds"));
-        if(!repository.sensesExist(d.senseIds())) throw new StudyRequestException(HttpStatus.BAD_REQUEST,"VOCAB_UNIT_INVALID","Một số nghĩa từ vựng không tồn tại.",Map.of("field","senseIds"));
+            throw new StudyRequestException(Kind.INVALID,"VOCAB_UNIT_INVALID","Nội dung bài học không hợp lệ; cần 4–60 nghĩa khác nhau.",Map.of("field","senseIds"));
+        if(!repository.sensesExist(d.senseIds())) throw new StudyRequestException(Kind.INVALID,"VOCAB_UNIT_INVALID","Một số nghĩa từ vựng không tồn tại.",Map.of("field","senseIds"));
     }
     private Unit require(UUID id,boolean lock) {
         var unit=repository.find(id,true,false).orElseThrow(()->StudyRequestException.missing("VOCAB_UNIT_NOT_FOUND"));

@@ -7,7 +7,7 @@ import com.ieltspath.library.application.result.StudyGamificationResult.*;
 import com.ieltspath.library.config.StudyGamificationProperties;
 import com.ieltspath.library.domain.study.*;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
+import com.ieltspath.library.application.exception.StudyRequestException.Kind;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 import java.time.*;
@@ -26,13 +26,13 @@ public class StudyGamificationService {
         profile.hearts().regen(now);return view(profile,repository.streak(user),now);
     }
     @Transactional public Settings settings(UUID user,String timezone) {
-        if(timezone==null || !ZoneId.getAvailableZoneIds().contains(timezone))throw new StudyRequestException(HttpStatus.BAD_REQUEST,"INVALID_TIMEZONE","Múi giờ phải là tên IANA hợp lệ.",Map.of("field","timezone"));
+        if(timezone==null || !ZoneId.getAvailableZoneIds().contains(timezone))throw new StudyRequestException(Kind.INVALID,"INVALID_TIMEZONE","Múi giờ phải là tên IANA hợp lệ.",Map.of("field","timezone"));
         lock.lock(user);Instant now=clock.instant();var profile=profile(user,now);profile.hearts().regen(now);
         repository.saveProfile(new Profile(user,timezone,profile.totalXp(),profile.level(),profile.hearts(),profile.maxHeartsCheckedAt()),now);return new Settings(timezone);
     }
     public Profile requireHearts(UUID user) {
         Instant now=clock.instant();var p=profile(user,now);p.hearts().regen(now);
-        if(p.hearts().hearts()==0)throw new StudyRequestException(HttpStatus.CONFLICT,"VOCAB_NO_HEARTS","Bạn đã hết tim. Chờ hồi tim hoặc dùng điểm để hồi đầy.",Map.of("nextHeartAt",p.hearts().nextHeartAt().orElseThrow().toString(),"refillCost",Integer.toString(properties.getHearts().getRefillCost())));
+        if(p.hearts().hearts()==0)throw new StudyRequestException(Kind.CONFLICT,"VOCAB_NO_HEARTS","Bạn đã hết tim. Chờ hồi tim hoặc dùng điểm để hồi đầy.",Map.of("nextHeartAt",p.hearts().nextHeartAt().orElseThrow().toString(),"refillCost",Integer.toString(properties.getHearts().getRefillCost())));
         repository.saveProfile(p,now);return p;
     }
     public HeartsView afterAnswer(Profile profile,boolean lose) {
