@@ -381,8 +381,8 @@ Bảng dưới liệt kê các job nền và cách mỗi job tránh xử lý tr�
 | game | `RoomEventChannelSupervisor` | Mỗi instance tự đăng ký lại Redis pub/sub của nó | Không |
 | notification | `NoticePushChannelConfig` | Mỗi instance tự đăng ký lại Redis pub/sub của nó | Không |
 | notification | `PushDeliveryScheduler` | Claim batch bằng `FOR UPDATE SKIP LOCKED`; lease/fencing lưu trong Notification DB | Firebase call ngoài transaction; delivery bền trong PostgreSQL |
-| các service đã chuyển sang `common-outbox` (user, library, access, community, assessment) | `OutboxRelayScheduler` | Giành lô bằng lease: một câu `UPDATE ... SET next_attempt_at = now()+lease ... FOR UPDATE SKIP LOCKED RETURNING` trong transaction ngắn; publish có confirm **ngoài** transaction, không giữ khóa dòng; lỗi thì backoff `2^n` giây (trần 1 giờ) tới `max-attempts` (12) rồi `failed_at`; lỗi broker dừng cả lô. Instance chết sau khi publish thì phát lại một lần sau khi lease hết (consumer idempotent) | Broker ngoài transaction |
-| các service đã chuyển sang `common-outbox` (user, library, access, community, assessment) | `OutboxPurgeJob` | Chỉ xóa dòng đã phát quá 30 ngày theo lô (`FOR UPDATE SKIP LOCKED`); dòng chờ và `failed_at` được giữ | Không |
+| các service đã chuyển sang `common-outbox` (user, library, access, community, assessment, learning: `placement_speaking_outbox`) | `OutboxRelayScheduler` | Giành lô bằng lease: một câu `UPDATE ... SET next_attempt_at = now()+lease ... FOR UPDATE SKIP LOCKED RETURNING` trong transaction ngắn; publish có confirm **ngoài** transaction, không giữ khóa dòng; lỗi thì backoff `2^n` giây (trần 1 giờ) tới `max-attempts` (12) rồi `failed_at`; lỗi broker dừng cả lô. Instance chết sau khi publish thì phát lại một lần sau khi lease hết (consumer idempotent) | Broker ngoài transaction |
+| các service đã chuyển sang `common-outbox` (user, library, access, community, assessment, learning: `placement_speaking_outbox`) | `OutboxPurgeJob` | Chỉ xóa dòng đã phát quá 30 ngày theo lô (`FOR UPDATE SKIP LOCKED`); dòng chờ và `failed_at` được giữ | Không |
 | user | `LinkPayloadExpiryScheduler` | Một câu `UPDATE` xóa token thô khỏi event link đặt lại mật khẩu (15 phút) và xác minh email (60 phút) chưa phát được, rồi đánh `failed_at`; chạy lặp an toàn | Không |
 | access | `SubscriptionExpiryNoticeScheduler` | Mỗi bộ (subscription, stage, ngày hết hạn) được giành bằng `INSERT ... ON CONFLICT DO NOTHING` trước khi phát event; hai lịch trùng chỉ phát một lần, gia hạn thì được báo lại cho hạn mới | Không |
 | access | `SubscriptionLapseScheduler` | Một câu cập nhật theo lô chuyển subscription `ACTIVE` đã quá hạn sang `EXPIRED`; chạy lặp vẫn an toàn | Không |
@@ -404,7 +404,6 @@ Bảng dưới liệt kê các job nền và cách mỗi job tránh xử lý tr�
 | learning | `PlacementSpeakingGradingJob` | Claim batch bằng `FOR UPDATE SKIP LOCKED`; lease cho phép nhận lại job treo | Storage, Azure Speech và LLM ngoài transaction claim và transaction ghi |
 | learning | `WritingGradingJob` | Claim batch bằng `FOR UPDATE SKIP LOCKED` trên `lesson_writing_submissions`, lease `claimed_at`; quá `max-attempts` thì `FAILED` | LLM ngoài transaction; trừ điểm và ghi bằng chứng ở transaction riêng (học viên Premium) hoặc ở lần đọc của học viên |
 | learning | `EssayGradingJob` | Claim batch bằng `FOR UPDATE SKIP LOCKED`; lease cho phép nhận lại job treo | LLM ngoài transaction claim và transaction ghi; job không được trả lời thì Assessment gửi lại sau 10 phút (tối đa 2 lần) rồi chuyển giám khảo |
-| learning | `PlacementSpeakingOutboxRelay` | `FOR UPDATE SKIP LOCKED`; xác nhận broker rồi đánh dấu đã phát | Broker trong transaction ngắn |
 | learning | `SpeakingGradingJob` | Claim bài Speaking bằng `FOR UPDATE SKIP LOCKED`; nhiều worker và nhiều instance không nhận cùng bài | Storage, Azure Speech và LLM ngoài transaction claim và transaction ghi |
 | learning | `SpeakingRecordingRetentionJob` | Mỗi ngày xóa theo ngưỡng thời gian, từng bản ghi có điều kiện theo mốc; chạy lặp an toàn | Xóa file Supabase Storage ngoài transaction; lỗi thì để lần sau |
 | access | `WalletReconciliationScheduler` | Chỉ đọc và đối chiếu số dư với sổ cái; mặc định tắt (`access.points.reconciliation.enabled`) | Không |
@@ -483,7 +482,7 @@ Bảng tổng hợp đầy đủ theo nhóm (resilience, idempotency, claim `SKI
 | API Gateway, Configuration Server, Service Discovery | `infra/*` |
 | Repository Adapter, Aggregate/Value Object, Mapper | Service Java |
 | Ports & adapters (`application/port`) | assessment, game, library, learning, content (đọc nội dung học) |
-| Transactional outbox + relay có publisher confirm | assessment, access, community, learning (`reward_grants`); content và game không có outbox (đã bỏ) |
+| Transactional outbox + relay có publisher confirm | user, assessment, access, community, library, learning (`placement_speaking_outbox`) qua `common-outbox`; learning (`reward_grants`) giữ job riêng; content và game không có outbox (đã bỏ) |
 | Consumer với retry queue TTL và dead-letter queue | learning, access (grant), notification |
 | Shared auto-configuration | `common-security` |
 | Global exception handler → `ErrorResponse` | Service Java |
@@ -530,7 +529,7 @@ hoạt động upload.
 | Secret có giá trị fallback trong config-repo được track | Thiếu biến env thì service dùng secret công khai trong repo |
 | `.sdd/global/system-architecture.md`, `.sdd/constraints/global.md` (baseline 2026-09-18) ghi không có broker/outbox/learning service | Lỗi thời; `.sdd/global/constitution.md` vẫn là invariant cao nhất. Dữ kiện: code, `AGENTS.md`, tài liệu này |
 | Gateway CORS chỉ expose `Authorization`, `Content-Type` | Browser không đọc được header khác (ví dụ `Retry-After`) |
-| community có bảng `outbox_events` (V1) và relay (`CommunityOutboxRelay`) | Library có bảng này từ V43 (`LibraryOutboxRelay`); content và game đã bỏ bảng outbox |
+| community có bảng `outbox_events` (V1) | Library có bảng này từ V43; mọi service có outbox dùng relay chung `common-outbox`; content và game đã bỏ bảng outbox |
 | Consumer học chưa có automated integration test với RabbitMQ thật | Logic ack/nack/DLQ có unit test với channel giả; áp kết quả có test Postgres thật. [Live E2E 2026-10-02](../plans/260929-1640-lesson-learning-pipeline-mvp/reports/e2e-261002-foundation-learning-pipeline.md) đã kiểm outbox → broker → consumer và replay DLQ với broker thật |
 | Giá chấm Writing nằm ở hai nơi | Learning `learning.writing.point-cost` (3) cho bài luận trong bài học; assessment `grading_point_costs.WRITING` cho chấm qua `grading_jobs`. Đổi giá phải sửa cả hai |
 | Bài Writing lưu ở hai nơi | Bài luận trong bài học ở `learning_db.lesson_writing_submissions`; Writing trong đề (sau MVP) ở `assessment_db.learner_submissions` |
