@@ -38,7 +38,7 @@ và Assessment đọc dữ liệu rubric qua API nội bộ; hai bộ chấm dù
 `v1` tại [essay-prompt-template-v1](contracts/essay-prompt-template-v1.txt). Mỗi lần
 chấm lưu `prompt_version` theo dạng `<rubricCode>@<rubricVersion>+tpl<templateVersion>`.
 Learning trả lỗi tạm thời nếu không đọc được rubric. Với course essay, Assessment
-chuyển job cho EXAMINER khi rubric hoặc prompt đã được kích hoạt không khả dụng.
+chuyển job cho EXAMINER khi không đọc được rubric.
 
 LLM chỉ được gắn `errorCode` trong danh mục `ACTIVE` của Content; mã không tồn tại
 hoặc đã bị loại khỏi danh mục sẽ bị bỏ khỏi kết quả của LLM. Không dùng các mã
@@ -64,27 +64,15 @@ không phải hai đánh giá AI độc lập. `EssayKnowledgeJudge` không gọ
 supplier do grader cung cấp, tối đa một lần và chỉ khi đề có KP; KP mà catalog không tra được bị bỏ khỏi prompt.
 Không log essay, prompt hay output LLM. `kpj3` chưa có gold set để đo độ chính xác; bài `kpj2` cũ vẫn đọc được.
 
-Trước khi từng task có dòng đầu tiên trong `ai_prompt_activations`, cả Learning `EssayGrader` và Assessment
-`GradeGateEssayJobUseCase` dùng rubric `ACTIVE` của Content để bootstrap; không báo `PROMPT_NOT_ACTIVATED` chỉ vì
-chưa có dòng. Migration `V50__rubrics.sql` seed cả `TASK_1` và `TASK_2` ở trạng thái `ACTIVE`, nhưng `source_note`
-vẫn ghi rõ đây là bản nháp do AI soạn, chưa được chuyên gia IELTS duyệt. `ACTIVE` không phải chứng nhận chuyên môn.
+Mỗi lần chấm, Learning `EssayGrader` và Assessment `GradeGateEssayJobUseCase` đọc rubric `ACTIVE` của Content cho task đó;
+không còn bước ghim một phiên bản rubric. Rubric chuyển sang `ACTIVE` ở trang "Rubric chấm Writing" có hiệu lực ở lần chấm
+kế tiếp, và `prompt_version` lưu kèm bài chấm cho biết bài đó dùng phiên bản nào. Migration `V50__rubrics.sql` seed cả `TASK_1`
+và `TASK_2` ở trạng thái `ACTIVE`, nhưng `source_note` vẫn ghi rõ đây là bản nháp do AI soạn, chưa được chuyên gia IELTS
+duyệt. `ACTIVE` không phải chứng nhận chuyên môn. Không đọc được rubric là lỗi dịch vụ, không có bản dự phòng.
 
-Sau activation đầu tiên của task, cả hai bộ chấm chỉ dùng `promptVersion` đã kích hoạt, kể cả rubric `RETIRED`.
-Learning đọc activation qua API nội bộ Assessment bằng internal JWT, rồi lấy đúng phiên bản rubric từ Content.
-Không đọc được activation hoặc rubric là lỗi dịch vụ; không quay về rubric `ACTIVE` để bootstrap.
-
-Lần đánh giá ứng viên luôn dùng rubric `ACTIVE` hiện tại, độc lập phiên bản đang dùng để chấm. Đổi phiên bản đã
-kích hoạt chỉ sau khi có lần đánh giá AI đạt ngưỡng và ADMIN kích hoạt; API từ chối bằng `409 EVALUATION_NOT_PASSED`
-nếu lần chạy chưa có `passed=true`.
-Lần chạy ghi số bài, within-half-band, MAE, QWK, per-criterion và false-positive
-error-code; mặc định yêu cầu within-half-band ít nhất `0.80` và QWK ít nhất `0.60`.
-QWK dùng band làm tròn theo bước `0.5`. Trước khi prompt mới đạt, Assessment tiếp
-tục dùng prompt version đã kích hoạt gần nhất. API gold set, đánh giá và kích hoạt
-chỉ dành cho ADMIN; gold set có thể nhập thủ công hoặc lấy từ comparison đã đủ
-điểm giám khảo. Chi tiết request/response: [assessment-grading-v1](contracts/assessment-grading-v1.md).
-
-Phase 11 còn `in_progress`: cần gold set do chuyên gia chấm và lần đánh giá thật có chỉ số lưu lại. Seed bootstrap
-và test tự động không hoàn thành tiêu chí nghiệm thu này.
+Chức năng đánh giá AI bằng gold set (so sánh lệch điểm giữa giám khảo và AI, rồi kích hoạt phiên bản prompt) đã bị gỡ cùng các
+API của nó. Các bảng `ai_gold_essays`, `ai_eval_runs`, `ai_eval_items`, `ai_eval_daily_usage` và `ai_prompt_activations` còn
+trong database nhưng không còn ai đọc hay ghi.
 
 ## Ai trả tiền cho lượt chấm AI
 
