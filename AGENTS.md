@@ -177,9 +177,12 @@ src/main/java/com/ieltspath/<service>
   và các service đã triển khai. Các biến bắt buộc là `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`,
   `EXTERNAL_JWT_SECRET`, `GATEWAY_INTERNAL_JWT_SECRET`; có thể override cổng bằng `MVP_POSTGRES_PORT`,
   `RABBITMQ_HOST_PORT`, `MVP_RABBITMQ_UI_PORT`, `MVP_GATEWAY_PORT`, `MVP_EUREKA_PORT`.
-- Assessment gate essay dùng OpenAI-compatible LLM qua `ASSESSMENT_LLM_BASE_URL`, `ASSESSMENT_LLM_API_KEY`,
-  `ASSESSMENT_LLM_MODEL`; quota theo ngày cấu hình bằng `ASSESSMENT_LLM_DAILY_LIMIT` (mặc định 20). Thiếu cấu hình,
-  lỗi chấm hoặc hết quota thì essay được chuyển sang hàng chờ EXAMINER; không ghi essay/prompt vào log. Từ 2026-11-28 essay của thi đầu vào, thi chủ đề, thi cuối khóa và official practice được chuyển cho bộ chấm Writing của Learning qua `EssayGradingRequested.v1` (`docs/contracts/essay-grading-v1.md`); bộ chấm của Assessment chỉ còn là đường dự phòng.
+- Essay của thi đầu vào, thi chủ đề, thi cuối khóa và official practice chỉ do bộ chấm Writing của Learning chấm, qua `EssayGradingRequested.v1`
+  và `EssayGradingCompleted.v1` (`docs/contracts/essay-grading-v1.md`). Assessment không có client LLM, hạn mức hay biến `ASSESSMENT_LLM_*`.
+  Learning thử lại tối đa 4 lần và đếm hạn mức ngày riêng (20, Premium 40). Essay Learning không chấm được (lỗi, hết hạn mức) chuyển
+  ngay sang hàng chờ EXAMINER, riêng thi đầu vào ra kết quả không có điểm Writing; yêu cầu Learning im lặng quá
+  `assessment.essay-grading.stuck-after` (10 phút) được gửi lại tối đa `resend-limit` (2) lần với cùng mã yêu cầu rồi chuyển giám khảo.
+  Không ghi essay/prompt vào log.
 - Content sinh bản nháp bằng OpenAI-compatible LLM qua `CONTENT_LLM_BASE_URL`, `CONTENT_LLM_API_KEY`,
   `CONTENT_LLM_MODEL` (khóa chỉ ở `.env` không commit; biến nào không đặt thì dùng giá trị `LEARNING_LLM_*` tương ứng,
   nên một cấu hình mô hình đủ cho cả hai service). Thiếu cấu hình thì bản nháp `FAILED` với `NOT_CONFIGURED`, service
