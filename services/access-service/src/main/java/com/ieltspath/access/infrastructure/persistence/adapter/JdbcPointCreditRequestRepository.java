@@ -60,6 +60,14 @@ public class JdbcPointCreditRequestRepository implements PointCreditRequestRepos
     }
 
     @Override
+    public boolean existsForReference(LearningRewardReason reason, String referenceId) {
+        Boolean exists = jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM point_credit_requests WHERE reason = ? AND reference_id = ?)",
+                Boolean.class, reason.name(), referenceId);
+        return Boolean.TRUE.equals(exists);
+    }
+
+    @Override
     public PointCreditRequest save(PointCreditRequest request) {
         jdbc.update(connection -> {
             var statement = connection.prepareStatement("""

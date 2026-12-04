@@ -10,6 +10,8 @@ public interface PointLedgerRepository {
 
     Optional<PointLedgerEntry> findByIdempotencyKey(String idempotencyKey);
 
+    Optional<PointLedgerEntry> findById(UUID id);
+
     List<PointLedgerEntry> findByUserId(UUID userId, int offset, int limit);
 
     long countByUserId(UUID userId);

@@ -40,35 +40,16 @@ assessment:
       timeout-poll-ms: ${ASSESSMENT_PLACEMENT_SPEAKING_GRADING_TIMEOUT_POLL_MS:30000}
       retry-delay-ms: ${ASSESSMENT_PLACEMENT_SPEAKING_GRADING_RETRY_DELAY_MS:30000}
       max-delivery-attempts: ${ASSESSMENT_PLACEMENT_SPEAKING_GRADING_MAX_DELIVERY_ATTEMPTS:5}
-  # Essays of placement, topic, course and official practice tests are graded by Learning's essay grader; one that
-  # Learning fails or does not answer within gate-essay.stuck-after goes back to the local grader.
+  # Essays of placement, topic, course and official practice tests are graded only by Learning. A request Learning has
+  # not answered within stuck-after is sent again (same request id), up to resend-limit times; after that, and for an
+  # essay Learning could not grade, an examiner takes it (a placement test goes on without a Writing score).
   essay-grading:
-    enabled: ${ASSESSMENT_ESSAY_GRADING_ENABLED:true}
+    stuck-after: ${ASSESSMENT_ESSAY_GRADING_STUCK_AFTER:PT10M}
+    resend-limit: ${ASSESSMENT_ESSAY_GRADING_RESEND_LIMIT:2}
   speaking:
     bucket: ${ASSESSMENT_SPEAKING_BUCKET:speaking-recordings}
     retention-days: ${ASSESSMENT_SPEAKING_RETENTION_DAYS:90}
     recording-url-ttl-seconds: 900
-  llm-grading:
-    enabled: true
-    base-url: ${ASSESSMENT_LLM_BASE_URL:}
-    api-key: ${ASSESSMENT_LLM_API_KEY:}
-    model: ${ASSESSMENT_LLM_MODEL:}
-    reasoning-effort: ${ASSESSMENT_LLM_REASONING_EFFORT:}
-    max-tokens: ${ASSESSMENT_LLM_MAX_TOKENS:8192}
-    poll-interval: PT5S
-    batch-size: 10
-    daily-limit: ${ASSESSMENT_LLM_DAILY_LIMIT:20}
-    premium-daily-limit: ${ASSESSMENT_LLM_PREMIUM_DAILY_LIMIT:40}
-    stuck-after: PT10M
-    quota-timezone: Asia/Ho_Chi_Minh
-  ai-eval:
-    daily-limit: ${ASSESSMENT_AI_EVAL_DAILY_LIMIT:100}
-    min-within-half-band: ${ASSESSMENT_AI_EVAL_MIN_WITHIN_HALF_BAND:0.80}
-    min-qwk: ${ASSESSMENT_AI_EVAL_MIN_QWK:0.60}
-    max-invalid-rate: ${ASSESSMENT_AI_EVAL_MAX_INVALID_RATE:0.05}
-    # Same default as learning.writing.grading-timeout-seconds, so the evaluation measures what learners get.
-    grading-timeout-seconds: ${ASSESSMENT_AI_EVAL_GRADING_TIMEOUT_SECONDS:20}
-    quota-timezone: Asia/Ho_Chi_Minh
   content:
     base-url: ${CONTENT_SERVICE_URL:http://localhost:8082}
   user:

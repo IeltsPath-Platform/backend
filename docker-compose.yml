@@ -260,11 +260,6 @@ services:
       CONTENT_SERVICE_URL: http://content-service:8082
       ACCESS_SERVICE_URL: http://access-service:8084
       USER_SERVICE_URL: http://user-service:8085
-      ASSESSMENT_LLM_BASE_URL: "${ASSESSMENT_LLM_BASE_URL:-}"
-      ASSESSMENT_LLM_API_KEY: "${ASSESSMENT_LLM_API_KEY:-}"
-      ASSESSMENT_LLM_MODEL: "${ASSESSMENT_LLM_MODEL:-}"
-      ASSESSMENT_LLM_REASONING_EFFORT: "${ASSESSMENT_LLM_REASONING_EFFORT:-}"
-      ASSESSMENT_LLM_DAILY_LIMIT: "${ASSESSMENT_LLM_DAILY_LIMIT:-20}"
     depends_on:
       <<: *after-infra
       rabbitmq:
@@ -416,6 +411,10 @@ services:
       MAIL_FROM: "${MAIL_FROM:-no-reply@ieltspath.local}"
       FRONTEND_BASE_URL: "${FRONTEND_BASE_URL:-http://localhost:5173}"
       NOTIFICATION_MAIL_ENABLED: "${NOTIFICATION_MAIL_ENABLED:-false}"
+      # Signs the opt-out link of learning mails; without it every learning mail stays off. No default: set it in .env.
+      NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET: "${NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET:-}"
+      NOTIFICATION_API_BASE_URL: "${NOTIFICATION_API_BASE_URL:-http://localhost:${MVP_GATEWAY_PORT:-8080}}"
+      USER_SERVICE_URL: http://user-service:8085
       NOTIFICATION_PUSH_ENQUEUE_ENABLED: "${NOTIFICATION_PUSH_ENQUEUE_ENABLED:-false}"
       NOTIFICATION_PUSH_WORKER_ENABLED: "${NOTIFICATION_PUSH_WORKER_ENABLED:-false}"
       FIREBASE_PROJECT_ID: "${FIREBASE_PROJECT_ID:-}"

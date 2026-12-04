@@ -34,6 +34,8 @@ library, game, community và notification. `docker compose down` giữ dữ li�
 
 **Cạm bẫy khi dùng volume PostgreSQL cũ:** `infra/postgres/init-databases.sql` chỉ chạy khi volume `postgres-data` được khởi tạo lần đầu. Nếu đã có volume trước khi thêm Notification Service, cần tạo database một lần thủ công nếu chưa có: `docker compose exec postgres psql -U postgres -d postgres -c "CREATE DATABASE notification_db;"`. Không chạy lệnh nếu database đã tồn tại.
 
+**Sau khi `git pull`, build lại mọi service, không chỉ service bạn sửa.** Cấu hình ở Config Server và các file dữ liệu demo trong image đi cùng nhau: image cũ chứa `afterMigrate__demo_data.sql` cần biến `${demoUserId}` mà cấu hình mới không còn cung cấp, nên `access-service` và `assessment-service` khởi động lại liên tục cho tới khi được build lại (đổi từ commit `1a660e92`). Chạy `docker compose up -d --build` cho cả stack, hoặc ít nhất `config-server` cùng mọi service có file dữ liệu demo.
+
 Sau khi tạo lại container Gateway, chờ khoảng 1–2 phút để Eureka cập nhật định tuyến trước khi kiểm tra các route qua Gateway.
 
 **Stack quan sát (tùy chọn):** log tập trung và trace (Loki, Tempo, Alloy, Grafana) chạy bằng profile riêng, mặc định tắt. Cần `GRAFANA_ADMIN_PASSWORD` trong `.env`, và bật thêm `TRACING_ENABLED=true` nếu muốn gửi trace:
@@ -97,6 +99,7 @@ Chạy trên host: mỗi service đọc `.env` gốc (đánh đổi của môi t
 | `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`                                    | Broker trong compose; assessment và Learning Service trên host phải dùng đúng cặp này (mặc định `guest` sẽ fail)                                                                                                                                                                                                      |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTH`, `SMTP_STARTTLS`, `MAIL_FROM` | SMTP cho email đặt lại mật khẩu; lưu trong `.env`, không commit mật khẩu. Local Mailpit dùng host `mailpit`, cổng `1025`, không bật auth/STARTTLS. |
 | `NOTIFICATION_MAIL_ENABLED`, `FRONTEND_BASE_URL` | Bật consumer email và đặt origin dùng cho liên kết `/reset-password?token=...`; local bật bằng `NOTIFICATION_MAIL_ENABLED=true` cùng profile `dev-mail`. |
+| `NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET`, `NOTIFICATION_API_BASE_URL` | Khóa ký link hủy nhận mail (ít nhất 32 ký tự ngẫu nhiên, ví dụ `openssl rand -base64 48`; không commit) và địa chỉ Gateway đặt trước `/mail/unsubscribe` (Compose mặc định `http://localhost:<MVP_GATEWAY_PORT>`). Thiếu khóa thì mọi email học tập (chấm bài, kết quả thi, phản hồi báo cáo kết quả AI) tắt và queue của chúng không được khai báo; email mật khẩu và xác minh vẫn gửi. |
 | `NOTIFICATION_PUSH_ENQUEUE_ENABLED`, `NOTIFICATION_PUSH_WORKER_ENABLED`, `FIREBASE_PROJECT_ID`, `FIREBASE_CREDENTIALS_FILE` | Push FCM cho app mobile, mặc định tắt. Muốn thử local: đặt hai cờ `true`, `FIREBASE_PROJECT_ID` là project Firebase của app, `FIREBASE_CREDENTIALS_FILE` là đường dẫn trên máy tới file service-account JSON (nên để trong thư mục `secrets/`, đã gitignore; không commit). Compose mount file này read-only vào notification-service và chỉ set `GOOGLE_APPLICATION_CREDENTIALS` khi biến được đặt. Sau khi đổi credential hoặc cờ, recreate notification-service. Chi tiết: `docs/notification-push-operations.md` |
 | `GATEWAY_INTERNAL_JWT_SECRET`                                               | Gateway và toàn bộ downstream service phải dùng cùng giá trị, lệch sẽ trả 401                                                                                                                                                                                                                                         |
 | `EXTERNAL_JWT_SECRET`                                                       | User Service ký token, Gateway xác thực                                                                                                                                                                                                                                                                               |
@@ -108,8 +111,6 @@ Chạy trên host: mỗi service đọc `.env` gốc (đánh đổi của môi t
 | `LEARNING_SPEECH_KEY`, `LEARNING_SPEECH_REGION`, `LEARNING_SPEECH_LOCALE` | Azure Speech cho luyện tập Speaking chấm bằng AI (Learning Service): khóa và vùng của tài nguyên Speech (ví dụ `eastasia`), giọng chuẩn để chấm phát âm (mặc định `en-US`, chỉ `en-US` có điểm ngữ điệu). Khóa là secret, chỉ để trong `.env`. Thiếu khóa hoặc vùng thì phân tích giọng nói bị từ chối (`SPEECH_NOT_CONFIGURED`), phần khác vẫn chạy. Bản ghi gửi lên phải là WAV 16 kHz mono 16-bit |
 | `LEARNING_SPEAKING_ENABLED`, `LEARNING_SPEAKING_DAILY_LIMIT`, `LEARNING_SPEAKING_HISTORY_EXTRA_KP_CODES` | Bật chấm Speaking bằng AI (mặc định `false` vì rubric Speaking và bảng band phát âm chưa được giám khảo duyệt; đặt `true` để thử. Cần đặt `LEARNING_SPEECH_KEY`, `LEARNING_SPEECH_REGION`, `LEARNING_LLM_*` thì học viên mới được mời chấm, thiếu một trong ba thì `/terms` trả `enabled=false`), số bài chấm tối đa mỗi học viên mỗi ngày (mặc định `5`), và danh sách mã KP từ Writing (cách nhau dấu phẩy) được phép đưa vào phần lịch sử học viên cho LLM (mặc định rỗng) |
 | `LEARNING_SPEAKING_POINT_COST`, `LEARNING_SPEAKING_BUCKET`, `LEARNING_SPEAKING_RETENTION_DAYS` | Luyện tập Speaking chấm bằng AI của Learning Service: giá điểm một bài (mặc định `5`, tạm thời), bucket (mặc định `speaking-recordings`, ghi dưới tiền tố `practice/`), số ngày giữ ghi âm (mặc định `90`). Lưu file cần `SUPABASE_URL` và `SUPABASE_SECRET_KEY`; thiếu thì upload ghi âm trả 503 `STORAGE_UNAVAILABLE`, phần khác vẫn chạy |
-| `ASSESSMENT_LLM_BASE_URL`, `ASSESSMENT_LLM_API_KEY`, `ASSESSMENT_LLM_MODEL`, `ASSESSMENT_LLM_REASONING_EFFORT` (tùy chọn) | Endpoint OpenAI-compatible để Assessment Service chấm essay trong thi topic/course. Đặt `ASSESSMENT_LLM_MODEL` và `ASSESSMENT_LLM_REASONING_EFFORT` bằng giá trị `LEARNING_LLM_*` khi chạy eval, để đo đúng đường chấm của học viên. Thiếu cấu hình, lỗi LLM hoặc hết hạn mức ngày thì chuyển bài sang EXAMINER; bài thi MOCK vẫn do EXAMINER chấm. API key là secret.                                                                                                 |
-| `ASSESSMENT_LLM_DAILY_LIMIT`                                                | Số essay tối đa mỗi học viên mỗi ngày mà Assessment Service gửi chấm AI (mặc định `20`; tính theo ngày `Asia/Ho_Chi_Minh`)                                                                                                                                                                                            |
 | `GRAFANA_ADMIN_PASSWORD` | Mật khẩu admin Grafana, bắt buộc khi chạy stack observability (profile `observability`) |
 
 Nếu mật khẩu có ký tự đặc biệt, hãy percent-encode hoặc chọn giá trị an toàn cho URL, vì nó nằm trong URL DB/AMQP.
@@ -128,7 +129,10 @@ Nếu mật khẩu có ký tự đặc biệt, hãy percent-encode hoặc chọn
 
 Để thử email đặt lại mật khẩu local, chạy `docker compose --profile dev-mail up -d mailpit`, đặt
 `NOTIFICATION_MAIL_ENABLED=true` trong `.env`, rồi khởi động Notification Service và User Service. Mailpit nhận SMTP ở
-`localhost:1025` và hiển thị thư tại `http://localhost:8025`. Cấu hình Gmail production dùng `SMTP_HOST=smtp.gmail.com`,
+`localhost:1025` và hiển thị thư tại `http://localhost:8025`. Email học tập cần thêm `NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET`
+trong `.env`. Notification chỉ biết email của học viên qua event xác minh email, nên tài khoản test seed bằng SQL không có
+địa chỉ cho tới khi User Service chạy backfill một lần: khởi động nó với `USER_BACKFILL_VERIFICATIONSTATE_ENABLED=true`
+(Notification phải đang chạy với email bật để queue đã có), rồi bỏ biến này. Cấu hình Gmail production dùng `SMTP_HOST=smtp.gmail.com`,
 `SMTP_PORT=587`, `SMTP_AUTH=true`, `SMTP_STARTTLS=true`, App Password qua `SMTP_PASSWORD` và `MAIL_FROM` đúng tài khoản.
 
 Gateway giữ path công khai: `/api/content/videos/**`, `/api/content/vocabulary/**` và
@@ -204,7 +208,7 @@ docker compose down           # thêm -v để xóa dữ liệu và nạp lại 
 ```
 
 Cần trong `.env`: `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`, `EXTERNAL_JWT_SECRET`,
-`GATEWAY_INTERNAL_JWT_SECRET`; tùy chọn `LEARNING_LLM_*`, `ASSESSMENT_LLM_*` (chấm Writing) và
+`GATEWAY_INTERNAL_JWT_SECRET`; tùy chọn `LEARNING_LLM_*` (chấm Writing, kể cả essay của các bài thi) và
 `CONTENT_MEDIA_BASE_URL` (mặc định là URL giữ chỗ, audio chưa phát được). Cổng host: Gateway 8080, Eureka 8761,
 Postgres 5440, RabbitMQ 5672/UI 15673; đổi bằng `MVP_GATEWAY_PORT`, `MVP_EUREKA_PORT`, `MVP_POSTGRES_PORT`,
 `RABBITMQ_HOST_PORT`, `MVP_RABBITMQ_UI_PORT` nếu cổng đã được dùng.

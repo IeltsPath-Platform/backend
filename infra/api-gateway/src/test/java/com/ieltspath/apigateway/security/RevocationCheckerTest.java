@@ -1,5 +1,6 @@
 package com.ieltspath.apigateway.security;
 
+import com.ieltspath.commonsecurity.revocation.RevocationKeys;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
@@ -28,16 +29,36 @@ class RevocationCheckerTest {
     }
 
     @Test
-    void rejectsSessionAndIndividualTokenRevocation() {
-        assertThat(fixture(Arrays.asList("1", null, null)).checker.isRevoked(jwt(100)).block()).isTrue();
-        assertThat(fixture(Arrays.asList(null, "1", null)).checker.isRevoked(jwt(100)).block()).isTrue();
+    void rejectsARevokedSession() {
+        assertThat(fixture(Arrays.asList("1", null)).checker.isRevoked(jwt(100)).block()).isTrue();
+        assertThat(fixture(Arrays.asList(null, null)).checker.isRevoked(jwt(100)).block()).isFalse();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void readsTheKeysUserServiceWrites() {
+        var redis = mock(ReactiveStringRedisTemplate.class);
+        var operations = mock(ReactiveValueOperations.class);
+        when(redis.opsForValue()).thenReturn(operations);
+        when(operations.multiGet(anyList())).thenReturn(Mono.just(Arrays.asList(null, null)));
+        UUID session = UUID.randomUUID();
+        UUID user = UUID.randomUUID();
+        Jwt token = Jwt.withTokenValue("access").header("alg", "HS256").subject(user.toString())
+                .jti(UUID.randomUUID().toString()).issuedAt(Instant.ofEpochSecond(100))
+                .expiresAt(Instant.ofEpochSecond(400)).claim("sid", session.toString()).build();
+
+        new RevocationChecker(redis, new SimpleMeterRegistry()).isRevoked(token).block();
+
+        org.mockito.ArgumentCaptor<List<String>> keys = org.mockito.ArgumentCaptor.forClass(List.class);
+        org.mockito.Mockito.verify(operations).multiGet(keys.capture());
+        assertThat(keys.getValue()).containsExactly(RevocationKeys.session(session), RevocationKeys.user(user));
     }
 
     @Test
     void rejectsOnlyTokensIssuedBeforeTheUserRevocationCutoff() {
-        assertThat(fixture(Arrays.asList(null, null, "101")).checker.isRevoked(jwt(100)).block()).isTrue();
-        assertThat(fixture(Arrays.asList(null, null, "100")).checker.isRevoked(jwt(100)).block()).isFalse();
-        assertThat(fixture(Arrays.asList(null, null, "99")).checker.isRevoked(jwt(100)).block()).isFalse();
+        assertThat(fixture(Arrays.asList(null, "101")).checker.isRevoked(jwt(100)).block()).isTrue();
+        assertThat(fixture(Arrays.asList(null, "100")).checker.isRevoked(jwt(100)).block()).isFalse();
+        assertThat(fixture(Arrays.asList(null, "99")).checker.isRevoked(jwt(100)).block()).isFalse();
     }
 
     @Test

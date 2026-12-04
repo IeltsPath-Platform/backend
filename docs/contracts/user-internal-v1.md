@@ -95,6 +95,17 @@ gateway.
 
 `404` for an unknown, inactive or non-examiner user.
 
+### `GET /internal/users/examiner-ids`
+
+For Notification's hourly digest of learners' reports of AI results: the ids of every active user with the `EXAMINER`
+role, accepting submissions or not, as a JSON array of strings. Ids only, no names or addresses (Notification has its
+own contact copy). Notification's job has no caller, so it signs a five-minute internal token in its own name with the
+role `CUSTOMER`, as Assessment's scheduled workers do. Not routed through the gateway; no token is `401`.
+
+```json
+["<user-id>", "<user-id>"]
+```
+
 ### `GET /internal/users/examiners?ids=<id>,<id>…`
 
 The same lookup for a list, so a caller that shows several examiners makes one request, not one per examiner (the

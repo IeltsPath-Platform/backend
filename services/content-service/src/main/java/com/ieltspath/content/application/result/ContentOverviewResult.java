@@ -26,7 +26,4 @@ public record ContentOverviewResult(
      */
     public record CoverageCell(String skill, String cefrLevel, long activeKnowledgePoints,
                                long withoutPublishedQuestion, long withOnePublishedQuestion) {}
-
-    /** What a question version is about, in a few words an author recognises: the start of its stem. */
-    public record QuestionLabel(UUID questionVersionId, UUID questionId, String label, String skill, String questionType) {}
 }

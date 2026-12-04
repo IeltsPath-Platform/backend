@@ -11,7 +11,7 @@ test tính từ `services/assessment-service/src/test/java/com/ieltspath/assessm
 
 | Quy tắc | Điểm thực thi | Test kiểm tra |
 | --- | --- | --- |
-| Chấm tạm essay course test, lưu band để so sánh; nhận xét theo tiêu chí từ prompt đang áp dụng. | [application/usecase/GradeGateEssayJobUseCase](../services/assessment-service/src/main/java/com/ieltspath/assessment/application/usecase/GradeGateEssayJobUseCase.java), [infrastructure/client/OpenAiCompatibleEssayGrader](../services/assessment-service/src/main/java/com/ieltspath/assessment/infrastructure/client/OpenAiCompatibleEssayGrader.java), [JdbcGateEssayJobStore.recordComparison](../services/assessment-service/src/main/java/com/ieltspath/assessment/infrastructure/persistence/adapter/JdbcGateEssayJobStore.java). | [CourseGatePolicyIntegrationTest.completedLlmGradeWaitsForExaminerAndRecordsComparison](../services/assessment-service/src/test/java/com/ieltspath/assessment/application/usecase/CourseGatePolicyIntegrationTest.java), [OpenAiCompatibleEssayGraderTest.keepsTheExaminerCommentsBesideTheBand](../services/assessment-service/src/test/java/com/ieltspath/assessment/infrastructure/client/OpenAiCompatibleEssayGraderTest.java). |
+| Chấm tạm essay course test, lưu band để so sánh; nhận xét theo tiêu chí từ prompt đang áp dụng. | [EssayGradingJob](../services/learning-service/src/main/java/com/ieltspath/learning/infrastructure/scheduler/EssayGradingJob.java) chấm, [JdbcEssayGradingStore.record](../services/assessment-service/src/main/java/com/ieltspath/assessment/infrastructure/persistence/adapter/JdbcEssayGradingStore.java) lưu band và so sánh với giám khảo. | [CourseGatePolicyIntegrationTest.completedLlmGradeWaitsForExaminerAndRecordsComparison](../services/assessment-service/src/test/java/com/ieltspath/assessment/application/usecase/CourseGatePolicyIntegrationTest.java) |
 | Trả nhận xét chữ tạm thời cho chính học viên, ghi rõ chờ giám khảo; không công bố band LLM ở API này. | [GetProvisionalFeedbackUseCase](../services/assessment-service/src/main/java/com/ieltspath/assessment/application/usecase/GetProvisionalFeedbackUseCase.java) dùng DTO chỉ chứa summary/comments/focus; xác minh chủ attempt. | [CourseGatePolicyIntegrationTest.completedLlmGradeWaitsForExaminerAndRecordsComparison](../services/assessment-service/src/test/java/com/ieltspath/assessment/application/usecase/CourseGatePolicyIntegrationTest.java). |
 | Chấm topic test, practice và placement theo chính sách hiện tại. | [EnqueueGateEssayGradingService](../services/assessment-service/src/main/java/com/ieltspath/assessment/application/usecase/EnqueueGateEssayGradingService.java), [GateResultAssembler](../services/assessment-service/src/main/java/com/ieltspath/assessment/application/usecase/GateResultAssembler.java), [PlacementGradingService](../services/assessment-service/src/main/java/com/ieltspath/assessment/application/usecase/PlacementGradingService.java). | [GateEssayGradingIntegrationTest.submittedGateEssayIsQueuedThenCompletesResultAndOutboxAfterSuccessfulAiGrade](../services/assessment-service/src/test/java/com/ieltspath/assessment/application/usecase/GateEssayGradingIntegrationTest.java), các test placement hiện có. |
 | Gợi ý bài chỉ từ kho đã duyệt, không được tạo bài mới để phát trực tiếp. Đây là giới hạn của tích hợp nội dung, không phải API gợi ý mới. | [ContentPackageProvider](../services/assessment-service/src/main/java/com/ieltspath/assessment/application/port/ContentPackageProvider.java) và [StartAssessmentAttemptUseCase](../services/assessment-service/src/main/java/com/ieltspath/assessment/application/usecase/StartAssessmentAttemptUseCase.java) lấy package có sẵn, đóng băng câu/KP; essay grader chỉ trả điểm/nhận xét, không có cổng ghi Content. | [StartAssessmentAttemptUseCaseTest.topicTestBecomesTopicGateAndFreezesTheAnswerAwayFromTheQuestion](../services/assessment-service/src/test/java/com/ieltspath/assessment/application/usecase/StartAssessmentAttemptUseCaseTest.java), `contentFailureOrUnknownVersionWritesNothing`. |
@@ -24,8 +24,8 @@ test tính từ `services/assessment-service/src/test/java/com/ieltspath/assessm
 | --- | --- | --- |
 | Quyết định đạt/trượt khóa từ band essay LLM hoặc tự phát event course essay. | [GateResultAssembler](../services/assessment-service/src/main/java/com/ieltspath/assessment/application/usecase/GateResultAssembler.java) bỏ qua COURSE_GATE; [AutoGradeAttemptService](../services/assessment-service/src/main/java/com/ieltspath/assessment/application/usecase/AutoGradeAttemptService.java) từ chối course essay; [FinalizeAssessmentResultUseCase](../services/assessment-service/src/main/java/com/ieltspath/assessment/application/usecase/FinalizeAssessmentResultUseCase.java) chốt theo điểm của giám khảo. | [CourseGatePolicyIntegrationTest.completedLlmGradeWaitsForExaminerAndRecordsComparison](../services/assessment-service/src/test/java/com/ieltspath/assessment/application/usecase/CourseGatePolicyIntegrationTest.java), `omittedEssayDoesNotAutomaticallyCompleteCourseGate`, `lateLlmGradePreservesTheExaminerScoreAndDoesNotEmitAgain`. |
 | Lộ điểm LLM cho người chấm trước khi chốt. | [ExaminerQueueStore](../services/assessment-service/src/main/java/com/ieltspath/assessment/application/port/ExaminerQueueStore.java) chỉ có projection chấm mù; [GradingJobController](../services/assessment-service/src/main/java/com/ieltspath/assessment/api/controller/GradingJobController.java) phân quyền; [GetJobEssayUseCase](../services/assessment-service/src/main/java/com/ieltspath/assessment/application/usecase/GetJobEssayUseCase.java) xác minh người nhận. | [GradingJobControllerTest.essayAndQueueUseBlindProjections](../services/assessment-service/src/test/java/com/ieltspath/assessment/api/controller/GradingJobControllerTest.java), `customerCannotListClaimOrReadExaminerEssay`, [GradingQueueIntegrationTest.queueClaimConflictAndExpiredReclaimAreBlind](../services/assessment-service/src/test/java/com/ieltspath/assessment/application/usecase/GradingQueueIntegrationTest.java). |
-| Sinh kiến thức ngoài syllabus hoặc đưa câu hỏi tự sinh chưa duyệt tới học viên. | [StartAssessmentAttemptUseCase](../services/assessment-service/src/main/java/com/ieltspath/assessment/application/usecase/StartAssessmentAttemptUseCase.java) chỉ snapshot nội dung nhận từ Content; [EssayGradingPort.EssayGrade](../services/assessment-service/src/main/java/com/ieltspath/assessment/application/port/EssayGradingPort.java) chỉ có band/feedback, không ghi câu hỏi hay KP vào kho. Đây là ranh giới API, không phải bảo đảm kiểm chứng ngữ nghĩa mọi câu nhận xét của mô hình. | [StartAssessmentAttemptUseCaseTest.contentFailureOrUnknownVersionWritesNothing](../services/assessment-service/src/test/java/com/ieltspath/assessment/application/usecase/StartAssessmentAttemptUseCaseTest.java), `topicTestBecomesTopicGateAndFreezesTheAnswerAwayFromTheQuestion`; [OpenAiCompatibleEssayGraderTest.taskOneRequiresChartFactsBeforeMakingHttpRequest](../services/assessment-service/src/test/java/com/ieltspath/assessment/infrastructure/client/OpenAiCompatibleEssayGraderTest.java). |
-| Ghi essay, prompt, phản hồi thô hoặc credentials vào log ứng dụng. | [OpenAiCompatibleEssayGrader](../services/assessment-service/src/main/java/com/ieltspath/assessment/infrastructure/client/OpenAiCompatibleEssayGrader.java) chuyển lỗi provider thành mã an toàn; [GradeGateEssayJobUseCase.handOver](../services/assessment-service/src/main/java/com/ieltspath/assessment/application/usecase/GradeGateEssayJobUseCase.java) chỉ log job id và mã/loại lỗi. Không bật HTTP body logging ở môi trường vận hành. | [GradeGateEssayJobUseCaseTest.providerFailureDoesNotLogEssayOrPrompt](../services/assessment-service/src/test/java/com/ieltspath/assessment/application/usecase/GradeGateEssayJobUseCaseTest.java), [OpenAiCompatibleEssayGraderTest.invalidLlmReplyIsReportedAsSafeGradingFailure](../services/assessment-service/src/test/java/com/ieltspath/assessment/infrastructure/client/OpenAiCompatibleEssayGraderTest.java). |
+| Sinh kiến thức ngoài syllabus hoặc đưa câu hỏi tự sinh chưa duyệt tới học viên. | [StartAssessmentAttemptUseCase](../services/assessment-service/src/main/java/com/ieltspath/assessment/application/usecase/StartAssessmentAttemptUseCase.java) chỉ snapshot nội dung nhận từ Content; [EssayGradingCompletedV1.Item](../shared/common-events/src/main/java/com/ieltspath/events/assessment/EssayGradingCompletedV1.java) chỉ mang band và nhận xét, không ghi câu hỏi hay KP vào kho. Đây là ranh giới API, không phải bảo đảm kiểm chứng ngữ nghĩa mọi câu nhận xét của mô hình. | [StartAssessmentAttemptUseCaseTest.contentFailureOrUnknownVersionWritesNothing](../services/assessment-service/src/test/java/com/ieltspath/assessment/application/usecase/StartAssessmentAttemptUseCaseTest.java), `topicTestBecomesTopicGateAndFreezesTheAnswerAwayFromTheQuestion`; [OpenAiCompatibleEssayGraderTest.taskOneRequiresChartFactsBeforeMakingHttpRequest](../services/assessment-service/src/test/java/com/ieltspath/assessment/infrastructure/client/OpenAiCompatibleEssayGraderTest.java). |
+| Ghi essay, prompt, phản hồi thô hoặc credentials vào log ứng dụng. | [EssayGradingJob](../services/learning-service/src/main/java/com/ieltspath/learning/infrastructure/scheduler/EssayGradingJob.java) chỉ log id và mã lỗi; [EssayGradingHandOver](../services/assessment-service/src/main/java/com/ieltspath/assessment/application/service/EssayGradingHandOver.java) chỉ log id job và mã. Không bật HTTP body logging ở môi trường vận hành. | [EssayGradingJobTest](../services/learning-service/src/test/java/com/ieltspath/learning/infrastructure/scheduler/EssayGradingJobTest.java) |
 
 ## So sánh và kiểm toán
 
@@ -38,7 +38,7 @@ và Assessment đọc dữ liệu rubric qua API nội bộ; hai bộ chấm dù
 `v1` tại [essay-prompt-template-v1](contracts/essay-prompt-template-v1.txt). Mỗi lần
 chấm lưu `prompt_version` theo dạng `<rubricCode>@<rubricVersion>+tpl<templateVersion>`.
 Learning trả lỗi tạm thời nếu không đọc được rubric. Với course essay, Assessment
-chuyển job cho EXAMINER khi rubric hoặc prompt đã được kích hoạt không khả dụng.
+chuyển job cho EXAMINER khi không đọc được rubric.
 
 LLM chỉ được gắn `errorCode` trong danh mục `ACTIVE` của Content; mã không tồn tại
 hoặc đã bị loại khỏi danh mục sẽ bị bỏ khỏi kết quả của LLM. Không dùng các mã
@@ -47,11 +47,10 @@ do mô hình tự tạo làm bằng chứng lỗi. Learning còn không đưa ch
 correction nào dùng chúng, vì các lỗi đó không có đoạn văn để trích và đã có `taskChecks` báo cáo (từ 2026-11-14;
 Assessment chưa đọc cờ này).
 
-Learning gửi đúng một request LLM cho mỗi lần thực thi chấm: template band theo activation của Assessment, không có
-activation thì theo `learning.writing.default-template` (mặc định `v3` từ 2026-11-14, `v2` từ 2026-11-12; chưa qua gold set của giám khảo), nối hướng dẫn
+Learning gửi đúng một request LLM cho mỗi lần thực thi chấm: template band theo `learning.writing.default-template` (mặc định `v3` từ 2026-11-14, `v2` từ 2026-11-12; chưa qua gold set của giám khảo), nối hướng dẫn
 `essay-kp-judgment-v3` (`kpj3`) để cùng JSON trả `criteria`, `corrections`, `summary`, `focus` và `judgments`, đặt `judgments`
 ngay sau `criteria`. Khối `judgments` chỉ chứa KP gắn với đề (tối đa 4); đề không có KP thì không có khối này. `prompt_version`
-(`+tplv1`, `+tplv2` hoặc `+tplv3`) và activation vẫn nhận diện template band; `judgmentVersion=kpj3` lưu trong JSON grade bất cứ khi nào
+(`+tplv1`, `+tplv2` hoặc `+tplv3`) nhận diện template band; `judgmentVersion=kpj3` lưu trong JSON grade bất cứ khi nào
 prompt có khối `judgments`, kể cả khi mô hình không trả mảng `judgments`; không có KP của đề thì version null. Không phát qua API.
 Mỗi lần chấm dùng một lượt quota ngày và
 timeout chung `learning.writing.grading-timeout-seconds` (cấu hình 25 giây; code mặc định 20) và ngân sách output
@@ -64,32 +63,20 @@ không phải hai đánh giá AI độc lập. `EssayKnowledgeJudge` không gọ
 supplier do grader cung cấp, tối đa một lần và chỉ khi đề có KP; KP mà catalog không tra được bị bỏ khỏi prompt.
 Không log essay, prompt hay output LLM. `kpj3` chưa có gold set để đo độ chính xác; bài `kpj2` cũ vẫn đọc được.
 
-Trước khi từng task có dòng đầu tiên trong `ai_prompt_activations`, cả Learning `EssayGrader` và Assessment
-`GradeGateEssayJobUseCase` dùng rubric `ACTIVE` của Content để bootstrap; không báo `PROMPT_NOT_ACTIVATED` chỉ vì
-chưa có dòng. Migration `V50__rubrics.sql` seed cả `TASK_1` và `TASK_2` ở trạng thái `ACTIVE`, nhưng `source_note`
-vẫn ghi rõ đây là bản nháp do AI soạn, chưa được chuyên gia IELTS duyệt. `ACTIVE` không phải chứng nhận chuyên môn.
+Mỗi lần chấm, Learning `EssayGrader` đọc rubric `ACTIVE` của Content cho task đó;
+không còn bước ghim một phiên bản rubric. Rubric chuyển sang `ACTIVE` ở trang "Rubric chấm Writing" có hiệu lực ở lần chấm
+kế tiếp, và `prompt_version` lưu kèm bài chấm cho biết bài đó dùng phiên bản nào. Migration `V50__rubrics.sql` seed cả `TASK_1`
+và `TASK_2` ở trạng thái `ACTIVE`, nhưng `source_note` vẫn ghi rõ đây là bản nháp do AI soạn, chưa được chuyên gia IELTS
+duyệt. `ACTIVE` không phải chứng nhận chuyên môn. Không đọc được rubric là lỗi dịch vụ, không có bản dự phòng. Từ phase này chỉ còn một bộ chấm AI cho essay: của Learning.
 
-Sau activation đầu tiên của task, cả hai bộ chấm chỉ dùng `promptVersion` đã kích hoạt, kể cả rubric `RETIRED`.
-Learning đọc activation qua API nội bộ Assessment bằng internal JWT, rồi lấy đúng phiên bản rubric từ Content.
-Không đọc được activation hoặc rubric là lỗi dịch vụ; không quay về rubric `ACTIVE` để bootstrap.
-
-Lần đánh giá ứng viên luôn dùng rubric `ACTIVE` hiện tại, độc lập phiên bản đang dùng để chấm. Đổi phiên bản đã
-kích hoạt chỉ sau khi có lần đánh giá AI đạt ngưỡng và ADMIN kích hoạt; API từ chối bằng `409 EVALUATION_NOT_PASSED`
-nếu lần chạy chưa có `passed=true`.
-Lần chạy ghi số bài, within-half-band, MAE, QWK, per-criterion và false-positive
-error-code; mặc định yêu cầu within-half-band ít nhất `0.80` và QWK ít nhất `0.60`.
-QWK dùng band làm tròn theo bước `0.5`. Trước khi prompt mới đạt, Assessment tiếp
-tục dùng prompt version đã kích hoạt gần nhất. API gold set, đánh giá và kích hoạt
-chỉ dành cho ADMIN; gold set có thể nhập thủ công hoặc lấy từ comparison đã đủ
-điểm giám khảo. Chi tiết request/response: [assessment-grading-v1](contracts/assessment-grading-v1.md).
-
-Phase 11 còn `in_progress`: cần gold set do chuyên gia chấm và lần đánh giá thật có chỉ số lưu lại. Seed bootstrap
-và test tự động không hoàn thành tiêu chí nghiệm thu này.
+Chức năng đánh giá AI bằng gold set (so sánh lệch điểm giữa giám khảo và AI, rồi kích hoạt phiên bản prompt) đã bị gỡ cùng các
+API của nó. Các bảng `ai_gold_essays`, `ai_eval_runs`, `ai_eval_items`, `ai_eval_daily_usage` và `ai_prompt_activations` còn
+trong database nhưng không còn ai đọc hay ghi.
 
 ## Ai trả tiền cho lượt chấm AI
 
 - Essay trong Practice, lesson và bài viết tự do trừ Points (`learning.writing.point-cost`, mặc định 3). Giá do server trả trong điều khoản chấm; giao diện không tự đoán giá. Khi điều khoản chưa tải được, lựa chọn chấm bị khóa và có nút thử lại.
-- Essay trong thi gate (`TOPIC_GATE`, `COURSE_GATE`) không trừ Points: bài đã thuộc khóa học học viên đã trả tiền, và chấm bằng LLM có hạn mức ngày riêng (`ASSESSMENT_LLM_DAILY_LIMIT`, mặc định 20). Vượt hạn mức hoặc LLM lỗi thì bài chuyển sang hàng chờ EXAMINER.
+- Essay trong thi gate (`TOPIC_GATE`, `COURSE_GATE`) không trừ Points: bài đã thuộc khóa học học viên đã trả tiền, và do Learning chấm bằng LLM có hạn mức ngày riêng (`learning.essay-grading.daily-limit`, mặc định 20, Premium 40). Vượt hạn mức hoặc LLM lỗi thì bài chuyển sang hàng chờ EXAMINER.
 - Bài `MOCK` luôn do EXAMINER chấm.
 - Speaking trừ Points theo `learning.speaking.point-cost`; giá cũng do server trả.
 

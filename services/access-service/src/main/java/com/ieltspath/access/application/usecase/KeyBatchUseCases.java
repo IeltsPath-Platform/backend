@@ -245,7 +245,7 @@ public class KeyBatchUseCases {
     }
 
     private static KeyDistributionException badRequest(String message) {
-        return new KeyDistributionException(org.springframework.http.HttpStatus.BAD_REQUEST, "INVALID_REQUEST", message);
+        return new KeyDistributionException(KeyDistributionException.Kind.INVALID, "INVALID_REQUEST", message);
     }
 
     private static String stateLabel(State state) {

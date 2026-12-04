@@ -4,15 +4,12 @@ import com.ieltspath.content.application.port.ContentOverviewReader;
 import com.ieltspath.content.application.result.ContentOverviewResult;
 import com.ieltspath.content.application.result.ContentOverviewResult.CoverageCell;
 import com.ieltspath.content.application.result.ContentOverviewResult.KnowledgePointCounts;
-import com.ieltspath.content.application.result.ContentOverviewResult.QuestionLabel;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 @Component
 public class JdbcContentOverviewReader implements ContentOverviewReader {
@@ -20,7 +17,6 @@ public class JdbcContentOverviewReader implements ContentOverviewReader {
     private static final List<String> PUBLICATION_STATUSES = List.of("DRAFT", "PUBLISHED", "ARCHIVED");
     /** A draft question version nobody touched for this many days is reported as stale. */
     static final int STALE_DRAFT_AFTER_DAYS = 14;
-    private static final int LABEL_LENGTH = 90;
 
     private final JdbcTemplate jdbcTemplate;
 
@@ -84,23 +80,6 @@ public class JdbcContentOverviewReader implements ContentOverviewReader {
                 """, (resultSet, row) -> new CoverageCell(
                 resultSet.getString("skill"), resultSet.getString("cefr"), resultSet.getLong("total"),
                 resultSet.getLong("without_question"), resultSet.getLong("one_question")));
-    }
-
-    @Override
-    public List<QuestionLabel> questionLabels(Collection<UUID> questionVersionIds) {
-        if (questionVersionIds.isEmpty()) return List.of();
-        String placeholders = String.join(", ", questionVersionIds.stream().map(id -> "?").toList());
-        return jdbcTemplate.query("""
-                SELECT qv.id, qv.question_id, q.skill, q.question_type,
-                       left(regexp_replace(trim(qv.stem), '\\s+', ' ', 'g'), %d) AS label
-                FROM question_versions qv
-                JOIN questions q ON q.id = qv.question_id
-                WHERE qv.id IN (%s)
-                """.formatted(LABEL_LENGTH, placeholders),
-                (resultSet, row) -> new QuestionLabel(
-                        resultSet.getObject("id", UUID.class), resultSet.getObject("question_id", UUID.class),
-                        resultSet.getString("label"), resultSet.getString("skill"), resultSet.getString("question_type")),
-                questionVersionIds.toArray());
     }
 
     /** The counts by status with every status listed, so a status nothing has yet reads as zero. */

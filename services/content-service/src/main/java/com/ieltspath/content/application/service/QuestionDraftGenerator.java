@@ -19,7 +19,7 @@ import com.ieltspath.content.domain.repository.KnowledgePointRepository;
 import com.ieltspath.content.domain.aggregate.AiDraft;
 import com.ieltspath.content.domain.vo.ContentStatus;
 import com.ieltspath.content.domain.vo.DraftKind;
-import com.ieltspath.content.infrastructure.config.ContentAiProperties;
+import com.ieltspath.content.application.port.QuestionDraftLimits;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -45,17 +45,17 @@ public class QuestionDraftGenerator implements AiDraftGenerator {
     private final ErrorTypeRepository errorTypes;
     private final QuestionStemReader stems;
     private final ObjectMapper json;
-    private final ContentAiProperties properties;
+    private final QuestionDraftLimits limits;
 
     public QuestionDraftGenerator(ContentGenerationPort model, KnowledgePointRepository knowledgePoints,
                                   ErrorTypeRepository errorTypes, QuestionStemReader stems, ObjectMapper json,
-                                  ContentAiProperties properties) {
+                                  QuestionDraftLimits limits) {
         this.model = model;
         this.knowledgePoints = knowledgePoints;
         this.errorTypes = errorTypes;
         this.stems = stems;
         this.json = json;
-        this.properties = properties;
+        this.limits = limits;
     }
 
     @Override
@@ -83,7 +83,7 @@ public class QuestionDraftGenerator implements AiDraftGenerator {
 
         ArrayNode accepted = json.createArrayNode();
         ArrayNode rejected = json.createArrayNode();
-        int limit = Math.min(request.count(), properties.getAi().getMaxItemsPerRequest());
+        int limit = Math.min(request.count(), limits.maxItemsPerRequest());
         for (int index = 0; index < candidates.size(); index++) {
             JsonNode candidate = withKnownDistractors(candidates.get(index), activeCodes);
             if (accepted.size() >= limit) {

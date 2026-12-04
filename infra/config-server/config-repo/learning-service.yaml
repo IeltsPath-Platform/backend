@@ -64,9 +64,24 @@ learning:
     max-delivery-attempts: ${LEARNING_PLACEMENT_SPEAKING_GRADING_MAX_DELIVERY_ATTEMPTS:5}
     confirm-timeout: ${LEARNING_PLACEMENT_SPEAKING_GRADING_CONFIRM_TIMEOUT:PT5S}
     outbox-poll-ms: ${LEARNING_PLACEMENT_SPEAKING_GRADING_OUTBOX_POLL_MS:1000}
+  essay-grading:
+    # Essays of Assessment tests: up to this many tries, the wait between them doubling from retry-delay-seconds
+    # (30, 60, 120). A try that gives no grade gives its unit of the daily allowance back.
+    max-attempts: ${LEARNING_ESSAY_GRADING_MAX_ATTEMPTS:4}
+    retry-delay-seconds: ${LEARNING_ESSAY_GRADING_RETRY_DELAY_SECONDS:30}
+    # Gradings a learner may use per day on test essays, counted apart from Writing practice.
+    daily-limit: ${LEARNING_ESSAY_GRADING_DAILY_LIMIT:20}
+    premium-daily-limit: ${LEARNING_ESSAY_GRADING_PREMIUM_DAILY_LIMIT:40}
   review:
     # After this many failed sets a blocking review remains available as optional practice.
     unblock-after-failed-sets: 4
+  ai-result-report:
+    # Reports one learner may send in a rolling 24 hours, whatever became of them.
+    daily-limit: ${LEARNING_AI_RESULT_REPORT_DAILY_LIMIT:5}
+    # A result graded longer ago than this many days can no longer be reported.
+    max-age-days: ${LEARNING_AI_RESULT_REPORT_MAX_AGE_DAYS:30}
+    # Hours an examiner has to answer a report; kept with each report when it is sent.
+    response-hours: ${LEARNING_AI_RESULT_REPORT_RESPONSE_HOURS:72}
   placement:
     limit-per-24h: ${LEARNING_PLACEMENT_LIMIT_PER_24H:3}
     reuse-window-minutes: ${LEARNING_PLACEMENT_REUSE_WINDOW_MINUTES:15}
@@ -97,7 +112,7 @@ learning:
     grading-timeout-seconds: 25
     # Corrections kept per essay with the second prompt template; the first template keeps its own ceiling of 10.
     max-corrections: ${LEARNING_WRITING_MAX_CORRECTIONS:30}
-    # Prompt template when assessment has no activation for the task (an activation always wins). The product owner
+    # Prompt template the grader uses; the rubric is always the one Content marks active. The product owner
     # switched the default to v2 on 2026-11-12 and to v3 on 2026-11-14, both without an examiner gold set; set v2 or v1
     # to roll back.
     default-template: ${LEARNING_WRITING_DEFAULT_TEMPLATE:v3}
@@ -273,6 +288,9 @@ learning:
     # Points owed to learners (streak, quests, badges) go to Access over RabbitMQ. A grant with no answer after resend-after
     # is sent again; after max-sends sends it is given up and kept as failed.
     relay-enabled: true
+    # How often waiting grants are sent; a refund of AI grading points should reach the learner within seconds.
+    relay-interval: PT5S
+    relay-initial-delay: PT10S
     batch: 100
     resend-after: PT5M
     max-sends: 10

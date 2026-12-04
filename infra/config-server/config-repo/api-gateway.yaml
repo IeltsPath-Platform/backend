@@ -252,7 +252,7 @@ spring:
                 connect-timeout: 2000
                 response-timeout: 120000
               predicates:
-                - Path=/api/assessments/admin/ai-gold-essays,/api/assessments/admin/ai-gold-essays/import-comparisons,/api/assessments/admin/ai-evaluations,/api/assessments/admin/ai-prompt-activations,/api/assessments/attempts/*/submit
+                - Path=/api/assessments/attempts/*/submit
               filters:
                 - name: ClientRateLimit
                   args:

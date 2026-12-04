@@ -320,28 +320,7 @@ Difficulty values are `EASY`, `MEDIUM`, or `HARD`. Unknown IDs and versions whos
 questions that belong to a course: the authoring API refuses a new version without it (`400 DIFFICULTY_REQUIRED`) and the
 backfill sets it from the course. Questions used only in library practice tests belong to no course, so they may stay
 `NULL`, and nothing guesses a value for them. Learning treats a missing tag as untagged: an untagged correct answer earns
-the unknown-difficulty XP, the too-easy/too-hard check uses the general limits, and staff statistics leave the field out. Invalid or oversized input returns `400`.
-
-## `POST /work-item-subjects`
-
-Names the knowledge points and questions that Learning's staff work items are about, in two database queries. Like the
-other `/internal/learning-content/**` routes it needs an authenticated internal JWT.
-
-Request: `knowledgePointIds` and `questionVersionIds`, each 0–500 UUIDs without `null` (either may be omitted).
-
-```json
-{"knowledgePointIds":["10000000-0000-4000-8000-000000000002"],"questionVersionIds":["20000000-0000-4000-8000-000000000201"]}
-```
-
-Response:
-
-```json
-{"knowledgePoints":{"10000000-0000-4000-8000-000000000002":{"code":"R-PARA","name":"Paraphrase"}},
- "questions":{"20000000-0000-4000-8000-000000000201":{"questionId":"20000000-0000-4000-8000-000000000101","stemPreview":"Which sentence best…"}}}
-```
-
-Unknown ids are absent from the maps. `stemPreview` is the first 120 characters of the stem. More than 500 ids in a list
-returns `400`.
+the unknown-difficulty XP. Invalid or oversized input returns `400`.
 
 ## `POST /suggestions/candidates`
 
@@ -463,7 +442,7 @@ The internal prompt projection is available to service callers using their forwa
 | Method | Path | Behavior |
 | --- | --- | --- |
 | GET | `/internal/learning-content/rubrics/active?task=TASK_1\|TASK_2` | Return the active rubric as one object with `code`, `task`, `version`, `sourceNote`, `criteria`, and `examples`. |
-| GET | `/internal/learning-content/rubrics/{code}/{version}` | Return that saved active or retired version, never a draft. Used by both Learning and Assessment to keep grading on the activated prompt version. |
+| GET | `/internal/learning-content/rubrics/{code}/{version}` | Return that saved active or retired version, never a draft. Not used by the graders, which read the active rubric. |
 
 Each internal criterion also carries `knowledgePointId` (UUID, nullable, added 2026-10-21): the knowledge point that the
 criterion is evidence for, from `writing_criterion_knowledge_points` keyed by task and criterion code
@@ -477,10 +456,5 @@ Admin and public rubric responses do not include criterion knowledge point mappi
 These projections are internal only. Gateway denies browser/client access to `/internal/**`; Learning and Assessment must
 not read Content's database directly. Rubric data is input to the grader and does not include answer keys.
 
-For each task, both graders use the `ACTIVE` projection only before its first Assessment `ai_prompt_activations` row.
-Learning checks `GET /internal/assessments/ai-prompt-activations?task=TASK_1` using an authenticated internal JWT and
-`learning.assessment.base-url` (default `http://localhost:8083`). A successful `{"task":"TASK_1","promptVersion":null}`
-response permits bootstrap. A version string requires the historical rubric lookup above, including `RETIRED` versions;
-subsequent Content activation does not switch the runtime prompt. Activation or rubric outages never permit fallback to
-the active projection. Evaluation candidates continue to use Content's current `ACTIVE` rubric.
-See [Assessment evaluation and activation](./assessment-grading-v1.md#ai-rubric-evaluation-and-activation-phase-11).
+For each task, both graders use the `ACTIVE` projection at the time of grading. A rubric that becomes `ACTIVE` is used by the next
+grading; there is no pinned prompt version. If the projection cannot be read, grading fails with a temporary error.

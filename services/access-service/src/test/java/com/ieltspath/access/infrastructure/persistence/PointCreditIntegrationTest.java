@@ -222,6 +222,47 @@ class PointCreditIntegrationTest {
                 """, userId));
     }
 
+    @Test
+    void aiGradingRefundGivesBackOneDebitOnceOutsideTheDailyLimit() {
+        UUID userId = UUID.randomUUID();
+        seedDailyEarnings(userId, 20, "DAILY_QUEST");
+        UUID debitId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO point_ledger_entries
+                    (id, user_id, delta, balance_after, transaction_type, reference_type, reference_id, idempotency_key)
+                VALUES (?, ?, -3, 7, 'AI_GRADING_DEBIT', 'LESSON_WRITING', 'essay-1', ?)
+                """, debitId, userId, "debit-" + debitId);
+        UUID grantId = UUID.randomUUID();
+
+        PointCreditResult refund = credits.executeLearningReward(grantId, userId, 3,
+                LearningRewardReason.AI_GRADING_REFUND, debitId.toString());
+        PointCreditResult replay = credits.executeLearningReward(grantId, userId, 3,
+                LearningRewardReason.AI_GRADING_REFUND, debitId.toString());
+
+        assertEquals(3, refund.granted());
+        assertEquals(false, refund.capped());
+        assertEquals(refund.transactionId(), replay.transactionId());
+        assertEquals("AI_GRADING_REFUND", jdbc.queryForObject(
+                "SELECT transaction_type FROM point_ledger_entries WHERE id = ?", String.class, refund.transactionId()));
+        // A second grant for the same debit, an unknown debit or a debit of another learner is refused.
+        assertThrows(IllegalArgumentException.class, () -> credits.executeLearningReward(UUID.randomUUID(), userId, 3,
+                LearningRewardReason.AI_GRADING_REFUND, debitId.toString()));
+        assertThrows(IllegalArgumentException.class, () -> credits.executeLearningReward(UUID.randomUUID(), userId, 3,
+                LearningRewardReason.AI_GRADING_REFUND, UUID.randomUUID().toString()));
+        assertThrows(IllegalArgumentException.class, () -> credits.executeLearningReward(UUID.randomUUID(),
+                UUID.randomUUID(), 3, LearningRewardReason.AI_GRADING_REFUND, debitId.toString()));
+        // More than was debited is refused.
+        UUID otherDebit = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO point_ledger_entries
+                    (id, user_id, delta, balance_after, transaction_type, reference_type, reference_id, idempotency_key)
+                VALUES (?, ?, -3, 10, 'AI_GRADING_DEBIT', 'SPEAKING_AI', 'speaking-1', ?)
+                """, otherDebit, userId, "debit-" + otherDebit);
+        assertThrows(IllegalArgumentException.class, () -> credits.executeLearningReward(UUID.randomUUID(), userId, 5,
+                LearningRewardReason.AI_GRADING_REFUND, otherDebit.toString()));
+        assertEquals(23L, jdbc.queryForObject("SELECT balance FROM point_wallets WHERE user_id = ?", Long.class, userId));
+    }
+
     private static HttpEntity<String> request(String body, String token) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);

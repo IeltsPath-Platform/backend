@@ -30,6 +30,9 @@ class EventNamesContractTest {
         assertEquals("assessment.grading-requested.v1", com.ieltspath.events.assessment.GradingRequestedV1.EVENT_TYPE);
         assertEquals("assessment.grading-completed.v1", AssessmentMessaging.GRADING_COMPLETED_ROUTING_KEY);
         assertEquals("assessment.grading-completed.v1", com.ieltspath.events.assessment.GradingCompletedV1.EVENT_TYPE);
+        assertEquals("learning.events", com.ieltspath.events.learning.LearningMessaging.EXCHANGE);
+        assertEquals("AiResultReportResolved.v1",
+                com.ieltspath.events.learning.LearningMessaging.AI_RESULT_REPORT_RESOLVED_ROUTING_KEY);
         assertEquals("community.events", CommunityMessaging.EXCHANGE);
         assertEquals("user.events", com.ieltspath.events.user.UserMessaging.EXCHANGE);
         assertEquals("user.deleted.v1", com.ieltspath.events.user.UserMessaging.USER_DELETED_ROUTING_KEY);
