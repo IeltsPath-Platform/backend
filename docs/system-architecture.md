@@ -322,6 +322,16 @@ Các use case `GetReview`, `SubmitReview`, `SubmitTheoryCheck`, `GetDiagnosticPr
 không đọc được các enum mới. V56–V58 thêm cột và nới CHECK; V56 cũng gán `NO_PREREQUISITES` cho các phiên đã kết luận
 không có probe. Flyway không rollback các migration này.
 
+Learning không gọi Content, Access, User hay LLM khi đang giữ transaction hoặc khóa học viên. Cách làm theo từng tình huống:
+(1) dữ liệu luôn cần thì đọc trước khi mở transaction; (2) dữ liệu chỉ cần sau khi luật DB đã chạy thì use case chạy qua
+`RemoteReads`: transaction dừng ở lời gọi chưa có câu trả lời (rollback, không giữ gì), lời gọi được thực hiện khi không giữ gì,
+rồi luật chạy lại với câu trả lời. Lời gọi và thứ tự giữ nguyên như trước, nên lỗi từ service khác vẫn dừng request ở đúng điểm cũ;
+(3) việc tùy chọn cần Content (bài ôn lỗi bẫy `TrapReviewCompletion`, bài ôn tiêu chí Writing/Speaking
+`CriterionReviewCompletion`) chỉ chọn ứng viên trong transaction và được tạo sau commit trong một transaction ngắn; lỗi ở bước này
+được ghi log và không hủy bài nộp. Endpoint chỉ đọc không mở transaction quanh lời gọi từ xa. `RemoteCallGuard` đếm lời gọi trong
+transaction (`learning.remote_call.in_transaction`) và ném lỗi khi `learning.remote-call-guard=FAIL`, mặc định của test và của
+`docker-compose.yml` local.
+
 Khi nộp `TOPIC_GATE`/`COURSE_GATE`, essay đã gửi qua `/api/assessments/submissions` được xếp thành grading job miễn phí.
 Scheduler claim job trong transaction ngắn, gọi Assessment LLM ngoài transaction rồi ghi band và hoàn tất result/outbox
 trong transaction mới. Thiếu cấu hình, lỗi LLM hoặc hết quota ngày chuyển essay sang hàng chờ EXAMINER; essay không nộp
