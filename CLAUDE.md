@@ -18,7 +18,7 @@ và DLQ). Mỗi service sở hữu một PostgreSQL DB.
 
 ## 2. Module
 
-Reactor gồm 19 module: 3 infra, 7 shared, 9 business. Bảy module shared là thư viện, không deploy độc lập.
+Reactor gồm 20 module: 3 infra, 8 shared, 9 business. Tám module shared là thư viện, không deploy độc lập.
 
 | Module | Ngôn ngữ | Cổng | DB (nơi chạy) | Route Gateway |
 | --- | --- | --- | --- | --- |
@@ -31,6 +31,7 @@ Reactor gồm 19 module: 3 infra, 7 shared, 9 business. Bảy module shared là 
 | `shared/common-llm` | Java lib (client LLM, metric thời gian/token) | — | — | — |
 | `shared/common-test` | Java lib chỉ cho test (đóng Spring context sau mỗi lớp test) | — | — | — |
 | `shared/common-resilience` | Java lib (`ResilientCall`: circuit breaker, retry, bulkhead) | — | — | — |
+| `shared/common-outbox` | Java lib (relay outbox dùng chung: lease, backoff, publish có confirm, dọn dòng đã phát) | — | — | — |
 | `shared/common-observability` | Java lib (`correlationId`, metric outbox/DLQ, trace context) | — | — | — |
 | `services/user-service` | Java | 8085 | `user_db` (Compose PostgreSQL host 5440) | `/auth/**`, `/api/users/**` (trừ goal và study-time đã chuyển sang learning) |
 | `services/content-service` | Java | 8082 | `content_db` (Compose PostgreSQL host 5440) | `/api/content/**` trừ ba nhóm catalog chuyển tới library |
