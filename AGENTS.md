@@ -200,7 +200,7 @@ src/main/java/com/ieltspath/<service>
   `learning.flags.*` (ngưỡng cờ bất thường), `content.ai.*` (bản nháp AI và hạn mức của khu author), `learning.work-items.*` (chu kỳ đồng bộ hàng việc), `learning.writing.*` (hạn mức chấm essay), `learning.free-practice.*`
   (số gói dự trữ cho bài ôn), `learning.gamification.*` (múi giờ mặc định, XP, tim, nhiệm vụ), `learning.rewards.*` (gửi
   điểm thưởng sang access, relay chạy mỗi 5 giây), `learning.snapshots.*` (bản chụp tuần/tháng, giữ 12 tuần/36 tháng), `learning.league.*` (chốt
-  tuần), `learning.user.base-url` (gọi user-service), `assessment.ai-eval.*` (đánh giá AI), `assessment.qa.*` (tỷ lệ lấy mẫu QA
+  tuần), `learning.user.base-url` (gọi user-service), `assessment.qa.*` (tỷ lệ lấy mẫu QA
   Mentor). Trọng số và ngưỡng điểm khóa nằm trong DB (`course_score_configs`), không trong yaml. Chính sách dùng AI:
   `docs/ai-policy.md`.
 - `learning.error-trap.*` configures the optional parent review generated when a trap child enters `PRIORITY` and its

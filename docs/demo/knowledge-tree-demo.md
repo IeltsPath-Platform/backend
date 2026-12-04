@@ -70,11 +70,7 @@ total changes at the next `GET .../score`; the course passed in step 5 keeps its
 
 `ADMIN`. Contract: [assessment-grading-v1](../contracts/assessment-grading-v1.md), policy: [ai-policy](../ai-policy.md).
 
-1. `POST /api/assessments/admin/ai-gold-essays` (or `.../import-comparisons`) to add gold essays with an examiner band.
-2. `POST /api/assessments/admin/ai-evaluations` with `{"task":"TASK_2"}` — `202 {id}`; `GET .../{id}` shows the metrics and
-   per-essay comparison.
-3. `POST /api/assessments/admin/ai-prompt-activations` with `{runId}` — `204` for a passed run, `409 EVALUATION_NOT_PASSED`
-   otherwise. Without an activation the seeded `ACTIVE` rubric keeps essay grading working.
+The AI evaluation tool was removed: essay grading always uses the rubric Content marks `ACTIVE`.
 
 ## 8. R&D re-grades a sample to evaluate the Mentor
 
