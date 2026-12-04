@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.UUID;
 import com.ieltspath.user.application.command.LoginContext;
+import com.ieltspath.user.application.port.AccessTokenIssuer;
 import com.ieltspath.user.application.port.AuthAuditContextProvider;
 
 @Service
@@ -20,7 +21,7 @@ import com.ieltspath.user.application.port.AuthAuditContextProvider;
 public class AuthTokenIssuer {
     private static final int REFRESH_TOKEN_BYTES = 48;
 
-    private final JwtTokenService jwtTokenService;
+    private final AccessTokenIssuer accessTokens;
     private final RefreshTokenRepository refreshTokenRepository;
     private final TokenHashService tokenHashService;
     private final AuthTokenProperties properties;
@@ -36,7 +37,7 @@ public class AuthTokenIssuer {
     }
 
     public AuthTokenResult issue(User user, UUID familyId, LocalDateTime sessionStartedAt, LoginContext context) {
-        String accessToken = jwtTokenService.createAccessToken(user, familyId);
+        String accessToken = accessTokens.createAccessToken(user, familyId);
         String refreshToken = newRefreshToken();
         RefreshToken stored = refreshTokenRepository.save(RefreshToken.builder()
                 .userId(user.getId())

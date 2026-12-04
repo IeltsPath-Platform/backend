@@ -47,6 +47,12 @@ public class QuestionRepositoryAdapter implements QuestionRepository {
     }
 
     @Override
+    public Optional<Question> findByIdAfterPendingWrites(UUID id) {
+        questionJpaRepository.flush();
+        return findById(id);
+    }
+
+    @Override
     public Optional<Question> findByIdForUpdate(UUID id) {
         var rows = jdbcTemplate.query("SELECT id FROM questions WHERE id = ? FOR UPDATE",
                 (rs, row) -> rs.getObject("id", UUID.class), id);

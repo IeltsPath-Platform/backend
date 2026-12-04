@@ -5,6 +5,7 @@ import com.ieltspath.commonsecurity.currentuser.SecurityContextCurrentUserProvid
 import com.ieltspath.commonsecurity.jwt.HmacKeyFactory;
 import com.ieltspath.commonsecurity.jwt.InternalJwtAuthorities;
 import com.ieltspath.commonsecurity.jwt.InternalJwtValidators;
+import com.ieltspath.commonsecurity.jwt.ServiceTokenIssuer;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -96,5 +97,11 @@ public class CommonSecurityAutoConfiguration {
     @ConditionalOnMissingBean
     CurrentUserProvider currentUserProvider() {
         return new SecurityContextCurrentUserProvider();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    ServiceTokenIssuer serviceTokenIssuer(InternalJwtProperties properties) {
+        return new ServiceTokenIssuer(properties, java.time.Clock.systemUTC());
     }
 }

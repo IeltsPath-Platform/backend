@@ -12,8 +12,6 @@ import com.ieltspath.access.domain.repository.PointWalletRepository;
 import com.ieltspath.access.domain.vo.LearningRewardReason;
 import com.ieltspath.access.domain.vo.PointTransactionType;
 import org.springframework.beans.factory.annotation.Value;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,9 +22,6 @@ import java.util.UUID;
 
 @Service
 public class CreditPointsWriter {
-    @PersistenceContext
-    private EntityManager entityManager;
-
     private final PointWalletRepository walletRepository;
     private final PointLedgerRepository ledgerRepository;
     private final PointCreditRequestRepository creditRequestRepository;
@@ -71,10 +66,9 @@ public class CreditPointsWriter {
         if (granted > 0) {
             wallet.credit(granted);
             PointWallet savedWallet = walletRepository.save(wallet);
-            PointLedgerEntry ledgerEntry = ledgerRepository.save(PointLedgerEntry.create(
+            PointLedgerEntry ledgerEntry = ledgerRepository.saveAndFlush(PointLedgerEntry.create(
                     command.userId(), granted, savedWallet.getBalance(), PointTransactionType.LEARNING_REWARD,
                     command.reason().name(), command.referenceId(), command.idempotencyKey(), null));
-            entityManager.flush();
             transactionId = ledgerEntry.getId();
             wallet = savedWallet;
         }
@@ -111,10 +105,9 @@ public class CreditPointsWriter {
                 .orElseGet(() -> PointWallet.create(command.userId()));
         wallet.credit(command.amount());
         PointWallet savedWallet = walletRepository.save(wallet);
-        PointLedgerEntry ledgerEntry = ledgerRepository.save(PointLedgerEntry.create(
+        PointLedgerEntry ledgerEntry = ledgerRepository.saveAndFlush(PointLedgerEntry.create(
                 command.userId(), command.amount(), savedWallet.getBalance(), PointTransactionType.AI_GRADING_REFUND,
                 LearningRewardReason.AI_GRADING_REFUND.name(), command.referenceId(), command.idempotencyKey(), null));
-        entityManager.flush();
 
         PointCreditResult result = new PointCreditResult(command.amount(), false, savedWallet.getBalance(),
                 ledgerEntry.getId());

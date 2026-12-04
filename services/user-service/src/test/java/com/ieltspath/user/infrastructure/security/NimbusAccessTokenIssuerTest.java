@@ -1,4 +1,4 @@
-package com.ieltspath.user.application.usecase;
+package com.ieltspath.user.infrastructure.security;
 
 import com.ieltspath.user.config.AuthTokenProperties;
 import com.ieltspath.user.domain.aggregate.Role;
@@ -19,7 +19,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-class JwtTokenServiceTest {
+class NimbusAccessTokenIssuerTest {
     @Test
     void addsUniqueTokenIdIssueTimeAndSessionIdWithoutChangingExistingClaims() {
         JwtEncoder encoder = mock(JwtEncoder.class);
@@ -33,7 +33,7 @@ class JwtTokenServiceTest {
                     .claims(values -> values.putAll(claims.getClaims()))
                     .build();
         });
-        var service = new JwtTokenService(encoder,
+        var service = new NimbusAccessTokenIssuer(encoder,
                 new AuthTokenProperties("issuer", "secret", 3600, 604800, 10, 0));
         UUID userId = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();

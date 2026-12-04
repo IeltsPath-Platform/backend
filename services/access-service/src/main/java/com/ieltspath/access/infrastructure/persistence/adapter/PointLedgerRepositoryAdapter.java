@@ -54,4 +54,11 @@ public class PointLedgerRepositoryAdapter implements PointLedgerRepository {
         PointLedgerEntryJpaEntity saved = pointLedgerJpaRepository.save(entity);
         return mapper.toDomain(saved);
     }
+
+    @Override
+    public PointLedgerEntry saveAndFlush(PointLedgerEntry entry) {
+        PointLedgerEntryJpaEntity entity = mapper.toEntity(entry);
+        PointLedgerEntryJpaEntity saved = pointLedgerJpaRepository.saveAndFlush(entity);
+        return mapper.toDomain(saved);
+    }
 }

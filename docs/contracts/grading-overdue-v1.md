@@ -43,6 +43,9 @@ are never announced.
 - Jobs already late when this ships are announced on the first run.
 - The timer follows `assessment.outbox.relay.enabled`: with the relay off nothing is recorded.
 
+A learner who does nothing is not forgotten: a Mentor review is closed, with the credit given back, 48 hours after this
+notice (see [`grading-expiry-v1.md`](grading-expiry-v1.md)).
+
 ## What Notification does
 
 Queue `notification.grading-overdue.v1` (retry queue `….retry` with a 30 second delay, dead-letter queue `….dlq`, at most
