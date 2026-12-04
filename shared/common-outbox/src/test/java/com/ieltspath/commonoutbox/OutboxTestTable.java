@@ -28,6 +28,7 @@ final class OutboxTestTable {
                     failed_at TIMESTAMPTZ,
                     next_attempt_at TIMESTAMPTZ,
                     retry_count INT NOT NULL DEFAULT 0,
+                    status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
                     last_error VARCHAR(500),
                     correlation_id VARCHAR(100),
                     trace_context TEXT)

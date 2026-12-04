@@ -203,4 +203,51 @@ class JdbcOutboxStoreTest {
         assertThatThrownBy(() -> new JdbcOutboxStore(table.jdbc(), "test_outbox", List.of("a,b")))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void aStoreForALegacyTableKeepsTheOldStatusColumnInStep() {
+        JdbcOutboxStore legacy = new JdbcOutboxStore(table.jdbc(), "test_outbox",
+                JdbcOutboxStore.Options.none().syncingStatus());
+        UUID published = table.insert("A", BASE);
+        UUID retried = table.insert("A", BASE.plusSeconds(1));
+        UUID exhausted = table.insert("A", BASE.plusSeconds(2));
+        UUID unpublishable = table.insert("A", BASE.plusSeconds(3));
+        table.jdbc().update("UPDATE test_outbox SET retry_count = 11 WHERE id = ?", exhausted);
+
+        legacy.markPublished(published, Instant.now());
+        legacy.recordFailure(retried, "x", 12);
+        legacy.recordFailure(exhausted, "x", 12);
+        legacy.giveUp(unpublishable, "x");
+
+        assertThat(table.value(published, "status", String.class)).isEqualTo("PUBLISHED");
+        assertThat(table.value(retried, "status", String.class)).isEqualTo("PENDING");
+        assertThat(table.value(exhausted, "status", String.class)).isEqualTo("FAILED");
+        assertThat(table.value(unpublishable, "status", String.class)).isEqualTo("FAILED");
+    }
+
+    @Test
+    void aStoreWithoutTheOptionLeavesTheStatusColumnAlone() {
+        UUID id = table.insert("A", BASE);
+
+        store.markPublished(id, Instant.now());
+
+        assertThat(table.value(id, "status", String.class)).isEqualTo("PENDING");
+    }
+
+    @Test
+    void thePayloadIsErasedOnceThePublishedEventIsMarkedWhenTheServiceAsksForIt() {
+        table.jdbc().execute("ALTER TABLE test_outbox ALTER COLUMN payload DROP NOT NULL");
+        JdbcOutboxStore erasing = new JdbcOutboxStore(table.jdbc(), "test_outbox",
+                JdbcOutboxStore.Options.none().clearingPayloadWhenPublished());
+        UUID erased = table.insert("A", BASE);
+        UUID kept = table.insert("A", BASE.plusSeconds(1));
+
+        erasing.markPublished(erased, Instant.now());
+        store.markPublished(kept, Instant.now());
+
+        assertThat(table.jdbc().queryForObject("SELECT payload IS NULL FROM test_outbox WHERE id = ?", Boolean.class, erased))
+                .isTrue();
+        assertThat(table.jdbc().queryForObject("SELECT payload IS NULL FROM test_outbox WHERE id = ?", Boolean.class, kept))
+                .isFalse();
+    }
 }

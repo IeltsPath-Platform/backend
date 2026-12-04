@@ -5,6 +5,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,6 +18,11 @@ import java.util.regex.Pattern;
  * correlation_id, trace_context, published_at, failed_at, next_attempt_at}. Waiting means neither published nor failed.
  * Table and column names come from the service's own configuration, never from a request, and are checked against a
  * plain identifier pattern.
+ *
+ * <p>Two options exist for tables that predate this store. {@code clearPayloadWhenPublished} erases the payload once the
+ * broker has the event, for tables whose payload holds a secret that must not outlive its delivery. {@code syncStatus} also
+ * writes the old {@code status} column ({@code PUBLISHED} or {@code FAILED}), so the rows stay correct for the code that
+ * read it before and a rollback to that code does not publish them again.
  */
 public class JdbcOutboxStore implements OutboxStore {
     private static final Pattern IDENTIFIER = Pattern.compile("[a-z_][a-z0-9_]*");
@@ -25,18 +31,45 @@ public class JdbcOutboxStore implements OutboxStore {
     /** Backoff is 2^retries seconds, at most an hour (2^12 is already above it). */
     private static final String BACKOFF = "LEAST(3600, power(2, LEAST(retry_count, 12))::integer)";
 
+    /** @param extraColumns more columns to read into {@link OutboxRecord#extra()} */
+    public record Options(List<String> extraColumns, boolean clearPayloadWhenPublished, boolean syncStatus) {
+        public static Options none() {
+            return new Options(List.of(), false, false);
+        }
+
+        public Options withExtraColumns(String... columns) {
+            return new Options(List.of(columns), clearPayloadWhenPublished, syncStatus);
+        }
+
+        public Options clearingPayloadWhenPublished() {
+            return new Options(extraColumns, true, syncStatus);
+        }
+
+        public Options syncingStatus() {
+            return new Options(extraColumns, clearPayloadWhenPublished, true);
+        }
+    }
+
     private final JdbcTemplate jdbc;
     private final String table;
     private final List<String> extraColumns;
+    private final boolean clearPayloadWhenPublished;
+    private final boolean syncStatus;
 
     public JdbcOutboxStore(JdbcTemplate jdbc, String table) {
-        this(jdbc, table, List.of());
+        this(jdbc, table, Options.none());
     }
 
     public JdbcOutboxStore(JdbcTemplate jdbc, String table, List<String> extraColumns) {
+        this(jdbc, table, Options.none().withExtraColumns(extraColumns.toArray(String[]::new)));
+    }
+
+    public JdbcOutboxStore(JdbcTemplate jdbc, String table, Options options) {
         this.jdbc = jdbc;
         this.table = identifier(table);
-        this.extraColumns = extraColumns.stream().map(JdbcOutboxStore::identifier).toList();
+        this.extraColumns = options.extraColumns().stream().map(JdbcOutboxStore::identifier).toList();
+        this.clearPayloadWhenPublished = options.clearPayloadWhenPublished();
+        this.syncStatus = options.syncStatus();
     }
 
     private static String identifier(String name) {
@@ -74,26 +107,34 @@ public class JdbcOutboxStore implements OutboxStore {
 
     @Override
     public void markPublished(UUID id, Instant at) {
-        jdbc.update("UPDATE " + table + " SET published_at = ?, last_error = NULL WHERE id = ?", Timestamp.from(at), id);
+        jdbc.update("UPDATE " + table + " SET published_at = ?, last_error = NULL"
+                + (clearPayloadWhenPublished ? ", payload = NULL" : "")
+                + (syncStatus ? ", status = 'PUBLISHED'" : "") + " WHERE id = ?", Timestamp.from(at), id);
     }
 
     @Override
     public boolean recordFailure(UUID id, String error, int maxAttempts) {
+        String status = syncStatus
+                ? ", status = CASE WHEN retry_count + 1 >= ? THEN 'FAILED' ELSE status END" : "";
+        List<Object> arguments = new ArrayList<>(List.of(maxAttempts, shorten(error)));
+        if (syncStatus) arguments.add(maxAttempts);
+        arguments.add(id);
         Boolean failed = jdbc.queryForObject("""
                 UPDATE %s
                 SET retry_count = retry_count + 1,
                     next_attempt_at = now() + make_interval(secs => %s),
                     failed_at = CASE WHEN retry_count + 1 >= ? THEN now() END,
-                    last_error = ?
+                    last_error = ?%s
                 WHERE id = ?
                 RETURNING failed_at IS NOT NULL
-                """.formatted(table, BACKOFF), Boolean.class, maxAttempts, shorten(error), id);
+                """.formatted(table, BACKOFF, status), Boolean.class, arguments.toArray());
         return Boolean.TRUE.equals(failed);
     }
 
     @Override
     public void giveUp(UUID id, String error) {
-        jdbc.update("UPDATE " + table + " SET failed_at = now(), last_error = ? WHERE id = ?", shorten(error), id);
+        jdbc.update("UPDATE " + table + " SET failed_at = now(), last_error = ?" + (syncStatus ? ", status = 'FAILED'" : "")
+                + " WHERE id = ?", shorten(error), id);
     }
 
     @Override
