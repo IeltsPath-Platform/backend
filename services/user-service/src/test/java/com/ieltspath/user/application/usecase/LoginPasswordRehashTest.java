@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.user.application.port.PasswordRehashMetrics;
 import com.ieltspath.user.application.result.AuthTokenResult;
 import com.ieltspath.user.domain.aggregate.User;
@@ -24,7 +25,7 @@ class LoginPasswordRehashTest {
         UserRepository users = mock(UserRepository.class);
         AuthTokenIssuer issuer = mock(AuthTokenIssuer.class);
         PasswordRehashMetrics metrics = mock(PasswordRehashMetrics.class);
-        User user = User.builder().id(UUID.randomUUID()).email(new Email("john@example.com"))
+        User user = UserFixtures.user().id(UUID.randomUUID()).email(new Email("john@example.com"))
                 .fullName("John Doe").status(UserStatus.ACTIVE)
                 .passwordHash(legacyEncoder.encode("Strong password 2026!")).build();
         when(users.findByEmail("john@example.com")).thenAnswer(invocation -> Optional.of(user));

@@ -1,5 +1,6 @@
 package com.ieltspath.user.infrastructure.persistence;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.user.application.command.ChangePasswordCommand;
 import com.ieltspath.user.application.port.UserLock;
 import com.ieltspath.user.application.port.AccessTokenRevocationStore;
@@ -86,7 +87,7 @@ class PasswordChangeAttemptsPersistenceTest {
 
         @Bean UserRepository users() {
             UserRepository users = mock(UserRepository.class);
-            when(users.findById(USER_ID)).thenAnswer(inv -> Optional.of(User.builder().id(USER_ID)
+            when(users.findById(USER_ID)).thenAnswer(inv -> Optional.of(UserFixtures.user().id(USER_ID)
                     .email(new Email("person@example.com")).fullName("Person").status(UserStatus.ACTIVE)
                     .passwordHash(ENCODER.encode("right-password")).emailVerifiedAt(java.time.LocalDateTime.now()).build()));
             return users;

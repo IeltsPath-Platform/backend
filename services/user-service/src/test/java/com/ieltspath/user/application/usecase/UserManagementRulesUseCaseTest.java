@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.user.application.command.AssignRoleCommand;
 import com.ieltspath.user.application.command.ChangeUserStatusCommand;
 import com.ieltspath.user.application.command.CreateUserCommand;
@@ -174,7 +175,7 @@ class UserManagementRulesUseCaseTest {
         Set<Role> userRoles = roleNames.stream()
                 .map(name -> Role.builder().id(UUID.randomUUID()).name(name).build())
                 .collect(java.util.stream.Collectors.toSet());
-        return User.builder().id(id).email(new Email(id + "@example.com")).fullName("Test User")
+        return UserFixtures.user().id(id).email(new Email(id + "@example.com")).fullName("Test User")
                 .status(status).roles(userRoles).build();
     }
 

@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.user.application.command.UpdateLearnerProfileCommand;
 import com.ieltspath.user.application.port.UserLock;
 import com.ieltspath.user.application.result.LearnerProfileResult;
@@ -49,14 +50,14 @@ class LearnerProfileUseCaseTest {
         deleteLearnerProfileUseCase = new DeleteLearnerProfileUseCase(learnerProfileRepository);
         // Updates read the account first; tests that need another answer stub it themselves.
         org.mockito.Mockito.lenient().when(userRepository.findById(any())).thenAnswer(inv -> Optional.of(
-                User.builder().id(inv.getArgument(0)).email(new Email("a@example.com")).fullName("A")
+                UserFixtures.user().id(inv.getArgument(0)).email(new Email("a@example.com")).fullName("A")
                         .status(UserStatus.ACTIVE).build()));
     }
 
     @Test
     void aDeletedAccountsProfileCannotBeRefilled() {
         UUID userId = UUID.randomUUID();
-        when(userRepository.findById(userId)).thenReturn(Optional.of(User.builder().id(userId)
+        when(userRepository.findById(userId)).thenReturn(Optional.of(UserFixtures.user().id(userId)
                 .email(new Email("deleted@deleted.local")).fullName("Người dùng đã xóa").status(UserStatus.DELETED).build()));
 
         var refused = assertThrows(com.ieltspath.user.domain.exception.UserManagementRuleViolationException.class,
@@ -91,7 +92,7 @@ class LearnerProfileUseCaseTest {
     @Test
     void getLearnerProfileCreatesDefaultProfileWhenMissing() {
         UUID userId = UUID.randomUUID();
-        User user = User.builder()
+        User user = UserFixtures.user()
                 .id(userId)
                 .email(new Email("test@example.com"))
                 .fullName("Tran Van B")

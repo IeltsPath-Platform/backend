@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ieltspath.user.application.command.ForgotPasswordCommand;
 import com.ieltspath.user.application.command.ResetPasswordCommand;
@@ -78,7 +79,7 @@ class ActionTokenUseCaseTest {
     @Test
     void forgotPasswordCreatesHashedTokenAndOutboxEventForActiveUser() {
         UUID userId = UUID.randomUUID();
-        User user = User.builder().id(userId).email(new Email("test@example.com")).fullName("Test User")
+        User user = UserFixtures.user().id(userId).email(new Email("test@example.com")).fullName("Test User")
                 .status(UserStatus.ACTIVE).build();
         when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.of(user));
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
@@ -106,7 +107,7 @@ class ActionTokenUseCaseTest {
     @Test
     void forgotPasswordForAGoogleOnlyAccountSendsAGoogleNoticeInsteadOfAResetLink() {
         UUID userId = UUID.randomUUID();
-        User googleOnly = User.builder().id(userId).email(new Email("g@gmail.com")).fullName("Gia Hân")
+        User googleOnly = UserFixtures.user().id(userId).email(new Email("g@gmail.com")).fullName("Gia Hân")
                 .status(UserStatus.ACTIVE).build();
         when(userRepository.findByEmail("g@gmail.com")).thenReturn(Optional.of(googleOnly));
         when(userRepository.findById(userId)).thenReturn(Optional.of(googleOnly));
@@ -127,7 +128,7 @@ class ActionTokenUseCaseTest {
     @Test
     void anAccountWhosePasswordWasClearedWhenGoogleWasLinkedStillGetsAResetLink() {
         UUID userId = UUID.randomUUID();
-        User cleared = User.builder().id(userId).email(new Email("c@gmail.com")).passwordHash("old")
+        User cleared = UserFixtures.user().id(userId).email(new Email("c@gmail.com")).passwordHash("old")
                 .status(UserStatus.ACTIVE).build();
         cleared.clearPassword();
         when(userRepository.findByEmail("c@gmail.com")).thenReturn(Optional.of(cleared));
@@ -145,7 +146,7 @@ class ActionTokenUseCaseTest {
     @Test
     void anAccountThatSetsAPasswordAgainCanUseThePasswordResetFlow() {
         UUID userId = UUID.randomUUID();
-        User restored = User.builder().id(userId).email(new Email("restored@gmail.com")).passwordHash("old")
+        User restored = UserFixtures.user().id(userId).email(new Email("restored@gmail.com")).passwordHash("old")
                 .status(UserStatus.ACTIVE).build();
         restored.clearPassword();
         restored.changePassword("new-hash");
@@ -165,7 +166,7 @@ class ActionTokenUseCaseTest {
     @Test
     void anAccountWithAPasswordAndGoogleLinkedStillGetsAResetLink() {
         UUID userId = UUID.randomUUID();
-        User both = User.builder().id(userId).email(new Email("b@gmail.com")).passwordHash("hash")
+        User both = UserFixtures.user().id(userId).email(new Email("b@gmail.com")).passwordHash("hash")
                 .status(UserStatus.ACTIVE).build();
         when(userRepository.findByEmail("b@gmail.com")).thenReturn(Optional.of(both));
         when(userRepository.findById(userId)).thenReturn(Optional.of(both));
@@ -190,7 +191,7 @@ class ActionTokenUseCaseTest {
     @Test
     void forgotPasswordHonorsPerUserCooldown() {
         UUID userId = UUID.randomUUID();
-        User user = User.builder().id(userId).email(new Email("test@example.com")).status(UserStatus.ACTIVE).build();
+        User user = UserFixtures.user().id(userId).email(new Email("test@example.com")).status(UserStatus.ACTIVE).build();
         when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.of(user));
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         when(accountActionTokenRepository.findLatestCreatedAt(userId, ActionTokenPurpose.PASSWORD_RESET))
@@ -203,7 +204,7 @@ class ActionTokenUseCaseTest {
     @Test
     void resetPasswordUpdatesPasswordAndUsesToken() {
         UUID userId = UUID.randomUUID();
-        User user = User.builder().id(userId).email(new Email("test@example.com")).passwordHash("old-hash").status(UserStatus.ACTIVE).build();
+        User user = UserFixtures.user().id(userId).email(new Email("test@example.com")).passwordHash("old-hash").status(UserStatus.ACTIVE).build();
         AccountActionToken token = AccountActionToken.builder().id(UUID.randomUUID()).userId(userId)
                 .purpose(ActionTokenPurpose.PASSWORD_RESET).tokenHash("token-hash")
                 .expiresAt(LocalDateTime.now(ZoneOffset.UTC).plusMinutes(10)).build();
@@ -244,7 +245,7 @@ class ActionTokenUseCaseTest {
         when(tokenHashService.hash("my-token")).thenReturn("token-hash");
         when(accountActionTokenRepository.findByTokenHashAndPurpose("token-hash", ActionTokenPurpose.PASSWORD_RESET))
                 .thenReturn(Optional.of(token));
-        when(userRepository.findById(userId)).thenReturn(Optional.of(User.builder().id(userId).status(UserStatus.LOCKED).build()));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(UserFixtures.user().id(userId).status(UserStatus.LOCKED).build()));
         assertThrows(InvalidActionTokenException.class,
                 () -> resetPasswordUseCase.execute(new ResetPasswordCommand("my-token", "new-secret")));
         verify(accountActionTokenRepository, never()).consumePasswordResetToken(any(), any());
@@ -256,7 +257,7 @@ class ActionTokenUseCaseTest {
         TimeZone.setDefault(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"));
         try {
             UUID userId = UUID.randomUUID();
-            User user = User.builder().id(userId).email(new Email("test@example.com")).fullName("Test User")
+            User user = UserFixtures.user().id(userId).email(new Email("test@example.com")).fullName("Test User")
                     .passwordHash("old-hash").status(UserStatus.ACTIVE).build();
             when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.of(user));
             when(userRepository.findById(userId)).thenReturn(Optional.of(user));

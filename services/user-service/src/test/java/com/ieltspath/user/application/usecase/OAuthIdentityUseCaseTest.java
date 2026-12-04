@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.user.application.result.OAuthIdentityResult;
 import com.ieltspath.user.application.port.ReauthTokenStore;
 import com.ieltspath.user.domain.vo.Email;
@@ -68,7 +69,7 @@ class OAuthIdentityUseCaseTest {
                 .provider(OAuthProvider.GOOGLE)
                 .build();
 
-        User user = User.builder()
+        User user = UserFixtures.user()
                 .id(userId)
                 .email(new Email("person@example.test"))
                 .fullName("Person")
@@ -92,7 +93,7 @@ class OAuthIdentityUseCaseTest {
                 .provider(OAuthProvider.GOOGLE)
                 .build();
 
-        User user = User.builder()
+        User user = UserFixtures.user()
                 .id(userId)
                 .email(new Email("person@example.test"))
                 .fullName("Person")

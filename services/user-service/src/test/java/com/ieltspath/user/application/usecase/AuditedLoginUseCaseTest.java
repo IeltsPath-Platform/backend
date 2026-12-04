@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.user.application.command.LoginContext;
 import com.ieltspath.user.application.port.LoginAttemptLimiter;
 import com.ieltspath.user.application.result.AuthTokenResult;
@@ -122,7 +123,7 @@ class AuditedLoginUseCaseTest {
     }
 
     private User user(UserStatus status) {
-        return User.builder()
+        return UserFixtures.user()
                 .id(UUID.randomUUID())
                 .email(new Email("john@example.com"))
                 .passwordHash("hash")

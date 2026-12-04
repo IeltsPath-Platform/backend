@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.user.application.port.AccountDeletionCleanupPort;
 import com.ieltspath.user.application.port.UserLock;
 import com.ieltspath.user.domain.aggregate.LearnerProfile;
@@ -65,6 +66,6 @@ class AvatarReferenceWriterTest {
     }
 
     private User user(UserStatus status) {
-        return User.builder().id(userId).email(new Email("a@example.com")).fullName("A").status(status).build();
+        return UserFixtures.user().id(userId).email(new Email("a@example.com")).fullName("A").status(status).build();
     }
 }

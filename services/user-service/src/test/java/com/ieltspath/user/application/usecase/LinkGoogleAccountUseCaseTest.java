@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.events.user.GoogleAccountLinkedV1;
 import com.ieltspath.events.user.UserEmailVerificationStateV1;
 import com.ieltspath.user.application.exception.GoogleAccountConflictException;
@@ -108,7 +109,7 @@ class LinkGoogleAccountUseCaseTest {
 
     @Test
     void verifiesAnUnverifiedAccountAndRemovesThePasswordNobodyProved() {
-        User unverified = User.builder().id(userId).email(new Email("learner@gmail.com")).passwordHash("hash")
+        User unverified = UserFixtures.user().id(userId).email(new Email("learner@gmail.com")).passwordHash("hash")
                 .fullName("Learner").status(UserStatus.ACTIVE)
                 .roles(Set.of(Role.builder().id(UUID.randomUUID()).name(RoleName.CUSTOMER).build())).build();
         when(users.findByEmail("learner@gmail.com")).thenReturn(Optional.of(unverified));
@@ -226,7 +227,7 @@ class LinkGoogleAccountUseCaseTest {
         Set<Role> userRoles = roleNames.stream()
                 .map(name -> Role.builder().id(UUID.randomUUID()).name(name).build())
                 .collect(java.util.stream.Collectors.toSet());
-        return User.builder().id(id).email(new Email("learner@gmail.com")).passwordHash(passwordHash)
+        return UserFixtures.user().id(id).email(new Email("learner@gmail.com")).passwordHash(passwordHash)
                 .emailVerifiedAt(java.time.LocalDateTime.now())
                 .fullName("Learner").status(status).roles(userRoles).build();
     }

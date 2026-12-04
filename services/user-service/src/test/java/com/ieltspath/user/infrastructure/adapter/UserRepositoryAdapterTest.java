@@ -1,5 +1,6 @@
 package com.ieltspath.user.infrastructure.adapter;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.user.domain.aggregate.User;
 import com.ieltspath.user.domain.vo.Email;
 import com.ieltspath.user.domain.vo.PhoneNumber;
@@ -68,7 +69,7 @@ class UserRepositoryAdapterTest {
     void findById_delegatesToFindWithRolesById() {
         UUID id = UUID.randomUUID();
         UserJpaEntity entity = UserJpaEntity.builder().id(id).build();
-        User domain = User.builder().id(id).email(new Email("test@example.com")).build();
+        User domain = UserFixtures.user().id(id).email(new Email("test@example.com")).build();
 
         when(userJpaRepository.findWithRolesById(id)).thenReturn(Optional.of(entity));
         when(userMapper.toDomain(entity)).thenReturn(domain);
@@ -82,7 +83,7 @@ class UserRepositoryAdapterTest {
     @Test
     void findAll_delegatesToFindAll() {
         UserJpaEntity entity = UserJpaEntity.builder().id(UUID.randomUUID()).build();
-        User domain = User.builder().id(entity.getId()).email(new Email("test@example.com")).build();
+        User domain = UserFixtures.user().id(entity.getId()).email(new Email("test@example.com")).build();
 
         when(userJpaRepository.findAll()).thenReturn(List.of(entity));
         when(userMapper.toDomain(entity)).thenReturn(domain);
@@ -99,8 +100,8 @@ class UserRepositoryAdapterTest {
         UUID secondId = UUID.randomUUID();
         UserJpaEntity firstEntity = UserJpaEntity.builder().id(firstId).build();
         UserJpaEntity secondEntity = UserJpaEntity.builder().id(secondId).build();
-        User first = User.builder().id(firstId).email(new Email("first@example.test")).build();
-        User second = User.builder().id(secondId).email(new Email("second@example.test")).build();
+        User first = UserFixtures.user().id(firstId).email(new Email("first@example.test")).build();
+        User second = UserFixtures.user().id(secondId).email(new Email("second@example.test")).build();
         when(userJpaRepository.findPageIds("ADMIN", "ACTIVE", "admin", PageRequest.of(0, 2, Sort.unsorted())))
                 .thenReturn(new PageImpl<>(List.of(firstId, secondId), PageRequest.of(0, 2), 3));
         when(userJpaRepository.findAllWithRolesByIdIn(List.of(firstId, secondId)))
@@ -118,7 +119,7 @@ class UserRepositoryAdapterTest {
 
     @Test
     void save_delegatesToSaveAndToDomain() {
-        User domain = User.builder().fullName("Test").status(UserStatus.ACTIVE).build();
+        User domain = UserFixtures.user().fullName("Test").status(UserStatus.ACTIVE).build();
         UserJpaEntity entity = UserJpaEntity.builder().build();
 
         when(userMapper.toEntity(domain)).thenReturn(entity);

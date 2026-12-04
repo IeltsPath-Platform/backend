@@ -1,5 +1,6 @@
 package com.ieltspath.user.api.controller;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.commonsecurity.config.CommonSecurityAutoConfiguration;
 import com.ieltspath.user.application.command.UpdateUserCommand;
 import com.ieltspath.user.application.usecase.DeleteMyAccountUseCase;
@@ -267,7 +268,7 @@ class UserControllerSecurityTest {
     }
 
     private User user(UUID id) {
-        return User.builder()
+        return UserFixtures.user()
                 .id(id)
                 .email(new Email("owner@example.com"))
                 .fullName("Owner")

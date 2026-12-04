@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.ieltspath.user.domain.exception.InvalidUserStatusException;
@@ -45,7 +46,7 @@ class ChangeUserStatusUseCaseTest {
     @Test
     void changesUserStatus() {
         UUID userId = UUID.randomUUID();
-        User user = User.builder()
+        User user = UserFixtures.user()
                 .id(userId)
                 .email(new Email("user@example.com"))
                 .fullName("User One")

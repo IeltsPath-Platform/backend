@@ -1,5 +1,6 @@
 package com.ieltspath.user.api.controller;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.commonsecurity.config.CommonSecurityAutoConfiguration;
 import com.ieltspath.user.application.command.AdminResetPasswordCommand;
 import com.ieltspath.user.application.command.AssignRoleCommand;
@@ -432,7 +433,7 @@ class UserManagementControllerSecurityTest {
     }
 
     private User user(UUID id) {
-        return User.builder()
+        return UserFixtures.user()
                 .id(id)
                 .email(new Email("user@example.com"))
                 .fullName("User Name")

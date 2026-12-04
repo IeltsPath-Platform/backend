@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.user.application.exception.ReauthAccountMismatchException;
 import com.ieltspath.user.application.exception.ReauthRequiredException;
 import com.ieltspath.user.application.port.GoogleIdTokenVerifier;
@@ -49,7 +50,7 @@ class ReauthUseCaseTest {
     private ReauthUseCase useCase;
     private final UUID userId = UUID.randomUUID();
     private final UUID sessionId = UUID.randomUUID();
-    private final User user = User.builder().id(userId).email(new Email("person@example.test"))
+    private final User user = UserFixtures.user().id(userId).email(new Email("person@example.test"))
             .fullName("Person").passwordHash("hash").status(UserStatus.ACTIVE)
             .emailVerifiedAt(java.time.LocalDateTime.now()).build();
 

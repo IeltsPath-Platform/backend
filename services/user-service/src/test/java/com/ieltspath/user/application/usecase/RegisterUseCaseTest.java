@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.user.application.command.CreateUserCommand;
 import com.ieltspath.user.application.command.RegisterCommand;
 import com.ieltspath.user.domain.aggregate.User;
@@ -65,7 +66,7 @@ class RegisterUseCaseTest {
     }
 
     private User user() {
-        return User.builder()
+        return UserFixtures.user()
                 .id(UUID.randomUUID())
                 .email(new Email("user@example.com"))
                 .fullName("User")

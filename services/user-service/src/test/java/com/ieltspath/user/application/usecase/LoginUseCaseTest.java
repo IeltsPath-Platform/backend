@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.user.application.port.PasswordRehashMetrics;
 import com.ieltspath.user.application.result.AuthTokenResult;
 import com.ieltspath.user.domain.aggregate.User;
@@ -153,7 +154,7 @@ class LoginUseCaseTest {
     }
 
     private User userWithStatus(UserStatus status, String passwordHash) {
-        return User.builder().id(UUID.randomUUID()).email(new Email("john@example.com"))
+        return UserFixtures.user().id(UUID.randomUUID()).email(new Email("john@example.com"))
                 .passwordHash(passwordHash).fullName("John Doe").status(status).build();
     }
 }
