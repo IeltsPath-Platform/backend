@@ -12,7 +12,7 @@ import com.ieltspath.content.domain.repository.KnowledgePointRepository;
 import com.ieltspath.content.domain.vo.ContentStatus;
 import com.ieltspath.content.domain.vo.DraftKind;
 import com.ieltspath.content.domain.vo.Skill;
-import com.ieltspath.content.infrastructure.config.ContentAiProperties;
+import com.ieltspath.content.application.port.QuestionDraftLimits;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,14 +38,14 @@ public class RequestPracticeSetDraftUseCase {
     private final KnowledgePointRepository knowledgePoints;
     private final StartAiDraftUseCase start;
     private final ObjectMapper json;
-    private final ContentAiProperties properties;
+    private final QuestionDraftLimits limits;
 
     public RequestPracticeSetDraftUseCase(KnowledgePointRepository knowledgePoints, StartAiDraftUseCase start,
-                                          ObjectMapper json, ContentAiProperties properties) {
+                                          ObjectMapper json, QuestionDraftLimits limits) {
         this.knowledgePoints = knowledgePoints;
         this.start = start;
         this.json = json;
-        this.properties = properties;
+        this.limits = limits;
     }
 
     public AiDraft execute(UUID author, PracticeSetDraftRequest request) {
@@ -69,7 +69,7 @@ public class RequestPracticeSetDraftUseCase {
         if (request.difficulty() == null) {
             throw new IllegalArgumentException("Cần chọn độ khó");
         }
-        int maxQuestions = Math.min(MAX_QUESTIONS, properties.getAi().getMaxItemsPerRequest());
+        int maxQuestions = Math.min(MAX_QUESTIONS, limits.maxItemsPerRequest());
         if (request.count() < MIN_QUESTIONS || request.count() > maxQuestions) {
             throw new IllegalArgumentException("Số câu phải từ " + MIN_QUESTIONS + " đến " + maxQuestions);
         }
@@ -87,7 +87,7 @@ public class RequestPracticeSetDraftUseCase {
         }
         PracticeSetDraftRequest queued = new PracticeSetDraftRequest(ids, request.lessonTitle(), words,
                 request.questionType(), request.count(), request.difficulty(), request.instructions());
-        return start.execute(author, DraftKind.PRACTICE_SET, body(queued), properties.getAi().getDailyLimit());
+        return start.execute(author, DraftKind.PRACTICE_SET, body(queued), limits.dailyLimit());
     }
 
     private String body(PracticeSetDraftRequest request) {
