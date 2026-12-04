@@ -35,6 +35,13 @@ class HttpRequestErrorHandlingTest {
     }
 
     @Test
+    void aPathNoControllerServesIsNotFoundNotAServerError() throws Exception {
+        mvc.perform(get("/api/content/admin/overview/question-labels"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Không tìm thấy dữ liệu được yêu cầu."));
+    }
+
+    @Test
     void missingParameterIsBadRequestNamingTheParameter() throws Exception {
         mvc.perform(get("/practice-tests/formats"))
                 .andExpect(status().isBadRequest())

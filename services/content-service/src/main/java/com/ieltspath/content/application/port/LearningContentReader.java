@@ -140,8 +140,4 @@ public interface LearningContentReader {
 
     /** Question versions with a classified difficulty; unknown and unclassified ids are omitted. */
     Map<UUID, QuestionDifficulty> questionDifficulties(Collection<UUID> questionVersionIds);
-
-    /** Names of knowledge points and the start of question stems, for the staff work queue; unknown ids are omitted. */
-    com.ieltspath.content.application.result.WorkItemSubjectsResult workItemSubjects(
-            Collection<UUID> knowledgePointIds, Collection<UUID> questionVersionIds);
 }
