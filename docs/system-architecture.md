@@ -297,7 +297,7 @@ Số set trượt được đếm từ các dòng `review_sets` đã nộp trư�
 
 Chẩn đoán dò ngược bắt đầu cho bài ôn chặn sau set trượt thứ hai hoặc hết gói, tối đa ba tầng và sáu probe. Lỗi Content
 khi GET phải trả 503 trước khi giao set. Không có KP tiên quyết thì phiên kết luận `NO_PREREQUISITES` mà không tạo probe;
-probe thiếu set ghi `content_gap_signals`, còn `SKIPPED` và `NO_SET` có nghĩa là chưa biết, không phải KP hổng. Chỉ cho
+probe thiếu set không còn ghi nhận gì (bảng `content_gap_signals` giữ nguyên nhưng không ai ghi hay đọc), còn `SKIPPED` và `NO_SET` có nghĩa là chưa biết, không phải KP hổng. Chỉ cho
 bỏ qua phiên sau ít nhất một probe `ANSWERED`; probe đang mở được đánh dấu `SKIPPED` và nhả package. Probe submission
 replay đọc response đã lưu trước mọi lời gọi Content. Bài ôn do chẩn đoán sinh ra không mở phiên chẩn đoán khác.
 Nếu KP chẩn đoán không thuộc bài học, theory rỗng, scope `NO_LESSON`, và bỏ qua bước THEORY.
@@ -415,7 +415,7 @@ Backend hiện có 42 phương thức `@Scheduled` trong 41 file. Cơ chế ch�
 | learning | `PlacementSpeakingGradingJob` | Claim batch bằng `FOR UPDATE SKIP LOCKED`; lease cho phép nhận lại job treo | Storage, Azure Speech và LLM ngoài transaction claim và transaction ghi |
 | learning | `PlacementSpeakingOutboxRelay` | `FOR UPDATE SKIP LOCKED`; xác nhận broker rồi đánh dấu đã phát | Broker trong transaction ngắn |
 | learning | `MasteryDecayJob` | Session advisory lock; các batch ghi theo transaction riêng | Không |
-| learning | `WorkItemSyncJob` | Đọc nguồn và lấy metadata Content trước; transaction ngắn lấy advisory lock rồi ghi snapshot; unique key loại mục trùng | Content HTTP ngoài transaction/khóa |
+| learning | `WorkItemSyncJob` | Đọc nguồn của Learning trước; transaction ngắn lấy advisory lock rồi ghi snapshot; unique key loại mục trùng | Không gọi HTTP |
 | user | `LoginHistoryPurgeScheduler` | Xóa theo cutoff thời gian; chạy lặp an toàn | Không |
 | user | `AuthAuditPurgeScheduler` | Xóa từng lô bằng `FOR UPDATE SKIP LOCKED`; giữ dữ liệu 365 ngày theo mặc định | Không |
 | user | `RefreshTokenCleanupJob` | Xóa tối đa 1000 token hết hạn hoặc đã thu hồi quá 30 ngày bằng `FOR UPDATE SKIP LOCKED`; nhiều instance không giữ cùng hàng | Không |

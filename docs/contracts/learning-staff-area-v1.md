@@ -1,11 +1,13 @@
 # Learning staff area v1
 
-The Learning side of the staff area: anomaly flags, work queues and statistics for content authors. The
+The Learning side of the staff area: anomaly flags and the Examiner work queue. The
 Assessment and Access side (examiner quality review, paid human grading) is in [admin-area-v1.md](admin-area-v1.md).
 Learning keeps ids only; names of courses, knowledge points and users come from Content, User and Access, and the
 frontend joins them.
 
-Roles: `EXAMINER` works the `EXAMINER` queue, `CONTENT_AUTHOR` (R&D) the `CONTENT_AUTHOR` queue.
+Role: `EXAMINER` works the `EXAMINER` queue. Content authors have no work queue and no statistics read here: the queue,
+the question statistics and the tree quality numbers they once had were removed. `GET` and `PATCH` of work items answer
+`403` to `CONTENT_AUTHOR`. Old rows of that queue stay in `work_items` and are never loaded.
 
 There is no staff endpoint for reading a learner's data by a user ID. Learners use the self-scoped report and score
 endpoints documented in [learner-report-v1](learner-report-v1.md) and [course-score-v1](course-score-v1.md).
@@ -28,12 +30,10 @@ appears in the `EXAMINER` queue as a `LEARNER_FLAG` work item like any other fla
 `PATCH /api/learning/admin/flags/{id}` (`EXAMINER`): `{ "status": "CONFIRMED" | "DISMISSED", "note": "…" }`;
 records the reviewer. `422 INVALID_FLAG_STATUS` for `OPEN`, `404` when unknown.
 
-## Work queues
+## Work queue
 
-Compared with the previous contract, this endpoint returned an array; it now returns the page object described below.
-
-`GET /api/learning/admin/work-items?queue=&status=&kind=&page=&size=`: the queues the caller may see, optionally one queue
-(`403 QUEUE_NOT_ALLOWED` for another), one status (`OPEN`, `IN_PROGRESS`, `DONE`, or `ACTIVE` for any unfinished item) and one kind (a value of the table below,
+`GET /api/learning/admin/work-items?queue=&status=&kind=&page=&size=`: the `EXAMINER` queue (`queue`, when given, can only be
+`EXAMINER`; any other value is rejected), one status (`OPEN`, `IN_PROGRESS`, `DONE`, or `ACTIVE` for any unfinished item) and one kind (a value of the table below,
 otherwise `400`). `page` is zero-based; `size` defaults to 25 and must be 1–100. The response is `{ "content": [...], "page": 0, "size": 25, "totalElements": 0, "totalPages": 0 }`. Rows and matching totals are filtered in the database and ordered by `created_at`, then `id`. Invalid pagination parameters return HTTP 400 with a Vietnamese message. Listing first adds items for new
 work, and a scheduled round does the same every 3 hours (`learning.work-items.sync-interval`, first run after
 `sync-initial-delay`, off with `sync-enabled=false`); only one service instance runs a round at a time. Each source becomes
@@ -43,42 +43,18 @@ at most one item (`UNIQUE (kind, subject)`) and finished work is never reopened.
 | --- | --- | --- |
 | `MID_COURSE_REMEDIATION`, `POST_COURSE_REMEDIATION` | EXAMINER | remediation flags with reviews still pending |
 | `LEARNER_FLAG` | EXAMINER | open learner flags |
-| `CONTENT_GAP` | CONTENT_AUTHOR | knowledge points whose reviews ran out of unseen sets |
-| `QUESTION_TOO_EASY`, `QUESTION_TOO_HARD` | CONTENT_AUTHOR | questions with enough first submissions and a correct rate above / below the limits |
-| `EDGE_SUSPECT` | CONTENT_AUTHOR | prerequisite edges that do not explain failures (below) |
+| `AI_RESULT_REPORT` | EXAMINER | a learner's report of an AI grading result ([ai-result-report-v1](ai-result-report-v1.md)) |
 
-Each listed item keeps its fields (`subjectRef`, `detail`, …) and gains `subject`, which names what a content item is
-about. It is `null` for Examiner items, for an id Content does not know, and for every item when Content cannot be reached
-(the list is still `200`).
-
-| Kind | `subject` |
-| --- | --- |
-| `CONTENT_GAP` | `{"type":"KNOWLEDGE_POINT","id","code","name","occurrences"}`; `occurrences` is how many diagnoses found the point without an unseen set |
-| `QUESTION_TOO_EASY`, `QUESTION_TOO_HARD` | `{"type":"QUESTION","questionId","questionVersionId","stemPreview"}`; the preview is at most 120 characters |
-| `EDGE_SUSPECT` | `{"type":"EDGE","from":{"id","code","name"},"to":{"id","code","name"}}` |
-
-Names are read with one Content call per list (`POST /internal/learning-content/work-item-subjects`, see
-[learning-content-internal-v1](learning-content-internal-v1.md#post-work-item-subjects)), never one call per item.
-`PATCH` still returns the item without `subject`.
+Each listed item keeps its fields (`subjectRef`, `detail`, …) and gains `subject`, which describes what the item is about.
+It is `null` except for `AI_RESULT_REPORT`, where it is
+`{"type":"AI_RESULT_REPORT","id","subjectType","reason","dueAt"}`, read from the item itself. Listing never calls another
+service. `PATCH` still returns the item without `subject`.
 
 `PATCH /api/learning/admin/work-items/{id}`: `{ "status", "action", "result", "note", "noteVisibleToLearner" }`, all
 optional. Taking an item sets the assignee; `OPEN` clears it. A note shown to the learner needs text and an item about a
-learner (`422 NOTE_REQUIRED`, `422 NO_LEARNER`). `404` when the item is not in a queue the caller may use.
+learner (`422 NOTE_REQUIRED`, `422 NO_LEARNER`). `404` when the item is not in the `EXAMINER` queue.
 
 `GET /api/learning/notes` (`CUSTOMER`): the notes staff chose to show the caller, newest first.
-
-## Statistics for R&D (`CONTENT_AUTHOR`)
-
-- `GET /api/learning/admin/question-stats?minAttempts=20`: per question with at least `minAttempts` first submissions:
-  attempts, correct, correct rate, median duration, most frequent error codes and the `difficulty` tag Content gives the
-  question (`EASY`, `MEDIUM`, `HARD`; absent when untagged or when Content cannot be reached). The tag only moves the
-  work-item limits: a question tagged `HARD` is too easy from a correct rate of 80%, one tagged `EASY` is too hard up to 40%,
-  any other question beyond 90% / below 30%. It never changes what a learner is given. Content call:
-  `POST /internal/learning-content/questions/difficulties` `{ "questionVersionIds": [...] }` (at most 500) →
-  `{ "difficulties": { "<id>": "HARD" } }`.
-- `GET /api/learning/admin/tree-quality?courseId=`: per prerequisite edge A→B over concluded diagnoses (probes of A made
-  while B was failing, how many passed, how often A was the gap) and per knowledge point (learners with a profile, mean
-  mastery, times it was the gap, probes and failed probes). With `courseId` only points of that course.
 
 ## Activity statistics (`ADMIN`)
 
@@ -99,8 +75,3 @@ answer in the question event log, not a login. Every day and week is in UTC, so 
   hours that start N weeks after the cohort week, and is `null` while that week has not ended, so it is never shown as a
   false zero.
 - `400 INVALID_RANGE` when `to` is before `from`, `400 RANGE_TOO_LONG` for more than 180 days.
-
-An edge is suspect, and becomes an `EDGE_SUSPECT` item with these numbers, when it has at least 20 probes and A is passed
-at least 80% of the time (a firm base yet B still fails) or A is the gap in under 10% of them. Thresholds:
-`learning.tree-quality.{min-sessions, pass-rate-at-least, root-rate-below, min-attempts, too-easy-above,
-too-hard-below, hard-tagged-easy-at, easy-tagged-hard-at}`.

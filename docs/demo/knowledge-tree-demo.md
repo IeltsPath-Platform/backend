@@ -86,6 +86,6 @@ total changes at the next `GET .../score`; the course passed in step 5 keeps its
 3. `ADMIN`: `GET /api/assessments/admin/examiner-quality` — per Examiner, the number re-graded, the mean difference and the
    share differing by more than one band.
 
-Also worth showing: `GET /api/learning/admin/learners/{userId}/overview`, `GET /api/learning/admin/tree-quality`, a learner's
+Also worth showing: `GET /api/learning/admin/learners/{userId}/overview`, a learner's
 `POST /api/learning/writing-submissions/{id}/revisions` ([essay-revision-v1](../contracts/essay-revision-v1.md)) and
 `POST /api/learning/writing-submissions/{id}/human-review` ([human-review-v1](../contracts/human-review-v1.md)).
