@@ -1,0 +1,114 @@
+package com.ieltspath.commonoutbox;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+/**
+ * PostgreSQL outbox table with the shared columns {@code id, event_type, payload, created_at, retry_count, last_error,
+ * correlation_id, trace_context, published_at, failed_at, next_attempt_at}. Waiting means neither published nor failed.
+ * Table and column names come from the service's own configuration, never from a request, and are checked against a
+ * plain identifier pattern.
+ */
+public class JdbcOutboxStore implements OutboxStore {
+    private static final Pattern IDENTIFIER = Pattern.compile("[a-z_][a-z0-9_]*");
+    /** Longest error text kept; the narrowest {@code last_error} column among the services is 500. */
+    private static final int MAX_ERROR_LENGTH = 500;
+    /** Backoff is 2^retries seconds, at most an hour (2^12 is already above it). */
+    private static final String BACKOFF = "LEAST(3600, power(2, LEAST(retry_count, 12))::integer)";
+
+    private final JdbcTemplate jdbc;
+    private final String table;
+    private final List<String> extraColumns;
+
+    public JdbcOutboxStore(JdbcTemplate jdbc, String table) {
+        this(jdbc, table, List.of());
+    }
+
+    public JdbcOutboxStore(JdbcTemplate jdbc, String table, List<String> extraColumns) {
+        this.jdbc = jdbc;
+        this.table = identifier(table);
+        this.extraColumns = extraColumns.stream().map(JdbcOutboxStore::identifier).toList();
+    }
+
+    private static String identifier(String name) {
+        if (name == null || !IDENTIFIER.matcher(name).matches()) {
+            throw new IllegalArgumentException("Not a plain SQL identifier: " + name);
+        }
+        return name;
+    }
+
+    @Override
+    public List<OutboxRecord> claim(int limit, Duration lease) {
+        String extra = extraColumns.stream().map(column -> ", " + column + "::text AS " + column)
+                .reduce("", String::concat);
+        List<OutboxRecord> rows = jdbc.query("""
+                UPDATE %1$s
+                SET next_attempt_at = now() + make_interval(secs => ?)
+                WHERE id IN (
+                    SELECT id FROM %1$s
+                    WHERE published_at IS NULL AND failed_at IS NULL
+                      AND (next_attempt_at IS NULL OR next_attempt_at <= now())
+                    ORDER BY created_at, id
+                    LIMIT ? FOR UPDATE SKIP LOCKED)
+                RETURNING id, event_type, payload::text AS payload, created_at, retry_count, correlation_id,
+                          trace_context%2$s
+                """.formatted(table, extra), (rs, row) -> {
+            Map<String, String> more = new LinkedHashMap<>();
+            for (String column : extraColumns) more.put(column, rs.getString(column));
+            return new OutboxRecord(rs.getObject("id", UUID.class), rs.getString("event_type"), rs.getString("payload"),
+                    rs.getTimestamp("created_at").toInstant(), rs.getInt("retry_count"),
+                    rs.getString("correlation_id"), rs.getString("trace_context"), more);
+        }, lease.toSeconds(), limit);
+        // UPDATE ... RETURNING does not promise an order.
+        return rows.stream().sorted(Comparator.comparing(OutboxRecord::createdAt).thenComparing(OutboxRecord::id)).toList();
+    }
+
+    @Override
+    public void markPublished(UUID id, Instant at) {
+        jdbc.update("UPDATE " + table + " SET published_at = ?, last_error = NULL WHERE id = ?", Timestamp.from(at), id);
+    }
+
+    @Override
+    public boolean recordFailure(UUID id, String error, int maxAttempts) {
+        Boolean failed = jdbc.queryForObject("""
+                UPDATE %s
+                SET retry_count = retry_count + 1,
+                    next_attempt_at = now() + make_interval(secs => %s),
+                    failed_at = CASE WHEN retry_count + 1 >= ? THEN now() END,
+                    last_error = ?
+                WHERE id = ?
+                RETURNING failed_at IS NOT NULL
+                """.formatted(table, BACKOFF), Boolean.class, maxAttempts, shorten(error), id);
+        return Boolean.TRUE.equals(failed);
+    }
+
+    @Override
+    public void giveUp(UUID id, String error) {
+        jdbc.update("UPDATE " + table + " SET failed_at = now(), last_error = ? WHERE id = ?", shorten(error), id);
+    }
+
+    @Override
+    public int purgePublishedBefore(Instant cutoff, int limit) {
+        return jdbc.update("""
+                DELETE FROM %1$s WHERE id IN (
+                    SELECT id FROM %1$s
+                    WHERE published_at IS NOT NULL AND failed_at IS NULL AND published_at < ?
+                    ORDER BY published_at
+                    LIMIT ? FOR UPDATE SKIP LOCKED)
+                """.formatted(table), Timestamp.from(cutoff), limit);
+    }
+
+    private static String shorten(String error) {
+        String text = error == null ? "" : error;
+        return text.length() > MAX_ERROR_LENGTH ? text.substring(0, MAX_ERROR_LENGTH) : text;
+    }
+}
