@@ -16,7 +16,7 @@ Ngày: 04/12/2026. Đối chiếu trên `main` sau khi merge các PR phase 6. Ch
 | Dừng cả lô khi lỗi broker | không (mỗi dòng chờ confirm riêng) | không | không | **có** (`break`: một lần broker sập tốn một timeout) | không | không | không |
 | Metric | `outbox.relay.failures` | `outbox.relay.failures` | không | log | `outbox.relay.failures` | log | log |
 | `correlation_id` | có | có | có (V21) | có | có | có | có (V41) |
-| `trace_context` | có | có | có (V22) | có (V10) | **không có cột; relay không mở trace** (V43 chỉ có `correlation_id`) | có | có (V42) |
+| `trace_context` | có | có | có (V22) | có (V10) | có cột (V43) nhưng không ai ghi vào và relay không mở trace (sự kiện do job lịch sinh ra, không có request) | có | có (V42) |
 | Nudge sau commit | không | không | **có** (`OutboxRelayNudge`, `AFTER_COMMIT`, cho dòng khẩn của giám khảo) | không | không | không | không |
 | Chu kỳ | 2 giây | 2 giây | 2 giây | 2 giây | 2 giây | 1 giây | 1 phút |
 | Việc phụ | `expireLinkPayloads`: xóa payload chứa token link sau 15/60 phút | không | không | sắp xếp lô theo `created_at, id` | không | định tuyến 4 loại event tới 2 exchange | gửi sang Access và chờ Access trả lời |
@@ -24,7 +24,7 @@ Ngày: 04/12/2026. Đối chiếu trên `main` sau khi merge các PR phase 6. Ch
 
 Số lần thử khác nhau (5/20/20/12/20/không giới hạn) và chỉ community có backoff: khớp với bản review. Hai điểm bản review chưa nêu:
 
-- **Library thiếu `trace_context`**: vi phạm `AGENTS.md` §5 ("không tạo bảng outbox thiếu `correlation_id` và `trace_context`"). Migration chuyển sang module chung phải thêm cột này.
+- Library có cột `trace_context` và `correlation_id` (V43) nhưng không ghi vào: nơi ghi (`ReviewDueRemindersJdbcAdapter`) chạy từ job lịch, không có request hay trace. Bản đầu của báo cáo ghi nhầm là thiếu cột; đã sửa.
 - **`placement_speaking_outbox` thử lại vô hạn, không backoff, không FAILED, không purge**: một dòng lỗi vĩnh viễn (ví dụ `Unknown Learning outbox event type`) bị thử mỗi giây mãi và bảng không bao giờ dọn. `markPublished` còn tăng `retry_count` (nên cột này không nói được số lần lỗi thật).
 
 ## 2. Thứ tự event theo aggregate
@@ -64,7 +64,6 @@ Hậu quả của hợp nhất cần nêu khi duyệt:
 
 - Số lần thử của user giảm từ 5 lên 12 và có backoff; của access/assessment/library giảm từ 20 xuống 12 nhưng kèm backoff, nên thời gian chịu lỗi dài hơn hiện tại (hiện 20 lần × 2 giây ≈ 40 giây; mới 12 lần ≈ 34 phút).
 - `placement_speaking_outbox` bắt đầu có giới hạn thử và `failed_at`. Cần cột `failed_at`, `next_attempt_at` và một job purge mới cho bảng này.
-- Library thêm cột `trace_context`.
 - Assessment thêm trạng thái "hết lượt" (hiện chỉ ngừng giành dòng khi `retry_count >= max`, không đánh dấu).
 - Với lease, instance chết sau khi publish và trước khi đánh dấu thì phát lại một lần (consumer idempotent).
 
@@ -76,7 +75,7 @@ Hậu quả của hợp nhất cần nêu khi duyệt:
 | access | `failed_at`, `next_attempt_at` |
 | assessment | `failed_at`, `next_attempt_at`, `last_error` (đã có) |
 | community | không (đã có đủ) |
-| library | `failed_at`, `next_attempt_at`, `trace_context` |
+| library | `failed_at`, `next_attempt_at` |
 | learning (`placement_speaking_outbox`) | `failed_at`, `next_attempt_at` |
 
 Cột mặc định NULL nên dòng đang chờ lúc deploy được nhận ngay (`next_attempt_at IS NULL OR <= now()`).
