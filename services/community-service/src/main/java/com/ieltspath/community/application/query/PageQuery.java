@@ -5,10 +5,10 @@ import com.ieltspath.community.domain.exception.CommunityException;
 public record PageQuery(int page, int size) {
     public PageQuery {
         if (page < 0) {
-            throw new CommunityException("Page must be non-negative");
+            throw new CommunityException("Số trang không được âm");
         }
         if (size < 1 || size > 100) {
-            throw new CommunityException("Size must be between 1 and 100");
+            throw new CommunityException("Mỗi trang chỉ được lấy từ 1 đến 100 mục");
         }
     }
 }

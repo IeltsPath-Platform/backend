@@ -298,18 +298,6 @@ spring:
               predicates:
                 - Path=/ws/notifications
 
-            - id: community-image-upload-limited
-              uri: lb://COMMUNITY-SERVICE
-              metadata:
-                connect-timeout: 2000
-                response-timeout: 120000
-              predicates:
-                - Path=/api/community/media/images
-              filters:
-                - name: ClientRateLimit
-                  args:
-                    tier: upload
-
             - id: community-service
               uri: lb://COMMUNITY-SERVICE
               predicates:

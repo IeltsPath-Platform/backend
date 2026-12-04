@@ -5,6 +5,7 @@ import com.ieltspath.community.domain.repository.PostRepository;
 import com.ieltspath.community.domain.vo.CommunityPage;
 import com.ieltspath.community.domain.vo.ContentStatus;
 import com.ieltspath.community.domain.vo.PostCategory;
+import com.ieltspath.community.domain.vo.PostKind;
 import com.ieltspath.community.infrastructure.persistence.mapper.PostPersistenceMapper;
 import com.ieltspath.community.infrastructure.persistence.repository.PostJpaRepository;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +30,12 @@ public class PostRepositoryAdapter implements PostRepository {
     @Override
     public Optional<Post> findById(UUID id) {
         return repository.findById(id).map(mapper::toDomain);
+    }
+
+    @Override
+    public Optional<Post> findTemplate(UUID authorId, String shareType, String shareCode) {
+        return repository.findFirstByAuthorIdAndKindAndShareTypeAndShareCodeAndStatusNot(
+                authorId, PostKind.TEMPLATE, shareType, shareCode, ContentStatus.DELETED).map(mapper::toDomain);
     }
 
     @Override

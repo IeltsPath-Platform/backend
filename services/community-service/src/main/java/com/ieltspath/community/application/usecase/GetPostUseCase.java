@@ -36,6 +36,11 @@ public class GetPostUseCase {
         if (blocks.isBlockedEitherWay(actor.userId(), post.getAuthorId())) {
             throw new CommunityNotFoundException("Không tìm thấy bài viết");
         }
+        // Free posts from before share cards are no longer shown; only their author and administrators still open them.
+        if (post.getKind() == com.ieltspath.community.domain.vo.PostKind.FREE && !actor.administrator()
+                && !post.getAuthorId().equals(actor.userId())) {
+            throw new CommunityNotFoundException("Không tìm thấy bài viết");
+        }
         return PostResult.from(post, reactions.counts(postId));
     }
 }

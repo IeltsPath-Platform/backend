@@ -73,4 +73,17 @@ JOIN (VALUES ('examiner1@ielts.demo', 8.5,
 WHERE '${demoData}' = 'true'
 ON CONFLICT DO NOTHING;
 
+-- Public community profiles for the three learners that have a share-card feed (community-service demo data). Without a
+-- profile row other learners see the neutral label "Learner". A profile the learner edits afterwards is kept.
+INSERT INTO learner_profiles (user_id, display_name, bio, profile_visibility)
+SELECT d.id, p.display_name, p.bio, 'PUBLIC'
+FROM demo_accounts d
+JOIN users u ON u.id = d.id AND lower(u.email) = d.email
+JOIN (VALUES ('free@ielts.demo', 'Minh Anh', 'Mới bắt đầu luyện IELTS, mục tiêu 6.0.'),
+             ('points@ielts.demo', 'Hoàng Nam', 'Đang giữ chuỗi học mỗi ngày.'),
+             ('premium@ielts.demo', 'Thu Hà', 'Học viên Premium, vừa hoàn thành khóa đầu tiên.'))
+     AS p(email, display_name, bio) ON p.email = d.email
+WHERE '${demoData}' = 'true'
+ON CONFLICT DO NOTHING;
+
 DROP TABLE demo_accounts;

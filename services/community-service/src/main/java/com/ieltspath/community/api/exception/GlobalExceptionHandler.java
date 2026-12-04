@@ -29,6 +29,11 @@ public class GlobalExceptionHandler {
         LOG.debug("Client disconnected before response completed path={}", request.getRequestURI());
     }
 
+    @ExceptionHandler(FeatureRetiredException.class)
+    ResponseEntity<ErrorResponse> retired(FeatureRetiredException e, HttpServletRequest r) {
+        return error(HttpStatus.GONE, e.getMessage(), r, Map.of("code", FeatureRetiredException.CODE));
+    }
+
     @ExceptionHandler(CommunityUnavailableException.class)
     ResponseEntity<ErrorResponse> unavailable(Exception e, HttpServletRequest r) {
         return error(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage(), r, null);
@@ -153,11 +158,18 @@ public class GlobalExceptionHandler {
             HttpServletRequest request,
             Map<String, String> details
     ) {
+        // Safety net required for every service: a message without Vietnamese letters is replaced by the generic
+        // Vietnamese sentence for its status, and the original is logged for developers.
+        String userFacing = com.ieltspath.commonsecurity.error.VietnameseErrorMessages.userFacing(status.value(), message);
+        if (!userFacing.equals(message)) {
+            LOG.info("Replaced a non-Vietnamese error message status={} path={} original={}",
+                    status.value(), request.getRequestURI(), message);
+        }
         ErrorResponse response = new ErrorResponse(
                 LocalDateTime.now(),
                 status.value(),
                 status.getReasonPhrase(),
-                message,
+                userFacing,
                 request.getRequestURI(),
                 details
         );

@@ -5,6 +5,8 @@ import com.ieltspath.community.domain.exception.CommunityForbiddenException;
 import com.ieltspath.community.domain.vo.ContentStatus;
 import com.ieltspath.community.domain.vo.PostBackground;
 import com.ieltspath.community.domain.vo.PostCategory;
+import com.ieltspath.community.domain.vo.PostKind;
+import com.ieltspath.community.domain.vo.ShareCard;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -23,6 +25,11 @@ public class Post {
     private String videoUrl;
     private java.math.BigDecimal targetBand;
     private PostBackground background;
+    private PostKind kind = PostKind.FREE;
+    private ShareCard share;
+    public PostKind getKind() { return kind; }
+    /** The card of a template post; null for a free post. */
+    public ShareCard getShare() { return share; }
     public PostBackground getBackground() { return background; }
     /**
      * A background is only allowed on short text-only posts. Call it after the body and media are final,
@@ -85,6 +92,36 @@ public class Post {
         this.version = version;
     }
 
+    /** A template post carries no words of the learner: the body stays empty and the client renders the card. */
+    private Post(UUID id, UUID authorId, ShareCard share, ContentStatus status, Instant createdAt, Instant updatedAt,
+                 Long version) {
+        if (id == null || authorId == null || share == null || status == null || createdAt == null || updatedAt == null) {
+            throw new CommunityException("Thiếu thông tin thẻ thành tích");
+        }
+        this.id = id;
+        this.authorId = authorId;
+        this.category = PostCategory.GENERAL;
+        this.body = "";
+        this.status = status;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
+        this.version = version;
+        this.kind = PostKind.TEMPLATE;
+        this.share = share;
+    }
+
+    /** A new share card for a verified achievement. */
+    public static Post template(UUID authorId, ShareCard share) {
+        Instant now = Instant.now();
+        return new Post(UUID.randomUUID(), authorId, share, ContentStatus.ACTIVE, now, now, null);
+    }
+
+    /** Rebuilds a stored template post. */
+    public static Post restoreTemplate(UUID id, UUID authorId, ShareCard share, ContentStatus status,
+                                       Instant createdAt, Instant updatedAt, Long version) {
+        return new Post(id, authorId, share, status, createdAt, updatedAt, version);
+    }
+
     public static Post create(UUID authorId, PostCategory category, String title, String body) {
         Instant now = Instant.now();
         return new Post(UUID.randomUUID(), authorId, category, title, body, ContentStatus.ACTIVE, now, now, null);
@@ -114,6 +151,7 @@ public class Post {
 
     public void edit(UUID actor, PostCategory category, String title, String body) {
         requireAuthor(actor);
+        if (kind == PostKind.TEMPLATE) throw new CommunityException("Không thể sửa thẻ thành tích");
         requireActive();
         if (category == null) {
             throw new CommunityException("Category is required");
