@@ -13,7 +13,7 @@ Cập nhật: 03/12/2026. Nguồn đúng về từng phase là các file `phase-
 | 5 | Các vi phạm layer nhỏ | Chưa bắt đầu | |
 | 6 | Một cơ chế retry consumer | Xong phần chính | [backend #269](https://github.com/IeltsPath-Platform/backend/pull/269) |
 | 7 | Outbox relay dùng chung | Chưa bắt đầu | |
-| 8 | Module con cho learning | Chưa bắt đầu | |
+| 8 | Module con cho learning | Một phần | Đã chia 11 module và thêm luật ArchUnit; còn tách `LearningContentClient` và gỡ các vòng đã đóng băng |
 | 9 | Dọn hạ tầng lặp và tài liệu lệch | Chưa bắt đầu | |
 | 10 | Gỡ "Việc cần làm" của content author và số liệu đi kèm | Web xong, backend chưa làm | [frontend #142](https://github.com/IeltsPath-Platform/frontend/pull/142) |
 | 11 | Gỡ bộ chấm essay dự phòng của Assessment | Chưa bắt đầu | |

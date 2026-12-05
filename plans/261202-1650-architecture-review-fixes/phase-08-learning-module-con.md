@@ -45,6 +45,16 @@ Finding: F7 (Medium). Effort: L. **Đã duyệt (02/12/2026)**: bản đồ 10 m
 6. Giảm dependency của `SubmitPracticeAttemptUseCase` chỉ khi việc tách module làm lộ ra nhóm cộng tác viên rõ ràng (ghi bằng chứng, ghi bài ôn, thưởng); không tách cho đủ số.
 7. Cập nhật `AGENTS.md` §3.1/§4, `docs/system-architecture.md`, chạy `graphify update . --force`.
 
+## Kết quả
+
+Bước 1–4 và 7 đã làm trong một PR (một lần di chuyển cho cả 11 module, không chia theo module vì các module đan vào nhau quá dày để merge riêng từng cái):
+
+- Package: `learning.<api|application|domain>.<module>.<lớp con>`, 11 module (10 trong bản đồ cộng `shared`). 575 class main, 202 file test chuyển. `infrastructure` và lớp gốc không chuyển (chủ đích: luật ArchUnit theo layer giữ nguyên).
+- Luật ArchUnit mới (`applicationModulesAreFreeOfCycles`, `domainModulesAreFreeOfCycles`): mỗi cạnh giữa hai module nằm trên một vòng là một vi phạm đóng băng. Không dùng `slices().beFreeOfCycles()` vì ArchUnit chỉ báo tối đa 100 vòng và tập vòng báo ra đổi giữa các lần chạy, nên store đóng băng lúc xanh lúc đỏ. Hiện có 39 cạnh trong vòng ở `application` (chín module đan vào nhau) và một vòng `practice` ↔ `review` ở `domain`.
+- Mở rộng visibility sang `public` cho vài thành viên mà nay được gọi từ package khác: `GetReviewBasketUseCase.MIN_SET_QUESTIONS` và `isDue`, `HumanReviewUseCase.createWithRetry`/`refused`/`requestId`, `StudyDataExceptionHandler.studyTracking`/`badRequest`, `ApplyAssessmentResultUseCase.setDeletedUsers`.
+
+Chưa làm: bước 5 (tách `LearningContentClient`), bước 6, và gỡ các vòng đã đóng băng.
+
 ## Tests
 
 - Toàn bộ test learning sau mỗi PR (di chuyển package phải không đổi một dòng assertion nào).

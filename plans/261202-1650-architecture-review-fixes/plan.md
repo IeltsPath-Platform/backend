@@ -42,7 +42,7 @@ Mục tiêu: sửa cấu trúc, **không đổi nghiệp vụ, không đổi con
 | 5 | [Các vi phạm layer nhỏ](./phase-05-vi-pham-layer-nho.md) | F8, F9, F11, F12 | Medium/Low | S | Không | Chưa làm |
 | 6 | [Một cơ chế retry consumer](./phase-06-hop-nhat-retry-consumer.md) | F4, F6 | Medium | M | Đã duyệt | Xong phần chờ xác nhận của `MessageRetry` ([#269](https://github.com/IeltsPath-Platform/backend/pull/269)); chưa gộp helper park DLQ và 8 bản `UserDeletedListener` |
 | 7 | [Outbox relay dùng chung](./phase-07-outbox-relay-dung-chung.md) | F5 | Medium | L | Đã duyệt; con số retry chốt ở bước 1 của phase | Chưa làm |
-| 8 | [Module con cho learning](./phase-08-learning-module-con.md) | F7 | Medium | L | Đã duyệt: bản đồ 10 module, layer trước | Chưa làm |
+| 8 | [Module con cho learning](./phase-08-learning-module-con.md) | F7 | Medium | L | Đã duyệt: bản đồ 10 module, layer trước | Một phần: đã chia module và luật ArchUnit; còn tách `LearningContentClient` |
 | 9 | [Dọn hạ tầng lặp và tài liệu lệch](./phase-09-don-ha-tang-lap.md) | F13 | Low | S | Không (đã bỏ mục jitter) | Chưa làm |
 | 10 | [Gỡ "Việc cần làm" của content author và các số liệu đi kèm](./phase-10-go-viec-can-lam-cua-content-author.md) | Ngoài review | — | M | Đã quyết | Web xong ([frontend #142](https://github.com/IeltsPath-Platform/frontend/pull/142)); backend chưa làm |
 | 11 | [Gỡ bộ chấm essay dự phòng của Assessment](./phase-11-go-bo-cham-essay-du-phong-cua-assessment.md) | Ngoài review | — | M | Đã quyết | Chưa làm |
