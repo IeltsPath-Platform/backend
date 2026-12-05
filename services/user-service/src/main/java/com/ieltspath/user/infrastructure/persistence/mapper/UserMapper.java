@@ -19,7 +19,7 @@ public interface UserMapper {
         return User.restore(entity.getId(), toEmail(entity.getEmail()), entity.getPasswordHash(), entity.getFullName(),
                 toPhoneNumber(entity.getPhoneNumber()), entity.getStatus(), toRoles(entity.getRoles()),
                 entity.getCreatedAt(), entity.getUpdatedAt(), entity.getEmailVerifiedAt(),
-                entity.getPasswordClearedAt(), entity.getDeletedAt());
+                entity.getPasswordClearedAt(), entity.getDeletedAt(), entity.isRootAdmin());
     }
 
     @Mapping(target = "name", expression = "java(com.ieltspath.user.domain.vo.RoleName.from(entity.getName()))")
