@@ -43,13 +43,13 @@ Mục tiêu: sửa cấu trúc, **không đổi nghiệp vụ, không đổi con
 | 6 | [Một cơ chế retry consumer](./phase-06-hop-nhat-retry-consumer.md) | F4, F6 | Medium | M | Đã duyệt | Xong ([#269](https://github.com/IeltsPath-Platform/backend/pull/269), [#293](https://github.com/IeltsPath-Platform/backend/pull/293)–[#303](https://github.com/IeltsPath-Platform/backend/pull/303)) |
 | 7 | [Outbox relay dùng chung](./phase-07-outbox-relay-dung-chung.md) | F5 | Medium | L | Đã duyệt; con số retry chốt ở bước 1 của phase | Xong ([#305](https://github.com/IeltsPath-Platform/backend/pull/305), [#306](https://github.com/IeltsPath-Platform/backend/pull/306), [#308](https://github.com/IeltsPath-Platform/backend/pull/308), [#310](https://github.com/IeltsPath-Platform/backend/pull/310)–[#314](https://github.com/IeltsPath-Platform/backend/pull/314)) |
 | 8 | [Module con cho learning](./phase-08-learning-module-con.md) | F7 | Medium | L | Đã duyệt: bản đồ 10 module, layer trước | Chưa làm |
-| 9 | [Dọn hạ tầng lặp và tài liệu lệch](./phase-09-don-ha-tang-lap.md) | F13 | Low | S | Không (đã bỏ mục jitter) | Làm một phần ([#291](https://github.com/IeltsPath-Platform/backend/pull/291), [#292](https://github.com/IeltsPath-Platform/backend/pull/292)); còn 9.1 (factory chung cho `RestClient`) và 9.5 (quy ước khóa Redis) |
+| 9 | [Dọn hạ tầng lặp và tài liệu lệch](./phase-09-don-ha-tang-lap.md) | F13 | Low | S | Không (đã bỏ mục jitter) | Xong ([#291](https://github.com/IeltsPath-Platform/backend/pull/291), [#292](https://github.com/IeltsPath-Platform/backend/pull/292), [#293](https://github.com/IeltsPath-Platform/backend/pull/293); factory request chung [#337](https://github.com/IeltsPath-Platform/backend/pull/337) và quy ước khóa Redis [#338](https://github.com/IeltsPath-Platform/backend/pull/338) đang chờ merge) |
 | 10 | [Gỡ "Việc cần làm" của content author và các số liệu đi kèm](./phase-10-go-viec-can-lam-cua-content-author.md) | Ngoài review | — | M | Đã quyết | Xong: backend ([#272](https://github.com/IeltsPath-Platform/backend/pull/272), [#275](https://github.com/IeltsPath-Platform/backend/pull/275)) và web ([frontend #142](https://github.com/IeltsPath-Platform/frontend/pull/142)) |
 | 11 | [Gỡ bộ chấm essay dự phòng của Assessment](./phase-11-go-bo-cham-essay-du-phong-cua-assessment.md) | Ngoài review | — | M | Đã quyết | Xong ([#276](https://github.com/IeltsPath-Platform/backend/pull/276), [#277](https://github.com/IeltsPath-Platform/backend/pull/277), [#280](https://github.com/IeltsPath-Platform/backend/pull/280)) |
 
 ## Tiến độ (05/12/2026)
 
-Chi tiết trong [progress.md](./progress.md). Phase 2–7, 10 và 11 xong; phase 1 phần lớn xong (use case của learning đã chuyển, còn PR đang mở và một lượt chạy toàn bộ test learning sau khi gộp); phase 9 làm một phần; phase 8 chưa bắt đầu. Từ 04/12 PR backend mở vào `dev`.
+Chi tiết trong [progress.md](./progress.md). Phase 2–7, 10 và 11 xong; phase 1 phần lớn xong (use case của learning đã chuyển, còn PR đang mở và một lượt chạy toàn bộ test learning sau khi gộp); phase 9 xong (hai PR cuối đang chờ merge); phase 8 chưa bắt đầu. Từ 04/12 PR backend mở vào `dev`.
 
 ## Thứ tự và phụ thuộc
 

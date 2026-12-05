@@ -14,7 +14,7 @@ Cập nhật: 05/12/2026. Nguồn đúng về từng phase là các file `phase-
 | 6 | Một cơ chế retry consumer | Xong | #269, #293–#303 |
 | 7 | Outbox relay dùng chung | Xong | #305, #306, #308, #310–#314 |
 | 8 | Module con cho learning | Chưa bắt đầu | |
-| 9 | Dọn hạ tầng lặp và tài liệu lệch | Làm một phần: bảng tài liệu và issuer token nội bộ; còn 9.1 và 9.5 | #291, #292 |
+| 9 | Dọn hạ tầng lặp và tài liệu lệch | Xong; 9.1 và 9.5 chờ merge | #291, #292, #293; đang mở: #337 (request factory chung), #338 (quy ước khóa Redis) |
 | 10 | Gỡ "Việc cần làm" của content author và số liệu đi kèm | Xong | #272, #275; web [frontend #142](https://github.com/IeltsPath-Platform/frontend/pull/142) |
 | 11 | Gỡ bộ chấm essay dự phòng của Assessment | Xong | #276, #277, #280 |
 
@@ -60,9 +60,7 @@ Cập nhật: 05/12/2026. Nguồn đúng về từng phase là các file `phase-
 | Phase 1: merge các PR đang mở | #327 trước (các PR sau chứa commit của nó), rồi #328–#331, #334; #335 là tài liệu và cấu hình guard. PR đóng #332, #333 trùng với #324. |
 | Phase 1: chạy toàn bộ test learning sau khi gộp | Từng PR chỉ chạy các lớp test liên quan. |
 | Phase 1: theo dõi sau deploy | Counter `learning.remote_call.in_transaction`. `docker-compose.yml` local đặt `LEARNING_REMOTE_CALL_GUARD=FAIL` (sau khi #335 merge); config-repo mặc định `COUNT`. |
-| Phase 8 | Tách learning thành 10 module con `learning.<layer>.<module>` (layer trước). |
-| Phase 9.1 | Một factory chung cho 23 `RestClient`. |
-| Phase 9.5 | Quy ước khóa Redis. |
+| Phase 8 | Tách learning thành 10 module con `learning.<layer>.<module>` (layer trước). Làm sau khi các PR phase 1 đang mở được merge: phase này đổi package của gần như mọi file learning nên xung đột với chúng. |
 | Dọn worktree phụ | Sau khi các PR trên merge. |
 
 ## Lưu ý khi merge và triển khai
