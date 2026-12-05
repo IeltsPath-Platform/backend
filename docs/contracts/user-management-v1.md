@@ -71,7 +71,7 @@ token in `X-Reauth-Token`. `DELETE /api/users/me/oauth/{provider}` requires the 
 
 ### Root administrator (since 2026-12-05)
 
-One account is the root administrator (`users.root_admin`, migration V27, at most one). The application never sets it:
+One account is the root administrator (`users.root_admin`, migration V28, at most one). The application never sets it:
 the demo-data callback marks `admin@ielts.demo`; on a database without demo data an operator sets it once with SQL
 (`UPDATE users SET root_admin = TRUE WHERE lower(email) = '<email>'` on an active `ADMIN` account). Without a root nobody
 can change roles or manage administrators through the API. The rules, checked inside the same locked transaction as the

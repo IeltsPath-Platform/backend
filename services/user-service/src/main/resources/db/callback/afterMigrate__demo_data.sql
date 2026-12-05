@@ -86,7 +86,7 @@ JOIN (VALUES ('free@ielts.demo', 'Minh Anh', 'Mới bắt đầu luyện IELTS, 
 WHERE '${demoData}' = 'true'
 ON CONFLICT DO NOTHING;
 
--- admin@ielts.demo is the root administrator (V27) unless another account already is.
+-- admin@ielts.demo is the root administrator (V28) unless another account already is.
 UPDATE users u
 SET root_admin = TRUE
 FROM demo_accounts d
