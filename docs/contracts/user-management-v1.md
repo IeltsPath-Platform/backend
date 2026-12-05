@@ -61,7 +61,7 @@ token in `X-Reauth-Token`. `DELETE /api/users/me/oauth/{provider}` requires the 
 `APP_AUTH_REAUTH_REQUIRED_FOR_UNLINK=true`; the default remains `false` until the web client is deployed.
 
 - The supported roles are `ADMIN`, `CUSTOMER`, `CONTENT_AUTHOR`, `EXAMINER`, and `SALES_STAFF`.
-- A user may have `ADMIN` with `CUSTOMER` or `SALES_STAFF`, but may not combine `ADMIN` with `CONTENT_AUTHOR` or `EXAMINER`. This is validated when creating a user or replacing roles. Existing accounts are not changed automatically, and sign-in is not blocked by this rule.
+- An account holds exactly one role. The request bodies still carry a `roles` set, which must contain exactly one value (creating a user without roles defaults to `CUSTOMER`). Replacing roles swaps the account's role, it never adds to it. This is validated when creating a user or replacing roles. Existing accounts are not changed automatically, and sign-in is not blocked by this rule.
 - An administrator cannot remove their own `ADMIN` role, change their own status away from `ACTIVE`, or deactivate their own account.
 - The last active administrator cannot lose `ADMIN`, be changed to `LOCKED` or `INACTIVE`, or be deactivated. Other status transitions remain subject to the self-protection rule.
 - Other role sets and statuses remain available to administrators subject to the endpoint validation rules.
@@ -70,7 +70,7 @@ Rule failures use the standard user-service error envelope and include `details.
 
 | HTTP | `details.code` | Meaning |
 |---|---|---|
-| 422 | `ROLE_CONFLICT` | `ADMIN` or `CUSTOMER` was combined with `CONTENT_AUTHOR` or `EXAMINER`. The message identifies the conflicting pair. |
+| 422 | `ROLE_CONFLICT` | The request carried more than one role (or none) for the account. The message lists the roles received. |
 | 409 | `SELF_ADMIN_REMOVAL` | The caller attempted to remove their own `ADMIN` role. |
 | 409 | `SELF_ACCOUNT_CHANGE` | The caller attempted to change their own status away from `ACTIVE` or deactivate their own account. |
 | 409 | `LAST_ADMIN` | The operation would leave no active administrator. |
@@ -85,8 +85,7 @@ FROM users u
 JOIN user_roles ur ON ur.user_id = u.id
 JOIN roles r ON r.id = ur.role_id
 GROUP BY u.email
-HAVING bool_or(r.name = 'ADMIN')
-   AND bool_or(r.name IN ('CONTENT_AUTHOR', 'EXAMINER'));
+HAVING count(*) > 1;
 ```
 
 No automatic data cleanup is performed.
