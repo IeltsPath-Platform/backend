@@ -507,6 +507,12 @@ Bảng tổng hợp đầy đủ theo nhóm (resilience, idempotency, claim `SKI
 | Rate limit dùng chung qua Redis | API Gateway, user-service, community-service |
 | Learning topic catalog cache | `TopicCatalog` caches Content topic sequences for display-only reads under `cache:learning:topic-sequence:v1:base` and `cache:learning:topic-sequence:v1:error-traps` (60-second TTL). Redis timeouts/errors and malformed values fall back to Content. Used by reports, review basket/history, quests, diagnostics, suggestions, essay/speaking feedback, and human-review details. `learning.topic.cache` records hit/miss/error. State/access decisions bypass the cache. |
 
+Khóa Redis mới đặt tên `<service>:<mục đích>:<định danh>`, ví dụ `game:ws-ticket:<ticket>`; khóa cache thêm tiền tố `cache:` và
+số phiên bản của định dạng giá trị, ví dụ `cache:learning:topic-sequence:v1:base`. Mỗi khóa có TTL. Khóa cũ không theo quy ước
+(`login:*`, `avatar-upload:`, `community-media-upload:`, `auth:google:nonce:`, `auth:reauth:`, `auth:revoked:*`) giữ nguyên:
+đổi tên khóa đang chạy làm mất trạng thái của người dùng đang dùng (lượt đăng nhập, vé xác thực lại, token đã thu hồi) mà
+không có lợi tương xứng. Khóa thu hồi token nằm ở `RevocationKeys` và Gateway dùng chung; không đổi tên chúng ở một bên.
+
 Rate limit được cấu hình trong `infra/config-server/config-repo/api-gateway.yaml` theo các tier `auth`, `login`,
 `auth-refresh`, `upload`, `ai` và `default`; mỗi tier có `replenishRate` (token/giây) và `burstCapacity`. Gateway ưu tiên
 khóa theo subject của JWT; request ẩn danh dùng IP, chỉ tin `X-Forwarded-For` từ proxy thuộc
