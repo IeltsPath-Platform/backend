@@ -18,7 +18,7 @@ và DLQ). Mỗi service sở hữu một PostgreSQL DB.
 
 ## 2. Module
 
-Reactor gồm 19 module: 3 infra, 7 shared, 9 business. Bảy module shared là thư viện, không deploy độc lập.
+Reactor gồm 20 module: 3 infra, 8 shared, 9 business. Tám module shared là thư viện, không deploy độc lập.
 
 | Module | Ngôn ngữ | Cổng | DB (nơi chạy) | Route Gateway |
 | --- | --- | --- | --- | --- |
@@ -31,6 +31,7 @@ Reactor gồm 19 module: 3 infra, 7 shared, 9 business. Bảy module shared là 
 | `shared/common-llm` | Java lib (client LLM, metric thời gian/token) | — | — | — |
 | `shared/common-test` | Java lib chỉ cho test (đóng Spring context sau mỗi lớp test) | — | — | — |
 | `shared/common-resilience` | Java lib (`ResilientCall`: circuit breaker, retry, bulkhead) | — | — | — |
+| `shared/common-outbox` | Java lib (relay outbox dùng chung: lease, backoff, publish có confirm, dọn dòng đã phát) | — | — | — |
 | `shared/common-observability` | Java lib (`correlationId`, metric outbox/DLQ, trace context) | — | — | — |
 | `services/user-service` | Java | 8085 | `user_db` (Compose PostgreSQL host 5440) | `/auth/**`, `/api/users/**` (trừ goal và study-time đã chuyển sang learning) |
 | `services/content-service` | Java | 8082 | `content_db` (Compose PostgreSQL host 5440) | `/api/content/**` trừ ba nhóm catalog chuyển tới library |
@@ -91,10 +92,12 @@ docker compose config --quiet                    # kiểm compose + .env
 docker compose ps
 ```
 
-Kiểm tra kiến trúc (ArchUnit): sáu luật layer và pattern, vi phạm cũ nằm trong `src/test/resources/archunit_store`.
+Kiểm tra kiến trúc (ArchUnit): bảy luật layer và pattern (gồm luật application và domain không dùng JDBC hay `EntityManager`), vi phạm cũ nằm trong `src/test/resources/archunit_store`.
 Chỉ vi phạm mới làm đỏ. Không tự tạo hay cập nhật store khi chạy thường; xem `archunit.properties` của từng service.
+Learning có thêm hai luật không vòng giữa module con của `application` và `domain` (mỗi cạnh trên một vòng là một vi phạm đóng băng).
 
 Không kiểm tĩnh được: HTTP/LLM có nằm ngoài transaction và khóa không, ResilientCall có bọc mọi lời gọi không, URL HTTP cụ thể.
+Lúc chạy, `RemoteCallGuard` của learning bọc các client thật (`Rest*`): lời gọi trong lúc có transaction được đếm ở `learning.remote_call.in_transaction{target,operation}`, và ném lỗi khi `learning.remote-call-guard=FAIL` (mặc định của test và của `docker-compose.yml` local; config-repo mặc định `COUNT`). Test dùng Content giả nên guard không thấy lời gọi Content.
 
 Test service học: `mvn -q -pl services/learning-service -am test` (Testcontainers cần Docker).
 
@@ -128,7 +131,7 @@ CI (`.github/workflows/ci.yml`) chạy `mvn -B -ntp verify` trên 4 job song son
 - Essay đã nộp trong `TOPIC_GATE`/`COURSE_GATE` được Learning chấm miễn phí điểm (hạn mức ngày riêng, 20 và Premium 40); thiếu cấu hình,
   LLM lỗi hoặc hết quota ngày thì chuyển ngay sang hàng chờ EXAMINER. Essay không được nộp qua `/api/assessments/submissions` sẽ nhận 0 điểm và không tạo job.
   `MOCK` vẫn do EXAMINER chấm.
-- Content và game không còn bảng outbox (đã xóa). Access, assessment, community, library (`outbox_events`, V43) và learning (`reward_grants`) có outbox và relay.
+- Content và game không còn bảng outbox (đã xóa). User, access, assessment, community, library và learning (`placement_speaking_outbox`) dùng relay chung `common-outbox`; learning còn `reward_grants` với job gửi riêng.
 - Role chuẩn là `ADMIN`, `CUSTOMER`, `CONTENT_AUTHOR`, `EXAMINER`, `SALES_STAFF` (`LEARNER` cũ đã đổi thành `CUSTOMER`).
 - `graphify-out/` không được commit.
 - Bài Listening seed (content V12, reference dạng key) trả 500 `INVALID_MEDIA_REFERENCE` khi thiếu `CONTENT_MEDIA_BASE_URL`;

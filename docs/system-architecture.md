@@ -146,7 +146,7 @@ Service consumer sở hữu queue, retry queue và DLQ của mình, kể cả t�
 assessment: SubmitAssessmentAttemptUseCase -> AutoGradeAttemptService (mọi câu tự chấm được)
             hoặc FinalizeAssessmentResultUseCase (người chấm)
   -> AssessmentResultCompleter -> AssessmentCompletedEventFactory -> outbox_events (cùng transaction)
-  -> OutboxRelayScheduler / OutboxRelay -> RabbitOutboxEventPublisher (publisher confirm)
+  -> OutboxRelayScheduler / OutboxRelay (`common-outbox`) -> AmqpOutboxPublisher (publisher confirm)
   -> exchange assessment.events, routing key assessment.completed.v2
 assessment: khi bật `assessment.placement.speaking-grading.enabled`, ghi `SpeakingGradingRequested.v1` vào outbox cùng transaction;
             consumer kết quả chấm lưu trạng thái idempotent rồi chỉ hoàn tất placement khi Writing và Speaking đã xong
@@ -171,12 +171,12 @@ Luồng `SubscriptionGranted` của Access thông báo cho người dùng khi k�
 
 | Producer | Consumer | Queue / retry / DLQ | Contract |
 | --- | --- | --- | --- |
-| Access `ActivateKeyUseCase` ghi `SubscriptionGranted` vào `outbox_events` cùng transaction; `AccessOutboxRelay` publish với confirm tới exchange `access.events`, routing key `access.subscription-granted.v1` | Notification `SubscriptionGrantedListener` gọi `RecordSubscriptionGrantedUseCase`; `eventId` chống ghi thông báo trùng | `notification.subscription-granted.v1`; retry `notification.subscription-granted.v1.retry`; DLQ `notification.subscription-granted.v1.dlq` | [`subscription-granted-v1.md`](contracts/subscription-granted-v1.md) |
+| Access `ActivateKeyUseCase` ghi `SubscriptionGranted` vào `outbox_events` cùng transaction; relay dùng chung (`common-outbox`) publish với confirm tới exchange `access.events`, routing key `access.subscription-granted.v1` | Notification `SubscriptionGrantedListener` gọi `RecordSubscriptionGrantedUseCase`; `eventId` chống ghi thông báo trùng | `notification.subscription-granted.v1`; retry `notification.subscription-granted.v1.retry`; DLQ `notification.subscription-granted.v1.dlq` | [`subscription-granted-v1.md`](contracts/subscription-granted-v1.md) |
 | Library `QueueVocabularyReviewDueUseCase` (lịch hằng ngày 08:00 giờ Việt Nam) ghi `VocabularyReviewDue` vào `outbox_events`, mỗi học viên một dòng mỗi ngày; `LibraryOutboxRelay` publish có confirm tới exchange `library.events`, routing key `library.vocabulary-review-due.v1` | Notification `VocabularyReviewDueListener` gọi `RecordVocabularyReviewDueUseCase`; `eventId` chống ghi thông báo trùng | `notification.vocabulary-review-due.v1`; retry `notification.vocabulary-review-due.v1.retry`; DLQ `notification.vocabulary-review-due.v1.dlq` | [`vocabulary-review-due-v1.md`](contracts/vocabulary-review-due-v1.md) |
 | Assessment ghi `SpeakingGradingRequested.v1` vào `outbox_events` cùng giao dịch submit khi cờ bật; Learning lưu job theo event/attempt, chấm qua storage/Azure/LLM rồi ghi `SpeakingGradingCompleted.v1` vào `placement_speaking_outbox`; Assessment áp kết quả idempotent | Learning `learning.placement-speaking-grading.requested.v1` (retry/DLQ); Assessment `assessment.placement-speaking-grading.completed.v1` (retry/DLQ) | Hai consumer ACK sau commit; timeout Speaking 10 phút hoàn tất placement dạng partial | [`speaking-grading-requested-v1.md`](contracts/speaking-grading-requested-v1.md), [`speaking-grading-completed-v1.md`](contracts/speaking-grading-completed-v1.md) |
 | Bài thi đầu vào, thi chủ đề, thi cuối khóa và official practice: Assessment ghi `EssayGradingRequested.v1` cùng giao dịch submit và đánh dấu job essay `PROCESSING`; Learning chấm bằng bộ chấm Writing của khóa học/luyện tự do, giữ kết quả đầy đủ, ghi `EssayGradingCompleted.v1` vào `placement_speaking_outbox` | Learning `learning.essay-grading.requested.v1` (retry/DLQ); Assessment `assessment.essay-grading.completed.v1` (retry/DLQ) | Essay lỗi hoặc hết hạn mức chuyển giám khảo ngay; không được trả lời trong 10 phút thì gửi lại (tối đa 2 lần) rồi chuyển giám khảo | [`essay-grading-v1.md`](contracts/essay-grading-v1.md) |
 | Giám khảo xử lý báo cáo kết quả AI: Learning ghi `AiResultReportResolved.v1` vào `placement_speaking_outbox` cùng giao dịch quyết định, relay publish lên exchange `learning.events`; Notification tạo thông báo trong hộp thư và gửi email theo đường email học tập. Hoàn point đi qua `reward_grants` (lý do `AI_GRADING_REFUND`) như mọi grant khác | Notification `notification.ai-result-report-resolved.v1` (hộp thư + push) và `notification.learning-ai-result-report-resolved.v1` (email), mỗi queue có retry/DLQ; báo cáo mới (`AiResultReportCreated.v1`) vào `notification.learning-ai-result-report-created.v1` để gửi email tổng hợp cho giám khảo | Cả hai idempotent theo `eventId`; ACK sau commit | [`ai-result-report-v1.md`](contracts/ai-result-report-v1.md), [`access-points-v1.md`](contracts/access-points-v1.md) |
-| User `ForgotPasswordUseCase` ghi token hash và `PasswordResetRequestedV1` trong cùng transaction; `UserOutboxRelay` publish có confirm, sau đó xóa payload | Notification `PasswordResetRequestedListener` gửi SMTP và deduplicates bằng `eventId` | `notification.password-reset-requested.v1` (+ retry, DLQ) | [`password-reset-requested-v1.md`](contracts/password-reset-requested-v1.md) |
+| User `ForgotPasswordUseCase` ghi token hash và `PasswordResetRequestedV1` trong cùng transaction; relay dùng chung (`common-outbox`) publish có confirm, sau đó xóa payload | Notification `PasswordResetRequestedListener` gửi SMTP và deduplicates bằng `eventId` | `notification.password-reset-requested.v1` (+ retry, DLQ) | [`password-reset-requested-v1.md`](contracts/password-reset-requested-v1.md) |
 | User `DeleteMyAccountUseCase` đánh dấu `DELETED`, ẩn danh PII, thu hồi refresh/access token và ghi `UserDeletedV1` vào `outbox_events` cùng transaction; `UserOutboxRelay` phát tới `user.events` (`user.deleted.v1`) | Mỗi service consumer ghi tombstone `deleted_users`, xóa/ẩn danh dữ liệu theo lô (và file Supabase Storage ngoài transaction) | `<svc>.user-deleted.v1` (+ retry, DLQ) cho `learning`, `assessment`, `library`, `access`, `notification`, `game`, `community`, `content` | [`user-deleted-v1.md`](contracts/user-deleted-v1.md) |
 | User: mọi use case thu hồi phiên (đăng xuất, thu hồi một/tất cả/tất cả trừ phiên hiện tại, đổi/đặt lại mật khẩu, thao tác admin, phát hiện dùng lại refresh token, phiên hết hạn) ghi `UserSessionsRevokedV1` vào `outbox_events` cùng transaction thu hồi refresh token (`SessionRevocationOutbox`); `UserOutboxRelay` phát tới `user.events` (`user.sessions-revoked.v1`) | Notification `UserSessionsRevokedListener` tắt thiết bị push của các phiên đó (thiết bị lưu `session_id` = claim `sid` khi đăng ký); `eventId` ghi vào `processed_session_revocations` cùng transaction, ACK sau commit | `notification.user-sessions-revoked.v1` (+ retry TTL, DLQ) | [`user-sessions-revoked-v1.md`](contracts/user-sessions-revoked-v1.md) |
 
@@ -240,7 +240,18 @@ api ----------> application ----------> domain
 - `infrastructure`: `*JpaEntity`, `*JpaRepository`, MapStruct mapper, `*RepositoryAdapter`, HTTP client, messaging.
 - `api`: controller, DTO, `GlobalExceptionHandler` → `ErrorResponse`, filter log có `X-Correlation-Id`.
 - Thực tế còn thực dụng: use case dùng `@Service`/`@Transactional` của Spring.
-
+- Learning (service lớn nhất) chia thêm thành module con theo layer trước: `learning.<api|application|domain>.<module>.<lớp con>`
+  với module `curriculum`, `practice`, `review`, `mastery`, `writing`, `speaking`, `assessment`, `gamification`, `staff`,
+  `study` và `shared`. `infrastructure` không chia theo module (theo kỹ thuật: `persistence`, `client`, `messaging`,
+  `scheduler`, `config`, `adapter`, `cache`), nên các luật ArchUnit theo layer giữ nguyên. Hai luật mới kiểm vòng phụ thuộc
+  giữa các module con của `application` và `domain`: hiện `application` còn 39 cạnh nằm trên vòng (chín module đan vào nhau,
+  quanh `practice`, `review`, `mastery`, `curriculum`), `domain` còn một vòng `practice` ↔ `review`; tất cả nằm trong
+  `archunit_store`, cạnh mới thì test đỏ. Gỡ vòng là việc về sau, không thuộc lần chia module này.
+- Learning đọc Content qua năm cổng hẹp trong `application.shared.port`: `CurriculumContent` (topic, lesson, tài liệu bài),
+  `PracticeContent` (bộ luyện tập, package version), `TestPackageContent` (đề topic/course/placement, mốc practice test),
+  `KnowledgeContent` (tiên quyết, gợi ý) và `GradingContent` (rubric, mã lỗi). `LearningContentClient` kế thừa cả năm
+  để `RestLearningContentClient` là adapter duy nhất; nhãn `target` của metric `learning.remote_call.in_transaction`
+  là tên cổng hẹp đã khai báo method.
 ## 6. Luồng chính
 
 ### Đăng nhập và token
@@ -325,6 +336,16 @@ Các use case `GetReview`, `SubmitReview`, `SubmitTheoryCheck`, `GetDiagnosticPr
 không đọc được các enum mới. V56–V58 thêm cột và nới CHECK; V56 cũng gán `NO_PREREQUISITES` cho các phiên đã kết luận
 không có probe. Flyway không rollback các migration này.
 
+Learning không gọi Content, Access, User hay LLM khi đang giữ transaction hoặc khóa học viên. Cách làm theo từng tình huống:
+(1) dữ liệu luôn cần thì đọc trước khi mở transaction; (2) dữ liệu chỉ cần sau khi luật DB đã chạy thì use case chạy qua
+`RemoteReads`: transaction dừng ở lời gọi chưa có câu trả lời (rollback, không giữ gì), lời gọi được thực hiện khi không giữ gì,
+rồi luật chạy lại với câu trả lời. Lời gọi và thứ tự giữ nguyên như trước, nên lỗi từ service khác vẫn dừng request ở đúng điểm cũ;
+(3) việc tùy chọn cần Content (bài ôn lỗi bẫy `TrapReviewCompletion`, bài ôn tiêu chí Writing/Speaking
+`CriterionReviewCompletion`) chỉ chọn ứng viên trong transaction và được tạo sau commit trong một transaction ngắn; lỗi ở bước này
+được ghi log và không hủy bài nộp. Endpoint chỉ đọc không mở transaction quanh lời gọi từ xa. `RemoteCallGuard` đếm lời gọi trong
+transaction (`learning.remote_call.in_transaction`) và ném lỗi khi `learning.remote-call-guard=FAIL`, mặc định của test và của
+`docker-compose.yml` local.
+
 Khi nộp `TOPIC_GATE`/`COURSE_GATE`, essay đã gửi qua `/api/assessments/submissions` được xếp thành grading job miễn phí.
 Scheduler claim job trong transaction ngắn, gọi Assessment LLM ngoài transaction rồi ghi band và hoàn tất result/outbox
 trong transaction mới. Thiếu cấu hình, lỗi LLM hoặc hết quota ngày chuyển essay sang hàng chờ EXAMINER; essay không nộp
@@ -384,22 +405,15 @@ Bảng dưới liệt kê các job nền và cách mỗi job tránh xử lý tr�
 | game | `RoomEventChannelSupervisor` | Mỗi instance tự đăng ký lại Redis pub/sub của nó | Không |
 | notification | `NoticePushChannelConfig` | Mỗi instance tự đăng ký lại Redis pub/sub của nó | Không |
 | notification | `PushDeliveryScheduler` | Claim batch bằng `FOR UPDATE SKIP LOCKED`; lease/fencing lưu trong Notification DB | Firebase call ngoài transaction; delivery bền trong PostgreSQL |
-| assessment | `OutboxRelayScheduler` | `FOR UPDATE SKIP LOCKED`; publish broker trong transaction ngắn để giữ claim tới khi gửi xong | Broker trong transaction ngắn |
-| access | `AccessOutboxRelayScheduler` | `FOR UPDATE SKIP LOCKED`; publish broker trong transaction ngắn | Broker trong transaction ngắn |
-| user | `UserOutboxRelayScheduler` | `FOR UPDATE SKIP LOCKED`; publish broker trong transaction ngắn | Broker trong transaction ngắn |
+| các service đã chuyển sang `common-outbox` (user, library, access, community, assessment, learning: `placement_speaking_outbox`) | `OutboxRelayScheduler` | Giành lô bằng lease: một câu `UPDATE ... SET next_attempt_at = now()+lease ... FOR UPDATE SKIP LOCKED RETURNING` trong transaction ngắn; publish có confirm **ngoài** transaction, không giữ khóa dòng; lỗi thì backoff `2^n` giây (trần 1 giờ) tới `max-attempts` (12) rồi `failed_at`; lỗi broker dừng cả lô. Instance chết sau khi publish thì phát lại một lần sau khi lease hết (consumer idempotent) | Broker ngoài transaction |
+| các service đã chuyển sang `common-outbox` (user, library, access, community, assessment, learning: `placement_speaking_outbox`) | `OutboxPurgeJob` | Chỉ xóa dòng đã phát quá 30 ngày theo lô (`FOR UPDATE SKIP LOCKED`); dòng chờ và `failed_at` được giữ | Không |
+| user | `LinkPayloadExpiryScheduler` | Một câu `UPDATE` xóa token thô khỏi event link đặt lại mật khẩu (15 phút) và xác minh email (60 phút) chưa phát được, rồi đánh `failed_at`; chạy lặp an toàn | Không |
 | access | `SubscriptionExpiryNoticeScheduler` | Mỗi bộ (subscription, stage, ngày hết hạn) được giành bằng `INSERT ... ON CONFLICT DO NOTHING` trước khi phát event; hai lịch trùng chỉ phát một lần, gia hạn thì được báo lại cho hạn mới | Không |
 | access | `SubscriptionLapseScheduler` | Một câu cập nhật theo lô chuyển subscription `ACTIVE` đã quá hạn sang `EXPIRED`; chạy lặp vẫn an toàn | Không |
 | library | `VocabularyReviewDueScheduler` | Event id cố định theo (học viên, ngày) và `INSERT ... ON CONFLICT DO NOTHING` vào outbox; hai instance cùng chạy chỉ ghi một dòng | Không |
-| library | `LibraryOutboxRelayScheduler` | Giành dòng bằng `FOR UPDATE SKIP LOCKED`; publish có confirm, at-least-once | Không |
 | notification | `LearningMailScheduler` | Mỗi giám khảo được nhận job bằng một lệnh `DELETE ... RETURNING`; hai instance không nhận cùng job, job đến sau nằm cho lần sau | SMTP ngoài claim; job bị giữ lại nếu gửi lỗi hoặc chạm giới hạn ngày |
 | notification | `LearningMailScheduler.flushAiReportDigests` (mỗi giờ) | Báo cáo mới được giành bằng một lệnh `UPDATE ... WHERE digested_at IS NULL RETURNING`; instance không giành được gì thì không gửi. Mỗi email có id cố định theo (giám khảo, giờ) hoặc (giám khảo, ngày) và log gửi chỉ nhận một lần | Gọi user-service trước khi giành, ngoài transaction; SMTP ngoài transaction |
 | notification | `NotificationRetentionScheduler` | Xóa theo cutoff và lô giới hạn; chạy lặp an toàn | Không |
-| community | `CommunityOutboxRelayScheduler` | `FOR UPDATE SKIP LOCKED`; publish broker trong transaction ngắn | Broker trong transaction ngắn |
-| user | `OutboxPurgeJob` | Xóa dòng `PUBLISHED` quá 30 ngày theo lô; mỗi lô khóa bằng `FOR UPDATE SKIP LOCKED` | Không |
-| access | `OutboxPurgeJob` | Chỉ xóa dòng `PUBLISHED` quá 30 ngày; `FAILED` và `NOT_RELAYED` được giữ lại; từng lô dùng `FOR UPDATE SKIP LOCKED` | Không |
-| assessment | `OutboxPurgeJob` | Chỉ xóa dòng có `published_at` quá 30 ngày theo lô với `FOR UPDATE SKIP LOCKED` | Không |
-| community | `OutboxPurgeJob` | Chỉ xóa dòng đã phát quá 30 ngày; dòng `failed_at` được giữ; từng lô dùng `FOR UPDATE SKIP LOCKED` | Không |
-| library | `OutboxPurgeJob` | Chỉ xóa dòng `PUBLISHED` quá 30 ngày theo lô; mỗi lô khóa bằng `FOR UPDATE SKIP LOCKED` | Không |
 | assessment | `EssayGradingResendScheduler` | Khóa các job đang chờ từng dòng (`FOR UPDATE SKIP LOCKED`); gửi lại cùng mã yêu cầu, hết lượt thì chuyển giám khảo trong cùng transaction | Không gọi HTTP |
 | assessment | `GradingDeadlineScheduler` | Store chọn các job bằng `FOR UPDATE SKIP LOCKED`; ghi thông báo/outbox trong transaction. Gồm nhắc giám khảo (36h), báo học viên quá hạn (48h) và tự hủy bài Mentor 48h sau thông báo quá hạn nếu học viên không làm gì; hoàn lượt do Access xử lý qua `assessment.grading-expiry.v1` (`grading-expiry-v1.md`) | Không |
 | assessment | `SpeakingRecordingRetentionScheduler` | Xóa theo ngưỡng thời gian; chạy lặp an toàn | Không |
@@ -414,7 +428,6 @@ Bảng dưới liệt kê các job nền và cách mỗi job tránh xử lý tr�
 | learning | `PlacementSpeakingGradingJob` | Claim batch bằng `FOR UPDATE SKIP LOCKED`; lease cho phép nhận lại job treo | Storage, Azure Speech và LLM ngoài transaction claim và transaction ghi |
 | learning | `WritingGradingJob` | Claim batch bằng `FOR UPDATE SKIP LOCKED` trên `lesson_writing_submissions`, lease `claimed_at`; quá `max-attempts` thì `FAILED` | LLM ngoài transaction; trừ điểm và ghi bằng chứng ở transaction riêng (học viên Premium) hoặc ở lần đọc của học viên |
 | learning | `EssayGradingJob` | Claim batch bằng `FOR UPDATE SKIP LOCKED`; lease cho phép nhận lại job treo | LLM ngoài transaction claim và transaction ghi; job không được trả lời thì Assessment gửi lại sau 10 phút (tối đa 2 lần) rồi chuyển giám khảo |
-| learning | `PlacementSpeakingOutboxRelay` | `FOR UPDATE SKIP LOCKED`; xác nhận broker rồi đánh dấu đã phát | Broker trong transaction ngắn |
 | learning | `SpeakingGradingJob` | Claim bài Speaking bằng `FOR UPDATE SKIP LOCKED`; nhiều worker và nhiều instance không nhận cùng bài | Storage, Azure Speech và LLM ngoài transaction claim và transaction ghi |
 | learning | `SpeakingRecordingRetentionJob` | Mỗi ngày xóa theo ngưỡng thời gian, từng bản ghi có điều kiện theo mốc; chạy lặp an toàn | Xóa file Supabase Storage ngoài transaction; lỗi thì để lần sau |
 | access | `WalletReconciliationScheduler` | Chỉ đọc và đối chiếu số dư với sổ cái; mặc định tắt (`access.points.reconciliation.enabled`) | Không |
@@ -493,13 +506,19 @@ Bảng tổng hợp đầy đủ theo nhóm (resilience, idempotency, claim `SKI
 | API Gateway, Configuration Server, Service Discovery | `infra/*` |
 | Repository Adapter, Aggregate/Value Object, Mapper | Service Java |
 | Ports & adapters (`application/port`) | assessment, game, library, learning, content (đọc nội dung học) |
-| Transactional outbox + relay có publisher confirm | assessment, access, community, learning (`reward_grants`); content và game không có outbox (đã bỏ) |
+| Transactional outbox + relay có publisher confirm | user, assessment, access, community, library, learning (`placement_speaking_outbox`) qua `common-outbox`; learning (`reward_grants`) giữ job riêng; content và game không có outbox (đã bỏ) |
 | Consumer với retry queue TTL và dead-letter queue | learning, access (grant), notification |
 | Shared auto-configuration | `common-security` |
 | Global exception handler → `ErrorResponse` | Service Java |
 | WebSocket với ticket ngắn hạn | game |
 | Rate limit dùng chung qua Redis | API Gateway, user-service, community-service |
 | Learning topic catalog cache | `TopicCatalog` caches Content topic sequences for display-only reads under `cache:learning:topic-sequence:v1:base` and `cache:learning:topic-sequence:v1:error-traps` (60-second TTL). Redis timeouts/errors and malformed values fall back to Content. Used by reports, review basket/history, quests, diagnostics, suggestions, essay/speaking feedback, and human-review details. `learning.topic.cache` records hit/miss/error. State/access decisions bypass the cache. |
+
+Khóa Redis mới đặt tên `<service>:<mục đích>:<định danh>`, ví dụ `game:ws-ticket:<ticket>`; khóa cache thêm tiền tố `cache:` và
+số phiên bản của định dạng giá trị, ví dụ `cache:learning:topic-sequence:v1:base`. Mỗi khóa có TTL. Khóa cũ không theo quy ước
+(`login:*`, `avatar-upload:`, `community-media-upload:`, `auth:google:nonce:`, `auth:reauth:`, `auth:revoked:*`) giữ nguyên:
+đổi tên khóa đang chạy làm mất trạng thái của người dùng đang dùng (lượt đăng nhập, vé xác thực lại, token đã thu hồi) mà
+không có lợi tương xứng. Khóa thu hồi token nằm ở `RevocationKeys` và Gateway dùng chung; không đổi tên chúng ở một bên.
 
 Rate limit được cấu hình trong `infra/config-server/config-repo/api-gateway.yaml` theo các tier `auth`, `login`,
 `auth-refresh`, `upload`, `ai` và `default`; mỗi tier có `replenishRate` (token/giây) và `burstCapacity`. Gateway ưu tiên
@@ -540,7 +559,7 @@ hoạt động upload.
 | Secret có giá trị fallback trong config-repo được track | Thiếu biến env thì service dùng secret công khai trong repo |
 | `.sdd/global/system-architecture.md`, `.sdd/constraints/global.md` (baseline 2026-09-18) ghi không có broker/outbox/learning service | Lỗi thời; `.sdd/global/constitution.md` vẫn là invariant cao nhất. Dữ kiện: code, `AGENTS.md`, tài liệu này |
 | Gateway CORS chỉ expose `Authorization`, `Content-Type` | Browser không đọc được header khác (ví dụ `Retry-After`) |
-| community có bảng `outbox_events` (V1) và relay (`CommunityOutboxRelay`) | Library có bảng này từ V43 (`LibraryOutboxRelay`); content và game đã bỏ bảng outbox |
+| community có bảng `outbox_events` (V1) | Library có bảng này từ V43; mọi service có outbox dùng relay chung `common-outbox`; content và game đã bỏ bảng outbox |
 | Consumer học chưa có automated integration test với RabbitMQ thật | Logic ack/nack/DLQ có unit test với channel giả; áp kết quả có test Postgres thật. [Live E2E 2026-10-02](../plans/260929-1640-lesson-learning-pipeline-mvp/reports/e2e-261002-foundation-learning-pipeline.md) đã kiểm outbox → broker → consumer và replay DLQ với broker thật |
 | Giá chấm Writing nằm ở hai nơi | Learning `learning.writing.point-cost` (3) cho bài luận trong bài học; assessment `grading_point_costs.WRITING` cho chấm qua `grading_jobs`. Đổi giá phải sửa cả hai |
 | Bài Writing lưu ở hai nơi | Bài luận trong bài học ở `learning_db.lesson_writing_submissions`; Writing trong đề (sau MVP) ở `assessment_db.learner_submissions` |

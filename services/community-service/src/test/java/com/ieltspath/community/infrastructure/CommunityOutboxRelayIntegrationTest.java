@@ -1,10 +1,12 @@
 package com.ieltspath.community.infrastructure;
 
+import com.ieltspath.community.infrastructure.messaging.CommunityOutboxConfig;
+import com.ieltspath.commonoutbox.OutboxRelay;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ieltspath.events.community.CommunityMessaging;
 import com.ieltspath.events.community.CommunityEventTypes;
 import com.ieltspath.community.infrastructure.messaging.CommunityEventOutboxAdapter;
-import com.ieltspath.community.infrastructure.messaging.CommunityOutboxRelay;
 import com.ieltspath.commonobservability.CorrelationIdFilter;
 import com.ieltspath.commonobservability.CorrelationListenerAdvice;
 import com.ieltspath.commonobservability.OutboxTraceContext;
@@ -110,7 +112,7 @@ class CommunityOutboxRelayIntegrationTest {
         jdbc.update("INSERT INTO outbox_events(id,aggregate_type,aggregate_id,event_type,payload,created_at) VALUES (?,'COMMUNITY','x','community.unknown.v1','{}'::jsonb,now())",id);
         var connection=new CachingConnectionFactory(RABBIT.getHost(),RABBIT.getMappedPort(5672));
         connection.setUsername("test"); connection.setPassword("test");
-        var relay=new CommunityOutboxRelay(jdbc,new RabbitTemplate(connection),new ObjectMapper(),"community.events",20,Duration.ofSeconds(5),true,12,Duration.ofSeconds(60));
+        var relay=relay(jdbc, new RabbitTemplate(connection), null);
         assertEquals(0,relay.publishPendingBatch());
         assertNotNull(jdbc.queryForObject("SELECT failed_at FROM outbox_events WHERE id=?",java.sql.Timestamp.class,id));
         assertEquals(0,relay.publishPendingBatch());
@@ -149,7 +151,7 @@ class CommunityOutboxRelayIntegrationTest {
         for(String type:CommunityEventTypes.ALL) outbox.record(type,actor,recipient,
                 CommunityEventTypes.USER_FOLLOWED.equals(type)?null:post,
                 type.contains("commented")||type.contains("replied")||type.contains("mentioned")?comment:null);
-        var relay=new CommunityOutboxRelay(jdbc,rabbit,mapper,"community.events",20,Duration.ofSeconds(5),true,12,Duration.ofSeconds(60));
+        var relay=relay(jdbc, rabbit, null);
 
         assertEquals(CommunityEventTypes.ALL.size(),relay.publishPendingBatch());
         Set<String> received=new HashSet<>();
@@ -213,9 +215,7 @@ class CommunityOutboxRelayIntegrationTest {
             container.start();
             assertEquals("http-request-42", jdbc.queryForObject(
                     "SELECT correlation_id FROM outbox_events ORDER BY created_at DESC LIMIT 1", String.class));
-            var relay = new CommunityOutboxRelay(jdbc, rabbit,
-                    new ObjectMapper().registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule()),
-                    CommunityMessaging.EXCHANGE, 20, Duration.ofSeconds(5), true, 12, Duration.ofSeconds(60));
+            var relay = relay(jdbc, rabbit, null);
             assertEquals(1, relay.publishPendingBatch());
 
             assertTrue(handled.await(5, TimeUnit.SECONDS), "broker listener should consume the relayed event");
@@ -259,8 +259,7 @@ class CommunityOutboxRelayIntegrationTest {
                                           correlation_id, trace_context)
                 VALUES (?, 'COMMUNITY', 'legacy', ?, '{}'::jsonb, now(), 'old-correlation', NULL)
                 """, UUID.randomUUID(), CommunityEventTypes.POST_REACTED);
-        var relay = new CommunityOutboxRelay(jdbc, rabbit, new ObjectMapper(), CommunityMessaging.EXCHANGE,
-                20, Duration.ofSeconds(5), true, 12, Duration.ofSeconds(60), outboxTraceContext);
+        var relay = relay(jdbc, rabbit, outboxTraceContext);
 
         assertEquals(1, relay.publishPendingBatch());
         assertNotNull(rabbit.receive(queue.getName(), 5_000));
@@ -325,10 +324,9 @@ class CommunityOutboxRelayIntegrationTest {
         });
         try {
             container.start();
-            var relay = new CommunityOutboxRelay(jdbc, rabbit, mapper, CommunityMessaging.EXCHANGE, 20,
-                    Duration.ofSeconds(5), true, 12, Duration.ofSeconds(60), outboxTraceContext);
-            var scheduler = new com.ieltspath.community.infrastructure.messaging.CommunityOutboxRelayScheduler(relay);
-            java.util.concurrent.CompletableFuture.runAsync(scheduler::publishPending);
+            var relay = relay(jdbc, rabbit, outboxTraceContext);
+            var scheduler = new com.ieltspath.commonoutbox.OutboxRelayScheduler(relay);
+            java.util.concurrent.CompletableFuture.runAsync(scheduler::relayPendingEvents);
 
             assertTrue(handled.await(10, TimeUnit.SECONDS), "broker consumer should succeed after one retry");
             assertEquals(failOnce ? 2 : 1, attempts.get());
@@ -339,6 +337,13 @@ class CommunityOutboxRelayIntegrationTest {
             admin.deleteQueue(queue.getName());
             connection.destroy();
         }
+    }
+
+    private static OutboxRelay relay(JdbcTemplate jdbc, RabbitTemplate rabbit, OutboxTraceContext trace) {
+        CommunityOutboxConfig config = new CommunityOutboxConfig();
+        return new OutboxRelay(config.communityOutboxStore(jdbc),
+                config.communityOutboxPublisher(rabbit, CommunityMessaging.EXCHANGE, Duration.ofSeconds(5)),
+                new SimpleMeterRegistry(), trace, "community", 20, 12, Duration.ofSeconds(60));
     }
 
     private void assertCorrelationHeader(String storedCorrelation, String expectedHeader) {
@@ -362,9 +367,7 @@ class CommunityOutboxRelayIntegrationTest {
                 INSERT INTO outbox_events(id, aggregate_type, aggregate_id, event_type, payload, created_at, correlation_id)
                 VALUES (?, 'COMMUNITY', 'aggregate', ?, '{}'::jsonb, now(), ?)
                 """, id, CommunityEventTypes.POST_REACTED, storedCorrelation);
-        var relay = new CommunityOutboxRelay(jdbc, rabbit,
-                new ObjectMapper().registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule()),
-                CommunityMessaging.EXCHANGE, 20, Duration.ofSeconds(5), true, 12, Duration.ofSeconds(60));
+        var relay = relay(jdbc, rabbit, null);
 
         assertEquals(1, relay.publishPendingBatch());
         var message = rabbit.receive(queue.getName(), 5_000);
