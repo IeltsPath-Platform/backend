@@ -66,6 +66,9 @@ app:
           - /v3/api-docs/**
 
 learning:
+  # COUNT (default) only counts a call made while a transaction is open (learning.remote_call.in_transaction);
+  # FAIL throws instead, so a call that slipped into a transaction is seen at once. The local compose stack sets FAIL.
+  remote-call-guard: ${LEARNING_REMOTE_CALL_GUARD:COUNT}
   topic-cache:
     enabled: ${LEARNING_TOPIC_CACHE_ENABLED:true}
     ttl-seconds: 60
