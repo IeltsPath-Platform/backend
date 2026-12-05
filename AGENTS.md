@@ -89,6 +89,13 @@ config -> framework wiring
 - Infrastructure triển khai contract hướng vào trong; KHÔNG chứa business rule.
 - user-service dùng `domain/repository` làm persistence contract, không có `port`; assessment, game và learning có
   `application/port` cho client/outbox/ticket/store. Giữ convention của service đang sửa.
+- learning-service chia theo layer trước, module sau: `com.ieltspath.learning.<api|application|domain>.<module>.<lớp con>`
+  (ví dụ `application.practice.usecase`, `domain.mastery.vo`, `api.study.controller`). Module: `curriculum`, `practice`,
+  `review`, `mastery`, `writing`, `speaking`, `assessment`, `gamification`, `staff`, `study`, `shared` (cái dùng chung).
+  `infrastructure` giữ nguyên theo kỹ thuật (`persistence`, `client`, `messaging`...), không chia theo module. Class mới
+  đặt vào module của nghiệp vụ nó phục vụ; không tạo package `usecase`, `vo`... trực tiếp dưới layer. Hai luật ArchUnit
+  chặn cạnh phụ thuộc mới nằm trên một vòng giữa các module con của `application` và của `domain`; các vòng đã có
+  được đóng băng trong store, gỡ dần thay vì thêm.
 
 ### 3.1.1 Template bắt buộc cho business service Java mới
 
@@ -501,6 +508,7 @@ docker compose config --quiet
 
 Kiểm tra kiến trúc (ArchUnit): bảy luật layer và pattern (gồm luật application và domain không dùng JDBC hay `EntityManager`), vi phạm cũ nằm trong `src/test/resources/archunit_store`.
 Chỉ vi phạm mới làm đỏ. Không tự tạo hay cập nhật store khi chạy thường; xem `archunit.properties` của từng service.
+Learning có thêm hai luật không vòng giữa module con của `application` và `domain` (mỗi cạnh trên một vòng là một vi phạm đóng băng).
 
 Không kiểm tĩnh được: HTTP/LLM có nằm ngoài transaction và khóa không, ResilientCall có bọc mọi lời gọi không, URL HTTP cụ thể.
 Lúc chạy, `RemoteCallGuard` của learning bọc các client thật (`Rest*`): lời gọi trong lúc có transaction được đếm ở `learning.remote_call.in_transaction{target,operation}`, và ném lỗi khi `learning.remote-call-guard=FAIL` (mặc định của test và của `docker-compose.yml` local; config-repo mặc định `COUNT`). Test dùng Content giả nên guard không thấy lời gọi Content.

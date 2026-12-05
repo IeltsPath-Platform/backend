@@ -13,8 +13,8 @@ Cập nhật: 05/12/2026. Nguồn đúng về từng phase là các file `phase-
 | 5 | Các vi phạm layer nhỏ | Xong | #281, #282, #283 |
 | 6 | Một cơ chế retry consumer | Xong | #269, #293–#303 |
 | 7 | Outbox relay dùng chung | Xong | #305, #306, #308, #310–#314 |
-| 8 | Module con cho learning | Chưa bắt đầu | |
-| 9 | Dọn hạ tầng lặp và tài liệu lệch | Xong; 9.1 và 9.5 chờ merge | #291, #292, #293; đang mở: #337 (request factory chung), #338 (quy ước khóa Redis) |
+| 8 | Module con cho learning | Một phần | [#339](https://github.com/IeltsPath-Platform/backend/pull/339): đã chia 11 module và thêm luật ArchUnit; còn tách `LearningContentClient` và gỡ các vòng đã đóng băng |
+| 9 | Dọn hạ tầng lặp và tài liệu lệch | Xong | #291, #292, #293, #337 (request factory chung), #338 (quy ước khóa Redis) |
 | 10 | Gỡ "Việc cần làm" của content author và số liệu đi kèm | Xong | #272, #275; web [frontend #142](https://github.com/IeltsPath-Platform/frontend/pull/142) |
 | 11 | Gỡ bộ chấm essay dự phòng của Assessment | Xong | #276, #277, #280 |
 

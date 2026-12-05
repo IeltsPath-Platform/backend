@@ -237,6 +237,13 @@ api ----------> application ----------> domain
 - `infrastructure`: `*JpaEntity`, `*JpaRepository`, MapStruct mapper, `*RepositoryAdapter`, HTTP client, messaging.
 - `api`: controller, DTO, `GlobalExceptionHandler` → `ErrorResponse`, filter log có `X-Correlation-Id`.
 - Thực tế còn thực dụng: use case dùng `@Service`/`@Transactional` của Spring.
+- Learning (service lớn nhất) chia thêm thành module con theo layer trước: `learning.<api|application|domain>.<module>.<lớp con>`
+  với module `curriculum`, `practice`, `review`, `mastery`, `writing`, `speaking`, `assessment`, `gamification`, `staff`,
+  `study` và `shared`. `infrastructure` không chia theo module (theo kỹ thuật: `persistence`, `client`, `messaging`,
+  `scheduler`, `config`, `adapter`, `cache`), nên các luật ArchUnit theo layer giữ nguyên. Hai luật mới kiểm vòng phụ thuộc
+  giữa các module con của `application` và `domain`: hiện `application` còn 39 cạnh nằm trên vòng (chín module đan vào nhau,
+  quanh `practice`, `review`, `mastery`, `curriculum`), `domain` còn một vòng `practice` ↔ `review`; tất cả nằm trong
+  `archunit_store`, cạnh mới thì test đỏ. Gỡ vòng là việc về sau, không thuộc lần chia module này.
 
 ## 6. Luồng chính
 

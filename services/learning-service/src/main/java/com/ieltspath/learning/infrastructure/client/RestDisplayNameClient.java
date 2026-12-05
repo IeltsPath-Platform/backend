@@ -4,7 +4,7 @@ import com.ieltspath.commonsecurity.header.SecurityHeaders;
 import com.ieltspath.commonresilience.DownstreamRequestFactory;
 import com.ieltspath.commonresilience.CallKind;
 import com.ieltspath.commonresilience.ResilientCall;
-import com.ieltspath.learning.application.port.DisplayNameClient;
+import com.ieltspath.learning.application.shared.port.DisplayNameClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
