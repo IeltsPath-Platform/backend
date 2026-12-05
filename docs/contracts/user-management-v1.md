@@ -61,7 +61,7 @@ token in `X-Reauth-Token`. `DELETE /api/users/me/oauth/{provider}` requires the 
 `APP_AUTH_REAUTH_REQUIRED_FOR_UNLINK=true`; the default remains `false` until the web client is deployed.
 
 - The supported roles are `ADMIN`, `CUSTOMER`, `CONTENT_AUTHOR`, `EXAMINER`, and `SALES_STAFF`.
-- An account holds exactly one role. The request bodies still carry a `roles` set, which must contain exactly one value (creating a user without roles defaults to `CUSTOMER`). Replacing roles swaps the account's role, it never adds to it. This is validated when creating a user or replacing roles. Existing accounts are not changed automatically, and sign-in is not blocked by this rule.
+- An account holds exactly one role. The request bodies still carry a `roles` set, which must contain exactly one value (creating a user without roles defaults to `CUSTOMER`). Replacing roles swaps the account's role, it never adds to it. This is validated when creating a user or replacing roles, and the database enforces it with `UNIQUE (user_id)` on `user_roles` (migration V29). V29 does not delete anything: if an account still holds several roles it stops and names the accounts, and an administrator keeps one role for each before migrating again.
 - An administrator cannot remove their own `ADMIN` role, change their own status away from `ACTIVE`, or deactivate their own account.
 - The last active administrator cannot lose `ADMIN`, be changed to `LOCKED` or `INACTIVE`, or be deactivated. Other status transitions remain subject to the self-protection rule.
 - Other role sets and statuses remain available to administrators subject to the endpoint validation rules.
@@ -75,9 +75,9 @@ Rule failures use the standard user-service error envelope and include `details.
 | 409 | `SELF_ACCOUNT_CHANGE` | The caller attempted to change their own status away from `ACTIVE` or deactivate their own account. |
 | 409 | `LAST_ADMIN` | The operation would leave no active administrator. |
 
-## Existing conflicting accounts
+## Existing accounts with several roles
 
-The rule applies on user creation and role replacement. Operators can inspect legacy conflicts with:
+Migration V29 fails while any such account exists. Operators can list them with:
 
 ```sql
 SELECT u.email, string_agg(r.name, ',')
