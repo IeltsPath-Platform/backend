@@ -42,7 +42,7 @@ class CreateUserUseCaseTest {
         when(roleRepository.findByNames(Set.of("CUSTOMER"))).thenReturn(List.of(customer));
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        User created = useCase.execute(new CreateUserCommand("John@Example.com", "secret123", "John Doe", "0123456789", null));
+        User created = useCase.execute(new CreateUserCommand("John@Example.com", "secret123", "John Doe", "0123456789", null, null));
 
         assertThat(created.getEmail().value()).isEqualTo("john@example.com");
         assertThat(passwordEncoder.matches("secret123", created.getPasswordHash())).isTrue();
@@ -55,7 +55,7 @@ class CreateUserUseCaseTest {
         when(userRepository.existsByEmail("a@x.com")).thenReturn(true);
 
         assertThatThrownBy(() -> useCase().execute(
-                new CreateUserCommand("A@x.com", "secret123", "John Doe", null, null)))
+                new CreateUserCommand("A@x.com", "secret123", "John Doe", null, null, null)))
                 .isInstanceOf(EmailAlreadyExistsException.class)
                 .hasMessage("Email đã tồn tại: a@x.com");
         verify(userRepository).existsByEmail("a@x.com");
@@ -74,7 +74,7 @@ class CreateUserUseCaseTest {
     void rejectsAPasswordOver72BytesBeforeAnythingIsSaved() {
         String ninetyBytes = "ậ".repeat(30);
         assertThatThrownBy(() -> useCase().execute(
-                new CreateUserCommand("john@example.com", ninetyBytes, "John Doe", null, null)))
+                new CreateUserCommand("john@example.com", ninetyBytes, "John Doe", null, null, null)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Mật khẩu phải có từ 8 đến 72 ký tự (chữ có dấu tính nhiều byte hơn)");
         verify(userRepository, never()).save(any(User.class));
@@ -83,7 +83,7 @@ class CreateUserUseCaseTest {
     @Test
     void rejectsANameOverTheColumnBeforeAnythingIsSaved() {
         assertThatThrownBy(() -> useCase().execute(
-                new CreateUserCommand("john@example.com", "secret123", "n".repeat(151), null, null)))
+                new CreateUserCommand("john@example.com", "secret123", "n".repeat(151), null, null, null)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Họ tên không được vượt quá 150 ký tự");
         verify(userRepository, never()).save(any(User.class));
@@ -92,7 +92,7 @@ class CreateUserUseCaseTest {
     @Test
     void rejectsABlankName() {
         assertThatThrownBy(() -> useCase().execute(
-                new CreateUserCommand("john@example.com", "secret123", "   ", null, null)))
+                new CreateUserCommand("john@example.com", "secret123", "   ", null, null, null)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Họ tên không được để trống");
         verify(userRepository, never()).save(any(User.class));
@@ -102,7 +102,7 @@ class CreateUserUseCaseTest {
     void rejectsAnEmailThatIsAlreadyRegistered() {
         when(userRepository.existsByEmail("john@example.com")).thenReturn(true);
         assertThatThrownBy(() -> useCase().execute(
-                new CreateUserCommand("john@example.com", "secret123", "John Doe", null, null)))
+                new CreateUserCommand("john@example.com", "secret123", "John Doe", null, null, null)))
                 .isInstanceOf(EmailAlreadyExistsException.class)
                 .hasMessage("Email đã tồn tại: john@example.com");
         verify(userRepository, never()).save(any(User.class));
@@ -113,7 +113,7 @@ class CreateUserUseCaseTest {
         when(userRepository.existsByEmail("new@example.com")).thenReturn(false);
         when(userRepository.existsByPhoneNumber("0123456789")).thenReturn(true);
         assertThatThrownBy(() -> useCase().execute(
-                new CreateUserCommand("new@example.com", "secret123", "New User", "0123 456 789", null)))
+                new CreateUserCommand("new@example.com", "secret123", "New User", "0123 456 789", null, null)))
                 .isInstanceOf(PhoneAlreadyExistsException.class)
                 .hasMessage("Số điện thoại đã tồn tại: 0123456789");
         verify(userRepository, never()).save(any(User.class));
@@ -128,7 +128,7 @@ class CreateUserUseCaseTest {
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         User created = useCase().execute(
-                new CreateUserCommand("john@example.com", "secret123", "John Doe", "0123 456 789", null));
+                new CreateUserCommand("john@example.com", "secret123", "John Doe", "0123 456 789", null, null));
 
         assertThat(created.getPhoneNumber().value()).isEqualTo("0123456789");
     }
@@ -136,7 +136,7 @@ class CreateUserUseCaseTest {
     @Test
     void rejectsAPhoneNumberWithLetters() {
         assertThatThrownBy(() -> useCase().execute(
-                new CreateUserCommand("john@example.com", "secret123", "John Doe", "abc", null)))
+                new CreateUserCommand("john@example.com", "secret123", "John Doe", "abc", null, null)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Số điện thoại không hợp lệ");
         verify(userRepository, never()).save(any(User.class));

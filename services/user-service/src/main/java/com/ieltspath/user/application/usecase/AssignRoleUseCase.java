@@ -8,6 +8,7 @@ import com.ieltspath.user.domain.exception.UserNotFoundException;
 import com.ieltspath.user.domain.exception.UserManagementRuleViolationException;
 import com.ieltspath.user.domain.repository.RoleRepository;
 import com.ieltspath.user.domain.repository.UserRepository;
+import com.ieltspath.user.domain.service.AdminManagementPolicy;
 import com.ieltspath.user.domain.service.RoleAssignmentPolicy;
 import com.ieltspath.user.domain.vo.RoleName;
 import com.ieltspath.user.domain.vo.UserStatus;
@@ -54,19 +55,18 @@ public class AssignRoleUseCase {
         if (command.roles() == null || command.roles().isEmpty()) {
             throw new RoleNotFoundException("Cần chọn ít nhất một vai trò");
         }
+        boolean actorIsRoot = userRepository.findById(command.actorId()).map(User::isRootAdmin).orElse(false);
+        AdminManagementPolicy.requireCanChangeRoles(actorIsRoot, user);
         Set<String> names = command.roles().stream()
                 .map(role -> RoleName.from(role).name())
                 .collect(Collectors.toSet());
         Set<RoleName> roleNames = names.stream().map(RoleName::valueOf).collect(Collectors.toSet());
         RoleAssignmentPolicy.validate(roleNames);
-        boolean currentlyAdmin = user.getRoles().stream().anyMatch(role -> role.getName() == RoleName.ADMIN);
-        if (command.userId().equals(command.actorId()) && currentlyAdmin && !roleNames.contains(RoleName.ADMIN)) {
-            throw new UserManagementRuleViolationException(
-                    "SELF_ADMIN_REMOVAL", "An administrator cannot remove their own ADMIN role");
-        }
-        boolean activeAdmin = user.getStatus() == UserStatus.ACTIVE && currentlyAdmin;
+        // Removing one's own ADMIN cannot happen here: only the root changes roles, and nobody changes the root's.
+        boolean activeAdmin = user.getStatus() == UserStatus.ACTIVE && user.isAdmin();
         if (activeAdmin && !roleNames.contains(RoleName.ADMIN) && activeAdminIds.size() <= 1) {
-            throw new UserManagementRuleViolationException("LAST_ADMIN", "The last active administrator cannot lose ADMIN");
+            throw new UserManagementRuleViolationException("LAST_ADMIN",
+                    "Không thể gỡ vai trò của quản trị viên đang hoạt động cuối cùng.");
         }
         Set<Role> roles = new HashSet<>(roleRepository.findByNames(names));
         if (roles.size() != names.size()) {

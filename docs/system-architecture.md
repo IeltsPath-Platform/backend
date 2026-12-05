@@ -217,6 +217,9 @@ Client --external JWT--> Gateway: kiểm issuer, subject UUID, role hợp lệ
 - Downstream không bao giờ tin header `X-User-*`; test MVC của user-service chứng minh token external và header giả bị từ chối.
 - Role chuẩn (`CanonicalRoles.ALL`): `ADMIN`, `CUSTOMER`, `CONTENT_AUTHOR`, `EXAMINER`, `SALES_STAFF`. Đăng ký công khai
   chỉ tạo `CUSTOMER`.
+- Trong quản lý user, ADMIN không ngang quyền nhau: chỉ quản trị viên gốc (`users.root_admin`, một tài khoản, chỉ đặt
+  bằng SQL; demo là `admin@ielts.demo`) được phân quyền, cấp ADMIN và khóa/xóa/đặt lại mật khẩu admin khác; không ai đổi
+  tài khoản gốc qua API. Đây là cờ trong DB, không phải role mới (`AdminManagementPolicy`, `docs/contracts/user-management-v1.md`).
 - Hai secret tách biệt: `EXTERNAL_JWT_SECRET`, `GATEWAY_INTERNAL_JWT_SECRET` (Base64, ≥ 32 byte). Giá trị không ghi trong
   tài liệu. Game WebSocket xác thực bằng ticket ngắn hạn cấp qua REST (`/ws/games/**` là public ở Gateway).
 

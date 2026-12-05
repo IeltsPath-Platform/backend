@@ -17,7 +17,7 @@ public final class RoleAssignmentPolicy {
             if (roles.contains(restrictedRole)) {
                 throw new UserManagementRuleViolationException(
                         "ROLE_CONFLICT",
-                        "ADMIN cannot be combined with " + restrictedRole.name()
+                        "Tài khoản Quản trị viên không được kiêm vai trò Content Author hoặc Examiner."
                 );
             }
         }

@@ -33,8 +33,7 @@ class RoleAssignmentPolicyTest {
         for (RoleName restricted : Set.of(RoleName.CONTENT_AUTHOR, RoleName.EXAMINER)) {
             assertThatThrownBy(() -> RoleAssignmentPolicy.validate(Set.of(RoleName.ADMIN, restricted)))
                     .isInstanceOf(UserManagementRuleViolationException.class)
-                    .hasMessageContaining("ADMIN")
-                    .hasMessageContaining(restricted.name())
+                    .hasMessageContaining("Quản trị viên không được kiêm vai trò")
                     .extracting(exception -> ((UserManagementRuleViolationException) exception).getCode())
                     .isEqualTo("ROLE_CONFLICT");
         }
