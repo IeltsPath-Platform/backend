@@ -1,6 +1,7 @@
 package com.ieltspath.game.infrastructure.client;
 
 import com.ieltspath.game.application.port.GameContentProvider;
+import com.ieltspath.commonresilience.DownstreamRequestFactory;
 import com.ieltspath.commonresilience.CallKind;
 import com.ieltspath.commonresilience.DownstreamUnavailableException;
 import com.ieltspath.commonresilience.ResilientCall;
@@ -12,11 +13,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
@@ -31,9 +30,7 @@ public class ContentSnapshotClient implements GameContentProvider {
                                  @Value("${game.content.base-url:http://localhost:8082}") String contentBaseUrl,
                                  @Value("${game.library.base-url:http://localhost:8081}") String libraryBaseUrl,
                                  ResilientCall resilientCall) {
-        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-        requestFactory.setConnectTimeout(Duration.ofSeconds(2));
-        requestFactory.setReadTimeout(Duration.ofSeconds(5));
+        var requestFactory = DownstreamRequestFactory.create();
         this.contentClient = builder.clone().requestFactory(requestFactory).baseUrl(contentBaseUrl).build();
         this.libraryClient = builder.clone().requestFactory(requestFactory).baseUrl(libraryBaseUrl).build();
         this.resilientCall = resilientCall;

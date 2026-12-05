@@ -1,6 +1,7 @@
 package com.ieltspath.library.infrastructure.client;
 
 import com.ieltspath.commonresilience.CallKind;
+import com.ieltspath.commonresilience.DownstreamRequestFactory;
 import com.ieltspath.commonresilience.DownstreamUnavailableException;
 import com.ieltspath.commonresilience.ResilientCall;
 import com.ieltspath.commonsecurity.header.SecurityHeaders;
@@ -9,13 +10,11 @@ import io.micrometer.core.instrument.Metrics;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
-import java.time.Duration;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -28,9 +27,7 @@ public class RestStudyAccessClient implements StudyAccessClient {
     public RestStudyAccessClient(RestClient.Builder builder,
                                  @Value("${library.access.base-url:http://localhost:8084}") String baseUrl,
                                  ResilientCall resilient) {
-        var factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(Duration.ofSeconds(2));
-        factory.setReadTimeout(Duration.ofSeconds(5));
+        var factory = DownstreamRequestFactory.create();
         this.client = builder.requestFactory(factory).baseUrl(baseUrl).build();
         this.resilient = resilient;
     }

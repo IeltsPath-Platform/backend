@@ -1,5 +1,6 @@
 package com.ieltspath.user.infrastructure.adapter;
 
+import com.ieltspath.commonresilience.DownstreamRequestFactory;
 import com.ieltspath.commonresilience.CallKind;
 import com.ieltspath.commonresilience.DownstreamUnavailableException;
 import com.ieltspath.commonresilience.ResilientCall;
@@ -12,7 +13,6 @@ import com.ieltspath.user.config.GoogleAuthProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
@@ -28,6 +28,7 @@ import org.springframework.web.client.RestTemplate;
 
 import java.io.IOException;
 import java.util.List;
+import java.time.Duration;
 
 @Slf4j
 @Component
@@ -137,9 +138,7 @@ public class NimbusGoogleIdTokenVerifier implements GoogleIdTokenVerifier {
     }
 
     private static RestOperations createRestOperations() {
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(java.time.Duration.ofSeconds(2));
-        factory.setReadTimeout(java.time.Duration.ofSeconds(3));
+        var factory = DownstreamRequestFactory.create(Duration.ofSeconds(3));
         return new RestTemplate(factory);
     }
 }

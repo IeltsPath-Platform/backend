@@ -5,13 +5,13 @@ import com.ieltspath.content.application.exception.VocabularyServiceUnavailableE
 import com.ieltspath.content.application.port.VocabularySenseLookup;
 import com.ieltspath.content.application.port.VocabularySenseWriter;
 import com.ieltspath.content.domain.vo.CourseDraftStructure.NewWord;
+import com.ieltspath.commonresilience.DownstreamRequestFactory;
 import com.ieltspath.commonresilience.CallKind;
 import com.ieltspath.commonresilience.DownstreamUnavailableException;
 import com.ieltspath.commonresilience.ResilientCall;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -22,7 +22,6 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-import java.time.Duration;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,9 +39,7 @@ public class LibraryVocabularySenseClient implements VocabularySenseLookup, Voca
     public LibraryVocabularySenseClient(RestClient.Builder builder,
             @Value("${content.library.base-url:http://localhost:8081}") String libraryBaseUrl,
             ResilientCall resilientCall) {
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(Duration.ofSeconds(2));
-        factory.setReadTimeout(Duration.ofSeconds(5));
+        var factory = DownstreamRequestFactory.create();
         this.restClient = builder.requestFactory(factory).baseUrl(libraryBaseUrl).build();
         this.resilientCall = resilientCall;
     }

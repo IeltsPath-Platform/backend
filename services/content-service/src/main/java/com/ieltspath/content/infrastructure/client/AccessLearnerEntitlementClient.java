@@ -1,6 +1,7 @@
 package com.ieltspath.content.infrastructure.client;
 
 import com.ieltspath.commonresilience.CallKind;
+import com.ieltspath.commonresilience.DownstreamRequestFactory;
 import com.ieltspath.commonresilience.DownstreamUnavailableException;
 import com.ieltspath.commonresilience.ResilientCall;
 import com.ieltspath.commonsecurity.header.SecurityHeaders;
@@ -10,7 +11,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -22,7 +22,6 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-import java.time.Duration;
 import java.util.UUID;
 
 @Component
@@ -34,9 +33,7 @@ public class AccessLearnerEntitlementClient implements LearnerEntitlement {
     public AccessLearnerEntitlementClient(RestClient.Builder builder,
                                          @Value("${content.access.base-url:http://localhost:8084}") String baseUrl,
                                          ResilientCall resilientCall) {
-        var factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(Duration.ofSeconds(2));
-        factory.setReadTimeout(Duration.ofSeconds(5));
+        var factory = DownstreamRequestFactory.create();
         this.client = builder.requestFactory(factory).baseUrl(baseUrl).build();
         this.resilientCall = resilientCall;
     }

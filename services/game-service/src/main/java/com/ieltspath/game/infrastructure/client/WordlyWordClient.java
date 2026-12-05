@@ -1,13 +1,13 @@
 package com.ieltspath.game.infrastructure.client;
 
 import com.ieltspath.game.application.port.WordlyWordProvider;
+import com.ieltspath.commonresilience.DownstreamRequestFactory;
 import com.ieltspath.commonresilience.CallKind;
 import com.ieltspath.commonresilience.DownstreamUnavailableException;
 import com.ieltspath.commonresilience.ResilientCall;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
@@ -15,7 +15,6 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-import java.time.Duration;
 import java.util.UUID;
 
 @Component
@@ -28,9 +27,7 @@ public class WordlyWordClient implements WordlyWordProvider {
             RestClient.Builder builder,
             @Value("${game.library.base-url:${LIBRARY_SERVICE_URL:http://localhost:8081}}")
                     String baseUrl, ResilientCall resilientCall) {
-        var factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(Duration.ofSeconds(2));
-        factory.setReadTimeout(Duration.ofSeconds(5));
+        var factory = DownstreamRequestFactory.create();
         client = builder.clone().requestFactory(factory).baseUrl(baseUrl).build();
         this.resilientCall = resilientCall;
     }
