@@ -101,9 +101,9 @@ Rule failures use the standard user-service error envelope and include `details.
 | 409 | `SELF_ACCOUNT_CHANGE` | The caller attempted to change their own status away from `ACTIVE` or deactivate their own account. |
 | 409 | `LAST_ADMIN` | The operation would leave no active administrator. |
 
-## Existing conflicting accounts
+## Existing accounts with several roles
 
-The rule applies on user creation and role replacement. Operators can inspect legacy conflicts with:
+Migration V29 fails while any such account exists. Operators can list them with:
 
 ```sql
 SELECT u.email, string_agg(r.name, ',')
