@@ -45,6 +45,21 @@ Finding: F7 (Medium). Effort: L. **Đã duyệt (02/12/2026)**: bản đồ 10 m
 6. Giảm dependency của `SubmitPracticeAttemptUseCase` chỉ khi việc tách module làm lộ ra nhóm cộng tác viên rõ ràng (ghi bằng chứng, ghi bài ôn, thưởng); không tách cho đủ số.
 7. Cập nhật `AGENTS.md` §3.1/§4, `docs/system-architecture.md`, chạy `graphify update . --force`.
 
+## Kết quả
+
+Bước 1–4 và 7 đã làm trong một PR (một lần di chuyển cho cả 11 module, không chia theo module vì các module đan vào nhau quá dày để merge riêng từng cái):
+
+- Package: `learning.<api|application|domain>.<module>.<lớp con>`, 11 module (10 trong bản đồ cộng `shared`). 575 class main, 202 file test chuyển. `infrastructure` và lớp gốc không chuyển (chủ đích: luật ArchUnit theo layer giữ nguyên).
+- Luật ArchUnit mới (`applicationModulesAreFreeOfCycles`, `domainModulesAreFreeOfCycles`): mỗi cạnh giữa hai module nằm trên một vòng là một vi phạm đóng băng. Không dùng `slices().beFreeOfCycles()` vì ArchUnit chỉ báo tối đa 100 vòng và tập vòng báo ra đổi giữa các lần chạy, nên store đóng băng lúc xanh lúc đỏ. Hiện có 39 cạnh trong vòng ở `application` (chín module đan vào nhau) và một vòng `practice` ↔ `review` ở `domain`.
+- Mở rộng visibility sang `public` cho vài thành viên mà nay được gọi từ package khác: `GetReviewBasketUseCase.MIN_SET_QUESTIONS` và `isDue`, `HumanReviewUseCase.createWithRetry`/`refused`/`requestId`, `StudyDataExceptionHandler.studyTracking`/`badRequest`, `ApplyAssessmentResultUseCase.setDeletedUsers`.
+
+Bước 5 và 6 làm trong PR thứ hai:
+
+- `LearningContentClient` tách thành năm cổng hẹp trong `application.shared.port`: `CurriculumContent` (topic, lesson, tài liệu bài, metadata tiến độ), `PracticeContent` (bộ luyện tập, package version, độ khó câu), `TestPackageContent` (đề topic/course/placement, mốc practice test), `KnowledgeContent` (tiên quyết, gợi ý), `GradingContent` (rubric, mã lỗi). `LearningContentClient` kế thừa cả năm, vẫn giữ các record, và `RestLearningContentClient` vẫn là adapter duy nhất. 46 class dùng đúng một nhóm nhận thẳng cổng hẹp; 9 class gọi qua nhiều nhóm nhận mỗi nhóm một tham số. Nhãn `target` của metric `learning.remote_call.in_transaction` nay là tên cổng hẹp khai báo method.
+- `SubmitPracticeAttemptUseCase` có hai nhóm cộng tác viên rõ ràng, nên tách ra hai class cùng module `practice`: `PracticeAnswerSources` (đọc bài viết và bản ghi âm đã chấm, báo cáo đã được chấp nhận, ngưỡng đạt của câu nói) và `PracticeReviewPlanner` (bài ôn sau bộ đề chưa đạt). Tham số constructor của use case giảm từ 22 xuống 19 (hai class mới nhận sáu dependency cũ). Nhóm ghi bằng chứng và thưởng không tách: chúng đan vào vòng lặp từng câu, tách ra phải đổi hành vi hoặc truyền gần chục tham số.
+
+Vòng đã đóng băng (39 cạnh `application`, một vòng `domain`) giữ nguyên theo yêu cầu 2: đóng băng, không chặn, không thêm.
+
 ## Tests
 
 - Toàn bộ test learning sau mỗi PR (di chuyển package phải không đổi một dòng assertion nào).

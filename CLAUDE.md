@@ -94,8 +94,10 @@ docker compose ps
 
 Kiểm tra kiến trúc (ArchUnit): bảy luật layer và pattern (gồm luật application và domain không dùng JDBC hay `EntityManager`), vi phạm cũ nằm trong `src/test/resources/archunit_store`.
 Chỉ vi phạm mới làm đỏ. Không tự tạo hay cập nhật store khi chạy thường; xem `archunit.properties` của từng service.
+Learning có thêm hai luật không vòng giữa module con của `application` và `domain` (mỗi cạnh trên một vòng là một vi phạm đóng băng).
 
 Không kiểm tĩnh được: HTTP/LLM có nằm ngoài transaction và khóa không, ResilientCall có bọc mọi lời gọi không, URL HTTP cụ thể.
+Lúc chạy, `RemoteCallGuard` của learning bọc các client thật (`Rest*`): lời gọi trong lúc có transaction được đếm ở `learning.remote_call.in_transaction{target,operation}`, và ném lỗi khi `learning.remote-call-guard=FAIL` (mặc định của test và của `docker-compose.yml` local; config-repo mặc định `COUNT`). Test dùng Content giả nên guard không thấy lời gọi Content.
 
 Test service học: `mvn -q -pl services/learning-service -am test` (Testcontainers cần Docker).
 

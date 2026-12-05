@@ -237,7 +237,18 @@ api ----------> application ----------> domain
 - `infrastructure`: `*JpaEntity`, `*JpaRepository`, MapStruct mapper, `*RepositoryAdapter`, HTTP client, messaging.
 - `api`: controller, DTO, `GlobalExceptionHandler` → `ErrorResponse`, filter log có `X-Correlation-Id`.
 - Thực tế còn thực dụng: use case dùng `@Service`/`@Transactional` của Spring.
-
+- Learning (service lớn nhất) chia thêm thành module con theo layer trước: `learning.<api|application|domain>.<module>.<lớp con>`
+  với module `curriculum`, `practice`, `review`, `mastery`, `writing`, `speaking`, `assessment`, `gamification`, `staff`,
+  `study` và `shared`. `infrastructure` không chia theo module (theo kỹ thuật: `persistence`, `client`, `messaging`,
+  `scheduler`, `config`, `adapter`, `cache`), nên các luật ArchUnit theo layer giữ nguyên. Hai luật mới kiểm vòng phụ thuộc
+  giữa các module con của `application` và `domain`: hiện `application` còn 39 cạnh nằm trên vòng (chín module đan vào nhau,
+  quanh `practice`, `review`, `mastery`, `curriculum`), `domain` còn một vòng `practice` ↔ `review`; tất cả nằm trong
+  `archunit_store`, cạnh mới thì test đỏ. Gỡ vòng là việc về sau, không thuộc lần chia module này.
+- Learning đọc Content qua năm cổng hẹp trong `application.shared.port`: `CurriculumContent` (topic, lesson, tài liệu bài),
+  `PracticeContent` (bộ luyện tập, package version), `TestPackageContent` (đề topic/course/placement, mốc practice test),
+  `KnowledgeContent` (tiên quyết, gợi ý) và `GradingContent` (rubric, mã lỗi). `LearningContentClient` kế thừa cả năm
+  để `RestLearningContentClient` là adapter duy nhất; nhãn `target` của metric `learning.remote_call.in_transaction`
+  là tên cổng hẹp đã khai báo method.
 ## 6. Luồng chính
 
 ### Đăng nhập và token
@@ -321,6 +332,16 @@ Các use case `GetReview`, `SubmitReview`, `SubmitTheoryCheck`, `GetDiagnosticPr
 [`rollback-data-fixup.sql`](../plans/261118-1825-adaptive-review-flow-fixes/reports/rollback-data-fixup.sql), vì binary cũ
 không đọc được các enum mới. V56–V58 thêm cột và nới CHECK; V56 cũng gán `NO_PREREQUISITES` cho các phiên đã kết luận
 không có probe. Flyway không rollback các migration này.
+
+Learning không gọi Content, Access, User hay LLM khi đang giữ transaction hoặc khóa học viên. Cách làm theo từng tình huống:
+(1) dữ liệu luôn cần thì đọc trước khi mở transaction; (2) dữ liệu chỉ cần sau khi luật DB đã chạy thì use case chạy qua
+`RemoteReads`: transaction dừng ở lời gọi chưa có câu trả lời (rollback, không giữ gì), lời gọi được thực hiện khi không giữ gì,
+rồi luật chạy lại với câu trả lời. Lời gọi và thứ tự giữ nguyên như trước, nên lỗi từ service khác vẫn dừng request ở đúng điểm cũ;
+(3) việc tùy chọn cần Content (bài ôn lỗi bẫy `TrapReviewCompletion`, bài ôn tiêu chí Writing/Speaking
+`CriterionReviewCompletion`) chỉ chọn ứng viên trong transaction và được tạo sau commit trong một transaction ngắn; lỗi ở bước này
+được ghi log và không hủy bài nộp. Endpoint chỉ đọc không mở transaction quanh lời gọi từ xa. `RemoteCallGuard` đếm lời gọi trong
+transaction (`learning.remote_call.in_transaction`) và ném lỗi khi `learning.remote-call-guard=FAIL`, mặc định của test và của
+`docker-compose.yml` local.
 
 Khi nộp `TOPIC_GATE`/`COURSE_GATE`, essay đã gửi qua `/api/assessments/submissions` được xếp thành grading job miễn phí.
 Scheduler claim job trong transaction ngắn, gọi Assessment LLM ngoài transaction rồi ghi band và hoàn tất result/outbox
@@ -489,6 +510,12 @@ Bảng tổng hợp đầy đủ theo nhóm (resilience, idempotency, claim `SKI
 | WebSocket với ticket ngắn hạn | game |
 | Rate limit dùng chung qua Redis | API Gateway, user-service, community-service |
 | Learning topic catalog cache | `TopicCatalog` caches Content topic sequences for display-only reads under `cache:learning:topic-sequence:v1:base` and `cache:learning:topic-sequence:v1:error-traps` (60-second TTL). Redis timeouts/errors and malformed values fall back to Content. Used by reports, review basket/history, quests, diagnostics, suggestions, essay/speaking feedback, and human-review details. `learning.topic.cache` records hit/miss/error. State/access decisions bypass the cache. |
+
+Khóa Redis mới đặt tên `<service>:<mục đích>:<định danh>`, ví dụ `game:ws-ticket:<ticket>`; khóa cache thêm tiền tố `cache:` và
+số phiên bản của định dạng giá trị, ví dụ `cache:learning:topic-sequence:v1:base`. Mỗi khóa có TTL. Khóa cũ không theo quy ước
+(`login:*`, `avatar-upload:`, `community-media-upload:`, `auth:google:nonce:`, `auth:reauth:`, `auth:revoked:*`) giữ nguyên:
+đổi tên khóa đang chạy làm mất trạng thái của người dùng đang dùng (lượt đăng nhập, vé xác thực lại, token đã thu hồi) mà
+không có lợi tương xứng. Khóa thu hồi token nằm ở `RevocationKeys` và Gateway dùng chung; không đổi tên chúng ở một bên.
 
 Rate limit được cấu hình trong `infra/config-server/config-repo/api-gateway.yaml` theo các tier `auth`, `login`,
 `auth-refresh`, `upload`, `ai` và `default`; mỗi tier có `replenishRate` (token/giây) và `burstCapacity`. Gateway ưu tiên
