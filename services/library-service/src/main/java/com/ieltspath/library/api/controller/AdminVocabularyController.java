@@ -34,13 +34,13 @@ public class AdminVocabularyController {
     private static final Pattern UUID_PATTERN = Pattern.compile("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
 
     @GetMapping("/search")
-    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER', 'EXAMINER')")
+    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER')")
     public List<VocabularyItemResponse> search(@RequestParam(value = "query", defaultValue = "") String query) {
         return search.execute(query).stream().map(VocabularyItemResponse::from).toList();
     }
 
     @GetMapping("/senses")
-    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER', 'EXAMINER')")
+    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER')")
     public List<VocabularySenseCardResponse> getSenses(@RequestParam("ids") String ids) {
         if (ids == null || ids.isBlank()) throw new IllegalArgumentException("ids must contain UUIDs");
         String[] values = ids.split(",", -1);
@@ -51,7 +51,7 @@ public class AdminVocabularyController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER', 'EXAMINER')")
+    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER')")
     public VocabularyItemResponse getById(@PathVariable UUID id) {
         return VocabularyItemResponse.from(getDetail.execute(id));
     }

@@ -42,7 +42,7 @@ public class TopicController {
     private final ReorderTopicsUseCase reorderTopicsUseCase;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER', 'EXAMINER')")
+    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER')")
     public List<TopicTreeResponse> getTopicTree() {
         return getTopicTreeUseCase.execute().stream()
                 .map(TopicTreeResponse::from)
@@ -50,7 +50,7 @@ public class TopicController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER', 'EXAMINER')")
+    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER')")
     public TopicResponse getTopic(@PathVariable("id") UUID id) {
         return TopicResponse.from(getTopicUseCase.execute(id));
     }

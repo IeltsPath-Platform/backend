@@ -12,30 +12,34 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class RoleAssignmentPolicyTest {
     @Test
-    void allowsEveryRoleWithoutAdmin() {
+    void allowsEachRoleOnItsOwn() {
         for (RoleName role : RoleName.values()) {
             assertThatCode(() -> RoleAssignmentPolicy.validate(Set.of(role))).doesNotThrowAnyException();
         }
-        assertThatCode(() -> RoleAssignmentPolicy.validate(EnumSet.of(RoleName.CUSTOMER, RoleName.CONTENT_AUTHOR,
-                RoleName.EXAMINER, RoleName.SALES_STAFF))).doesNotThrowAnyException();
     }
 
     @Test
-    void allowsAdminWithCustomerAndSalesStaff() {
-        assertThatCode(() -> RoleAssignmentPolicy.validate(Set.of(RoleName.ADMIN, RoleName.CUSTOMER)))
-                .doesNotThrowAnyException();
-        assertThatCode(() -> RoleAssignmentPolicy.validate(Set.of(RoleName.ADMIN, RoleName.SALES_STAFF)))
-                .doesNotThrowAnyException();
-    }
-
-    @Test
-    void rejectsAdminWithContentAuthorOrExaminer() {
-        for (RoleName restricted : Set.of(RoleName.CONTENT_AUTHOR, RoleName.EXAMINER)) {
-            assertThatThrownBy(() -> RoleAssignmentPolicy.validate(Set.of(RoleName.ADMIN, restricted)))
-                    .isInstanceOf(UserManagementRuleViolationException.class)
-                    .hasMessageContaining("Quản trị viên không được kiêm vai trò")
-                    .extracting(exception -> ((UserManagementRuleViolationException) exception).getCode())
-                    .isEqualTo("ROLE_CONFLICT");
+    void rejectsEveryPairOfRoles() {
+        for (RoleName first : RoleName.values()) {
+            for (RoleName second : RoleName.values()) {
+                if (first == second) {
+                    continue;
+                }
+                assertThatThrownBy(() -> RoleAssignmentPolicy.validate(EnumSet.of(first, second)))
+                        .as(first + " + " + second)
+                        .isInstanceOf(UserManagementRuleViolationException.class)
+                        .hasMessageContaining("đúng một vai trò")
+                        .extracting(exception -> ((UserManagementRuleViolationException) exception).getCode())
+                        .isEqualTo("ROLE_CONFLICT");
+            }
         }
+    }
+
+    @Test
+    void rejectsNoRoleAtAll() {
+        assertThatThrownBy(() -> RoleAssignmentPolicy.validate(Set.of()))
+                .isInstanceOf(UserManagementRuleViolationException.class)
+                .extracting(exception -> ((UserManagementRuleViolationException) exception).getCode())
+                .isEqualTo("ROLE_CONFLICT");
     }
 }
