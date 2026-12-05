@@ -28,7 +28,7 @@ public class VocabularyLookupController {
      * dictionary forms), in that order. A word without a sense still comes back with its pronunciation.
      */
     @GetMapping("/lookup")
-    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER', 'EXAMINER')")
+    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER')")
     public List<WordLookupResponse> lookup(@RequestParam("forms") String forms) {
         List<String> names = Arrays.stream(forms.split(",", -1)).map(String::trim).filter(name -> !name.isEmpty()).toList();
         if (names.isEmpty() || names.size() > MAX_FORMS || names.stream().anyMatch(name -> name.length() > MAX_FORM_LENGTH)) {

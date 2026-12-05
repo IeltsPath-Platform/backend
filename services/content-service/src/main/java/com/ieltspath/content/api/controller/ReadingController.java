@@ -24,7 +24,7 @@ public class ReadingController {
     }
 
     @GetMapping("/sections/{sectionId}")
-    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER', 'EXAMINER')")
+    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER')")
     public ReadingPassageResponse getReadingPassage(@PathVariable("sectionId") UUID sectionId) {
         return ReadingPassageResponse.from(getReadingPassageUseCase.execute(sectionId, isLearner()));
     }

@@ -70,7 +70,7 @@ Rule failures use the standard user-service error envelope and include `details.
 
 | HTTP | `details.code` | Meaning |
 |---|---|---|
-| 422 | `ROLE_CONFLICT` | `ADMIN` was combined with `CONTENT_AUTHOR` or `EXAMINER`. The message identifies the conflicting pair. |
+| 422 | `ROLE_CONFLICT` | `ADMIN` or `CUSTOMER` was combined with `CONTENT_AUTHOR` or `EXAMINER`. The message identifies the conflicting pair. |
 | 409 | `SELF_ADMIN_REMOVAL` | The caller attempted to remove their own `ADMIN` role. |
 | 409 | `SELF_ACCOUNT_CHANGE` | The caller attempted to change their own status away from `ACTIVE` or deactivate their own account. |
 | 409 | `LAST_ADMIN` | The operation would leave no active administrator. |
