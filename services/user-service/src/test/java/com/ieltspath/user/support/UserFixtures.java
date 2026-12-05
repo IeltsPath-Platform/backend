@@ -32,6 +32,7 @@ public final class UserFixtures {
         private LocalDateTime emailVerifiedAt;
         private LocalDateTime passwordClearedAt;
         private LocalDateTime deletedAt;
+        private boolean rootAdmin;
 
         public Builder id(UUID id) { this.id = id; return this; }
         public Builder email(Email email) { this.email = email; return this; }
@@ -45,10 +46,11 @@ public final class UserFixtures {
         public Builder emailVerifiedAt(LocalDateTime emailVerifiedAt) { this.emailVerifiedAt = emailVerifiedAt; return this; }
         public Builder passwordClearedAt(LocalDateTime passwordClearedAt) { this.passwordClearedAt = passwordClearedAt; return this; }
         public Builder deletedAt(LocalDateTime deletedAt) { this.deletedAt = deletedAt; return this; }
+        public Builder rootAdmin(boolean rootAdmin) { this.rootAdmin = rootAdmin; return this; }
 
         public User build() {
             return User.restore(id, email, passwordHash, fullName, phoneNumber, status, roles, createdAt, updatedAt,
-                    emailVerifiedAt, passwordClearedAt, deletedAt);
+                    emailVerifiedAt, passwordClearedAt, deletedAt, rootAdmin);
         }
     }
 }

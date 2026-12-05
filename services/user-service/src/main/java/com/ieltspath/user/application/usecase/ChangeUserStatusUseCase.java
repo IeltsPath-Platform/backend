@@ -2,6 +2,7 @@ package com.ieltspath.user.application.usecase;
 
 import com.ieltspath.user.application.command.ChangeUserStatusCommand;
 import com.ieltspath.user.domain.aggregate.User;
+import com.ieltspath.user.domain.service.AdminManagementPolicy;
 import com.ieltspath.user.domain.exception.InvalidUserStatusException;
 import com.ieltspath.user.domain.exception.UserNotFoundException;
 import com.ieltspath.user.domain.exception.UserManagementRuleViolationException;
@@ -50,6 +51,8 @@ public class ChangeUserStatusUseCase {
             throw new UserManagementRuleViolationException(
                     "SELF_ACCOUNT_CHANGE", "Quản trị viên không thể tự đổi trạng thái tài khoản của mình.");
         }
+        boolean actorIsRoot = userRepository.findById(command.actorId()).map(User::isRootAdmin).orElse(false);
+        AdminManagementPolicy.requireCanManageAccount(actorIsRoot, user);
         boolean activeAdmin = user.getStatus() == UserStatus.ACTIVE
                 && user.getRoles().stream().anyMatch(role -> role.getName() == RoleName.ADMIN);
         boolean disablesAdmin = command.status() == UserStatus.LOCKED || command.status() == UserStatus.INACTIVE;

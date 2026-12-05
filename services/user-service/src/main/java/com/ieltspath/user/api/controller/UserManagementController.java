@@ -114,7 +114,8 @@ public class UserManagementController {
                 request.password(),
                 request.fullName(),
                 request.phoneNumber(),
-                request.roles()
+                request.roles(),
+                currentUserProvider.requireUserId()
         )));
     }
 
@@ -220,7 +221,8 @@ public class UserManagementController {
                 user.getCreatedAt(),
                 user.getUpdatedAt(),
                 user.getPasswordHash() != null,
-                user.isEmailVerified()
+                user.isEmailVerified(),
+                user.isRootAdmin()
         );
     }
 

@@ -28,7 +28,7 @@ class RoleAssignmentPolicyTest {
                 assertThatThrownBy(() -> RoleAssignmentPolicy.validate(EnumSet.of(first, second)))
                         .as(first + " + " + second)
                         .isInstanceOf(UserManagementRuleViolationException.class)
-                        .hasMessageContaining("exactly one role")
+                        .hasMessageContaining("đúng một vai trò")
                         .extracting(exception -> ((UserManagementRuleViolationException) exception).getCode())
                         .isEqualTo("ROLE_CONFLICT");
             }

@@ -60,12 +60,16 @@ class AssignRoleUseCaseTest {
                 .status(UserStatus.ACTIVE)
                 .build();
         Role admin = Role.builder().id(UUID.randomUUID()).name(RoleName.ADMIN).build();
-        when(userRepository.lockActiveAdminUserIds()).thenReturn(List.of());
+        UUID rootId = UUID.randomUUID();
+        User root = UserFixtures.user().id(rootId).email(new Email("root@example.com")).fullName("Root")
+                .status(UserStatus.ACTIVE).roles(Set.of(admin)).rootAdmin(true).build();
+        when(userRepository.lockActiveAdminUserIds()).thenReturn(List.of(rootId));
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.findById(rootId)).thenReturn(Optional.of(root));
         when(roleRepository.findByNames(Set.of("ADMIN"))).thenReturn(List.of(admin));
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        User updated = useCase.execute(new AssignRoleCommand(userId, Set.of("ADMIN"), UUID.randomUUID()));
+        User updated = useCase.execute(new AssignRoleCommand(userId, Set.of("ADMIN"), rootId));
 
         assertThat(updated.getRoles()).extracting(role -> role.getName().name()).containsExactly("ADMIN");
         verify(refreshTokens).revokeAllActiveForUser(eq(userId), any(LocalDateTime.class), eq("ADMIN"));
