@@ -1,10 +1,8 @@
 package com.ieltspath.community.api.controller;
 
-import org.springframework.security.access.prepost.PreAuthorize;
+import com.ieltspath.commonsecurity.authorization.LearnerOnly;
 
 import com.ieltspath.commonsecurity.currentuser.CurrentUserProvider;
-import com.ieltspath.commonsecurity.role.CanonicalRoles;
-import com.ieltspath.community.api.dto.request.ModerationRequest;
 import com.ieltspath.community.api.dto.request.ShareAchievementRequest;
 import com.ieltspath.community.api.dto.response.PageResponse;
 import com.ieltspath.community.api.dto.response.PostResponse;
@@ -31,13 +29,12 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/community")
 @RequiredArgsConstructor
-@PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
+@LearnerOnly
 public class CommunityController {
     private final CurrentUserProvider currentUserProvider;
     private final ShareAchievementUseCase shareAchievementUseCase;
     private final GetPostUseCase getPostUseCase;
     private final DeletePostUseCase deletePostUseCase;
-    private final ModeratePostUseCase moderatePostUseCase;
     private final AddReactionUseCase addReactionUseCase;
     private final RemoveReactionUseCase removeReactionUseCase;
     private final CommunityQueriesUseCase queries;
@@ -80,11 +77,6 @@ public class CommunityController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable("id") UUID id) {
         deletePostUseCase.execute(actor(), new DeletePostCommand(id));
-    }
-
-    @PutMapping("/posts/{id:[a-fA-F0-9\\-]{36}}/status")
-    public PostResponse moderate(@PathVariable("id") UUID id, @Valid @RequestBody ModerationRequest request) {
-        return PostResponse.from(moderatePostUseCase.execute(actor(), new ModeratePostCommand(id, request.status())));
     }
 
     @GetMapping("/users/{userId}/profile")
@@ -176,6 +168,6 @@ public class CommunityController {
 
     private CommunityActor actor() {
         var user = currentUserProvider.requireCurrentUser();
-        return new CommunityActor(user.id(), user.hasRole(CanonicalRoles.ADMIN));
+        return new CommunityActor(user.id(), false);
     }
 }
