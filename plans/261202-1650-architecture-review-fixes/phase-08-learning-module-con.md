@@ -53,7 +53,12 @@ Bước 1–4 và 7 đã làm trong một PR (một lần di chuyển cho cả 1
 - Luật ArchUnit mới (`applicationModulesAreFreeOfCycles`, `domainModulesAreFreeOfCycles`): mỗi cạnh giữa hai module nằm trên một vòng là một vi phạm đóng băng. Không dùng `slices().beFreeOfCycles()` vì ArchUnit chỉ báo tối đa 100 vòng và tập vòng báo ra đổi giữa các lần chạy, nên store đóng băng lúc xanh lúc đỏ. Hiện có 39 cạnh trong vòng ở `application` (chín module đan vào nhau) và một vòng `practice` ↔ `review` ở `domain`.
 - Mở rộng visibility sang `public` cho vài thành viên mà nay được gọi từ package khác: `GetReviewBasketUseCase.MIN_SET_QUESTIONS` và `isDue`, `HumanReviewUseCase.createWithRetry`/`refused`/`requestId`, `StudyDataExceptionHandler.studyTracking`/`badRequest`, `ApplyAssessmentResultUseCase.setDeletedUsers`.
 
-Chưa làm: bước 5 (tách `LearningContentClient`), bước 6, và gỡ các vòng đã đóng băng.
+Bước 5 và 6 làm trong PR thứ hai:
+
+- `LearningContentClient` tách thành năm cổng hẹp trong `application.shared.port`: `CurriculumContent` (topic, lesson, tài liệu bài, metadata tiến độ), `PracticeContent` (bộ luyện tập, package version, độ khó câu), `TestPackageContent` (đề topic/course/placement, mốc practice test), `KnowledgeContent` (tiên quyết, gợi ý), `GradingContent` (rubric, mã lỗi). `LearningContentClient` kế thừa cả năm, vẫn giữ các record, và `RestLearningContentClient` vẫn là adapter duy nhất. 46 class dùng đúng một nhóm nhận thẳng cổng hẹp; 9 class gọi qua nhiều nhóm nhận mỗi nhóm một tham số. Nhãn `target` của metric `learning.remote_call.in_transaction` nay là tên cổng hẹp khai báo method.
+- `SubmitPracticeAttemptUseCase` có hai nhóm cộng tác viên rõ ràng, nên tách ra hai class cùng module `practice`: `PracticeAnswerSources` (đọc bài viết và bản ghi âm đã chấm, báo cáo đã được chấp nhận, ngưỡng đạt của câu nói) và `PracticeReviewPlanner` (bài ôn sau bộ đề chưa đạt). Tham số constructor của use case giảm từ 22 xuống 19 (hai class mới nhận sáu dependency cũ). Nhóm ghi bằng chứng và thưởng không tách: chúng đan vào vòng lặp từng câu, tách ra phải đổi hành vi hoặc truyền gần chục tham số.
+
+Vòng đã đóng băng (39 cạnh `application`, một vòng `domain`) giữ nguyên theo yêu cầu 2: đóng băng, không chặn, không thêm.
 
 ## Tests
 

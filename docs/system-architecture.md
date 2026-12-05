@@ -244,7 +244,11 @@ api ----------> application ----------> domain
   giữa các module con của `application` và `domain`: hiện `application` còn 39 cạnh nằm trên vòng (chín module đan vào nhau,
   quanh `practice`, `review`, `mastery`, `curriculum`), `domain` còn một vòng `practice` ↔ `review`; tất cả nằm trong
   `archunit_store`, cạnh mới thì test đỏ. Gỡ vòng là việc về sau, không thuộc lần chia module này.
-
+- Learning đọc Content qua năm cổng hẹp trong `application.shared.port`: `CurriculumContent` (topic, lesson, tài liệu bài),
+  `PracticeContent` (bộ luyện tập, package version), `TestPackageContent` (đề topic/course/placement, mốc practice test),
+  `KnowledgeContent` (tiên quyết, gợi ý) và `GradingContent` (rubric, mã lỗi). `LearningContentClient` kế thừa cả năm
+  để `RestLearningContentClient` là adapter duy nhất; nhãn `target` của metric `learning.remote_call.in_transaction`
+  là tên cổng hẹp đã khai báo method.
 ## 6. Luồng chính
 
 ### Đăng nhập và token
