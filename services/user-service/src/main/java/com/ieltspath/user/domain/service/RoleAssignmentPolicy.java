@@ -10,6 +10,7 @@ public final class RoleAssignmentPolicy {
     }
 
     public static void validate(Set<RoleName> roles) {
+        validateLearnerIsNotStaff(roles);
         if (!roles.contains(RoleName.ADMIN)) {
             return;
         }
@@ -18,6 +19,21 @@ public final class RoleAssignmentPolicy {
                 throw new UserManagementRuleViolationException(
                         "ROLE_CONFLICT",
                         "ADMIN cannot be combined with " + restrictedRole.name()
+                );
+            }
+        }
+    }
+
+    /** A learner account stays out of the content and grading areas, so those staff roles never share an account with CUSTOMER. */
+    private static void validateLearnerIsNotStaff(Set<RoleName> roles) {
+        if (!roles.contains(RoleName.CUSTOMER)) {
+            return;
+        }
+        for (RoleName staffRole : Set.of(RoleName.CONTENT_AUTHOR, RoleName.EXAMINER)) {
+            if (roles.contains(staffRole)) {
+                throw new UserManagementRuleViolationException(
+                        "ROLE_CONFLICT",
+                        "CUSTOMER cannot be combined with " + staffRole.name()
                 );
             }
         }

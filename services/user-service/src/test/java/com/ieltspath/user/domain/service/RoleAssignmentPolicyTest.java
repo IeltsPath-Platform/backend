@@ -16,8 +16,8 @@ class RoleAssignmentPolicyTest {
         for (RoleName role : RoleName.values()) {
             assertThatCode(() -> RoleAssignmentPolicy.validate(Set.of(role))).doesNotThrowAnyException();
         }
-        assertThatCode(() -> RoleAssignmentPolicy.validate(EnumSet.of(RoleName.CUSTOMER, RoleName.CONTENT_AUTHOR,
-                RoleName.EXAMINER, RoleName.SALES_STAFF))).doesNotThrowAnyException();
+        assertThatCode(() -> RoleAssignmentPolicy.validate(EnumSet.of(RoleName.CONTENT_AUTHOR,
+                RoleName.SALES_STAFF, RoleName.STAFF_MANAGER))).doesNotThrowAnyException();
     }
 
     @Test
@@ -35,6 +35,17 @@ class RoleAssignmentPolicyTest {
                     .isInstanceOf(UserManagementRuleViolationException.class)
                     .hasMessageContaining("ADMIN")
                     .hasMessageContaining(restricted.name())
+                    .extracting(exception -> ((UserManagementRuleViolationException) exception).getCode())
+                    .isEqualTo("ROLE_CONFLICT");
+        }
+    }
+    @Test
+    void rejectsCustomerWithContentAuthorOrExaminer() {
+        for (RoleName staff : Set.of(RoleName.CONTENT_AUTHOR, RoleName.EXAMINER)) {
+            assertThatThrownBy(() -> RoleAssignmentPolicy.validate(Set.of(RoleName.CUSTOMER, staff)))
+                    .isInstanceOf(UserManagementRuleViolationException.class)
+                    .hasMessageContaining("CUSTOMER")
+                    .hasMessageContaining(staff.name())
                     .extracting(exception -> ((UserManagementRuleViolationException) exception).getCode())
                     .isEqualTo("ROLE_CONFLICT");
         }
