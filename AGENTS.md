@@ -96,6 +96,9 @@ config -> framework wiring
   đặt vào module của nghiệp vụ nó phục vụ; không tạo package `usecase`, `vo`... trực tiếp dưới layer. Hai luật ArchUnit
   chặn cạnh phụ thuộc mới nằm trên một vòng giữa các module con của `application` và của `domain`; các vòng đã có
   được đóng băng trong store, gỡ dần thay vì thêm.
+- Đọc Content từ learning qua cổng hẹp theo nhóm người dùng (CurriculumContent, PracticeContent, TestPackageContent,
+  KnowledgeContent, GradingContent trong pplication.shared.port); LearningContentClient chỉ ghép năm cổng đó cho
+  adapter RestLearningContentClient và giữ các record. Class mới nhận cổng nó cần, không nhận LearningContentClient.
 
 ### 3.1.1 Template bắt buộc cho business service Java mới
 
