@@ -182,6 +182,7 @@ services:
       CONTENT_MEDIA_BASE_URL: "${CONTENT_MEDIA_BASE_URL:-https://kndrsdqzbzsaiuuruqno.supabase.co/storage/v1/object/public/media/}"
       CONTENT_PREMIUM_MEDIA_BUCKET: "${CONTENT_PREMIUM_MEDIA_BUCKET:-media-premium}"
       LIBRARY_SERVICE_URL: http://library-service:8081
+      ACCESS_SERVICE_URL: http://access-service:8084
       SUPABASE_URL: "${SUPABASE_URL:-}"
       SUPABASE_SECRET_KEY: "${SUPABASE_SECRET_KEY:-}"
       CONTENT_LLM_BASE_URL: "${CONTENT_LLM_BASE_URL:-${LEARNING_LLM_BASE_URL:-}}"
@@ -231,6 +232,7 @@ services:
       USER_SERVICE_URL: http://user-service:8085
       ACCESS_DB_URL: jdbc:postgresql://postgres:5432/access_db
       ACCESS_DB_PASSWORD: "${POSTGRES_PASSWORD}"
+      ACCESS_KEY_CODE_SECRET: "${ACCESS_KEY_CODE_SECRET:-}"
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USERNAME: "${RABBITMQ_USERNAME}"
       RABBITMQ_PASSWORD: "${RABBITMQ_PASSWORD}"
