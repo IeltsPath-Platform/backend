@@ -11,11 +11,12 @@ BUSINESS = {'user': 8085, 'content': 8082, 'library': 8081, 'assessment': 8083,
 REDIS = {'api-gateway', 'user-service', 'game-service', 'notification-service', 'community-service', 'learning-service'}
 BROKER = {'user', 'content', 'library', 'assessment', 'access', 'learning', 'game', 'notification', 'community'}
 STORAGE = {'user', 'content', 'library', 'assessment', 'learning', 'community'}
-LINKS = {'content': ['library'], 'library': ['access'], 'assessment': ['content', 'user'],
+LINKS = {'content': ['library', 'access'], 'library': ['access'], 'access': ['user'],
+         'assessment': ['content', 'user', 'access'],
          'learning': ['assessment', 'content', 'access', 'user'], 'game': ['content', 'library'],
          'community': ['user', 'learning'], 'notification': ['user']}
 OPTIONAL = {
-    'user': ['USER_AVATAR_BUCKET'],
+    'user': ['USER_AVATAR_BUCKET', 'GOOGLE_CLIENT_IDS'],
     'content': ['CONTENT_MEDIA_BASE_URL', 'CONTENT_MEDIA_BUCKET', 'CONTENT_PREMIUM_MEDIA_BUCKET'],
     'library': ['LIBRARY_CATALOG_MEDIA_BUCKET', 'LIBRARY_FLASHCARD_BUCKET'],
     'assessment': ['ASSESSMENT_SPEAKING_BUCKET', 'ASSESSMENT_SPEAKING_RETENTION_DAYS'],
@@ -83,6 +84,9 @@ def render(config, output):
             raise ValueError(key + ' must encode at least 32 bytes')
     if get('EXTERNAL_JWT_SECRET') == get('GATEWAY_INTERNAL_JWT_SECRET'):
         raise ValueError('External and internal JWT keys must differ')
+    # Encrypts the full code of each activation key batch. Without it Access answers 503 on every batch, so stop here.
+    if len(base64.b64decode(required('ACCESS_KEY_CODE_SECRET'), validate=True)) != 32:
+        raise ValueError('ACCESS_KEY_CODE_SECRET must encode exactly 32 bytes')
     monitoring = get('OBSERVABILITY_ENABLED') == 'true'
     common = {'SPRING_CLOUD_CONFIG_URI': 'http://config-server:8888',
               'EUREKA_URL': 'http://eureka-server:8761/eureka/', 'API_DOCS_ENABLED': 'false',
@@ -112,6 +116,8 @@ def render(config, output):
             values.update(EXTERNAL_JWT_SECRET=required('EXTERNAL_JWT_SECRET'),
                           APP_AUTH_COOKIE_SECURE='true', APP_AUTH_COOKIE_SAME_SITE='LAX',
                           APP_AUTH_COOKIE_DOMAIN='')
+        if name == 'access':
+            values['ACCESS_KEY_CODE_SECRET'] = required('ACCESS_KEY_CODE_SECRET')
         if name == 'game':
             values['GAME_WEBSOCKET_ALLOWED_ORIGINS'] = origin
         if name == 'notification':
