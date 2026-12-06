@@ -77,6 +77,10 @@ public class UserJpaEntity {
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
+    /** Read only: the root administrator is chosen in the database (V28), never by the application. */
+    @Column(name = "root_admin", nullable = false, insertable = false, updatable = false)
+    private boolean rootAdmin;
+
     @PrePersist
     void prePersist() {
         LocalDateTime now = LocalDateTime.now();

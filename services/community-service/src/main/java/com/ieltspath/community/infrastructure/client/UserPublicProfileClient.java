@@ -5,12 +5,12 @@ import com.ieltspath.community.application.port.LearnerStatsLookup;
 import com.ieltspath.community.application.port.LearnerStatsLookup.LearnerStats;
 import com.ieltspath.community.application.result.PublicProfile;
 import com.ieltspath.community.domain.exception.CommunityUnavailableException;
+import com.ieltspath.commonresilience.DownstreamRequestFactory;
 import com.ieltspath.commonresilience.CallKind;
 import com.ieltspath.commonresilience.DownstreamUnavailableException;
 import com.ieltspath.commonresilience.ResilientCall;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -36,9 +36,7 @@ public class UserPublicProfileClient implements PublicProfileClient {
     public UserPublicProfileClient(RestClient.Builder builder,
             @Value("${community.user-service.base-url:http://localhost:8085}") String baseUrl, LearnerStatsLookup learning,
             ResilientCall resilientCall) {
-        var factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(2000);
-        factory.setReadTimeout(5000);
+        var factory = DownstreamRequestFactory.create();
         client = builder.baseUrl(baseUrl).requestFactory(factory).build();
         this.learning = learning;
         this.resilientCall = resilientCall;

@@ -4,6 +4,7 @@ import com.ieltspath.user.domain.exception.UserManagementRuleViolationException;
 import com.ieltspath.user.domain.vo.Email;
 import com.ieltspath.user.domain.vo.FullName;
 import com.ieltspath.user.domain.vo.PhoneNumber;
+import com.ieltspath.user.domain.vo.RoleName;
 import com.ieltspath.user.domain.vo.UserStatus;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -34,10 +35,12 @@ public class User {
     private LocalDateTime emailVerifiedAt;
     private LocalDateTime passwordClearedAt;
     private LocalDateTime deletedAt;
+    /** The one administrator allowed to change roles and to manage other administrators; set only in the database. */
+    private boolean rootAdmin;
 
     private User(UUID id, Email email, String passwordHash, String fullName, PhoneNumber phoneNumber, UserStatus status,
                  Set<Role> roles, LocalDateTime createdAt, LocalDateTime updatedAt, LocalDateTime emailVerifiedAt,
-                 LocalDateTime passwordClearedAt, LocalDateTime deletedAt) {
+                 LocalDateTime passwordClearedAt, LocalDateTime deletedAt, boolean rootAdmin) {
         this.id = id;
         this.email = email;
         this.passwordHash = passwordHash;
@@ -50,6 +53,7 @@ public class User {
         this.emailVerifiedAt = emailVerifiedAt;
         this.passwordClearedAt = passwordClearedAt;
         this.deletedAt = deletedAt;
+        this.rootAdmin = rootAdmin;
     }
 
     /** A new account created by an administrator or the sign-up form: active, with a password hash and its roles. */
@@ -57,22 +61,23 @@ public class User {
                                 Set<Role> roles) {
         return new User(null, Objects.requireNonNull(email, "email"), Objects.requireNonNull(passwordHash, "passwordHash"),
                 Objects.requireNonNull(fullName, "fullName"), phoneNumber, UserStatus.ACTIVE, roles, null, null, null,
-                null, null);
+                null, null, false);
     }
 
     /** A new account made by Google sign-in: active, no password, and an address Google has already proven. */
     public static User registerWithGoogle(Email email, String fullName, Set<Role> roles, LocalDateTime verifiedAt) {
         return new User(null, Objects.requireNonNull(email, "email"), null, Objects.requireNonNull(fullName, "fullName"),
                 PhoneNumber.parse(null), UserStatus.ACTIVE, roles, null, null,
-                Objects.requireNonNull(verifiedAt, "verifiedAt"), null, null);
+                Objects.requireNonNull(verifiedAt, "verifiedAt"), null, null, false);
     }
 
     /** Rebuilds an account from what was stored; it checks nothing, since stored state was valid when it was written. */
     public static User restore(UUID id, Email email, String passwordHash, String fullName, PhoneNumber phoneNumber,
                                UserStatus status, Set<Role> roles, LocalDateTime createdAt, LocalDateTime updatedAt,
-                               LocalDateTime emailVerifiedAt, LocalDateTime passwordClearedAt, LocalDateTime deletedAt) {
+                               LocalDateTime emailVerifiedAt, LocalDateTime passwordClearedAt, LocalDateTime deletedAt,
+                               boolean rootAdmin) {
         return new User(id, email, passwordHash, fullName, phoneNumber, status, roles, createdAt, updatedAt,
-                emailVerifiedAt, passwordClearedAt, deletedAt);
+                emailVerifiedAt, passwordClearedAt, deletedAt, rootAdmin);
     }
 
     public void updateProfile(String fullName, PhoneNumber phoneNumber) {
@@ -161,6 +166,10 @@ public class User {
 
     public boolean isEmailVerified() {
         return emailVerifiedAt != null;
+    }
+
+    public boolean isAdmin() {
+        return roles.stream().anyMatch(role -> role.getName() == RoleName.ADMIN);
     }
 
     public Set<Role> getRoles() {

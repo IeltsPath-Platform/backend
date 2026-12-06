@@ -2,7 +2,7 @@
 -- true (the default; production sets it to false). The password of every account is 12345678: never turn this on for a
 -- database real people use. Idempotent: an account whose id or email is already taken is skipped, and roles and
 -- profiles are only written for an account that holds both the seeded id and the seeded email.
---   admin@ielts.demo       ...1001  ADMIN
+--   admin@ielts.demo       ...1001  ADMIN, root administrator
 --   author@ielts.demo      ...1002  CONTENT_AUTHOR
 --   examiner1@ielts.demo   ...1003  EXAMINER, band 8.5
 --   examiner2@ielts.demo   ...1004  EXAMINER, band 7.5 (so a learner chooses between two examiners)
@@ -85,5 +85,15 @@ JOIN (VALUES ('free@ielts.demo', 'Minh Anh', 'Mới bắt đầu luyện IELTS, 
      AS p(email, display_name, bio) ON p.email = d.email
 WHERE '${demoData}' = 'true'
 ON CONFLICT DO NOTHING;
+
+-- admin@ielts.demo is the root administrator (V28) unless another account already is.
+UPDATE users u
+SET root_admin = TRUE
+FROM demo_accounts d
+WHERE '${demoData}' = 'true'
+  AND d.email = 'admin@ielts.demo'
+  AND u.id = d.id AND lower(u.email) = d.email
+  AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = u.id AND r.name = 'ADMIN')
+  AND NOT EXISTS (SELECT 1 FROM users other WHERE other.root_admin);
 
 DROP TABLE demo_accounts;

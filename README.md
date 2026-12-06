@@ -69,7 +69,7 @@ Chỉ liệt kê pattern đã có trong code. Cột "Xem" trỏ tới nơi đọ
 
 | Pattern | Cách áp dụng | Xem |
 | :-- | :-- | :-- |
-| **Transactional Outbox + Relay** | Event ghi vào outbox cùng transaction với dữ liệu; relay publish với publisher confirm. Áp dụng ở assessment, access, community và learning (`reward_grants`, `placement_speaking_outbox`) | `OutboxRelay*` trong từng service |
+| **Transactional Outbox + Relay** | Event ghi vào outbox cùng transaction với dữ liệu; relay dùng chung publish ngoài transaction với publisher confirm, backoff và `failed_at`. Áp dụng ở user, access, assessment, community, library và learning (`placement_speaking_outbox`); `reward_grants` giữ job riêng vì chờ Access trả lời | `shared/common-outbox` |
 | **Retry queue + Dead-letter queue + Replay** | Consumer ack thủ công; lỗi tạm đi qua retry queue có TTL, lỗi contract hoặc hết lượt vào DLQ (qua `DeadLetterParking`, chỉ ack sau khi broker xác nhận bản chép). Replay gửi lại đúng exchange và routing key gốc (`x-original-routing-key`) | `shared/common-events` (`MessageRetry`, `RetryTopology`) |
 | **Idempotent consumer** | Notification chống trùng theo `eventId`; Learning áp kết quả theo `(attempt, result_version)` | listener của notification, learning |
 | **Event có version** | Tên exchange, routing key, payload nằm ở `common-events`, có hậu tố `.v1`, `.v2`; đổi event phải đổi contract cùng lúc | `docs/contracts/` |
@@ -162,6 +162,14 @@ Build, biến môi trường, chạy service trên IDE, tài khoản demo, Swagg
 | `services/<tên>/README.md` | Endpoint và quy tắc riêng của từng service |
 
 ---
+
+## 🌿 Quy Trình Nhánh
+
+- `main`: nhánh được deploy. Chỉ nhận PR từ `dev` (do người phụ trách release tạo) và PR `hotfix/`.
+- `dev`: nhánh tích hợp. Mọi nhánh làm việc tạo từ `dev` và mở PR vào `dev`; CI chạy trên PR vào `dev` và trên mỗi lần push vào `dev`.
+- Release: người phụ trách tạo PR `dev` → `main`, dùng merge commit (không squash) để hai nhánh không lệch lịch sử.
+- `hotfix/`: tách từ `main`, PR vào `main`, sau đó merge `main` ngược lại vào `dev`.
+- Image và deploy chỉ chạy cho `main`; push vào `dev` không build image hay deploy.
 
 ## 🌿 Quy Chuẩn Đặt Tên Nhánh
 

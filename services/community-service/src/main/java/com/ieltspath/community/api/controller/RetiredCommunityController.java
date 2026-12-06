@@ -1,7 +1,7 @@
 package com.ieltspath.community.api.controller;
 
 import com.ieltspath.community.api.exception.FeatureRetiredException;
-import org.springframework.security.access.prepost.PreAuthorize;
+import com.ieltspath.commonsecurity.authorization.LearnerOnly;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/api/community")
-@PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
+@LearnerOnly
 public class RetiredCommunityController {
 
     @PostMapping({"/posts", "/media/images", "/reports", "/posts/{postId}/comments", "/posts/{postId}/bookmark"})

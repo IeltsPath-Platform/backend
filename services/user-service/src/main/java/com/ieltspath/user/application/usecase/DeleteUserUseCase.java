@@ -1,6 +1,7 @@
 package com.ieltspath.user.application.usecase;
 
 import com.ieltspath.user.domain.aggregate.User;
+import com.ieltspath.user.domain.service.AdminManagementPolicy;
 import com.ieltspath.user.domain.exception.UserNotFoundException;
 import com.ieltspath.user.domain.exception.UserManagementRuleViolationException;
 import com.ieltspath.user.domain.repository.UserRepository;
@@ -41,6 +42,8 @@ public class DeleteUserUseCase {
             throw new UserManagementRuleViolationException(
                     "SELF_ACCOUNT_CHANGE", "Quản trị viên không thể tự vô hiệu hóa tài khoản của mình.");
         }
+        boolean actorIsRoot = userRepository.findById(actorId).map(User::isRootAdmin).orElse(false);
+        AdminManagementPolicy.requireCanManageAccount(actorIsRoot, user);
         boolean activeAdmin = user.getStatus() == UserStatus.ACTIVE
                 && user.getRoles().stream().anyMatch(role -> role.getName() == RoleName.ADMIN);
         if (activeAdmin && activeAdminIds.size() <= 1) {

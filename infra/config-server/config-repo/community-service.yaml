@@ -49,19 +49,17 @@ community:
     video-hosts: ${COMMUNITY_VIDEO_HOSTS:youtube.com,www.youtube.com,youtu.be,loom.com,www.loom.com,drive.google.com}
   messaging:
     exchange: community.events
+app:
+  # Outbox relay (shared, see common-outbox).
   outbox:
     relay:
       enabled: ${COMMUNITY_OUTBOX_RELAY_ENABLED:true}
-      poll-interval: PT2S
-      batch-size: 50
-      confirm-timeout: PT5S
     purge:
       enabled: ${COMMUNITY_OUTBOX_PURGE_ENABLED:true}
       retention-days: ${COMMUNITY_OUTBOX_PURGE_RETENTION_DAYS:30}
       batch-size: 1000
       max-batches-per-run: 20
       cron: ${COMMUNITY_OUTBOX_PURGE_CRON:0 51 3 * * *}
-app:
   storage:
     enabled: true
     supabase:

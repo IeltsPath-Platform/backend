@@ -8,6 +8,7 @@ import com.ieltspath.user.domain.exception.PhoneAlreadyExistsException;
 import com.ieltspath.user.domain.exception.RoleNotFoundException;
 import com.ieltspath.user.domain.repository.RoleRepository;
 import com.ieltspath.user.domain.repository.UserRepository;
+import com.ieltspath.user.domain.service.AdminManagementPolicy;
 import com.ieltspath.user.domain.service.RoleAssignmentPolicy;
 import com.ieltspath.user.domain.vo.Email;
 import com.ieltspath.user.domain.vo.FullName;
@@ -22,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -46,17 +48,22 @@ public class CreateUserUseCase {
         }
         User user = User.register(email,
                 passwordEncoder.encode(requirePassword(command.password(), email.value(), command.fullName(), phoneNumber.value())),
-                new FullName(command.fullName()).value(), phoneNumber, resolveRoles(command.roles()));
+                new FullName(command.fullName()).value(), phoneNumber, resolveRoles(command.roles(), command.actorId()));
         User savedUser = userRepository.save(user);
         log.info("Create local user completed userId={} status={}", savedUser.getId(), savedUser.getStatus());
         return savedUser;
     }
 
-    private Set<Role> resolveRoles(Set<String> requestedRoles) {
+    private Set<Role> resolveRoles(Set<String> requestedRoles, UUID actorId) {
         Set<String> roleNames = requestedRoles == null || requestedRoles.isEmpty()
                 ? Set.of(RoleName.CUSTOMER.name())
                 : requestedRoles.stream().map(role -> RoleName.from(role).name()).collect(Collectors.toSet());
-        RoleAssignmentPolicy.validate(roleNames.stream().map(RoleName::valueOf).collect(Collectors.toSet()));
+        Set<RoleName> names = roleNames.stream().map(RoleName::valueOf).collect(Collectors.toSet());
+        RoleAssignmentPolicy.validate(names);
+        if (names.contains(RoleName.ADMIN)) {
+            boolean actorIsRoot = actorId != null && userRepository.findById(actorId).map(User::isRootAdmin).orElse(false);
+            AdminManagementPolicy.requireCanCreateWithRoles(actorIsRoot, names);
+        }
         Set<Role> roles = new HashSet<>(roleRepository.findByNames(roleNames));
         if (roles.size() != roleNames.size()) {
             throw new RoleNotFoundException("Một hoặc nhiều vai trò không tồn tại");

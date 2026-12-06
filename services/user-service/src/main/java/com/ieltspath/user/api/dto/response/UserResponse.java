@@ -14,6 +14,8 @@ public record UserResponse(
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
         boolean hasPassword,
-        boolean emailVerified
+        boolean emailVerified,
+        /** The root administrator: only this account changes roles and manages other administrators. */
+        boolean rootAdmin
 ) {
 }

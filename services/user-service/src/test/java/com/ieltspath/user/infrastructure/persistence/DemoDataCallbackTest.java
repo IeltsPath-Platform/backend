@@ -48,6 +48,9 @@ class DemoDataCallbackTest {
                     + "AND email = 'unverified@ielts.demo'"));
             assertEquals(11, count(postgres, "SELECT count(*) FROM users WHERE email_verified_at IS NOT NULL"));
             assertEquals(1, count(postgres, "SELECT count(*) FROM users WHERE status = 'LOCKED' AND email = 'locked@ielts.demo'"));
+            // The demo administrator is the one root administrator.
+            assertEquals(1, count(postgres, "SELECT count(*) FROM users WHERE root_admin"));
+            assertEquals(1, count(postgres, "SELECT count(*) FROM users WHERE root_admin AND email = 'admin@ielts.demo'"));
         }
     }
 
@@ -66,6 +69,7 @@ class DemoDataCallbackTest {
 
             assertEquals(0, roleHolders(postgres, "ADMIN"));
             assertEquals(0, roleHolders(postgres, "CONTENT_AUTHOR"));
+            assertEquals(0, count(postgres, "SELECT count(*) FROM users WHERE root_admin"));
             assertEquals(10, count(postgres, "SELECT count(*) FROM user_roles"));
         }
     }

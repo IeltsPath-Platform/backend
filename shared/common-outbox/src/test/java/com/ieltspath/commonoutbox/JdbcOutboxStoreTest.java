@@ -250,4 +250,19 @@ class JdbcOutboxStoreTest {
         assertThat(table.jdbc().queryForObject("SELECT payload IS NULL FROM test_outbox WHERE id = ?", Boolean.class, kept))
                 .isFalse();
     }
+
+    @Test
+    void aStoreThatClaimsOnlyOneColumnValueNeverTouchesTheOtherRows() {
+        table.jdbc().execute("ALTER TABLE test_outbox DROP CONSTRAINT IF EXISTS test_outbox_status_check");
+        JdbcOutboxStore selective = new JdbcOutboxStore(table.jdbc(), "test_outbox",
+                JdbcOutboxStore.Options.none().claimingOnly("status", "PENDING"));
+        UUID sent = table.insert("Relayed", BASE);
+        UUID kept = table.insert("NeverSent", BASE.plusSeconds(1));
+        table.jdbc().update("UPDATE test_outbox SET status = 'NOT_RELAYED' WHERE id = ?", kept);
+
+        assertThat(selective.claim(10, LEASE)).extracting(OutboxRecord::id).containsExactly(sent);
+
+        assertThat(table.value(kept, "next_attempt_at", Timestamp.class)).isNull();
+        assertThat(table.value(kept, "failed_at", Timestamp.class)).isNull();
+    }
 }

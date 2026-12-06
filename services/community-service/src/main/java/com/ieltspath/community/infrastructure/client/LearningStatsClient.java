@@ -2,12 +2,12 @@ package com.ieltspath.community.infrastructure.client;
 
 import com.ieltspath.community.application.port.LearnerStatsLookup;
 import com.ieltspath.community.domain.exception.CommunityUnavailableException;
+import com.ieltspath.commonresilience.DownstreamRequestFactory;
 import com.ieltspath.commonresilience.CallKind;
 import com.ieltspath.commonresilience.DownstreamUnavailableException;
 import com.ieltspath.commonresilience.ResilientCall;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.time.Duration;
 
 /** Reads learners' streaks and target bands from the Learning Service, at most one call per hundred learners. */
 @Component
@@ -33,9 +34,7 @@ public class LearningStatsClient implements LearnerStatsLookup {
     public LearningStatsClient(RestClient.Builder builder,
             @Value("${community.learning-service.base-url:http://localhost:8086}") String baseUrl,
             ResilientCall resilientCall) {
-        var factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(2000);
-        factory.setReadTimeout(3000);
+        var factory = DownstreamRequestFactory.create(Duration.ofSeconds(3));
         client = builder.baseUrl(baseUrl).requestFactory(factory).build();
         this.resilientCall = resilientCall;
     }

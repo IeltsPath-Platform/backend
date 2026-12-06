@@ -13,6 +13,8 @@ import com.ieltspath.access.domain.repository.ActivationKeyRepository;
 import com.ieltspath.access.domain.repository.KeyProductRepository;
 import com.ieltspath.access.domain.vo.ActivationKeyCode;
 import com.ieltspath.commonobservability.CorrelationIdFilter;
+import com.ieltspath.commonoutbox.OutboxPublisher;
+import com.ieltspath.commonoutbox.OutboxRelay;
 import com.ieltspath.events.access.SubscriptionExpiryNoticeTopology;
 import com.ieltspath.events.access.SubscriptionGrantedTopology;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,7 +56,7 @@ import static org.mockito.Mockito.verify;
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(properties = {
         "spring.cloud.config.enabled=false", "spring.config.import=", "eureka.client.enabled=false",
-        "access.outbox.relay.enabled=false", "access.outbox.relay.confirm-timeout=PT10S",
+        "app.outbox.relay.enabled=false", "app.outbox.relay.confirm-timeout=PT10S",
         "spring.rabbitmq.publisher-confirm-type=correlated", "spring.rabbitmq.publisher-returns=true",
         "spring.rabbitmq.template.mandatory=true",
         "app.auth.internal-jwt-issuer=urn:test:gateway",
@@ -76,7 +78,7 @@ class AccessOutboxRelayIntegrationTest {
         registry.add("spring.rabbitmq.port", () -> RABBIT.getMappedPort(5672));
     }
 
-    @Autowired AccessOutboxRelay relay;
+    @Autowired OutboxRelay relay;
     @Autowired OutboxEventRepository outbox;
     @Autowired RabbitTemplate rabbit;
     @Autowired JdbcTemplate jdbc;
@@ -86,7 +88,7 @@ class AccessOutboxRelayIntegrationTest {
     @Autowired ActivationKeyRepository keys;
     @Autowired PlatformTransactionManager transactionManager;
     @Autowired ObjectMapper json;
-    @MockitoSpyBean AccessEventPublisher publisher;
+    @MockitoSpyBean OutboxPublisher publisher;
 
     @BeforeEach
     void clean() throws Exception {
@@ -166,7 +168,9 @@ class AccessOutboxRelayIntegrationTest {
         assertEquals(0, relay.publishPendingBatch());
         assertEquals("PENDING", status(eventId));
         assertEquals(1, retryCount(eventId));
+        assertEquals(0, relay.publishPendingBatch(), "the retry waits for its backoff");
 
+        jdbc.update("UPDATE outbox_events SET next_attempt_at = now() - interval '1 second' WHERE id = ?", eventId);
         assertEquals(1, relay.publishPendingBatch());
         assertEquals("PUBLISHED", status(eventId));
         assertEquals(1, receiveAll().size());
@@ -209,13 +213,13 @@ class AccessOutboxRelayIntegrationTest {
     void anEventIsGivenUpAfterTheLastAttempt() {
         UUID eventId = UUID.randomUUID();
         grant(eventId);
-        jdbc.update("UPDATE outbox_events SET retry_count = 19 WHERE id = ?", eventId);
+        jdbc.update("UPDATE outbox_events SET retry_count = 11 WHERE id = ?", eventId);
         doThrow(new IllegalStateException("broker rejected")).when(publisher).publish(any());
 
         relay.publishPendingBatch();
 
         assertEquals("FAILED", status(eventId));
-        assertEquals(20, retryCount(eventId));
+        assertEquals(12, retryCount(eventId));
         assertEquals(0, relay.publishPendingBatch(), "a failed event is not claimed again");
         verify(publisher, times(1)).publish(any());
     }
