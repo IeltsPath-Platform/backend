@@ -50,7 +50,7 @@ class DemoLessonMaterialMigrationTest {
                 WHERE c.code = 'IELTS_6_0' AND t.status = 'ACTIVE' AND l.status = 'PUBLISHED'
                 """);
 
-        assertThat(lessons).hasSize(32);
+        assertThat(lessons).hasSize(48);
         assertThat(lessons).extracting(row -> row.get("skill"))
                 .contains("READING", "LISTENING", "WRITING", "SPEAKING");
         assertThat(lessons).allSatisfy(row -> {
