@@ -13,6 +13,7 @@ import com.ieltspath.access.domain.entity.PointLedgerEntry;
 import com.ieltspath.access.domain.exception.ActivationKeyNotFoundException;
 import com.ieltspath.access.domain.exception.DuplicateIdempotencyException;
 import com.ieltspath.access.domain.exception.KeyProductNotFoundException;
+import com.ieltspath.access.domain.exception.PointBalanceLimitException;
 import com.ieltspath.access.domain.exception.EmailNotVerifiedException;
 import com.ieltspath.access.domain.exception.PlanNotFoundException;
 import com.ieltspath.access.domain.repository.UserEmailVerificationRepository;
@@ -45,6 +46,7 @@ public class ActivateKeyUseCase {
     private final UserEmailVerificationRepository userEmailVerificationRepository;
     private final PlanRepository planRepository;
     private final ObjectMapper objectMapper;
+    private final PointBalanceLimit balanceLimit;
 
     public ActivateKeyUseCase(
             ActivationKeyRepository activationKeyRepository,
@@ -56,7 +58,8 @@ public class ActivateKeyUseCase {
             OutboxEventRepository outboxEventRepository,
             UserEmailVerificationRepository userEmailVerificationRepository,
             PlanRepository planRepository,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            PointBalanceLimit balanceLimit
     ) {
         this.activationKeyRepository = activationKeyRepository;
         this.keyProductRepository = keyProductRepository;
@@ -68,6 +71,7 @@ public class ActivateKeyUseCase {
         this.userEmailVerificationRepository = userEmailVerificationRepository;
         this.planRepository = planRepository;
         this.objectMapper = objectMapper;
+        this.balanceLimit = balanceLimit;
     }
 
     public ActivationResult execute(ActivateKeyCommand command) {
@@ -121,6 +125,12 @@ public class ActivateKeyUseCase {
             int points = product.getPointsAmount() != null ? product.getPointsAmount() : 0;
             PointWallet wallet = pointWalletRepository.findByUserId(command.userId())
                     .orElseGet(() -> PointWallet.create(command.userId()));
+            // Refused as a whole, so the transaction rolls back and the key can still be redeemed later.
+            if (points > balanceLimit.room(wallet)) {
+                throw new PointBalanceLimitException("Ví chỉ giữ tối đa " + balanceLimit.max() + " point, bạn đang có "
+                        + wallet.getBalance() + " point nên chưa nhận thêm được " + points
+                        + " point. Mã vẫn chưa bị dùng, bạn có thể kích hoạt sau khi dùng bớt point.");
+            }
             wallet.credit(points);
             pointWalletRepository.save(wallet);
             newBalance = wallet.getBalance();

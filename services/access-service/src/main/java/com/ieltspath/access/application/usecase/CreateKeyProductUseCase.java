@@ -14,13 +14,17 @@ public class CreateKeyProductUseCase {
 
     private final KeyProductRepository keyProductRepository;
 
-    public CreateKeyProductUseCase(KeyProductRepository keyProductRepository) {
+    private final PointBalanceLimit balanceLimit;
+
+    public CreateKeyProductUseCase(KeyProductRepository keyProductRepository, PointBalanceLimit balanceLimit) {
         this.keyProductRepository = keyProductRepository;
+        this.balanceLimit = balanceLimit;
     }
 
     public KeyProductResult execute(CreateKeyProductCommand command) {
         KeyProduct product;
         if (command.keyType() == KeyType.POINTS) {
+            if (command.pointsAmount() != null) balanceLimit.requireRedeemable(command.pointsAmount());
             product = KeyProduct.createPointsProduct(command.code(), command.name(), command.pointsAmount());
         } else {
             product = KeyProduct.createPremiumProduct(
