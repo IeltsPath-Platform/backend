@@ -485,6 +485,42 @@ class PublishContentPackageUseCaseTest {
         assertThat(result.status()).isEqualTo(PublicationStatus.PUBLISHED);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"TOPIC_TEST", "COURSE_TEST"})
+    void aTestPackageRefusesAShortWritingPrompt(String typeName) {
+        PackageType type = PackageType.valueOf(typeName);
+        ContentPackage pkg = type == PackageType.TOPIC_TEST
+                ? ContentPackage.createFinalTest("SHORT-TEST", "Test", type, null, UUID.randomUUID(), null)
+                : ContentPackage.createFinalTest("SHORT-TEST", "Test", type, null, null, UUID.randomUUID());
+        ContentPackageVersion draft = ContentPackageVersion.create(pkg.getId(), 1, "{}");
+        pkg.addVersion(draft);
+        when(contentPackageRepository.findById(pkg.getId())).thenReturn(Optional.of(pkg));
+        when(lessons.packageQuestionSpecs(draft.getId())).thenReturn(List.of(new PackageQuestionSpec(UUID.randomUUID(),
+                QuestionType.ESSAY, com.ieltspath.content.domain.vo.Skill.WRITING, SHORT_SPEC)));
+
+        assertThatThrownBy(() -> publishContentPackageUseCase.execute(
+                new PublishContentPackageCommand(pkg.getId(), draft.getId(), userId)))
+                .isInstanceOf(InvalidContentStateException.class)
+                .hasMessageContaining("chỉ dùng được trong bộ luyện tập");
+        verify(contentPackageRepository, never()).save(any());
+    }
+
+    @Test
+    void aPracticeTestRefusesAShortWritingPrompt() {
+        ContentPackage practice = practiceTest("IELTS_SPACE_PRO");
+        ContentPackageVersion draft = practice.getVersions().getFirst();
+        when(contentPackageRepository.findById(practice.getId())).thenReturn(Optional.of(practice));
+        when(lessons.practiceTestPublishIssues(draft.getId())).thenReturn(List.of());
+        when(lessons.packageQuestionSpecs(draft.getId())).thenReturn(List.of(new PackageQuestionSpec(UUID.randomUUID(),
+                QuestionType.ESSAY, com.ieltspath.content.domain.vo.Skill.WRITING, SHORT_SPEC)));
+
+        assertThatThrownBy(() -> publishContentPackageUseCase.execute(
+                new PublishContentPackageCommand(practice.getId(), draft.getId(), userId)))
+                .isInstanceOf(InvalidContentStateException.class)
+                .hasMessageContaining("chỉ dùng được trong bộ luyện tập");
+        verify(contentPackageRepository, never()).save(any());
+    }
+
     @Test
     void aPracticeSetWithAnIncompleteShortWritingPromptCannotPublish() {
         ContentPackage practice = practiceSetWith("{\"type\":\"ESSAY\",\"task\":\"SHORT\",\"format\":\"PARAGRAPH\","

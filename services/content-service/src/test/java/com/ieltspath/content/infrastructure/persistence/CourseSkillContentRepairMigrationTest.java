@@ -82,7 +82,7 @@ class CourseSkillContentRepairMigrationTest {
                 "IELTS_FOUNDATION/LISTENING:6/3", "IELTS_FOUNDATION/READING:6/3", "IELTS_FOUNDATION/SPEAKING:0/0",
                 "IELTS_FOUNDATION/WRITING:6/3",
                 "IELTS_5_0/LISTENING:8/5", "IELTS_5_0/READING:8/5", "IELTS_5_0/SPEAKING:0/0", "IELTS_5_0/WRITING:10/7",
-                "IELTS_6_0/LISTENING:6/3", "IELTS_6_0/READING:13/10", "IELTS_6_0/SPEAKING:3/0", "IELTS_6_0/WRITING:10/7",
+                "IELTS_6_0/LISTENING:6/3", "IELTS_6_0/READING:13/10", "IELTS_6_0/SPEAKING:3/0", "IELTS_6_0/WRITING:13/10",
                 "IELTS_7_0/LISTENING:3/0", "IELTS_7_0/READING:3/0", "IELTS_7_0/SPEAKING:4/1", "IELTS_7_0/WRITING:4/1",
                 "IELTS_8_0/LISTENING:2/0", "IELTS_8_0/READING:2/0", "IELTS_8_0/SPEAKING:0/0", "IELTS_8_0/WRITING:2/0");
     }
@@ -153,14 +153,16 @@ class CourseSkillContentRepairMigrationTest {
             while (rs.next()) result.put(rs.getString("skill"), rs.getInt("lesson_count"));
             return result;
         });
-        // The former 5.5 lessons (4 / 11 / 7) plus those of the former 6.0 chặng it took over.
-        assertThat(counts).containsEntry("LISTENING", 6).containsEntry("READING", 13).containsEntry("WRITING", 10);
+        // The former 5.5 lessons (4 / 11 / 7) plus those of the former 6.0 chặng it took over. Writing then gained one
+        // "Viết cả bài" lesson in each of its three chặng: 10 + 3.
+        assertThat(counts).containsEntry("LISTENING", 6).containsEntry("READING", 13).containsEntry("WRITING", 13);
         assertThat(jdbc.queryForList("""
                 SELECT t.skill || ':' || count(l.id)
                 FROM topics t JOIN lessons l ON l.topic_id = t.id AND l.status = 'PUBLISHED'
                 WHERE t.code IN ('TREES_READING', 'TREES_LISTENING', 'TREES_WRITING')
                 GROUP BY t.skill ORDER BY t.skill
-                """, String.class)).containsExactly("LISTENING:2", "READING:2", "WRITING:2");
+                """, String.class)).containsExactly("LISTENING:2", "READING:2", "WRITING:4");
+        // TREES_WRITING is now the first Writing chặng: W3, T1_W, W2 and the full-essay lesson.
     }
 
     private static void assertSplitPackages(JdbcTemplate jdbc) {
@@ -173,7 +175,11 @@ class CourseSkillContentRepairMigrationTest {
         assertThat(jdbc.queryForList("""
                 SELECT code FROM content_packages WHERE code LIKE 'TR-TOPIC-TEST%' AND status = 'PUBLISHED'
                 ORDER BY code
-                """, String.class)).containsExactly("TR-TOPIC-TEST", "TR-TOPIC-TEST-LISTENING", "TR-TOPIC-TEST-WRITING");
+                """, String.class)).containsExactly("TR-TOPIC-TEST", "TR-TOPIC-TEST-LISTENING");
+        // The Writing final test was replaced by an essay test when IELTS 6.0 Writing was regrouped.
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM content_packages WHERE code = 'TR-TOPIC-TEST-WRITING'", String.class))
+                .isEqualTo("ARCHIVED");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM content_packages WHERE code = 'TR-PS-MIXED' AND status = 'ARCHIVED'",
                 Integer.class)).isEqualTo(1);
         assertThat(jdbc.queryForList("""
