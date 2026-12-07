@@ -256,6 +256,51 @@ The associated lesson is a preference when selecting a set, not an eligibility r
 review `DONE`, writes `review_set` evidence and updates mastery. Optional reviews end `SKIPPED` on a failed set. Exception: a suggested review from Practice (optional, trigger `PRACTICE`) can start at the theory stage, and a failed set turns it blocking and sends it to the theory stage instead of `SKIPPED`.
 Creation limits and excluded Writing sources are described in [lesson-writing-v1](lesson-writing-v1.md).
 
+#### Writing criterion reviews are short writing, not multiple choice
+
+A `WRITING_CRITERION` review (`trigger_kind`) is practised by writing, one new short writing prompt at a time. Its set is a
+published, free-standing `PRACTICE_SET` package of exactly one `ESSAY` question whose answer spec has `task: "SHORT"` and a
+question id (packages `PS-WR-*`); a package of several questions or of another essay task is never given. A review of a
+Writing point therefore needs such a package for the point, not three questions: availability and set search for Writing
+reviews send `minQuestions = 1` and `shortWritingOnly = true` (see
+[learning-content-internal-v1](learning-content-internal-v1.md#post-practice-setssearch)).
+
+- **Reminder first.** The first `GET /reviews/{reviewId}` of a fresh Writing review (blocking or optional) returns `stage: THEORY`
+  (`theoryReason: WRONG_IN_LESSON`) when there is anything to remind the learner of: the lesson's theory for the point
+  or the learner's own failed sentence. A review with neither goes straight to the prompt. The response then has no `set`, an
+  empty `quickCheck` and `writing: {failedSentence: {excerpt, reason?, fix?}}`. The sentence is an exact quote of the learner's
+  graded essay (the essay that raised the review, or after a failed prompt the essay that failed it) taken from a FAIL
+  checklist item, a FAIL knowledge point judgment, or an error marked against the point; a grade that only has bands quotes
+  nothing, and `failedSentence` is then omitted. `POST /reviews/{reviewId}/theory-check` with `answers: []` (the quick check
+  is optional) moves the review to `PRACTICE`.
+- **Prompt.** At `PRACTICE` the response has `set: {reviewSetId, packageId, packageVersionId, questions: []}` and
+  `writing: {attempt}`, where `attempt` is the practice attempt view of the one-question package (the same shape as
+  `GET /practice-attempts/{id}`, with the essay's `format`, `maxWords` and checklist, and its `sampleAnswer` where the
+  attempt view gives one). The attempt is a free practice attempt that belongs to the review; repeated GETs return the same
+  set and attempt. `maxFailedSets` is `2` while the review blocks and `null` otherwise.
+- **Writing.** The learner writes through `POST /practice-attempts/{attemptId}/essays/{questionVersionId}/submissions`
+  (AI grading only; the examiner route refuses it). A free attempt accepts essays only while it is the open set of a
+  `WRITING_CRITERION` review, and files the essay under the review's lesson.
+- **Deciding.** `POST /reviews/{reviewId}/submissions` with `{reviewSetId, requestId, answers: []}` decides the review from
+  the **first graded essay** of the attempt for the prompt; later revisions are practice only and never change the outcome.
+  A non-empty `answers` returns `422 INVALID_ANSWERS`; no graded essay yet returns `409 ESSAY_NOT_GRADED`; `THEORY_REQUIRED`,
+  `REVIEW_SET_CLOSED` and `REQUEST_CONFLICT` are as for other reviews. A pass makes the review `DONE`. A failed prompt sends the
+  review back to the reminder (`THEORY`, `SECOND_FAIL`) which then shows the sentence that failed this prompt. The second
+  failed prompt makes a blocking review optional (`blocking: false`, stays `PENDING`, `REPEATED_FAIL`); an optional review that
+  fails two prompts becomes `SKIPPED`. The response has `results: []`, `setPassed`, `reviewStatus`, `stage`, `failedSets` and
+  `blocking`.
+- **Evidence.** The first graded essay counts once per prompt (the counting rule of
+  [lesson-writing-v1](lesson-writing-v1.md)): practice evidence (`practice_set` source) for the points the grade judged, and a
+  `REVIEW_SET` question event. A prompt another essay already counted decides the review but writes no evidence. Review essays
+  cost points like any practice essay and give no XP.
+- **No prompt left.** When no unseen short prompt remains, a blocking review becomes optional and an optional one `SKIPPED`;
+  the learner is never stuck.
+- A criterion found weak by another counted essay (AI or examiner) while an optional review of it from a different essay waits
+  makes that review blocking. Multiple-choice mistakes on a Writing point create no ordinary review; `ERROR_PATTERN` reviews
+  of error traps are unchanged.
+- A review a learner starts from the review basket for a Writing point that has no review yet still uses multiple-choice
+  sets; only reviews raised by an essay (`WRITING_CRITERION`) are written.
+
 ### `GET /review-basket/summary`
 
 Role `CUSTOMER`. The counts of the basket without its items, for a badge that is read on every page.

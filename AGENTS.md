@@ -338,7 +338,19 @@ src/main/java/com/ieltspath/<service>
   Practice không được XP mốc. Essay lesson/Practice tính evidence có thể tạo bài ôn tùy chọn `WRITING_CRITERION` cho tiêu chí
   rớt (mặc định tối đa 2, `learning.writing.criterion-review-limit`): tiêu chí rớt quyết định có bài ôn, còn nội dung ôn là KP của mã lỗi
   gặp nhiều nhất thuộc tiêu chí đó (đếm từ corrections không phải `SUGGESTION`, hòa thì `severity` cao hơn rồi mã A→Z), dự phòng là KP tiêu
-  chí; `review_items.criterion_knowledge_point_id` giữ KP tiêu chí để Mentor nâng/đóng đúng bài ôn. Không tạo cho bài viết tự do, revision hay KP của đề.
+  chí; `review_items.criterion_knowledge_point_id` giữ KP tiêu chí để Mentor nâng/đóng đúng bài ôn. Không tạo cho bài viết tự do hay revision; KP của đề có judgment `FAIL` (checklist SHORT hoặc judgment KP, không có band) cũng là điểm yếu và tạo được bài ôn như tiêu chí rớt.
+  Bài ôn `WRITING_CRITERION` là **viết ngắn**, không phải trắc nghiệm: bộ luyện là gói `PRACTICE_SET` một câu `ESSAY` `task: SHORT`
+  (`PS-WR-*`); Learning gửi `minQuestions=1` + `shortWritingOnly=true` cho search/availability (Content cần hỗ trợ cờ này,
+  `learning-content-internal-v1.md`), chỉ chọn gói đúng một câu SHORT có `questionId`. Mở bài ôn là bước nhắc lại trước (stage
+  `THEORY`, câu sai thật của học viên trích từ bài chấm gần nhất nếu có, `WritingFailureQuote`), sau đó một đề mới và một lượt
+  luyện tập tự do (`PracticeAttempt` FREE) để viết qua `POST /practice-attempts/{id}/essays/...` (chỉ AI; FREE chỉ nhận essay khi
+  là set đang mở của bài ôn Writing, gắn lesson của bài ôn). `POST /reviews/{id}/submissions` (answers rỗng) quyết định theo
+  **bài đầu tiên được chấm** của đề: đạt → `DONE`; bài sửa không đổi kết quả. Trượt → quay lại nhắc lại; trượt đề thứ hai thì bài
+  ôn chặn thành tùy chọn (tùy chọn thì `SKIPPED`); hết đề chưa xem cũng vậy. Bằng chứng của bài đầu tiên ghi một lần qua luật đếm
+  (`practice_set`, event `REVIEW_SET`), không XP. Bài ôn tùy chọn mà tiêu chí yếu lại ở bài được tính khác (AI hoặc giám khảo)
+  thì thành bắt buộc (`WritingCriterionReviews.promoteRepeated`, `promoteCriterionReviewsToBlocking`). Sai trắc nghiệm trên KP
+  Writing không tạo bài ôn thường (`WritingObjectiveFilter`); bài ôn bẫy lỗi `ERROR_PATTERN` giữ nguyên. Bài ôn mở từ giỏ cho
+  KP Writing chưa có bài ôn vẫn dùng bộ trắc nghiệm.
   Mỗi KP tiêu chí có 3 bộ luyện tự do demo (`PS-WCR-*`, V70;
   nội dung AI soạn, cần giám khảo IELTS duyệt). Kết quả chấm trả thêm `studyPoints` (KP tiêu chí yếu, KP của đề có judgment
   `FAIL`, đặt sau các gợi ý tiêu chí và trước `focus` của LLM, không có `criterionCode`/`band`; rồi `focus` của LLM), tính một

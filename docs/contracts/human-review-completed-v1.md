@@ -65,7 +65,9 @@ In one transaction under the learner's lock:
    once per review. An unapproved code is neither counted nor shown.
 6. **Optional reviews, at most `learning.human-review.review-limit` (default 2) in total.** A new review is never blocking. The marked errors come first
    (`ERROR_PATTERN`, on the parent point, when a practice set with at least two matching traps exists); then the weakest failed criteria
-   (`WRITING_CRITERION`, lesson essays only). A point with a pending review is skipped.
+   (`WRITING_CRITERION`, lesson essays only; each is practised by an unseen short writing prompt, see
+   [lesson-learning-v1](lesson-learning-v1.md#writing-criterion-reviews-are-short-writing-not-multiple-choice)). A point with a
+   pending review is skipped.
    A criterion the examiner finds below the pass band again while a `WRITING_CRITERION` review of that point is still pending
    makes that review blocking (`review_items.blocking`, trigger kept): it then holds the lessons that teach Writing until it is
    done, and the review basket lists it as required. The review must have come from a DIFFERENT essay (`source_submission_id`

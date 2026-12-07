@@ -353,8 +353,9 @@ count against their trap points (see
 
 When a lesson essay records evidence, or a lesson Practice package is submitted with `countedAsEvidence = true`,
 failed rubric criterion KPs may receive optional reviews in the same transaction as their evidence. A criterion fails
-only when its band is strictly below the prompt's pass band (5.5 against 5.5 passes). Judged question knowledge points do
-not create these reviews. Existing evidence, including `kpj2` sub-point judgments, is unchanged.
+only when its band is strictly below the prompt's pass band (5.5 against 5.5 passes). A question knowledge point that the
+grade judged `FAIL` (a checklist or knowledge point judgment, with no band) is also a weak point and can create the same
+review; it sorts before every banded criterion. Existing evidence, including `kpj2` sub-point judgments, is unchanged.
 
 The criterion decides whether there is a review; the errors of the essay decide what it practises. For each weak
 criterion the review practises the knowledge point of the error code met most often among that criterion's errors:
@@ -369,15 +370,20 @@ are unchanged. Mastery is unchanged: the criterion's band is still evidence for 
 
 The service selects the lowest criterion bands first, breaking ties by KP code, and creates at most
 `learning.writing.criterion-review-limit` reviews per submission (default `2`, pending user/mentor confirmation).
-A criterion whose own point, or a review made for it, is `PENDING` is skipped, so a criterion has one waiting review. Content must have an eligible unrevealed set with at least three
-questions; packages already revealed in Practice/review or assigned in any review are excluded. Availability is
-checked once for all candidate KPs. A criterion with no error point to practise uses the published `PS-WCR-*` criterion practice sets.
+A criterion whose own point, or a review made for it, is `PENDING` is skipped, so a criterion has one waiting review. Content must have an eligible unrevealed
+**short writing prompt** (a one-question `ESSAY` set with `task: SHORT`, `PS-WR-*`) for the point to practise; packages already
+revealed in Practice/review or assigned in any review are excluded. Availability is checked once for all candidate KPs, with
+`minQuestions = 1` and `shortWritingOnly = true` ([learning-content-internal-v1](learning-content-internal-v1.md)). Such a review
+is written, not answered with multiple choice: see [lesson-learning-v1](lesson-learning-v1.md#writing-criterion-reviews-are-short-writing-not-multiple-choice).
+A criterion found weak by an AI-graded counted essay while an optional review of it from another essay waits makes that
+review blocking, as an examiner's grade does.
 
 Each new review stores the essay's lesson ID, `skill = WRITING`, `blocking = false`, and
 `trigger_kind = WRITING_CRITERION`. Its `knowledge_point_id` is the point it practises; `criterion_knowledge_point_id`
 keeps the criterion's own point so that an examiner's result finds the review: a criterion graded below the pass band
-makes its waiting review blocking, one graded at or above it closes the review. These reviews never block lessons, Practice or topic tests and do not change
-Practice clearance. They are accessible through `GET /reviews`, `GET /review-basket` (in `weak` when absent from
+makes its waiting review blocking, one graded at or above it closes the review. While optional these reviews never block
+lessons, Practice or topic tests and do not change Practice clearance; a blocking one blocks like any blocking review of its
+skill. They are accessible through `GET /reviews`, `GET /review-basket` (in `weak` when absent from
 `required`, `consolidate` and `due`), and the existing review start/submission routes. A successful review set writes `review_set` evidence and updates mastery.
 Replaying an existing submission or resubmitting a revealed Practice package creates no additional reviews.
 
