@@ -67,7 +67,7 @@ LLM/examiner comparison fields are not added to AssessmentCompleted.v2. See
 | `attempt_id` | UUID | Regrade lineage: every version of one attempt's result shares it. |
 | `result_id` | UUID | The versioned result row (a new id for each version). |
 | `result_version` | integer >= 1 | Monotonic per attempt. |
-| `assessment_type` | string | `PLACEMENT`, `OFFICIAL_PRACTICE`, `MOCK`, `TOPIC_GATE`, `QUIZ`, `COURSE_GATE` |
+| `assessment_type` | string | `PLACEMENT`, `OFFICIAL_PRACTICE`, `MOCK`, `TOPIC_GATE`, `COURSE_GATE` |
 | `status` | string | Always `COMPLETED`. |
 | `completed_at` | ISO-8601 instant | |
 | `overall_band` | number or null | The grader's band for this version (0.0–9.0, half-band steps); `null` when none was recorded. Optional on older events. Placement no longer writes mastery or tests out KPs; the field remains for compatibility. |

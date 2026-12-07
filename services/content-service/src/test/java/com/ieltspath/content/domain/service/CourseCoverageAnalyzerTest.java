@@ -224,16 +224,16 @@ class CourseCoverageAnalyzerTest {
     void practiceSetsMustBePublishedPracticeSetsNobodyOwns() {
         UUID free = pkg("PRACTICE_SET", "PUBLISHED", false);
         UUID draftSet = pkg("PRACTICE_SET", "DRAFT", false);
-        UUID quiz = pkg("QUIZ", "PUBLISHED", false);
+        UUID mock = pkg("MOCK_TEST", "PUBLISHED", false);
         UUID taken = pkg("PRACTICE_SET", "PUBLISHED", true);
         UUID missing = UUID.randomUUID();
         LessonPlan lesson = new LessonPlan("L1", "L", null, List.of(kpA), List.of(),
-                List.of(free, draftSet, quiz, taken, missing));
+                List.of(free, draftSet, mock, taken, missing));
 
         CourseDraftAnalysis result = analyzer.analyze(draft(lesson), facts());
 
         assertEquals(List.of(new Issue("PACKAGE_NOT_PUBLISHED", draftSet.toString(), null),
-                new Issue("PACKAGE_WRONG_TYPE", quiz.toString(), null),
+                new Issue("PACKAGE_WRONG_TYPE", mock.toString(), null),
                 new Issue("PACKAGE_ALREADY_LINKED", taken.toString(), null),
                 new Issue("PACKAGE_UNKNOWN", missing.toString(), null)), result.errors());
     }

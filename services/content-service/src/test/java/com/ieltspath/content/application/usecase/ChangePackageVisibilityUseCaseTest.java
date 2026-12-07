@@ -82,9 +82,9 @@ class ChangePackageVisibilityUseCaseTest {
 
     @Test
     void otherTypesAreRefused() {
-        ContentPackage quiz = published(PackageType.QUIZ, null);
+        ContentPackage mock = published(PackageType.MOCK_TEST, null);
 
-        assertThatThrownBy(() -> useCase.archive(quiz.getId())).isInstanceOf(PackageArchiveNotSupportedException.class);
+        assertThatThrownBy(() -> useCase.archive(mock.getId())).isInstanceOf(PackageArchiveNotSupportedException.class);
     }
 
     @Test

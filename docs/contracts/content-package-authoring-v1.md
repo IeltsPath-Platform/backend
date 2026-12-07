@@ -229,7 +229,7 @@ generation is enabled; the service generates it from the associated course and p
 is required. An enabled locked setting rejects a manually supplied code that differs from the current suggestion with
 `409 CODE_LOCKED`.
 
-- `packageType` is any of `PRACTICE_SET`, `PRACTICE_TEST`, `MOCK_TEST`, `PLACEMENT_TEST`, `QUIZ`, `TOPIC_TEST`,
+- `packageType` is any of `PRACTICE_SET`, `PRACTICE_TEST`, `MOCK_TEST`, `PLACEMENT_TEST`, `TOPIC_TEST`,
   `COURSE_TEST`. `LESSON` returns `400`.
 - `TOPIC_TEST`: `topicId` is required and the topic must exist; `lessonId`, `courseId` and `sourceCode` must be
   null. Otherwise `400 INVALID_PACKAGE_TOPIC`.

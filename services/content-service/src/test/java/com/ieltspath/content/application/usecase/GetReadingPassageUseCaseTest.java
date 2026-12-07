@@ -107,7 +107,7 @@ class GetReadingPassageUseCaseTest {
 
     @Test
     void mockAndPlacementTestsAreNotReadable() {
-        for (PackageType type : List.of(PackageType.MOCK_TEST, PackageType.PLACEMENT_TEST, PackageType.QUIZ)) {
+        for (PackageType type : List.of(PackageType.MOCK_TEST, PackageType.PLACEMENT_TEST)) {
             when(packages.findBySectionId(sectionId)).thenReturn(Optional.of(
                     pkg(type, PublicationStatus.PUBLISHED, versionId, Skill.READING)));
             assertThrows(ReadingPassageNotFoundException.class, () -> useCase.execute(sectionId, false), type.name());

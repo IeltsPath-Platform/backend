@@ -137,7 +137,7 @@ class LearningContentUseCasesTest {
 
         when(reader.lessonExists(lesson)).thenReturn(true);
         assertThrows(InvalidPackageLessonException.class, () -> useCase.execute(
-                new CreateContentPackageCommand("Q-NEW", "Quiz", PackageType.QUIZ, null, lesson)));
+                new CreateContentPackageCommand("MT-NEW", "Mock", PackageType.MOCK_TEST, null, lesson)));
         verify(packages, never()).save(any());
 
         when(packages.save(any())).thenAnswer(call -> call.getArgument(0));
