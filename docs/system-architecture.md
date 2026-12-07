@@ -218,8 +218,16 @@ Client --external JWT--> Gateway: kiểm issuer, subject UUID, role hợp lệ
 - Role chuẩn (`CanonicalRoles.ALL`): `ADMIN`, `CUSTOMER`, `CONTENT_AUTHOR`, `EXAMINER`, `SALES_STAFF`. Đăng ký công khai
   chỉ tạo `CUSTOMER`.
 - Trong quản lý user, ADMIN không ngang quyền nhau: chỉ quản trị viên gốc (`users.root_admin`, một tài khoản, chỉ đặt
-  bằng SQL; demo là `admin@ielts.demo`) được phân quyền, cấp ADMIN và khóa/xóa/đặt lại mật khẩu admin khác; không ai đổi
+  bằng SQL; demo là `admin@ielts.demo`) được phân quyền, cấp ADMIN và khóa/đặt lại mật khẩu admin khác; không ai đổi
   tài khoản gốc qua API. Đây là cờ trong DB, không phải role mới (`AdminManagementPolicy`, `docs/contracts/user-management-v1.md`).
+- Từ 2026-12-07, với tài khoản người khác ADMIN chỉ: xem, tạo tài khoản nhân sự, phân quyền (admin gốc), đặt lại mật khẩu,
+  khóa (bắt buộc lý do)/mở khóa và điều chỉnh point. ADMIN không sửa họ tên, SĐT, hồ sơ học tập và không có thao tác xóa
+  tài khoản (khác SRS v1 FT-08 và màn User Detail của FDS v1). Mỗi thao tác tạo, phân quyền, khóa, đặt lại mật khẩu ghi
+  `actorId` vào `auth_audit_events` (best-effort, giữ 365 ngày); lịch sử point nằm ở access-service.
+- Chạy lại dead-letter: `/api/{access,learning,notifications}/admin/dead-letters`, mọi ADMIN; log ghi id người chạy,
+  hàng đợi, `max`, số đã chuyển và còn lại. Access, Learning, Notification đăng ký đủ DLQ của mình (Notification có test
+  chặn DLQ mới mà thiếu route). Listener kiểm routing key thì chạy lại qua exchange nguồn, còn lại gửi thẳng về queue.
+  Chỉ hàng đợi khai báo trong `DeadLetterReplayConfig` mới hiện; Assessment chưa có API này.
 - Hai secret tách biệt: `EXTERNAL_JWT_SECRET`, `GATEWAY_INTERNAL_JWT_SECRET` (Base64, ≥ 32 byte). Giá trị không ghi trong
   tài liệu. Game WebSocket xác thực bằng ticket ngắn hạn cấp qua REST (`/ws/games/**` là public ở Gateway).
 
