@@ -307,7 +307,8 @@ src/main/java/com/ieltspath/<service>
   (`lesson_writing`, `practice_set`) cho các KP tiêu chí giám khảo chấm, dựng lại hồ sơ mastery và đóng bài ôn tùy chọn
   `WRITING_CRITERION` của tiêu chí đạt; không đổi cổng bài học hay Practice đã đạt.
 - Luật đếm bài viết: mỗi đề viết (`questionId` của Content, mọi version của câu hỏi là một đề) chỉ lần chấm thành công đầu tiên
-  của học viên ghi bằng chứng, ở mọi đường (essay lesson, essay Practice, essay bài kiểm tra, giám khảo); "đầu tiên" là bài chấm
+  của học viên ghi bằng chứng, ở mọi đường (essay lesson, essay Practice, essay bài kiểm tra do AI chấm, giám khảo chấm essay lesson/Practice; essay của
+  bài MOCK/QUIZ chỉ có giám khảo chấm không ghi bằng chứng Writing và không chiếm đề); "đầu tiên" là bài chấm
   xong trước và `FAILED` không bao giờ tính. Bài sửa, bài viết lại, làm lại Practice, thi lại và giám khảo chấm bài khác của cùng
   đề vẫn được chấm và nhận xét nhưng không ghi bằng chứng; giám khảo chấm đúng bài đang được tính thì thay bằng chứng AI của bài
   đó, còn khi đề chưa có bài nào được tính thì bài đó trở thành bài được tính. Bảng `writing_counted_prompts` (một dòng mỗi học

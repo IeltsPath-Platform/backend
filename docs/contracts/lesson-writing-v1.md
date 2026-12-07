@@ -342,6 +342,8 @@ count against their trap points (see
   and commented but write no evidence. An accepted AI-result report with fault `SCORE` on the essay that counts takes its
   evidence back and frees the prompt, so the next essay on it counts. Each row carries the `question_version_id` of the
   essay. A new essay is refused with `503 ESSAY_PROMPT_UNIDENTIFIED` while Content sends no `questionId` for its prompt.
+  An essay of a mock or quiz that only an examiner grades has no grading job in Learning: it writes no Writing evidence and
+  does not take its prompt.
   It has one row per knowledge point of the question, and one row per rubric criterion whose knowledge
   point is mapped, with `correct = criterion band >= passBand`. A question point judged `PASS` is `correct = true` and one
   judged `FAIL` is `correct = false`, whatever the essay's pass band; a point judged `NOT_ASSESSED`, or not put to the model
