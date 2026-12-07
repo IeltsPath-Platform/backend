@@ -21,12 +21,22 @@ public record AssessmentCompletedV2(UUID eventId, String eventType, Instant occu
     /**
      * {@code learningGoalId} is always null: goals no longer scope learning. {@code packageVersionId} is the Content
      * version the attempt was created from. {@code overallBand} is the grader's band, or null when none was recorded.
+     * {@code partial} is present, and true, only when a skill could not be graded, so the result has no overall band
+     * (a mock exam whose Writing or Speaking the AI could not grade); it was added after v2 shipped and is optional.
      */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     @JsonInclude(JsonInclude.Include.ALWAYS)
     public record Data(UUID userId, UUID learningGoalId, UUID packageVersionId, UUID attemptId, UUID resultId,
                        int resultVersion, String assessmentType, String status, Instant completedAt, BigDecimal overallBand,
-                       List<ItemResult> itemResults) {}
+                       List<ItemResult> itemResults, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean partial) {
+
+        public Data(UUID userId, UUID learningGoalId, UUID packageVersionId, UUID attemptId, UUID resultId,
+                    int resultVersion, String assessmentType, String status, Instant completedAt,
+                    BigDecimal overallBand, List<ItemResult> itemResults) {
+            this(userId, learningGoalId, packageVersionId, attemptId, resultId, resultVersion, assessmentType, status,
+                    completedAt, overallBand, itemResults, null);
+        }
+    }
 
     /**
      * {@code isCorrect} is null when the item was not graded as right/wrong (for example an essay). {@code durationMs}
