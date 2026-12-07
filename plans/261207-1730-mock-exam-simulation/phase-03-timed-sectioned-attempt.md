@@ -1,7 +1,7 @@
 ---
 phase: 3
 title: "Lượt thi có giờ, tự nộp, giới hạn và phí (Assessment)"
-status: pending
+status: completed
 priority: P1
 dependencies: [1, 2]
 ---
@@ -29,3 +29,8 @@ Test: mở đúng thứ tự, từ chối mở sớm, hết giờ tự khóa và
 
 ## Rủi ro
 Đồng hồ: chỉ dùng giờ server. Hai tab cùng làm một lượt: lưu trả lời phải theo section còn mở. Chạy nhiều bản Assessment: lịch tự nộp phải không nộp trùng (khóa theo dòng).
+
+## Đã làm
+- Assessment: đồng hồ từng kỹ năng (MockExamClock, MockExamProgress), lịch tự khóa/tự nộp (MockExamDeadlineScheduler), giới hạn 24h, bắt đầu idempotent theo equestId (mock_attempt_starts), một lượt mở mỗi học viên, kiểm tra trước khi trả tiền (/internal/assessments/mock-attempts/eligibility), chấm Nghe và Đọc thành kết quả nháp (MockExamGradingService), hủy lượt (/internal/assessments/mock-attempts/{id}/void).
+- Learning: mock_exam_starts (V81), StartMockExamUseCase (phí 12 điểm Free, Premium miễn, hoàn điểm khi bị từ chối), POST /api/learning/mock-exams/starts.
+- Còn cho phase 5: hoàn phí và gọi hủy lượt khi chấm AI lỗi; hoàn tất kết quả khi đủ 4 kỹ năng.
