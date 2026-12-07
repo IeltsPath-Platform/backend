@@ -783,6 +783,19 @@ public class JdbcLearningContentReader implements LearningContentReader {
                 uuid(rs, "current_published_version_id"), rs.getString("code"), placementPool(rs)));
     }
 
+    @Override
+    public List<com.ieltspath.content.application.result.MockPackageResult> mockTestPackages() {
+        return jdbc.query("""
+                SELECT p.id, p.current_published_version_id, p.code, p.title, p.required_feature_key
+                FROM content_packages p
+                JOIN content_package_versions v ON v.id = p.current_published_version_id AND v.package_id = p.id
+                WHERE p.package_type = 'MOCK_TEST' AND p.status = 'PUBLISHED' AND v.status = 'PUBLISHED'
+                ORDER BY p.code
+                """, Map.of(), (rs, i) -> new com.ieltspath.content.application.result.MockPackageResult(uuid(rs, "id"),
+                uuid(rs, "current_published_version_id"), rs.getString("code"), rs.getString("title"),
+                rs.getString("required_feature_key") != null));
+    }
+
     private static PlacementPool placementPool(ResultSet rs) throws SQLException {
         String pool = rs.getString("placement_pool");
         return pool == null ? null : PlacementPool.valueOf(pool);
