@@ -1,7 +1,7 @@
 ---
 phase: 5
 title: "Chấm Writing + Speaking bằng AI, band tổng"
-status: pending
+status: in-progress
 priority: P1
 dependencies: [3]
 ---
@@ -28,3 +28,11 @@ Test: lượt đủ bốn kỹ năng ra band tổng đúng, thiếu Speaking vì
 
 ## Rủi ro
 Chi phí AI mỗi lượt (2 essay + 3 phần Speaking): giữ giới hạn ngày. Kết quả đến sau nên giao diện cần polling (phase 6). Chấm Speaking từ bản ghi của học viên tự thu có chất lượng khác thi thật với giám khảo.
+
+## Đã làm (2026-12-07)
+- Assessment: `MockExamAiGrading` gửi essay và bản ghi Speaking sang Learning chấm AI khi nộp bài, hoàn tất kết quả khi đủ 4 kỹ năng (band tổng = trung bình bốn kỹ năng làm tròn 0.5, không trần pool). `AttemptGradingRouter` chọn nhánh hoàn tất cho placement / mock / bài cổng. Phần để trống = band 0, không gọi AI. Essay và Speaking không phán đúng/sai nên không ghi mastery.
+- AI chấm hỏng (essay không có band, Speaking FAILED hoặc quá hạn): kết quả `partial`, không có band tổng; sự kiện `AssessmentCompleted.v2` có thêm trường tùy chọn `partial` (chỉ gửi khi true, chỉ MOCK); Learning (`RefundMockExamFeeUseCase`) hoàn phí bằng grant `AI_GRADING_REFUND`; lượt 24h không tính kết quả `partial`. Bỏ endpoint void (không cần).
+- Learning: essay của thi thử không dùng hạn 20 essay/ngày (nhận biết qua `mock_exam_starts.attempt_id`).
+
+## Hoãn lại (quyết định của chủ dự án, 2026-12-07)
+- **Nhờ examiner chấm lại**: làm sau khi có giao diện thi. Phát hiện: luồng examiner hiện có chỉ trừ credit Premium, Free không có giá điểm nào; luồng Mentor gắn với bài Writing/Speaking luyện tập của Learning chứ không phải `learner_submissions` của Assessment, một review = một essay = một band, và chưa có cách thay band một kỹ năng trong kết quả COMPLETED. Cần thiết kế riêng (nguồn MOCK, màn xem cho examiner, thay band + tính lại band tổng, hoàn phí khi quá hạn) và chốt giá cho Free.
