@@ -204,6 +204,8 @@ class InternalLearningContentControllerTest {
             mock(GetActiveKnowledgePrerequisitesUseCase.class);
     private final com.ieltspath.content.application.usecase.GetPlacementTestPackagesUseCase placementTests =
             mock(com.ieltspath.content.application.usecase.GetPlacementTestPackagesUseCase.class);
+    private final com.ieltspath.content.application.usecase.GetMockTestPackagesUseCase mockTests =
+            mock(com.ieltspath.content.application.usecase.GetMockTestPackagesUseCase.class);
     private final ResolvePracticeTestKeysUseCase resolvePracticeTestKeys = mock(ResolvePracticeTestKeysUseCase.class);
     private MockMvc mockMvc;
 
@@ -213,11 +215,26 @@ class InternalLearningContentControllerTest {
         validator.afterPropertiesSet();
         mockMvc = MockMvcBuilders.standaloneSetup(new InternalLearningContentController(topicSequence, freeCourseIds, topicLessons,
                         lessonContent, testPackages, search, packageVersion, lessonPracticeSets, topicPracticeSets,
-                        availability, courseTests, placementTests, errorTypes, activeKnowledgePrerequisites,
+                        availability, courseTests, placementTests, mockTests, errorTypes, activeKnowledgePrerequisites,
                         resolvePracticeTestKeys, new MediaReferencePolicy("")))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setValidator(validator)
                 .build();
+    }
+
+    @Test
+    void publishedMockExamsAreListedWithTheirPremiumTag() throws Exception {
+        UUID packageId = UUID.randomUUID();
+        UUID versionId = UUID.randomUUID();
+        when(mockTests.execute()).thenReturn(List.of(
+                new com.ieltspath.content.application.result.MockPackageResult(packageId, versionId, "MOCK-1", "Mock exam 1", true)));
+
+        mockMvc.perform(get("/internal/learning-content/mock-packages"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].packageId").value(packageId.toString()))
+                .andExpect(jsonPath("$[0].packageVersionId").value(versionId.toString()))
+                .andExpect(jsonPath("$[0].code").value("MOCK-1"))
+                .andExpect(jsonPath("$[0].premiumOnly").value(true));
     }
 
     @Test
