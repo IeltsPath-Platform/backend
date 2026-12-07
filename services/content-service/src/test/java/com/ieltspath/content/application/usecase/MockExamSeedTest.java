@@ -1,6 +1,8 @@
 package com.ieltspath.content.application.usecase;
 
+import com.ieltspath.content.domain.exception.InvalidContentStateException;
 import com.ieltspath.content.domain.vo.PackageType;
+import com.ieltspath.content.infrastructure.persistence.adapter.JdbcExamQuarterStore;
 import com.ieltspath.content.domain.vo.QuestionPurpose;
 import com.ieltspath.content.domain.vo.Skill;
 import com.ieltspath.content.infrastructure.persistence.adapter.JdbcLearningContentReader;
@@ -16,6 +18,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** The seeded mock exams must pass the same rules an author's mock test passes to be published. */
 @Testcontainers(disabledWithoutDocker = true)
@@ -36,6 +39,17 @@ class MockExamSeedTest {
                 + "WHERE package_type = 'MOCK_TEST' ORDER BY code", Map.of(), UUID.class);
 
         assertThat(versions).hasSize(5);
+        assertThat(reader.mockTestPackages()).extracting(exam -> exam.examQuarter())
+                .containsExactly("2026-Q4", "2026-Q4", "2026-Q3", "2026-Q3", "2026-Q2");
+        var quarters = new ExamQuarterUseCase(new JdbcExamQuarterStore(jdbc));
+        UUID exam = reader.mockTestPackages().getFirst().packageId();
+        assertThat(quarters.set(exam, "2027-Q1")).isEqualTo("2027-Q1");
+        assertThat(quarters.get(exam)).isEqualTo("2027-Q1");
+        assertThat(quarters.set(exam, " ")).isNull();
+        assertThatThrownBy(() -> quarters.set(exam, "2027-Q5")).isInstanceOf(InvalidContentStateException.class);
+        UUID practice = jdbc.queryForObject("SELECT id FROM content_packages WHERE package_type = 'PRACTICE_TEST' LIMIT 1",
+                Map.of(), UUID.class);
+        assertThatThrownBy(() -> quarters.set(practice, "2027-Q1")).isInstanceOf(InvalidContentStateException.class);
         for (UUID version : versions) {
             var content = reader.publishedPackageVersion(version).orElseThrow();
             assertThat(content.packageType()).isEqualTo(PackageType.MOCK_TEST);

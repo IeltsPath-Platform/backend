@@ -384,7 +384,7 @@ A placement pool is immutable after creation. Content reports the pool; Assessme
 ## `GET /mock-packages` (2026-12-07)
 
 Returns the published mock exams (package type `MOCK_TEST`, package and current version both `PUBLISHED`) as
-`[{packageId, packageVersionId, code, title, premiumOnly}]`. `premiumOnly` is true when the package has a
+`[{packageId, packageVersionId, code, title, premiumOnly, examQuarter}]`. `premiumOnly, examQuarter` is true when the package has a
 `required_feature_key`. An empty catalogue returns `200 []`. Learning lists it to learners as `GET /api/learning/mock-exams`
 (`mock-exam-v1.md`); the path is served as `/internal/learning-content/mock-packages`.
 

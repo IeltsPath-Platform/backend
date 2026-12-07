@@ -13,7 +13,7 @@ The published mock exams and what a start costs this learner.
   "premium": false,
   "pointCost": 12,
   "exams": [
-    {"packageId":"…","packageVersionId":"…","code":"MOCK-1","title":"Mock exam 1","premiumOnly":false}
+    {"packageId":"…","packageVersionId":"…","code":"MOCK-1","title":"Mock exam 1","premiumOnly":false,"examQuarter":"2026-Q4"}
   ]
 }
 ```
@@ -21,6 +21,8 @@ The published mock exams and what a start costs this learner.
 `pointCost` is `learning.mock-exam.free-point-cost` for a Free learner and `0` for a Premium learner. `premiumOnly` is true for an exam whose package carries a `required_feature_key`; only a Premium learner may start it (the web shows it locked to the others).
 
 Content V171 supplies five published demo exams, `MOCK-01` through `MOCK-05`; only the fifth is Premium-only. Each has its own cloned `EXAM` questions, assembled from existing practice packages with shared passages, audio and charts. They reuse practice content rather than introducing five independent new test sets. The seed needs the earlier practice seeds and their storage assets.
+
+`examQuarter` (`YYYY-Qn`, or null) is the quarter the content author gave the mock test; the web filters by it. The author reads and sets it with `GET` / `PUT /api/content/admin/packages/{id}/exam-quarter` `{examQuarter}` (role `CONTENT_AUTHOR`; mock tests only; blank clears it; it may change after publication). It does not affect publishing, starting or grading.
 
 ### `POST /api/learning/mock-exams/starts`
 
