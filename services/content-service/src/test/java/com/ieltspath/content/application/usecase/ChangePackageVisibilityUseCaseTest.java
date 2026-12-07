@@ -53,6 +53,14 @@ class ChangePackageVisibilityUseCaseTest {
     }
 
     @Test
+    void archivesAMockTestAndRestoresItToPublished() {
+        ContentPackage pkg = published(PackageType.MOCK_TEST, null);
+
+        assertThat(useCase.archive(pkg.getId()).status()).isEqualTo(PublicationStatus.ARCHIVED);
+        assertThat(useCase.restore(pkg.getId()).status()).isEqualTo(PublicationStatus.PUBLISHED);
+    }
+
+    @Test
     void lastPublishedPlacementTestOfAPoolStaysUp() {
         ContentPackage pkg = published(PackageType.PLACEMENT_TEST, PlacementPool.BAND_0_3);
         when(packages.countPublishedPlacementInPool(PlacementPool.BAND_0_3, pkg.getId())).thenReturn(0L);
@@ -82,7 +90,7 @@ class ChangePackageVisibilityUseCaseTest {
 
     @Test
     void otherTypesAreRefused() {
-        ContentPackage mock = published(PackageType.MOCK_TEST, null);
+        ContentPackage mock = published(PackageType.PRACTICE_SET, null);
 
         assertThatThrownBy(() -> useCase.archive(mock.getId())).isInstanceOf(PackageArchiveNotSupportedException.class);
     }

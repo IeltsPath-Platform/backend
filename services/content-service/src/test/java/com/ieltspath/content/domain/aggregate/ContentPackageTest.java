@@ -96,7 +96,7 @@ class ContentPackageTest {
         published.restore();
         assertThat(published.getStatus()).isEqualTo(PublicationStatus.PUBLISHED);
 
-        ContentPackage mock = ContentPackage.create("MT_02", "Mock", PackageType.MOCK_TEST, null);
+        ContentPackage mock = ContentPackage.create("PS_02", "Set", PackageType.PRACTICE_SET, null);
         assertThatThrownBy(mock::archive)
                 .isInstanceOf(com.ieltspath.content.domain.exception.PackageArchiveNotSupportedException.class);
     }

@@ -65,7 +65,7 @@ class PublishContentPackageUseCaseTest {
     void setUp() {
         packageId = UUID.randomUUID();
         userId = UUID.randomUUID();
-        contentPackage = ContentPackage.create("PKG_01", "Mock Test", PackageType.MOCK_TEST, null);
+        contentPackage = ContentPackage.create("PKG_01", "Practice", PackageType.PRACTICE_SET, null);
         version = ContentPackageVersion.create(contentPackage.getId(), 1, "{}");
         versionId = version.getId();
         contentPackage.addVersion(version);
@@ -166,6 +166,24 @@ class PublishContentPackageUseCaseTest {
         checks.verify(lessons).lockQuestionsForPublishing(draft.getId());
         checks.verify(lessons).unpublishedQuestions(draft.getId());
         verify(lessons, never()).questionsUsedElsewhere(draft.getId());
+    }
+
+    @Test
+    void aMockTestThatIsNotAFullFourSkillExamCannotBePublished() {
+        ContentPackage pkg = ContentPackage.create("MOCK-ONE", "Mock", PackageType.MOCK_TEST, null);
+        ContentPackageVersion draft = ContentPackageVersion.create(pkg.getId(), 1, "{}");
+        pkg.addVersion(draft);
+        when(contentPackageRepository.findById(pkg.getId())).thenReturn(Optional.of(pkg));
+        when(lessons.packageVersionContent(draft.getId())).thenReturn(Optional.of(
+                new com.ieltspath.content.application.result.PackageVersionContentResult(draft.getId(), pkg.getId(),
+                        PackageType.MOCK_TEST, null, "{}", List.of())));
+
+        assertThatThrownBy(() -> publishContentPackageUseCase.execute(
+                new PublishContentPackageCommand(pkg.getId(), draft.getId(), userId)))
+                .isInstanceOf(InvalidContentStateException.class)
+                .hasMessageContaining("thiếu phần Nghe").hasMessageContaining("thiếu phần Nói");
+        verify(contentPackageRepository, never()).save(any());
+        assertThat(pkg.getStatus()).isEqualTo(PublicationStatus.DRAFT);
     }
 
     @Test

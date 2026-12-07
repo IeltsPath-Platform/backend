@@ -185,7 +185,7 @@ public class ContentPackage {
         this.updatedAt = Instant.now();
     }
 
-    /** Practice tests and placement tests can be hidden from learners and brought back. */
+    /** Practice tests, placement tests and mock tests can be hidden from learners and brought back. */
     public void archive() {
         requireArchivable();
         this.status = PublicationStatus.ARCHIVED;
@@ -200,7 +200,8 @@ public class ContentPackage {
     }
 
     private void requireArchivable() {
-        if (packageType != PackageType.PRACTICE_TEST && packageType != PackageType.PLACEMENT_TEST) {
+        if (packageType != PackageType.PRACTICE_TEST && packageType != PackageType.PLACEMENT_TEST
+                && packageType != PackageType.MOCK_TEST) {
             throw new PackageArchiveNotSupportedException();
         }
     }
