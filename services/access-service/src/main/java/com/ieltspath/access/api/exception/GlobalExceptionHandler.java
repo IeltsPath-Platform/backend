@@ -101,6 +101,7 @@ public class GlobalExceptionHandler {
         KeyExpiredException.class,
         KeyRevokedException.class,
         InvalidKeyOperationException.class,
+        PointBalanceLimitException.class,
         IllegalArgumentException.class
     })
     public ResponseEntity<ErrorResponse> handleBadRequest(RuntimeException ex, HttpServletRequest request) {
@@ -108,11 +109,12 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI(), null, keyErrorCode(ex));
     }
 
-    /** A stable code for the reasons a learner's key is refused; other bad requests carry none. */
+    /** A stable code for a refused key and for the wallet limit; other bad requests carry none. */
     private static String keyErrorCode(RuntimeException ex) {
         if (ex instanceof KeyAlreadyRedeemedException) return "KEY_ALREADY_REDEEMED";
         if (ex instanceof KeyExpiredException) return "KEY_EXPIRED";
         if (ex instanceof KeyRevokedException) return "KEY_REVOKED";
+        if (ex instanceof PointBalanceLimitException) return "POINT_BALANCE_LIMIT";
         return null;
     }
 

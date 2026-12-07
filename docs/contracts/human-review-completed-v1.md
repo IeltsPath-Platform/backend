@@ -1,4 +1,7 @@
-# Examiner's Writing review applied to mastery (v1)
+# Examiner's review applied to mastery (v1)
+
+This contract covers a finished Writing review and, since the lesson Speaking examiner flow, a finished Speaking review of a lesson's
+practice answer (see the section "Speaking answer of a lesson's practice attempt" below).
 
 When an examiner finishes a standalone Writing review (an essay the learner sent to a teacher from a lesson, a Practice set, or
 free writing), Assessment tells Learning what the examiner graded. Learning applies it to the learner's mastery the way it applies
@@ -40,7 +43,39 @@ relay as the other assessment events (at-least-once). The AMQP `message-id` is t
 ## When it is sent
 
 The outbox row is written in the transaction that stores the examiner's review, only by the call that finished it. A repeated completion
-of the same review sends nothing. Only Writing reviews are sent (`skill = WRITING`).
+of the same review sends nothing. Writing and Speaking reviews are both sent; a Speaking review has the four criteria `FC`, `LR`,
+`GRA`, `PR` and, when the examiner heard any, `errorCodes` made only of Speaking codes (`SPK_*`, each with a trap point; one listed
+without a mark counts once), and its `sourceSubmissionId` is the learner's Speaking submission in Learning.
+
+## Speaking answer of a lesson's practice attempt
+
+Learning tells a Speaking review from a Writing one by the request it holds for the review id (`speaking_human_review_requests`).
+A message whose review belongs to a Speaking submission but names another submission is dead-lettered without retry.
+
+- The learner may send the recorded answer of a lesson's practice attempt to an examiner: `POST /api/learning/practice-attempts/{id}/speaking-submissions`
+  with `gradingMode: "EXAMINER"` (Premium, no points, then the same send/review/cancel endpoints as a free Speaking answer). Only one
+  grade per attempt: while the examiner still has the answer (`409 EXAMINER_REVIEW_PENDING`) or once graded
+  (`409 SPEAKING_ALREADY_GRADED`) a second answer is refused; a cancelled request frees the attempt.
+- When the event arrives, Learning keeps the grade (`speaking_examiner_outcomes`: overall band as the mean of the four bands to the
+  nearest half band, each criterion with the knowledge point the Speaking rubric maps it to, and the `SPK_*` codes the examiner
+  chose as `signals.errors`, in the shape an AI grade keeps its marked errors; a code of another skill is dropped).
+- The same message moves mastery, as an examiner's Writing review does (an attempt that belongs to no lesson, or a free-practice
+  attempt, moves nothing). In one transaction under the learner's lock, with Content read beforehand:
+  - each criterion is evidence for its own knowledge point (`source = human_review`, weight 0.75), correct when its band reaches
+    the item's pass band (the pass band of the set's first recorded item, or the practice default when it names none);
+  - each chosen code is one wrong answer on its trap point (`source = error_trap`, weight 0.3, once per trap point; a code with no
+    trap point is ignored), and the mastery of the affected points is rebuilt;
+  - optional reviews, at most `learning.human-review.review-limit` (default 2) in total: the marked errors first (`ERROR_PATTERN`,
+    on the parent point, when a practice set with at least two matching traps exists), then the weakest criteria
+    (`SPEAKING_CRITERION`). They are never blocking.
+  A repeated message changes nothing: the grade is kept once per answer.
+  Only the first time a set is done counts: when the learner redoes a set they already handed in (the same package as an
+  earlier submitted attempt), the grade is still kept and shown, but writes no evidence and makes no review, whoever grades it.
+- Submitting the attempt then counts only the question's own knowledge points, on the examiner's pass (the item's pass band against
+  the overall band; `source = lesson_speaking`, counted once per package, as for the AI). It writes no criterion or trap evidence
+  and makes no review, because the grade did so already. Until the examiner has graded, submitting answers `409 SPEAKING_NOT_GRADED`.
+  The attempt view shows the answer `AWAITING_EXAMINER` while the examiner has it and `GRADED` with the band once the grade is kept.
+- A Speaking answer outside a lesson's attempt (free practice, a test) records nothing, as with the AI.
 
 ## What Learning does
 

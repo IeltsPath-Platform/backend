@@ -79,7 +79,7 @@ Supabase khác thì tải file lên trước bằng `scripts/demo-lesson-files/u
 
 **Demo luồng học thích ứng với `h2@gmail.com`** (cần Python 3 và `psql`). Hệ thống không seed tài khoản: đăng ký `h2@gmail.com` qua `POST /api/users/register` trước. Đặt trong `.env` trước khi khởi động service: `SUPABASE_URL`, `SUPABASE_SECRET_KEY` của project chung; để chấm Writing bằng AI thì thêm `LEARNING_LLM_BASE_URL`, `LEARNING_LLM_API_KEY`, `LEARNING_LLM_MODEL`. `setup` hỏi xác nhận trước khi xóa dữ liệu demo có sẵn của `h2` (gõ đúng mã tài khoản được in ra) và hủy gói Premium của `h2` để demo đúng như học viên thường.
 
-1. Kéo code, chạy lại các service để Flyway nạp Content `V156`–`V165` (gồm seed Writing IELTS 6.0 và nội dung ôn Writing) và Learning `V76`–`V78`.
+1. Kéo code, chạy lại các service để Flyway nạp Content `V156`–`V169` (gồm seed Writing IELTS 6.0 và nội dung ôn Writing) và Learning `V76`–`V80`.
 2. Chạy `scripts/demo-learner-state/setup-h2.cmd` (nhập mật khẩu của `h2`; với DB Compose đặt `PGPORT=5440` trước).
    Khi script yêu cầu, chạy lại `LearningServiceApplication`; cửa sổ tự chạy tiếp và lưu bản chụp.
 3. Trước mỗi lần demo, chạy `scripts/demo-learner-state/reset-h2.cmd` (vài giây, không cần restart).

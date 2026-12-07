@@ -12,7 +12,7 @@ The backend runs on one Linux VPS with Docker Engine, Compose **2.30.0 or later*
 4. As root on the VPS, configure a read-only GHCR token using `docker login ghcr.io --password-stdin`. The deploy workflow checks image existence on the runner; pulls on the VPS use its separately provisioned registry credentials. Keep `/root/.docker` private. Credentials never appear in image build arguments.
 5. Provision a **separate** backup SSH key on the VPS and pin the backup host key in root's `known_hosts` using a trusted out-of-band fingerprint. Create the target as an empty, dedicated private directory. The first backup creates `.ieltspath-backup-root`; a nonempty unmarked directory is rejected. Ensure the backup user cannot read other users' files. Test connectivity without copying production data.
 6. Create the GitHub environment `production` with required reviewers and deployment branch restrictions. These settings are configured in GitHub; YAML alone cannot enforce required reviewers. Add `DEPLOY_HOST` and `DEPLOY_USER` environment variables. Add secrets `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` (the independently verified VPS host key, **not** `ssh-keyscan` output), and `PRODUCTION_CONFIG_JSON`.
-7. Start from [`config.example.json`](../scripts/production/config.example.json), populate its blank fields privately, and store the whole JSON as `PRODUCTION_CONFIG_JSON`. Never commit the populated file. PostgreSQL, Redis, RabbitMQ, and nine database passwords require at least 32 URL-safe characters; JWT secrets must be different Base64 strings encoding at least 32 random bytes. Optional LLM/Speech/storage fields may remain blank; unsupported features then follow their existing unavailable/fallback behavior. This deployment workflow never calls an LLM. Email is off while `NOTIFICATION_MAIL_ENABLED` is `false`; set it `true` together with `SMTP_HOST`, `MAIL_FROM` and `NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET` (at least 32 random characters, signs the opt-out link of learning mails), or rendering stops. `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTH` and `SMTP_STARTTLS` go to Notification as given; the web and API links come from `FRONTEND_ORIGIN` and `API_HOST`.
+7. Start from [`config.example.json`](../scripts/production/config.example.json), populate its blank fields privately, and store the whole JSON as `PRODUCTION_CONFIG_JSON`. Never commit the populated file. PostgreSQL, Redis, RabbitMQ, and nine database passwords require at least 32 URL-safe characters; JWT secrets must be different Base64 strings encoding at least 32 random bytes. `ACCESS_KEY_CODE_SECRET` is required and must be Base64 of exactly 32 random bytes (`openssl rand -base64 32`); it reaches Access only and encrypts the full code of each activation key batch, so rendering stops without it. Keep a copy outside the VPS: losing it makes already created codes unreadable, though the keys still activate. Optional LLM/Speech/storage fields may remain blank; unsupported features then follow their existing unavailable/fallback behavior. This deployment workflow never calls an LLM. Email is off while `NOTIFICATION_MAIL_ENABLED` is `false`; set it `true` together with `SMTP_HOST`, `MAIL_FROM` and `NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET` (at least 32 random characters, signs the opt-out link of learning mails), or rendering stops. `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTH` and `SMTP_STARTTLS` go to Notification as given; the web and API links come from `FRONTEND_ORIGIN` and `API_HOST`.
 
 The JSON secret must fit GitHub's secret size limit. It is a flat map of string values. No embedded newline, CR, or NUL is accepted in service env values. All supplied values are masked before rendering. Only the renderer's explicit allowlist is emitted; adding an arbitrary key to the JSON does not inject it into containers.
 
@@ -123,9 +123,9 @@ Deploy in this order and wait for each service to be healthy before the next:
 
 | Step | Release | Notes |
 | --- | --- | --- |
-| 1 | learning-service | Migrations `V76`–`V78`. Reads the new optional fields and accepts SHORT. New essays need a question id from Content: until step 3 they answer `503 ESSAY_PROMPT_UNIDENTIFIED`. |
+| 1 | learning-service | Migrations `V78`–`V80`. Reads the new optional fields and accepts SHORT. New essays need a question id from Content: until step 3 they answer `503 ESSAY_PROMPT_UNIDENTIFIED`. |
 | 2 | assessment-service | Migration `V39` and the examiner checklist form. Additive: it changes nothing for essays that are not short answers, and only the new Learning sends short answers. |
-| 3 | content-service | Sends `questionId` on questions, accepts SHORT, and runs the seed migrations `V160`–`V165` (IELTS 6.0 Writing seed and Writing review content) from the same image. |
+| 3 | content-service | Sends `questionId` on questions, accepts SHORT, and runs the seed migrations `V164`–`V169` (IELTS 6.0 Writing seed and Writing review content) from the same image. |
 | 4 | Reseed and rebuild | Not a deploy; see below. |
 
 Keep Content last. The seed migrations ship in the Content image, so they run with step 3: the short prompts they publish
@@ -139,8 +139,8 @@ Flyway applies these at service start; no manual SQL is needed.
 
 | Service | Versions |
 | --- | --- |
-| learning-service | `V76__writing_counted_prompts`, `V77__short_writing_grade_without_band`, `V78__human_review_request_closed` |
-| content-service | `V160__ielts_6_0_writing_regroup` to `V165__writing_error_trap_sets_topup` |
+| learning-service | `V78__writing_counted_prompts`, `V79__short_writing_grade_without_band`, `V80__human_review_request_closed` |
+| content-service | `V164__ielts_6_0_writing_regroup` to `V169__writing_error_trap_sets_topup` |
 | assessment-service | `V39__human_review_short_checklist` |
 
 Flyway does not roll these back (see Rollback and key rotation).
@@ -165,21 +165,21 @@ why step 1 must come first on demo data. No SQL cleanup is provided for other da
 Two Content migrations also change what old Learning rows point at, which is another reason the reseed is required and no
 backfill is provided:
 
-- `V160` moves lessons between the three IELTS 6.0 Writing topics. A learner's `lesson_progress.topic_id` still holds the old
+- `V164` moves lessons between the three IELTS 6.0 Writing topics. A learner's `lesson_progress.topic_id` still holds the old
   topic, so a lesson completed before the release shows as incomplete in its new topic, the next lesson is gated and the
   topic test stays locked, until the learner opens each moved lesson again.
-- `V160` also removes the knowledge point `V60_DATA_TREND_WORDS` (merged into `DEMO_WRITING_TREND_LANGUAGE`). Learning keeps
+- `V164` also removes the knowledge point `V60_DATA_TREND_WORDS` (merged into `DEMO_WRITING_TREND_LANGUAGE`). Learning keeps
   that id in its evidence, mastery profiles and review items.
 
 ### Manual content before a demo or release
 
-- **Chart images are not uploaded.** Migration `V162` (`W60-5`, Task 1 bar chart) and `V163` (`W6-TT-TASK1-DATA`, Task 1
+- **Chart images are not uploaded.** Migration `V166` (`W60-5`, Task 1 bar chart) and `V167` (`W6-TT-TASK1-DATA`, Task 1
   table) create image asset rows, but the files do not exist yet. Upload them as described in
   [course-writing-charts](assets/course-writing-charts/README.md) before a learner sees the Task 1 lesson or test.
-- **Demo PDFs for `W60-4`, `W60-5` and `W60-6` are missing.** `V162` links slide, handout and practice documents named
+- **Demo PDFs for `W60-4`, `W60-5` and `W60-6` are missing.** `V166` links slide, handout and practice documents named
   `lesson-document/demo-seed-261201/w60-N-{slide,handout,practice}.pdf`, but `scripts/demo-lesson-files/lessons.json` has no
   entries for these stems. Add them and run `scripts/demo-lesson-files/upload_demo_lesson_files.py`.
-- **AI-authored content needs examiner review.** Migrations `V160`–`V165` (IELTS 6.0 Writing lessons, short prompts with
+- **AI-authored content needs examiner review.** Migrations `V164`–`V169` (IELTS 6.0 Writing lessons, short prompts with
   checklists, review sets and error-trap sets) were drafted with AI, and their headers say so. An IELTS examiner must review
   them before they reach learners.
 
@@ -189,7 +189,7 @@ Set `OBSERVABILITY_ENABLED` to string `true` and provide `GRAFANA_ADMIN_PASSWORD
 
 ## Frontend CDN
 
-Use the frontend repository as the CDN project root. Build with `npm ci && npm run build`, output `dist`, and configure public build variables `VITE_API_BASE_URL=https://api.<domain>`, `VITE_USE_MOCK_LEARNING=false`, and `VITE_USE_MOCK_ROCKET=false`. These variables are bundled and must never contain credentials. Use only the custom `app.<domain>` origin for production; provider preview domains have different cookie-site behavior.
+Use the frontend repository as the CDN project root. Build with `npm ci && npm run build`, output `dist`, and configure public build variables `VITE_API_BASE_URL=https://api.<domain>`, `VITE_USE_MOCK_LEARNING=false`, and `VITE_USE_MOCK_ROCKET=false`. For Google sign-in also set `VITE_GOOGLE_CLIENT_ID` to the web client ID and put the same ID in `GOOGLE_CLIENT_IDS` of the private JSON (comma-separated when several); without the JSON value User logs "Google sign-in tắt" and the button cannot sign anyone in. These variables are bundled and must never contain credentials. Use only the custom `app.<domain>` origin for production; provider preview domains have different cookie-site behavior.
 
 For Vercel, [`vercel.json`](../../frontend/vercel.json) supplies the [documented Vite SPA rewrite](https://vercel.com/docs/frameworks/frontend/vite#using-vite-to-make-spas). For Cloudflare Pages, place the provided `_redirects` content (`/* /index.html 200`) in `frontend/public/_redirects` before the build, following its [relative proxy rule](https://developers.cloudflare.com/pages/configuration/redirects/#proxying); the staged example is named `cloudflare-pages-redirects.example` to avoid selecting a provider implicitly. Do not install both provider-specific alternatives without reviewing the chosen CDN's behavior.
 

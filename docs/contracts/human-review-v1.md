@@ -444,13 +444,19 @@ For the examiner:
   signed download URL valid for `assessment.speaking.recording-url-ttl-seconds` (default 900). Only the examiner who holds the
   job gets it (`403` for any other, also before the job is claimed). The URL is neither stored nor logged.
 - `POST /api/assessments/grading-jobs/{jobId}/human-review` for a Speaking job takes exactly the four criteria `FC`, `LR`,
-  `GRA` and `PR`, each once (`400` otherwise), and no `annotations` (there is no text to mark). `errorCodes` may be empty.
+  `GRA` and `PR`, each once (`400` otherwise), and no `annotations` (there is no text to mark). `errorCodes` may be empty; every code
+  in it must start with `SPK_` (`400` otherwise) and be an active code of the catalogue (`422 UNKNOWN_ERROR_CODE`). A Writing
+  review in turn refuses any `SPK_` code, in `errorCodes` or in an annotation (`400`): the catalogue shares its categories between
+  the skills, and a Speaking code is evidence against a Speaking trap point.
   Repeating the identical grade is idempotent, as for Writing.
 
-A finished Speaking review announces `GradingCompleted` with skill `SPEAKING` to the learner; it does not send
-`HumanReviewCompleted.v1`, because a Speaking answer outside a lesson changes no mastery. The learner reads the result through
-`GET /internal/assessments/human-reviews/{id}` (same shape as for Writing, `annotations` null). Cancelling works as for
-Writing.
+A finished Speaking review announces `GradingCompleted` with skill `SPEAKING` to the learner, and also sends
+`HumanReviewCompleted.v1` (criteria `FC`, `LR`, `GRA`, `PR` with their bands, `errorCodes` the `SPK_` codes chosen, each counted
+once), like a Writing review. Learning
+counts it toward mastery only for an answer recorded inside a lesson's practice attempt (see
+[`human-review-completed-v1.md`](human-review-completed-v1.md)); for any other Speaking answer it records nothing. The learner reads
+the result through `GET /internal/assessments/human-reviews/{id}` (same shape as for Writing, `annotations` null). Cancelling works as
+for Writing.
 
 ### What a Speaking examiner adds to the bands (`speakingDetail`)
 

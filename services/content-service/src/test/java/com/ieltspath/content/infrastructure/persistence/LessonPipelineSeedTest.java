@@ -419,8 +419,9 @@ class LessonPipelineSeedTest {
                 "FOUNDATION_WRITING_MESSAGES", "IELTS_5_0_GRAMMAR", "IELTS_5_0_VOCABULARY", "IELTS_5_0_WRITING",
                 "IELTS_5_0_WRITING_DATA", "TREES_WRITING", "DEMO_WRITING", "IELTS_6_0_WRITING",
                 "WRITING_6_5_DISCUSSION", "IELTS_7_0_WRITING", "IELTS_8_0_WRITING_STYLE", "IELTS_8_0_WRITING_ARGUMENT");
-        // Speaking has a chặng in the 6.0 course and one in the 7.0 course, between Reading and Writing.
-        List<String> speaking = List.of("IELTS_6_0_SPEAKING", "SPEAKING_FRAMEWORK");
+        // Speaking has five chặng in the 6.0 course and one in the 7.0 course, between Reading and Writing.
+        List<String> speaking = List.of("IELTS_6_0_SPEAKING", "IELTS_6_0_SPEAKING_PART1", "IELTS_6_0_SPEAKING_PART2",
+                "IELTS_6_0_SPEAKING_PART3", "IELTS_6_0_SPEAKING_LANGUAGE", "SPEAKING_FRAMEWORK");
         List<String> expected = new ArrayList<>(listening);
         expected.addAll(readingTopics);
         expected.addAll(speaking);
@@ -635,13 +636,29 @@ class LessonPipelineSeedTest {
                 Map.entry("TR-PS-MIXED", "T1"), Map.entry("TR-PS-T2-READING", "T2"),
                 // Writing lessons offer no Practice: their practice sets are free-standing.
                 Map.entry("SPK-PS-1", "S55-1"), Map.entry("SPK-PS-2", "S60-1"),
-                Map.entry("SPK-PS-3", "S60-2"), Map.entry("SPK-PS-4", "S65-1"),
+                Map.entry("SPK-PS-3", "S60-2"), Map.entry("SPK-PS-4", "S65-1"), Map.entry("SPK-PS-PR", "SPK-PR-1"),
                 Map.entry("SPK-REC-1", "S55-1"), Map.entry("SPK-REC-2", "S60-1"),
                 Map.entry("SPK-REC-3", "S60-2"), Map.entry("SPK-REC-4", "S65-1"),
                 Map.entry("DEMO-LESSON-PS-T2_L", "T2_L"),
                 Map.entry("S6-1-PS", "S6-1"), Map.entry("S6-1-REC", "S6-1"),
                 Map.entry("S6-2-PS", "S6-2"), Map.entry("S6-2-REC", "S6-2"),
-                Map.entry("S6-3-PS", "S6-3"), Map.entry("S6-3-REC", "S6-3"))));
+                Map.entry("S6-3-PS", "S6-3"), Map.entry("S6-3-REC", "S6-3"),
+                Map.entry("S6-4-PS", "S6-4"), Map.entry("S6-4-REC", "S6-4"),
+                Map.entry("S6-5-PS", "S6-5"), Map.entry("S6-5-REC", "S6-5"),
+                Map.entry("S6-6-PS", "S6-6"), Map.entry("S6-6-REC", "S6-6"),
+                Map.entry("S6-7-PS", "S6-7"), Map.entry("S6-7-REC", "S6-7"),
+                Map.entry("S6-8-PS", "S6-8"), Map.entry("S6-8-REC", "S6-8"),
+                Map.entry("S6-9-PS", "S6-9"), Map.entry("S6-9-REC", "S6-9"),
+                Map.entry("S6-10-PS", "S6-10"), Map.entry("S6-10-REC", "S6-10"),
+                Map.entry("S6-11-PS", "S6-11"), Map.entry("S6-11-REC", "S6-11"),
+                Map.entry("S6-12-PS", "S6-12"), Map.entry("S6-12-REC", "S6-12"),
+                Map.entry("S6-13-PS", "S6-13"), Map.entry("S6-13-REC", "S6-13"),
+                Map.entry("S6-14-PS", "S6-14"), Map.entry("S6-14-REC", "S6-14"),
+                Map.entry("S6-15-PS", "S6-15"), Map.entry("S6-15-REC", "S6-15"),
+                Map.entry("S6-16-PS", "S6-16"), Map.entry("S6-16-REC", "S6-16"),
+                Map.entry("S6-17-PS", "S6-17"), Map.entry("S6-17-REC", "S6-17"),
+                Map.entry("S6-18-PS", "S6-18"), Map.entry("S6-18-REC", "S6-18"),
+                Map.entry("S6-19-PS", "S6-19"), Map.entry("S6-19-REC", "S6-19"))));
         // The one-question V4 demo package is too small to be anyone's Practice.
         assertThat(jdbc.queryForObject("SELECT lesson_id FROM content_packages WHERE code = 'DEMO_MAIN_FLOW_READING'",
                 Map.of(), UUID.class)).isNull();

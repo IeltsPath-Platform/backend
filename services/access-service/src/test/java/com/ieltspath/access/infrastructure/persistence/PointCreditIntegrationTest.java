@@ -263,6 +263,23 @@ class PointCreditIntegrationTest {
         assertEquals(23L, jdbc.queryForObject("SELECT balance FROM point_wallets WHERE user_id = ?", Long.class, userId));
     }
 
+    @Test
+    void rewardsOnlyFillTheWalletUpToItsLimitBadgesIncluded() {
+        UUID userId = UUID.randomUUID();
+        jdbc.update("INSERT INTO point_wallets(user_id, balance, total_credited, total_debited) VALUES (?, 997, 997, 0)",
+                userId);
+
+        PointCreditResult badge = grant(userId, 50, "badge:STREAK_100", LearningRewardReason.BADGE);
+        assertEquals(3, badge.granted());
+        assertEquals(true, badge.capped());
+        assertEquals(1000, badge.balance());
+
+        PointCreditResult atLimit = grant(userId, 5, "quest:daily:full", LearningRewardReason.DAILY_QUEST);
+        assertEquals(0, atLimit.granted());
+        assertEquals(true, atLimit.capped());
+        assertNull(atLimit.transactionId());
+    }
+
     private static HttpEntity<String> request(String body, String token) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);

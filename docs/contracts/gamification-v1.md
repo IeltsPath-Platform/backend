@@ -1,8 +1,7 @@
 # Gamification v1
 
 Learning Service keeps the learner's XP and level, hearts, streak, daily quests, badges and weekly league. Points live in
-Access Service; Learning owes points to a learner for streaks, quests and badges and sends them over RabbitMQ (see
-[Points rewards](#points-rewards)). FE: the dashboard (level, hearts, streak, quests), the badges screen and the league tab.
+Access Service; Learning gives no points as a reward (see [Points](#points)). FE: the dashboard (level, hearts, streak, quests), the badges screen and the league tab.
 
 All routes are under `/api/learning`, role `CUSTOMER` unless stated, and act on the verified caller only. Errors use the
 body `{ "detail": string, "code": string }`.
@@ -117,7 +116,7 @@ pay a day the learner did not study. Applying or regrading a result, or replayin
 
 ### Streak rewards
 
-Each multiple of 7 days pays +100 XP and +10 points; day 30 pays +500 XP (no points). A milestone pays once per streak run.
+Each multiple of 7 days pays +100 XP; day 30 pays +500 XP. A milestone pays once per streak run.
 
 ### `POST /internal/learning/streaks`
 
@@ -161,7 +160,7 @@ reads Content with that request's token, so a message consumer never makes them)
 
 | Type | Done when | Reward |
 | --- | --- | --- |
-| `PRACTICE` | 5 objective answers (lesson, Practice, free practice, review) | +20 XP, +5 points |
+| `PRACTICE` | 5 objective answers (lesson, Practice, free practice, review) | +20 XP |
 | `WEAKNESS` | 3 answers on the target point in free practice or review | +30 XP |
 | `PRACTICE_PLUS` | 10 objective answers; replaces `WEAKNESS` when no point suits | +30 XP |
 | `STREAK` | any new answer submitted today (not an assessment result) | +10 XP |
@@ -169,7 +168,7 @@ reads Content with that request's token, so a message consumer never makes them)
 ```json
 { "date": "2026-10-18", "completed": 1,
   "quests": [
-    { "type": "PRACTICE", "required": 5, "progress": 5, "completed": true, "xpReward": 20, "pointsReward": 5,
+    { "type": "PRACTICE", "required": 5, "progress": 5, "completed": true, "xpReward": 20, "pointsReward": 0,
       "target": null },
     { "type": "WEAKNESS", "required": 3, "progress": 1, "completed": false, "xpReward": 30, "pointsReward": 0,
       "target": { "knowledgePointId": "…", "code": "R60_TFNG_F_VS_NG", "name": "…" } },
@@ -188,15 +187,15 @@ lowest mastery. A reward is paid once, when the quest completes; there is no cla
 The active badges and any inactive badge the learner already holds, ordered by code:
 
 ```json
-[{ "code": "STREAK_7", "name": "Chuỗi 7 ngày", "description": "…", "rewardPoints": 5, "awarded": true,
+[{ "code": "STREAK_7", "name": "Chuỗi 7 ngày", "description": "…", "rewardPoints": 0, "awarded": true,
    "awardedAt": "2026-10-17T14:00:00Z", "progress": { "current": 7, "target": 7 } },
- { "code": "COURSE_PASSED", "name": "…", "description": "…", "rewardPoints": 20, "awarded": false, "awardedAt": null,
+ { "code": "COURSE_PASSED", "name": "…", "description": "…", "rewardPoints": 0, "awarded": false, "awardedAt": null,
    "progress": null }]
 ```
 
 `progress` is present for counted badges and `null` for the others. Catalog: `STREAK_7`, `STREAK_30`, `STREAK_100`,
 `KP_MAINTAIN_10`, `KP_MAINTAIN_50`, `FIRST_TOPIC_TEST`, `COURSE_PASSED`, `LEVEL_10`, `QUESTS_30`. A badge is awarded once and
-never taken back; its points are paid when it is first awarded.
+never taken back. `rewardPoints` and a quest's `pointsReward` are always 0 and stay in the responses for older clients.
 
 ### `PATCH /admin/badges/{code}`
 
@@ -231,22 +230,10 @@ this week.
 `weeks` 1 to 26 (default 8), else `400 INVALID_WEEKS`. Closed weeks, newest first:
 `[{ "weekStart": "2026-10-11", "tier": "SILVER", "weeklyXp": 340, "finalRank": 2, "outcome": "PROMOTED" }]`.
 
-## Points rewards
+## Points
 
-Mastered knowledge points, streak milestones, completed quests and badges owe the learner points. The amount is queued as a
-`PENDING` grant in the same transaction as the thing that earned it. A relay sends each grant to Access on exchange
-`learning.points` (routing key `points.grant.requested`, payload `{ grantId, userId, amount, reason, referenceId }`) and
-Access answers on `points.grant.settled` with `{ grantId, status: GRANTED | CAPPED | FAILED, error }`. `reason` is one of
-`STREAK_MILESTONE`, `KP_MASTERED` (+5 points the first time a point reaches 90% mastery through practice; `referenceId` is
-the point id), `DAILY_QUEST` or `BADGE`. Access accepts every value of `LearningRewardReason` and credits a grant id once,
-so a resend is safe; a grant with no answer is sent again after 5 minutes and given up after 10 sends. Access's answer
-is read from `learning.points-grant-settled`; an answer that cannot be read goes to `learning.points-grant-settled.dlq`,
-and a failure to record it is retried through `learning.points-grant-settled.retry` (30 seconds, 5 times) before it is
-dead-lettered too. Points Access caps per
-day are reported as `CAPPED`: streak, quest and knowledge-point rewards share the daily limit; badge rewards are outside it
-because a badge is earned once (agreed 2026-10-18; Access commit `f2f50e8`). The agreed message shape is contract C6 in
-`plans/261017-1931-mastery-practice-and-progress/reports/work-split.md`; Access's consumer behavior is in
-the [Access points contract](access-points-v1.md); Access has no HTTP route that credits points.
+Streaks, quests, badges and mastered knowledge points give no points. Learning still sends one kind of grant through its
+reward queue, the refund of AI grading points (`ai-result-report-v1.md`, [Access points contract](access-points-v1.md)).
 
 ## Configuration
 

@@ -50,8 +50,8 @@ class DemoLessonMaterialMigrationTest {
                 WHERE c.code = 'IELTS_6_0' AND t.status = 'ACTIVE' AND l.status = 'PUBLISHED'
                 """);
 
-        // 32 lessons, plus the three Writing lessons "Viết cả bài" (one per Writing chặng).
-        assertThat(lessons).hasSize(35);
+        // 48 lessons, plus the three Writing lessons "Viết cả bài" (one per Writing chặng).
+        assertThat(lessons).hasSize(51);
         assertThat(lessons).extracting(row -> row.get("skill"))
                 .contains("READING", "LISTENING", "WRITING", "SPEAKING");
         assertThat(lessons).allSatisfy(row -> {
