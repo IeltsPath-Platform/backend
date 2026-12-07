@@ -68,6 +68,9 @@ class ActivateKeyUseCaseTest {
     @Spy
     private ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
 
+    @Spy
+    private PointBalanceLimit balanceLimit = new PointBalanceLimit(1000);
+
     @InjectMocks
     private ActivateKeyUseCase activateKeyUseCase;
 
@@ -120,6 +123,26 @@ class ActivateKeyUseCaseTest {
         ArgumentCaptor<OutboxEvent> event = ArgumentCaptor.forClass(OutboxEvent.class);
         verify(outboxEventRepository).save(event.capture());
         assertThat(event.getValue().getEventType()).isEqualTo("PointCredited");
+    }
+
+    @Test
+    @DisplayName("Should refuse a POINTS key that would pass the wallet limit and keep the key unused")
+    void shouldRefusePointsKeyPastTheWalletLimit() {
+        UUID productId = UUID.randomUUID();
+        ActivationKey key = ActivationKey.create(productId, keyCode.codeHash(), keyCode.codeHint(), null, null);
+        KeyProduct product = KeyProduct.createPointsProduct("POINT_50", "50 Points", 50);
+
+        when(keyActivationRepository.findByIdempotencyKey("idem-full")).thenReturn(Optional.empty());
+        when(activationKeyRepository.findByCodeHash(keyCode.codeHash())).thenReturn(Optional.of(key));
+        when(keyProductRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(pointWalletRepository.findByUserId(userId))
+                .thenReturn(Optional.of(new PointWallet(userId, 951, 951, 0, 0, null)));
+
+        assertThatThrownBy(() -> activateKeyUseCase.execute(new ActivateKeyCommand(userId, rawKey, "idem-full")))
+                .isInstanceOf(com.ieltspath.access.domain.exception.PointBalanceLimitException.class);
+        verify(pointWalletRepository, never()).save(any());
+        verify(activationKeyRepository, never()).save(any());
+        verifyNoInteractions(pointLedgerRepository, outboxEventRepository);
     }
 
     @Test

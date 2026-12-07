@@ -50,7 +50,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @Testcontainers(disabledWithoutDocker = true)
 @DataJpaTest(properties = {"spring.cloud.config.enabled=false", "spring.jpa.hibernate.ddl-auto=validate"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ActivateKeyUseCase.class, ActivationKeyRepositoryAdapter.class, KeyProductRepositoryAdapter.class,
+@Import({ActivateKeyUseCase.class, com.ieltspath.access.application.usecase.PointBalanceLimit.class, ActivationKeyRepositoryAdapter.class, KeyProductRepositoryAdapter.class,
         KeyActivationRepositoryAdapter.class, PointWalletRepositoryAdapter.class, PointLedgerRepositoryAdapter.class,
         SubscriptionRepositoryAdapter.class, PlanRepositoryAdapter.class, OutboxEventRepositoryAdapter.class,
         JdbcUserEmailVerificationRepository.class, AccessPersistenceMapper.class,

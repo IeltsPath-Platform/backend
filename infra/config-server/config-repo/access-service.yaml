@@ -33,6 +33,8 @@ spring:
 
 access:
   points:
+    # The most points one wallet may hold; refunds may go above it.
+    max-balance: ${ACCESS_POINTS_MAX_BALANCE:1000}
     reconciliation:
       enabled: ${ACCESS_POINTS_RECONCILIATION_ENABLED:false}
       interval: ${ACCESS_POINTS_RECONCILIATION_INTERVAL:PT24H}

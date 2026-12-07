@@ -4,6 +4,7 @@ import com.ieltspath.access.application.command.AdjustPointsCommand;
 import com.ieltspath.access.application.result.PointLedgerResult;
 import com.ieltspath.access.domain.aggregate.PointWallet;
 import com.ieltspath.access.domain.entity.PointLedgerEntry;
+import com.ieltspath.access.domain.exception.PointBalanceLimitException;
 import com.ieltspath.access.domain.repository.PointLedgerRepository;
 import com.ieltspath.access.domain.repository.PointWalletRepository;
 import com.ieltspath.access.domain.vo.PointTransactionType;
@@ -20,9 +21,13 @@ public class AdjustPointsUseCase {
     private final PointWalletRepository pointWalletRepository;
     private final PointLedgerRepository pointLedgerRepository;
 
-    public AdjustPointsUseCase(PointWalletRepository pointWalletRepository, PointLedgerRepository pointLedgerRepository) {
+    private final PointBalanceLimit balanceLimit;
+
+    public AdjustPointsUseCase(PointWalletRepository pointWalletRepository, PointLedgerRepository pointLedgerRepository,
+                               PointBalanceLimit balanceLimit) {
         this.pointWalletRepository = pointWalletRepository;
         this.pointLedgerRepository = pointLedgerRepository;
+        this.balanceLimit = balanceLimit;
     }
 
     public PointLedgerResult execute(AdjustPointsCommand command) {
@@ -39,6 +44,10 @@ public class AdjustPointsUseCase {
         PointWallet wallet = pointWalletRepository.findByUserId(command.userId())
                 .orElseGet(() -> PointWallet.create(command.userId()));
 
+        if (command.delta() > balanceLimit.room(wallet)) {
+            throw new PointBalanceLimitException("Ví chỉ giữ tối đa " + balanceLimit.max() + " point, tài khoản này chỉ cộng thêm được "
+                    + balanceLimit.room(wallet) + " point.");
+        }
         if (command.delta() >= 0) {
             wallet.credit(command.delta());
         } else {

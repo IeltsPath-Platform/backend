@@ -28,16 +28,19 @@ public class CreditPointsWriter {
     private static final Duration WINDOW = Duration.ofHours(24);
 
     private final int dailyLimit;
+    private final PointBalanceLimit balanceLimit;
 
     public CreditPointsWriter(PointWalletRepository walletRepository,
                               PointLedgerRepository ledgerRepository,
                               PointCreditRequestRepository creditRequestRepository,
-                              @Value("${access.points.daily-earn-limit:20}") int dailyLimit) {
+                              @Value("${access.points.daily-earn-limit:20}") int dailyLimit,
+                              PointBalanceLimit balanceLimit) {
         if (dailyLimit < 0) throw new IllegalArgumentException("Daily point earning limit cannot be negative");
         this.walletRepository = walletRepository;
         this.ledgerRepository = ledgerRepository;
         this.creditRequestRepository = creditRequestRepository;
         this.dailyLimit = dailyLimit;
+        this.balanceLimit = balanceLimit;
     }
 
     @Transactional
@@ -55,13 +58,15 @@ public class CreditPointsWriter {
         // A rolling 24 hours rather than a calendar day: a day boundary (UTC or the learner's) would let the limit be
         // used up just before it and again just after.
         long earnedToday = creditRequestRepository.sumGrantedSince(command.userId(), Instant.now().minus(WINDOW));
-        int granted = command.reason() == LearningRewardReason.BADGE
+        int allowedToday = command.reason() == LearningRewardReason.BADGE
                 ? command.amount()
                 : (int) Math.min(command.amount(), Math.max(0L, (long) dailyLimit - earnedToday));
-        boolean capped = granted < command.amount();
-
         PointWallet wallet = walletRepository.findByUserId(command.userId())
                 .orElseGet(() -> PointWallet.create(command.userId()));
+        // Every reward, badges included, only fills the wallet up to its limit; the rest is not owed later.
+        int granted = (int) Math.min(allowedToday, balanceLimit.room(wallet));
+        boolean capped = granted < command.amount();
+
         UUID transactionId = null;
         if (granted > 0) {
             wallet.credit(granted);

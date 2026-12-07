@@ -2,6 +2,8 @@ package com.ieltspath.access.infrastructure.persistence;
 
 import com.ieltspath.access.application.command.DebitPointsCommand;
 import com.ieltspath.access.application.usecase.PointDebitWriter;
+import com.ieltspath.access.domain.vo.PointDirection;
+import com.ieltspath.access.domain.vo.PointTransactionType;
 import com.ieltspath.access.infrastructure.persistence.adapter.OutboxEventRepositoryAdapter;
 import com.ieltspath.access.infrastructure.persistence.adapter.PointLedgerRepositoryAdapter;
 import com.ieltspath.access.infrastructure.persistence.adapter.PointWalletRepositoryAdapter;
@@ -20,6 +22,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -42,6 +45,7 @@ class PointDebitPersistenceTest {
     }
 
     @Autowired PointDebitWriter writer;
+    @Autowired PointLedgerRepositoryAdapter ledger;
     @Autowired JdbcTemplate jdbc;
     @Autowired TestEntityManager entityManager;
 
@@ -59,5 +63,25 @@ class PointDebitPersistenceTest {
         assertEquals("3", jdbc.queryForObject(
                 "SELECT payload ->> 'amount' FROM outbox_events WHERE aggregate_id = ? AND event_type = 'PointDebited'",
                 String.class, userId));
+    }
+
+    @Test
+    void historyIsFilteredByKindAndByDirection() {
+        UUID userId = UUID.randomUUID();
+        jdbc.update("INSERT INTO point_wallets (user_id, balance, total_credited) VALUES (?, 100, 100)", userId);
+        writer.debit(new DebitPointsCommand(userId, userId, 3, "LESSON_WRITING", UUID.randomUUID(),
+                "essay:" + userId, "Writing grading"));
+        writer.debit(new DebitPointsCommand(userId, userId, 5, "HEART_REFILL", UUID.randomUUID(),
+                "heart:" + userId, "Hồi tim"));
+        entityManager.flush();
+
+        assertEquals(List.of(-3L, -5L).stream().sorted().toList(), deltas(userId, null, null));
+        assertEquals(List.of(-5L), deltas(userId, PointTransactionType.HEART_REFILL_DEBIT, null));
+        assertEquals(2, deltas(userId, null, PointDirection.OUT).size());
+        assertEquals(List.of(), deltas(userId, null, PointDirection.IN));
+    }
+
+    private List<Long> deltas(UUID userId, PointTransactionType type, PointDirection direction) {
+        return ledger.findByUserId(userId, type, direction, 0, 20).stream().map(entry -> entry.getDelta()).sorted().toList();
     }
 }
