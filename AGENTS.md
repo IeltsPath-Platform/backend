@@ -301,6 +301,15 @@ src/main/java/com/ieltspath/<service>
   nhờ Mentor chữa essay lesson/Practice đã chấm (`human-review-v1.md`): kết quả của giám khảo thay bằng chứng Writing do AI ghi
   (`lesson_writing`, `practice_set`) cho các KP tiêu chí giám khảo chấm, dựng lại hồ sơ mastery và đóng bài ôn tùy chọn
   `WRITING_CRITERION` của tiêu chí đạt; không đổi cổng bài học hay Practice đã đạt.
+- Luật đếm bài viết: mỗi đề viết (`questionId` của Content, mọi version của câu hỏi là một đề) chỉ lần chấm thành công đầu tiên
+  của học viên ghi bằng chứng, ở mọi đường (essay lesson, essay Practice, essay bài kiểm tra, giám khảo); "đầu tiên" là bài chấm
+  xong trước và `FAILED` không bao giờ tính. Bài sửa, bài viết lại, làm lại Practice, thi lại và giám khảo chấm bài khác của cùng
+  đề vẫn được chấm và nhận xét nhưng không ghi bằng chứng; giám khảo chấm đúng bài đang được tính thì thay bằng chứng AI của bài
+  đó, còn khi đề chưa có bài nào được tính thì bài đó trở thành bài được tính. Bảng `writing_counted_prompts` (một dòng mỗi học
+  viên và đề) giữ bài được tính; báo cáo AI sai (lỗi `SCORE`) được chấp nhận trên bài đó thì bỏ bằng chứng và xoá dòng để bài sau
+  được tính. Bằng chứng bài viết mang `question_version_id`. Essay bài kiểm tra do Learning chấm nhận ra đề qua question version
+  của bài thi (Content không gửi `questionId` cho Learning ở đường này). Bài viết mới bắt buộc có `questionId` (thiếu thì
+  `503 ESSAY_PROMPT_UNIDENTIFIED`); bài cũ không có `questionId` không bao giờ được tính.
 - Bằng chứng essay (lesson và Practice): mỗi tiêu chí rubric (TA/TR, CC, LR, GRA) là một bằng chứng riêng cho KP tiêu
   chí được ánh xạ (`DEMO_WRITING_CRITERION_*`, bảng `writing_criterion_knowledge_points` ở Content), đúng khi band tiêu chí
   >= `passBand`. Khối `judgments` trong prompt chỉ chứa KP gắn với đề (`question_knowledge_points`, tối đa 4, theo thứ tự của

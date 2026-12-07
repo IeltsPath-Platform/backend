@@ -85,6 +85,7 @@ public record PackageVersionContentResult(
         }
     }
 
+    /** {@code questionId} is the question all of its versions share; null when the reader did not look it up. */
     public record Item(
             UUID questionVersionId,
             int sortOrder,
@@ -97,8 +98,16 @@ public record PackageVersionContentResult(
             UUID groupId,
             List<KnowledgePointMapping> knowledgePointMappings,
             String guide,
-            List<Image> images
+            List<Image> images,
+            UUID questionId
     ) {
+        public Item(UUID questionVersionId, int sortOrder, String stem, String optionsJson, String answerSpecJson,
+                    String explanation, String hint, double maxScore, UUID groupId,
+                    List<KnowledgePointMapping> knowledgePointMappings, String guide, List<Image> images) {
+            this(questionVersionId, sortOrder, stem, optionsJson, answerSpecJson, explanation, hint, maxScore,
+                    groupId, knowledgePointMappings, guide, images, null);
+        }
+
         public Item(UUID questionVersionId, int sortOrder, String stem, String optionsJson, String answerSpecJson,
                     String explanation, String hint, double maxScore, UUID groupId,
                     List<KnowledgePointMapping> knowledgePointMappings) {
@@ -114,7 +123,7 @@ public record PackageVersionContentResult(
 
         public Item withImages(List<Image> newImages) {
             return new Item(questionVersionId, sortOrder, stem, optionsJson, answerSpecJson, explanation, hint,
-                    maxScore, groupId, knowledgePointMappings, guide, newImages);
+                    maxScore, groupId, knowledgePointMappings, guide, newImages, questionId);
         }
     }
 

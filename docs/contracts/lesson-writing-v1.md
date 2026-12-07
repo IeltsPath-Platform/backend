@@ -49,6 +49,31 @@ V66 adds paraphrasing and vocabulary guidance to those ten guides and clarifies 
 third W1 Task 1 table prompt and its fifth chart reference. Image upload is performed by the content owner; files and exact URLs are in
 [course-writing-charts](../assets/course-writing-charts/README.md).
 
+## Short writing (task `SHORT`, added 2026-12-07)
+
+A short writing prompt is an `ESSAY` block whose question has `answerSpec.task = "SHORT"`
+([`learning-content-internal-v1.md`](learning-content-internal-v1.md)). It runs through the same submit, grading, settle and
+revision flow as any lesson essay, with these differences:
+
+- `GET /lessons/{id}`: the `question` also has `format`, `maxWords` and `checklist: [{code, criterion}]` (all absent for Task 1 and Task 2); `passBand` is absent.
+  The knowledge points behind the checklist are never returned.
+- Word rules come from the prompt: `minWords` to `maxWords` words (`422 ESSAY_TOO_SHORT` / `ESSAY_TOO_LONG`) and at most
+  `maxWords × 15` characters (and never more than `learning.writing.max-chars`). The global 50-word minimum applies to Task 1 and Task 2 only.
+  Because the range depends on the prompt, it is checked once the lesson has been read; only an empty essay or one over `learning.writing.max-chars` is refused before that.
+  A prompt whose spec is incomplete answers `503 ESSAY_PROMPT_INVALID`.
+- Fees are unchanged: every AI grading, a revision included, costs `learning.writing.point-cost` (Premium: 0) and counts against the daily limit.
+- Grading is one LLM request with `docs/contracts/essay-prompt-template-short-v1.txt` (`promptVersion` `SHORT_CHECKLIST@1+tplshort-v1`); it does not read the rubric.
+  The learner's answer is sent inside `<essay>` with closing tags made harmless and the model is told to treat it as data. A reply that is not a JSON object whose `judgments` name at least one checklist code is `INVALID_GRADE` (no charge, same as an essay).
+- Result (`GET /writing-submissions/{id}` and the submit response): `overallBand` is absent, `criteria` is `[]`, and the grade adds
+  `checklist: [{code, knowledgePointId?, judgment: "PASS" | "FAIL" | "NOT_ASSESSED", excerpt?, reason?, fix?}]` (one entry per checklist item, in checklist order) and `rewrite` (the answer rewritten in English; absent when the model gave none or gave Vietnamese).
+  `excerpt` is an exact part of the learner's answer. A judgment is changed to `NOT_ASSESSED` when its quotation is not in the answer, is part of the task, the checklist or the chart facts, or (for `PASS`) has fewer than 3 words; a `PASS` of a point the corrections show to be wrong is `NOT_ASSESSED`, and an unassessed item with such a correction is `FAIL`.
+  `passed` is true when at least one item was assessed and every assessed item is `PASS`.
+  `taskKnowledgePointJudgments` is the per-point result (all assessed items `PASS` gives `PASS`, any `FAIL` gives `FAIL`, none assessed gives `NOT_ASSESSED`, which is no evidence); a point it could not assess gets no mastery evidence, not the pass of the whole answer.
+  `corrections` use every approved Writing error code. Band caps, next bands, criterion study points and task checks do not apply.
+- `countsForMastery` (all essay results, added 2026-12-07): true when this essay holds the prompt that counts toward mastery, or when no essay does yet (so a first essay counts); false when an earlier essay already holds it or the prompt has no question id. Clients warn before a submit that will cost points but not count.
+- Writing progress (`GET /writing/progress`) lists Task 1 and Task 2 only; a short answer is never part of it, and `task=SHORT` is `400 INVALID_TASK`.
+- Examiner: asking an examiner to review a short answer (lesson review request, or a practice essay sent to an examiner) is `409 EXAMINER_NOT_AVAILABLE_FOR_SHORT`; nothing is spent.
+
 ## `POST /lessons/{lessonId}/essays/{blockId}/submissions`
 
 Request: `{"requestId":"<UUID>","essayText":"..."}`. Since 2026-11-29 the essay is graded **in the background**: the
@@ -240,7 +265,9 @@ A graded lesson essay can be rewritten and sent again (`POST /writing-submission
 /writing-submissions/{id}/history`): see [essay-revision-v1](essay-revision-v1.md). A learner with a human-grading credit
 can ask a Mentor to review a graded essay (`POST`/`GET /writing-submissions/{id}/human-review`): see
 [human-review-v1](human-review-v1.md). A Mentor review does change evidence: once the examiner finishes it, its criterion
-results replace this essay's AI criterion evidence, and its marked errors count against their trap points (see
+results replace this essay's AI criterion evidence when it is the essay that counts for its prompt (or, when no essay counts
+yet, make it the one that counts); on any other essay of the prompt they are kept as study points only. Its marked errors
+count against their trap points (see
 [human-review-completed-v1](human-review-completed-v1.md)). Asking for a review still changes no gate.
 
 ## Idempotency and payment
@@ -258,8 +285,14 @@ results replace this essay's AI criterion evidence, and its marked errors count 
   Writing, Practice and free-writing submissions use `learning.writing.premium-daily-grading-limit` (default 20);
   other learners use `learning.writing.daily-grading-limit` (default 20 in Config Server). A failed Premium lookup
   falls back to the normal paid path and limit.
-- Mastery evidence (`source = lesson_writing`) is recorded on every graded submission until the block is first passed,
-  and never after. It has one row per knowledge point of the question, and one row per rubric criterion whose knowledge
+- Mastery evidence (`source = lesson_writing`) is recorded only for the first successfully graded essay of a learner on a
+  prompt, a prompt being the question (`questionId`) whatever its version (table `writing_counted_prompts`, one row per
+  learner and prompt). "First" is the first to finish grading; a `FAILED` grading never counts. A revision, a later essay on
+  the same prompt, a retaken Practice set, a retaken test and an examiner review of another essay of the prompt are graded
+  and commented but write no evidence. An accepted AI-result report with fault `SCORE` on the essay that counts takes its
+  evidence back and frees the prompt, so the next essay on it counts. Each row carries the `question_version_id` of the
+  essay. A new essay is refused with `503 ESSAY_PROMPT_UNIDENTIFIED` while Content sends no `questionId` for its prompt.
+  It has one row per knowledge point of the question, and one row per rubric criterion whose knowledge
   point is mapped, with `correct = criterion band >= passBand`. A question point judged `PASS` is `correct = true` and one
   judged `FAIL` is `correct = false`, whatever the essay's pass band; a point judged `NOT_ASSESSED`, or not put to the model
   (left out of the prompt, or beyond the first four), takes `correct = passed`. Criterion band evidence takes priority when
@@ -301,8 +334,8 @@ Practice clearance. They are accessible through `GET /reviews`, `GET /review-bas
 Replaying an existing submission or resubmitting a revealed Practice package creates no additional reviews.
 
 Free writing and essay revisions do not create criterion reviews in this version. Free writing has no lesson,
-while `review_items.lesson_id` remains required. Revisions retain their existing evidence behavior but do not trigger
-these optional reviews. Learners cannot start a new `PRIORITY` review themselves; basket start only reopens an
+while `review_items.lesson_id` remains required. A revision writes no evidence while its prompt already counts for
+another essay, and never triggers these optional reviews. Learners cannot start a new `PRIORITY` review themselves; basket start only reopens an
 existing pending review for that tier.
 
 ## Errors

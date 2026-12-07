@@ -24,6 +24,7 @@ import com.ieltspath.content.domain.vo.Skill;
 import com.ieltspath.content.domain.vo.TestSource;
 import com.ieltspath.content.domain.vo.LessonBlockKind;
 import com.ieltspath.content.application.result.PackageQuestionSpec;
+import com.ieltspath.content.application.service.ShortWritingSpec;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -161,8 +162,10 @@ public class PublishContentPackageUseCase {
 
     private static boolean validEssay(PackageQuestionSpec question, JsonNode spec) {
         if (question.skill() != Skill.WRITING || question.questionType() != QuestionType.ESSAY
-                || !LessonBlockKind.ESSAY_SPEC_TYPE.equals(spec.path("type").asText())
-                || !spec.path("passBand").isNumber()) return false;
+                || !LessonBlockKind.ESSAY_SPEC_TYPE.equals(spec.path("type").asText())) return false;
+        // A short writing prompt is judged against a checklist and has no pass band.
+        if (ShortWritingSpec.isShort(spec)) return ShortWritingSpec.valid(spec, null);
+        if (!spec.path("passBand").isNumber()) return false;
         var band = spec.path("passBand").decimalValue();
         return band.signum() >= 0 && band.compareTo(java.math.BigDecimal.valueOf(9)) <= 0
                 && band.remainder(new java.math.BigDecimal("0.5")).signum() == 0;

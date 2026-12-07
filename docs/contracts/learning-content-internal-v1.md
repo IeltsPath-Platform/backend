@@ -194,6 +194,15 @@ Returns `{lessonId, topicId, code, title, summary, sortOrder, knowledgePointIds,
 
 Questions in an `ESSAY` block also carry `assets: [{assetId, assetType, mediaUrl, altText, sortOrder}]` (added 2026-10-01), the images attached to the question version in `sortOrder`; questions in `EXERCISE` blocks do not have the key. `mediaUrl` is resolved by Content from the stored media reference (for `IMAGE`: an `https://` URL or a `data:image/png|jpeg|svg+xml;base64,` URI, returned unchanged; any other value fails with `INVALID_MEDIA_REFERENCE`). `altText` is the asset's text. A `TASK_1` essay must have `chartFacts` and at least one `IMAGE`, otherwise the lesson fails with `INVALID_LESSON_BLOCK`.
 
+Every `Question` (and every item of `GET /package-versions/{id}`) also carries `questionId` (added 2026-12-07, UUID): the question that all of its versions share. Learning uses it to tell a rewritten version of a writing prompt from a different prompt, so that only a learner's first graded essay on a prompt counts toward mastery. Consumers must treat the field as optional when reading (a Content that does not send it yet); Learning refuses to store a new essay whose prompt has none (`503 ESSAY_PROMPT_UNIDENTIFIED`).
+
+A short writing prompt (added 2026-12-07) is an `ESSAY` question whose `answerSpec` has `"task":"SHORT"` and no `passBand`:
+`{"type":"ESSAY","task":"SHORT","format":"PARAGRAPH|REWRITE|CORRECT|OUTLINE|COMPLETE","minWords":20,"maxWords":80,"chartFacts":"<optional>","checklist":[{"code","knowledgePointCode","criterion","knowledgePointId"}]}`.
+Content publishes it only when the checklist is not empty, its item codes are unique, every `knowledgePointCode` is a knowledge point the question version is mapped to, the checklist names at most 4 different points, `1 ≤ minWords ≤ maxWords`
+and `format` is one of the listed values. Such a block is an `ESSAY` block with exactly one question like any other essay, and a package (practice set, topic or course test) may hold it without a `passBand`.
+When Content serves the spec (lesson `Question.answerSpec` and package `Item.answerSpec`) it adds `knowledgePointId` (UUID) to every checklist item whose `knowledgePointCode` is one of the question version's own knowledge points; an item whose code is not gets no id.
+The field is additive: Learning treats a missing id as "this item moves no mastery". A short prompt is never returned as a Writing task of a practice test.
+
 L1 example, using its Q12 fill block and roof passage:
 
 ```json

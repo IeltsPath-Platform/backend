@@ -38,6 +38,7 @@ import java.sql.Array;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -426,7 +427,7 @@ public class JdbcLearningContentReader implements LearningContentReader {
 
         Map<UUID, List<LessonContentResult.Question>> questionsByBlock = new LinkedHashMap<>();
         jdbc.query("""
-                SELECT bq.block_id, bq.sort_order, qv.id, qv.stem, qv.options::text AS options,
+                SELECT bq.block_id, bq.sort_order, qv.id, qv.question_id, qv.stem, qv.options::text AS options,
                        qv.answer_spec::text AS answer_spec, qv.explanation, qv.hint,
                        qv.answer_spec->>'type' AS spec_type, qv.answer_spec->>'task' AS spec_task,
                        qv.answer_spec->>'passBand' AS spec_pass_band, qv.answer_spec->>'chartFacts' AS spec_chart_facts
@@ -440,12 +441,14 @@ public class JdbcLearningContentReader implements LearningContentReader {
             List<LessonContentResult.QuestionAsset> assets = questionAssets.getOrDefault(versionId, List.of());
             questionsByBlock.computeIfAbsent(uuid(rs, "block_id"), ignored -> new ArrayList<>())
                     .add(new LessonContentResult.Question(versionId, rs.getInt("sort_order"), rs.getString("stem"),
-                            rs.getString("options"), rs.getString("answer_spec"), rs.getString("explanation"),
+                            rs.getString("options"),
+                            withChecklistIds(rs.getString("answer_spec"), questionPoints.getOrDefault(versionId, List.of())),
+                            rs.getString("explanation"),
                             rs.getString("hint"), questionPoints.getOrDefault(versionId, List.of()),
                             new LessonBlockKind.QuestionSpec(rs.getString("spec_type"), rs.getString("spec_task"),
                                     rs.getString("spec_pass_band"), rs.getString("spec_chart_facts"),
                                     assets.stream().map(LessonContentResult.QuestionAsset::assetType).toList()),
-                            assets));
+                            assets, uuid(rs, "question_id")));
         });
 
         Map<UUID, List<UUID>> sensesByBlock = new LinkedHashMap<>();
@@ -932,7 +935,8 @@ public class JdbcLearningContentReader implements LearningContentReader {
 
         Map<UUID, List<PackageVersionContentResult.Item>> itemsBySection = new LinkedHashMap<>();
         jdbc.query("""
-                SELECT sq.section_id, sq.sort_order, sq.max_score, sq.group_id, qv.id, qv.stem, qv.options::text AS options,
+                SELECT sq.section_id, sq.sort_order, sq.max_score, sq.group_id, qv.id, qv.question_id, qv.stem,
+                       qv.options::text AS options,
                        qv.answer_spec::text AS answer_spec, qv.explanation, qv.hint,
                        CASE WHEN qv.answer_spec ->> 'type' = 'ESSAY' THEN qv.guide END AS guide
                 FROM section_questions sq
@@ -944,11 +948,13 @@ public class JdbcLearningContentReader implements LearningContentReader {
             UUID versionId = uuid(rs, "id");
             itemsBySection.computeIfAbsent(uuid(rs, "section_id"), ignored -> new ArrayList<>())
                     .add(new PackageVersionContentResult.Item(versionId, rs.getInt("sort_order"),
-                            rs.getString("stem"), rs.getString("options"), rs.getString("answer_spec"),
+                            rs.getString("stem"), rs.getString("options"),
+                            withChecklistIds(rs.getString("answer_spec"), mappings.getOrDefault(versionId, List.of())
+                                    .stream().map(PackageVersionContentResult.KnowledgePointMapping::knowledgePointId).toList()),
                             rs.getString("explanation"), rs.getString("hint"), rs.getDouble("max_score"),
                             rs.getObject("group_id", UUID.class),
                             mappings.getOrDefault(versionId, List.of()), rs.getString("guide"),
-                            imagesByQuestion.getOrDefault(versionId, List.of())));
+                            imagesByQuestion.getOrDefault(versionId, List.of()), uuid(rs, "question_id")));
         });
 
         Map<UUID, List<PackageVersionContentResult.QuestionGroup>> groupsBySection = new LinkedHashMap<>();
@@ -1143,6 +1149,20 @@ public class JdbcLearningContentReader implements LearningContentReader {
                     .add(uuid(rs, "knowledge_point_id"));
         });
         return result;
+    }
+
+    /**
+     * A short writing prompt carries its checklist with the id of each item's knowledge point, resolved among the
+     * points of the question version itself. Any other spec is returned as stored, with no extra query.
+     */
+    private String withChecklistIds(String answerSpec, List<UUID> questionKnowledgePointIds) {
+        if (!ShortChecklistResolver.mayBeShort(answerSpec) || questionKnowledgePointIds.isEmpty()) return answerSpec;
+        Map<String, UUID> idByCode = new HashMap<>();
+        jdbc.query("SELECT id, code FROM knowledge_points WHERE id IN (:ids)",
+                Map.of("ids", questionKnowledgePointIds), rs -> {
+            idByCode.put(rs.getString("code"), uuid(rs, "id"));
+        });
+        return ShortChecklistResolver.withKnowledgePointIds(answerSpec, idByCode);
     }
 
     private static UUID uuid(ResultSet rs, String column) throws SQLException {

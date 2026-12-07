@@ -9,8 +9,11 @@ import com.ieltspath.content.domain.exception.QuestionNotFoundException;
 import com.ieltspath.content.domain.exception.QuestionDifficultyRequiredForPublicationException;
 import com.ieltspath.content.domain.exception.QuestionVersionStateException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ieltspath.content.domain.aggregate.KnowledgePoint;
 import com.ieltspath.content.domain.aggregate.Question;
+import com.ieltspath.content.domain.entity.QuestionKnowledgePoint;
 import com.ieltspath.content.domain.entity.QuestionVersion;
+import com.ieltspath.content.domain.repository.KnowledgePointRepository;
 import com.ieltspath.content.domain.exception.QuestionVersionNotPublishableException;
 import com.ieltspath.content.domain.repository.QuestionRepository;
 import com.ieltspath.content.domain.vo.*;
@@ -167,6 +170,140 @@ class PublishQuestionVersionUseCaseTest {
                     + "\"chartFacts\":\"" + "f".repeat(length) + "\"}", List.of(), QuestionDifficulty.MEDIUM)))
                     .as("%d characters", length).isFalse();
         }
+    }
+
+    private static final UUID KP_OVERVIEW = UUID.randomUUID();
+    private static final UUID KP_DATA = UUID.randomUUID();
+    private final KnowledgePointRepository knowledgePoints = mock(KnowledgePointRepository.class);
+    private final PublishQuestionVersionUseCase shortUseCase =
+            new PublishQuestionVersionUseCase(questions, new ObjectMapper(), knowledgePoints);
+
+    private static KnowledgePoint knowledgePoint(UUID id, String code) {
+        KnowledgePoint point = mock(KnowledgePoint.class);
+        when(point.getId()).thenReturn(id);
+        when(point.getCode()).thenReturn(code);
+        return point;
+    }
+
+    private static String shortSpec(String format, String words, String checklist) {
+        return "{\"type\":\"ESSAY\",\"task\":\"SHORT\",\"format\":\"" + format + "\"," + words
+                + ",\"checklist\":" + checklist + "}";
+    }
+
+    private static final String WORDS = "\"minWords\":20,\"maxWords\":80";
+    private static final String ONE_ITEM = "[{\"code\":\"OV\",\"knowledgePointCode\":\"W_OVERVIEW\",\"criterion\":\"Overview\"}]";
+
+    /** A short writing question mapped to the overview and data knowledge points. */
+    private Question shortQuestion(String spec) {
+        Question question = questionWith(QuestionType.ESSAY, spec, List.of(), QuestionDifficulty.MEDIUM);
+        QuestionVersion version = question.getVersions().getFirst();
+        version.addKnowledgePoint(new QuestionKnowledgePoint(version.getId(), KP_OVERVIEW, java.math.BigDecimal.ONE));
+        version.addKnowledgePoint(new QuestionKnowledgePoint(version.getId(), KP_DATA, java.math.BigDecimal.ONE));
+        // Built before the stubbing starts: stubbing another mock inside thenReturn(...) is an unfinished stubbing.
+        List<KnowledgePoint> points = List.of(knowledgePoint(KP_OVERVIEW, "W_OVERVIEW"), knowledgePoint(KP_DATA, "W_DATA"));
+        when(knowledgePoints.findByIds(any())).thenReturn(points);
+        return question;
+    }
+
+    private boolean publishesShort(String spec) {
+        Question question = shortQuestion(spec);
+        when(questions.save(question)).thenReturn(question);
+        try {
+            shortUseCase.execute(question.getId(), question.getVersions().getFirst().getId());
+            return true;
+        } catch (QuestionVersionNotPublishableException refused) {
+            return false;
+        }
+    }
+
+    @Test
+    void aCompleteShortWritingPromptIsPublishedWithoutAPassBand() {
+        assertThat(publishesShort(shortSpec("PARAGRAPH", WORDS, ONE_ITEM))).isTrue();
+        assertThat(publishesShort(shortSpec("COMPLETE", "\"minWords\":1,\"maxWords\":1", ONE_ITEM))).isTrue();
+        String twoItems = "[{\"code\":\"OV\",\"knowledgePointCode\":\"W_OVERVIEW\",\"criterion\":\"Overview\"},"
+                + "{\"code\":\"DT\",\"knowledgePointCode\":\"W_DATA\",\"criterion\":\"Data\"},"
+                + "{\"code\":\"DT2\",\"knowledgePointCode\":\"W_DATA\",\"criterion\":\"More data\"}]";
+        assertThat(publishesShort(shortSpec("REWRITE", WORDS, twoItems))).isTrue();
+    }
+
+    @Test
+    void everyIncompleteShortWritingPromptIsRefused() {
+        String duplicateCodes = "[{\"code\":\"OV\",\"knowledgePointCode\":\"W_OVERVIEW\",\"criterion\":\"A\"},"
+                + "{\"code\":\"OV\",\"knowledgePointCode\":\"W_DATA\",\"criterion\":\"B\"}]";
+        String foreignKnowledgePoint = "[{\"code\":\"OV\",\"knowledgePointCode\":\"W_OTHER\",\"criterion\":\"A\"}]";
+        String noCriterion = "[{\"code\":\"OV\",\"knowledgePointCode\":\"W_OVERVIEW\",\"criterion\":\" \"}]";
+        String noKnowledgePoint = "[{\"code\":\"OV\",\"criterion\":\"A\"}]";
+        for (String spec : List.of(
+                shortSpec("PARAGRAPH", WORDS, "[]"),
+                shortSpec("PARAGRAPH", WORDS, "{}"),
+                shortSpec("PARAGRAPH", WORDS, duplicateCodes),
+                shortSpec("PARAGRAPH", WORDS, foreignKnowledgePoint),
+                shortSpec("PARAGRAPH", WORDS, noCriterion),
+                shortSpec("PARAGRAPH", WORDS, noKnowledgePoint),
+                shortSpec("LETTER", WORDS, ONE_ITEM),
+                shortSpec("PARAGRAPH", "\"minWords\":0,\"maxWords\":80", ONE_ITEM),
+                shortSpec("PARAGRAPH", "\"minWords\":81,\"maxWords\":80", ONE_ITEM),
+                shortSpec("PARAGRAPH", "\"minWords\":20.5,\"maxWords\":80", ONE_ITEM),
+                shortSpec("PARAGRAPH", "\"minWords\":20", ONE_ITEM),
+                shortSpec("PARAGRAPH", "\"minWords\":\"20\",\"maxWords\":80", ONE_ITEM))) {
+            assertThat(publishesShort(spec)).as(spec).isFalse();
+        }
+    }
+
+    @Test
+    void aShortWritingChecklistNamesAtMostFourKnowledgePoints() {
+        List<UUID> ids = List.of(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID());
+        Question question = questionWith(QuestionType.ESSAY, shortSpec("PARAGRAPH", WORDS, checklistOver(5)), List.of(),
+                QuestionDifficulty.MEDIUM);
+        QuestionVersion version = question.getVersions().getFirst();
+        ids.forEach(id -> version.addKnowledgePoint(new QuestionKnowledgePoint(version.getId(), id,
+                java.math.BigDecimal.ONE)));
+        List<KnowledgePoint> points = new java.util.ArrayList<>();
+        for (int i = 0; i < ids.size(); i++) points.add(knowledgePoint(ids.get(i), "KP_" + i));
+        when(knowledgePoints.findByIds(any())).thenReturn(points);
+
+        assertThatThrownBy(() -> shortUseCase.execute(question.getId(), version.getId()))
+                .isInstanceOf(QuestionVersionNotPublishableException.class);
+
+        Question four = questionWith(QuestionType.ESSAY, shortSpec("PARAGRAPH", WORDS, checklistOver(4)), List.of(),
+                QuestionDifficulty.MEDIUM);
+        QuestionVersion fourVersion = four.getVersions().getFirst();
+        ids.forEach(id -> fourVersion.addKnowledgePoint(new QuestionKnowledgePoint(fourVersion.getId(), id,
+                java.math.BigDecimal.ONE)));
+        when(questions.save(four)).thenReturn(four);
+        shortUseCase.execute(four.getId(), fourVersion.getId());
+        assertThat(four.getCurrentPublishedVersionId()).isEqualTo(fourVersion.getId());
+    }
+
+    private static String checklistOver(int knowledgePointCount) {
+        StringBuilder items = new StringBuilder("[");
+        for (int i = 0; i < knowledgePointCount; i++) {
+            if (i > 0) items.append(',');
+            items.append("{\"code\":\"I").append(i).append("\",\"knowledgePointCode\":\"KP_").append(i)
+                    .append("\",\"criterion\":\"Criterion ").append(i).append("\"}");
+        }
+        return items.append(']').toString();
+    }
+
+    @Test
+    void aShortWritingPromptWithoutMappedKnowledgePointsIsRefused() {
+        Question question = questionWith(QuestionType.ESSAY, shortSpec("PARAGRAPH", WORDS, ONE_ITEM), List.of(),
+                QuestionDifficulty.MEDIUM);
+
+        assertThatThrownBy(() -> shortUseCase.execute(question.getId(), question.getVersions().getFirst().getId()))
+                .isInstanceOf(QuestionVersionNotPublishableException.class);
+        verify(questions, never()).save(any());
+    }
+
+    @Test
+    void aShortWritingPromptIsRefusedWhenNoKnowledgePointRepositoryIsAvailable() {
+        Question question = questionWith(QuestionType.ESSAY, shortSpec("PARAGRAPH", WORDS, ONE_ITEM), List.of(),
+                QuestionDifficulty.MEDIUM);
+        QuestionVersion version = question.getVersions().getFirst();
+        version.addKnowledgePoint(new QuestionKnowledgePoint(version.getId(), KP_OVERVIEW, java.math.BigDecimal.ONE));
+
+        assertThat(publishes(question)).isFalse();
     }
 
     @Test

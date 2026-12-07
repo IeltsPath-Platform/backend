@@ -32,6 +32,7 @@ public class JdbcWritingTaskReader implements WritingTaskReader {
                 WHERE v.id = ? AND s.id = ? AND p.package_type = 'PRACTICE_TEST' AND p.status = 'PUBLISHED'
                   AND v.status = 'PUBLISHED' AND p.current_published_version_id = v.id AND s.skill = 'WRITING'
                   AND qv.answer_spec ->> 'type' = 'ESSAY'
+                  AND qv.answer_spec ->> 'task' IS DISTINCT FROM 'SHORT'
                 ORDER BY sq.sort_order LIMIT 1
                 """, (row, index) -> new Row(row.getObject("package_id", UUID.class), row.getString("package_title"),
                 row.getString("required_feature_key"), row.getString("title"), (Integer) row.getObject("part_no"), (Integer) row.getObject("time_limit_seconds"),

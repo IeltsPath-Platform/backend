@@ -455,6 +455,47 @@ class PublishContentPackageUseCaseTest {
         assertThat(result.currentPublishedVersionId()).isEqualTo(draft.getId());
     }
 
+    private static final String SHORT_SPEC = "{\"type\":\"ESSAY\",\"task\":\"SHORT\",\"format\":\"PARAGRAPH\","
+            + "\"minWords\":20,\"maxWords\":80,\"checklist\":[{\"code\":\"OV_TREND\","
+            + "\"knowledgePointCode\":\"W_OVERVIEW\",\"criterion\":\"States the main trend\"}]}";
+
+    private ContentPackage practiceSetWith(String answerSpec) {
+        UUID lessonId = UUID.randomUUID();
+        ContentPackage practice = ContentPackage.create("PS-SHORT-" + UUID.randomUUID(), "Practice",
+                PackageType.PRACTICE_SET, null, lessonId);
+        ContentPackageVersion draft = ContentPackageVersion.create(practice.getId(), 1, "{}");
+        practice.addVersion(draft);
+        when(contentPackageRepository.findById(practice.getId())).thenReturn(Optional.of(practice));
+        when(lessons.packageVersionLeavesLessonSkills(draft.getId(), lessonId)).thenReturn(false);
+        when(lessons.questionsUsedElsewhere(draft.getId())).thenReturn(List.of());
+        when(lessons.questionsWithWrongPurpose(draft.getId(), QuestionPurpose.LEARNING)).thenReturn(List.of());
+        when(lessons.packageQuestionSpecs(draft.getId())).thenReturn(List.of(new PackageQuestionSpec(UUID.randomUUID(),
+                QuestionType.ESSAY, com.ieltspath.content.domain.vo.Skill.WRITING, answerSpec)));
+        return practice;
+    }
+
+    @Test
+    void aPracticeSetWithAShortWritingPromptNeedsNoPassBand() {
+        ContentPackage practice = practiceSetWith(SHORT_SPEC);
+        when(contentPackageRepository.save(any(ContentPackage.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var result = publishContentPackageUseCase.execute(new PublishContentPackageCommand(practice.getId(),
+                practice.getVersions().getFirst().getId(), userId));
+
+        assertThat(result.status()).isEqualTo(PublicationStatus.PUBLISHED);
+    }
+
+    @Test
+    void aPracticeSetWithAnIncompleteShortWritingPromptCannotPublish() {
+        ContentPackage practice = practiceSetWith("{\"type\":\"ESSAY\",\"task\":\"SHORT\",\"format\":\"PARAGRAPH\","
+                + "\"minWords\":20,\"maxWords\":80,\"checklist\":[]}");
+
+        assertThatThrownBy(() -> publishContentPackageUseCase.execute(new PublishContentPackageCommand(practice.getId(),
+                practice.getVersions().getFirst().getId(), userId)))
+                .isInstanceOf(InvalidContentStateException.class);
+        verify(contentPackageRepository, never()).save(any());
+    }
+
     @Test
     void aFailedSecondVersionLeavesTheFirstOneLive() {
         version.publish(userId);
