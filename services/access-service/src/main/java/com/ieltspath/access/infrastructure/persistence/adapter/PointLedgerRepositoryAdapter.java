@@ -2,6 +2,8 @@ package com.ieltspath.access.infrastructure.persistence.adapter;
 
 import com.ieltspath.access.domain.entity.PointLedgerEntry;
 import com.ieltspath.access.domain.repository.PointLedgerRepository;
+import com.ieltspath.access.domain.vo.PointDirection;
+import com.ieltspath.access.domain.vo.PointTransactionType;
 import com.ieltspath.access.infrastructure.persistence.entity.PointLedgerEntryJpaEntity;
 import com.ieltspath.access.infrastructure.persistence.mapper.AccessPersistenceMapper;
 import com.ieltspath.access.infrastructure.persistence.repository.PointLedgerJpaRepository;
@@ -35,10 +37,15 @@ public class PointLedgerRepositoryAdapter implements PointLedgerRepository {
     }
 
     @Override
-    public List<PointLedgerEntry> findByUserId(UUID userId, int offset, int limit) {
+    public List<PointLedgerEntry> findByUserId(UUID userId, PointTransactionType type, PointDirection direction,
+                                               int offset, int limit) {
         int page = offset / Math.max(limit, 1);
         Pageable pageable = PageRequest.of(page, limit);
-        return pointLedgerJpaRepository.findByUserIdOrderByCreatedAtDesc(userId, pageable).stream()
+        List<PointTransactionType> types = type == null ? List.of(PointTransactionType.values()) : List.of(type);
+        long minDelta = direction == PointDirection.IN ? 1 : Long.MIN_VALUE;
+        long maxDelta = direction == PointDirection.OUT ? -1 : Long.MAX_VALUE;
+        return pointLedgerJpaRepository
+                .findByUserIdAndTransactionTypeInAndDeltaBetweenOrderByCreatedAtDesc(userId, types, minDelta, maxDelta, pageable).stream()
                 .map(mapper::toDomain)
                 .toList();
     }

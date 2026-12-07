@@ -1,6 +1,8 @@
 package com.ieltspath.access.domain.repository;
 
 import com.ieltspath.access.domain.entity.PointLedgerEntry;
+import com.ieltspath.access.domain.vo.PointDirection;
+import com.ieltspath.access.domain.vo.PointTransactionType;
 
 import java.util.List;
 import java.util.Optional;
@@ -12,7 +14,8 @@ public interface PointLedgerRepository {
 
     Optional<PointLedgerEntry> findById(UUID id);
 
-    List<PointLedgerEntry> findByUserId(UUID userId, int offset, int limit);
+    /** Newest first. A null {@code type} or {@code direction} leaves that side unfiltered. */
+    List<PointLedgerEntry> findByUserId(UUID userId, PointTransactionType type, PointDirection direction, int offset, int limit);
 
     long countByUserId(UUID userId);
 

@@ -14,6 +14,14 @@ Points again. Learning uses `referenceType: "COURSE_UNLOCK"` for durable course-
 type is `COURSE_UNLOCK_DEBIT`. The caller records a pending purchase before this debit and replays it with the same key
 if the response is lost.
 
+## Point history of a learner
+
+`GET /api/access/me/points/history?offset=&limit=&type=&direction=` returns the learner's own ledger entries, newest first:
+`id`, `userId`, `delta`, `balanceAfter`, `transactionType`, `referenceType`, `referenceId`, `description`, `createdAt`.
+Every change of a wallet writes one entry. `limit` is 1 through 100 (default 20) and `offset` is a multiple of `limit`.
+Both filters are optional: `type` is one ledger transaction type, `direction` is `IN` (points added) or `OUT` (points
+taken). An unknown value is refused with `400`.
+
 ## Premium lookup and human-grading credits
 
 `GET /internal/access/users/{userId}/premium` returns `{"premium": true|false}`. It accepts an internal `CUSTOMER` or
