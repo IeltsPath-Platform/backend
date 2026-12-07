@@ -365,6 +365,13 @@ public class GlobalExceptionHandler {
                 Map.of("code", "QUESTION_VERSION_NOT_PUBLISHABLE"));
     }
 
+    @ExceptionHandler(ShortWritingInvalidException.class)
+    public ResponseEntity<ErrorResponse> handleShortWritingInvalid(ShortWritingInvalidException ex,
+                                                                   HttpServletRequest request) {
+        return buildResponse(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), request.getRequestURI(),
+                Map.of("code", ex.getCode()));
+    }
+
     @ExceptionHandler(QuestionVersionStateException.class)
     public ResponseEntity<ErrorResponse> handleQuestionVersionState(QuestionVersionStateException ex,
                                                                      HttpServletRequest request) {

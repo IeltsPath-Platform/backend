@@ -13,6 +13,7 @@ import com.ieltspath.content.domain.exception.QuestionNotFoundException;
 import com.ieltspath.content.domain.exception.QuestionVersionNotFoundException;
 import com.ieltspath.content.domain.exception.QuestionVersionNotPublishableException;
 import com.ieltspath.content.domain.exception.QuestionVersionStateException;
+import com.ieltspath.content.domain.exception.ShortWritingInvalidException;
 import com.ieltspath.content.domain.vo.PublicationStatus;
 import com.ieltspath.content.domain.repository.KnowledgePointRepository;
 import com.ieltspath.content.domain.repository.QuestionRepository;
@@ -144,6 +145,7 @@ public class PublishQuestionVersionUseCase {
                 .distinct().toList();
         Set<String> codes = mapped.isEmpty() ? Set.of() : knowledgePointLookup.apply(mapped).stream()
                 .map(KnowledgePoint::getCode).collect(Collectors.toSet());
-        if (!ShortWritingSpec.valid(spec, codes)) throw new QuestionVersionNotPublishableException();
+        ShortWritingSpec.Problem problem = ShortWritingSpec.problem(spec, codes);
+        if (problem != null) throw new ShortWritingInvalidException(problem.code(), problem.message());
     }
 }

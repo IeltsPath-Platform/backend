@@ -24,21 +24,52 @@ public final class ShortWritingSpec {
                 && TASK.equals(spec.path("task").asText());
     }
 
+    /** What is wrong with a short writing spec: the stable code an author sees and the Vietnamese message. */
+    public enum Problem {
+        SHAPE("ESSAY_SHORT_INVALID",
+                "Đề viết ngắn cần dạng bài hợp lệ, số từ tối thiểu từ 1 và không lớn hơn số từ tối đa, "
+                        + "số liệu biểu đồ không quá 2000 ký tự"),
+        CHECKLIST("ESSAY_CHECKLIST_INVALID",
+                "Checklist của đề viết ngắn cần ít nhất một mục, mã mục không trùng, mỗi mục có tiêu chí và một "
+                        + "knowledge point của câu hỏi, tối đa 4 knowledge point khác nhau");
+
+        private final String code;
+        private final String message;
+
+        Problem(String code, String message) {
+            this.code = code;
+            this.message = message;
+        }
+
+        public String code() {
+            return code;
+        }
+
+        public String message() {
+            return message;
+        }
+    }
+
     /**
      * Whether the spec is a complete short writing prompt. {@code questionKnowledgePointCodes} are the codes of the
      * knowledge points the question is mapped to; every checklist item must name one of them. Null skips that
      * membership check, for a caller that only has the spec.
      */
     public static boolean valid(JsonNode spec, Set<String> questionKnowledgePointCodes) {
-        if (!isShort(spec) || !FORMATS.contains(spec.path("format").asText())) return false;
+        return problem(spec, questionKnowledgePointCodes) == null;
+    }
+
+    /** The first thing wrong with the spec, or null when it is a complete short writing prompt. */
+    public static Problem problem(JsonNode spec, Set<String> questionKnowledgePointCodes) {
+        if (!isShort(spec) || !FORMATS.contains(spec.path("format").asText())) return Problem.SHAPE;
         JsonNode min = spec.path("minWords");
         JsonNode max = spec.path("maxWords");
         if (!min.isIntegralNumber() || !max.isIntegralNumber() || !min.canConvertToInt() || !max.canConvertToInt()
-                || min.intValue() < 1 || min.intValue() > max.intValue()) return false;
+                || min.intValue() < 1 || min.intValue() > max.intValue()) return Problem.SHAPE;
         JsonNode facts = spec.path("chartFacts");
         if (!facts.isMissingNode() && !facts.isNull()
-                && (!facts.isTextual() || facts.asText().length() > MAX_CHART_FACTS)) return false;
-        return validChecklist(spec.path("checklist"), questionKnowledgePointCodes);
+                && (!facts.isTextual() || facts.asText().length() > MAX_CHART_FACTS)) return Problem.SHAPE;
+        return validChecklist(spec.path("checklist"), questionKnowledgePointCodes) ? null : Problem.CHECKLIST;
     }
 
     private static boolean validChecklist(JsonNode checklist, Set<String> questionKnowledgePointCodes) {

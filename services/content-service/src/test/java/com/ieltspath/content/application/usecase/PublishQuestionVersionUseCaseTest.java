@@ -250,6 +250,27 @@ class PublishQuestionVersionUseCaseTest {
         }
     }
 
+    private String refusalCode(String spec) {
+        Question question = shortQuestion(spec);
+        try {
+            shortUseCase.execute(question.getId(), question.getVersions().getFirst().getId());
+        } catch (com.ieltspath.content.domain.exception.ShortWritingInvalidException refused) {
+            assertThat(refused.getMessage()).isNotBlank().isNotEqualTo(refused.getCode());
+            return refused.getCode();
+        }
+        return "PUBLISHED";
+    }
+
+    @Test
+    void aRefusedShortWritingPromptSaysWhetherTheSpecOrTheChecklistIsWrong() {
+        String foreignKnowledgePoint = "[{\"code\":\"OV\",\"knowledgePointCode\":\"W_OTHER\",\"criterion\":\"A\"}]";
+        assertThat(refusalCode(shortSpec("PARAGRAPH", WORDS, "[]"))).isEqualTo("ESSAY_CHECKLIST_INVALID");
+        assertThat(refusalCode(shortSpec("PARAGRAPH", WORDS, foreignKnowledgePoint))).isEqualTo("ESSAY_CHECKLIST_INVALID");
+        assertThat(refusalCode(shortSpec("LETTER", WORDS, ONE_ITEM))).isEqualTo("ESSAY_SHORT_INVALID");
+        assertThat(refusalCode(shortSpec("PARAGRAPH", "\"minWords\":81,\"maxWords\":80", ONE_ITEM)))
+                .isEqualTo("ESSAY_SHORT_INVALID");
+    }
+
     @Test
     void aShortWritingChecklistNamesAtMostFourKnowledgePoints() {
         List<UUID> ids = List.of(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),

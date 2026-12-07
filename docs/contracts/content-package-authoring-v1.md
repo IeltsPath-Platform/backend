@@ -246,6 +246,11 @@ is required. An enabled locked setting rejects a manually supplied code that dif
 - Publishing a placement package without a pool returns `400` with `details.code = PLACEMENT_POOL_REQUIRED`.
   This also applies to scheduled publishing and validation before scheduling.
 - A duplicate `code` returns `400` like the original route.
+- A `PRACTICE_SET` with a null or omitted `lessonId` is a standalone review set (added 2026-12-07): learners meet it in
+  review and free practice by the knowledge points of its questions, not inside a lesson. It is created, listed
+  (`standalone=true`), renamed (section 8), versioned and published like any other package. It may hold short writing
+  prompts (`answerSpec.task = "SHORT"`); only `PRACTICE_SET` may hold them, and a question belongs to one package or one
+  lesson block only. The generated code uses the `PKG_{TYPE}{SEQ:3}` fallback because no course can be inferred.
 - The topic or course of a final test cannot be changed after creation.
 - A `DRAFT` final test is invisible to learners: learning reads only `PUBLISHED` packages with a published
   version. Publishing keeps its existing rules.
@@ -290,7 +295,10 @@ hidden; any other type answers `409` with `details.code = PACKAGE_ARCHIVE_NOT_SU
 
 `GET /api/content/admin/packages` accepts `type`, repeatable `excludeType`, `status`, `lessonId`, `topicId`, `courseId`, `q`, `placementPool` and,
 for the practice library and placement screens, `accessLevel` (`FREE` or `PREMIUM`) and `skill` (`READING`, `LISTENING`,
-`WRITING`, `SPEAKING`). All supplied filters combine with AND; an excluded `type` returns no rows. Unknown enum values, including `excludeType`, return `400` with a Vietnamese message. The database applies filters and pagination, ordered by most recently updated first. Each row also carries, for the
+`WRITING`, `SPEAKING`). For review sets (added 2026-12-07) it also accepts `knowledgePointId` (a UUID: keeps the
+packages whose shown version has a question mapped to that knowledge point; a malformed value returns `400`) and
+`standalone=true` (keeps the packages bound to no lesson, topic or course; `false` or omitted applies no filter).
+All supplied filters combine with AND; an excluded `type` returns no rows. Unknown enum values, including `excludeType`, return `400` with a Vietnamese message. The database applies filters and pagination, ordered by most recently updated first. Each row also carries, for the
 version a learner would see (the published one, otherwise the latest):
 
 | Field | Meaning |

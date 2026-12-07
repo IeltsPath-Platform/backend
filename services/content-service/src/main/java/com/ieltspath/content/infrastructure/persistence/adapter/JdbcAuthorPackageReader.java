@@ -83,12 +83,23 @@ public class JdbcAuthorPackageReader implements AuthorPackageReader {
             where.append(" AND shape.skill = :skill");
             params.addValue("skill", filter.skill());
         }
+        if (Boolean.TRUE.equals(filter.standalone())) {
+            where.append(" AND p.lesson_id IS NULL AND p.topic_id IS NULL AND p.course_id IS NULL");
+        }
+        if (filter.knowledgePointId() != null) {
+            where.append(" AND EXISTS (SELECT 1 FROM content_sections ks")
+                    .append(" JOIN section_questions ksq ON ksq.section_id = ks.id")
+                    .append(" JOIN question_knowledge_points kqp ON kqp.question_version_id = ksq.question_version_id")
+                    .append(" WHERE ks.package_version_id = shown.id AND kqp.knowledge_point_id = :knowledgePointId)");
+            params.addValue("knowledgePointId", filter.knowledgePointId());
+        }
         if (filter.q() != null && !filter.q().isBlank()) {
             where.append(" AND (p.code ILIKE :q ESCAPE '\\' OR p.title ILIKE :q ESCAPE '\\')");
             params.addValue("q", "%" + escapeLike(filter.q().strip()) + "%");
         }
-        // The skill filter reads the shape of the shown version, so the count needs the same joins as the page.
-        String countFrom = "SELECT COUNT(*) FROM content_packages p " + (filter.skill() != null ? SHAPE_JOINS : "");
+        // The skill and knowledge point filters read the shown version, so the count needs the same joins as the page.
+        boolean readsShownVersion = filter.skill() != null || filter.knowledgePointId() != null;
+        String countFrom = "SELECT COUNT(*) FROM content_packages p " + (readsShownVersion ? SHAPE_JOINS : "");
         Long total = jdbc.queryForObject(countFrom + where, params, Long.class);
         params.addValue("limit", size).addValue("offset", (long) page * size);
         List<AuthorPackageSummary> items = jdbc.query("""

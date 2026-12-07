@@ -76,6 +76,19 @@ version status. Publication requires a valid `answerSpec` as defined by [answer-
 non-null difficulty, and, for `ESSAY`, a valid `task` and `passBand` (4.0–9.0 in half-band steps). `TASK_1` also
 requires `chartFacts` with 1–2,000 characters. Invalid content returns `422` with `details.code` set to
 `QUESTION_VERSION_NOT_PUBLISHABLE`; missing difficulty returns `422` with `details.code = DIFFICULTY_REQUIRED`.
+
+An `ESSAY` version with `task = "SHORT"` (a short writing prompt, added 2026-12-07) has no `passBand`. It needs a
+`format` (`PARAGRAPH`, `REWRITE`, `CORRECT`, `OUTLINE` or `COMPLETE`), integer `minWords` and `maxWords` with
+`1 ≤ minWords ≤ maxWords`, an optional `chartFacts` of at most 2,000 characters, and a non-empty `checklist` of
+`{ code, knowledgePointCode, criterion }` items. Item codes are unique, every `knowledgePointCode` is one of the
+knowledge points the version is mapped to, and the checklist names at most 4 different knowledge points. A short prompt
+that fails answers `422` with a Vietnamese message and `details.code`:
+
+- `ESSAY_SHORT_INVALID`: the format, the word range or `chartFacts` is wrong.
+- `ESSAY_CHECKLIST_INVALID`: the checklist breaks one of the rules above.
+
+Both are `QUESTION_VERSION_NOT_PUBLISHABLE` refusals with a more specific code. Publishing drafts in bulk (from a
+section or a lesson) keeps answering `QUESTION_VERSION_NOT_PUBLISHABLE` with the list of invalid questions.
 Unknown questions return `404`; a version that is unknown or belongs to another question returns `404`; attempting to
 publish a version outside `DRAFT` returns `409` with `details.code = QUESTION_VERSION_STATE_INVALID`.
 
