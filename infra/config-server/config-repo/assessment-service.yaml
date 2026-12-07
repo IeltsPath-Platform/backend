@@ -38,6 +38,8 @@ assessment:
   mock:
     grace-seconds: ${ASSESSMENT_MOCK_GRACE_SECONDS:10}
     sweep-ms: ${ASSESSMENT_MOCK_SWEEP_MS:15000}
+    # How long Learning has to grade the recordings before the Speaking skill is left without a band.
+    speaking-timeout-seconds: ${ASSESSMENT_MOCK_SPEAKING_TIMEOUT_SECONDS:600}
     # Mock exams one learner may start in a rolling 24 hours (refunded ones do not count).
     limit-per-24h:
       free: ${ASSESSMENT_MOCK_LIMIT_FREE:1}
