@@ -3,6 +3,7 @@ package com.ieltspath.content.infrastructure.persistence;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ieltspath.content.application.service.ShortWritingSpec;
+import com.ieltspath.content.infrastructure.persistence.adapter.JdbcLearningContentReader;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -212,6 +213,37 @@ class WritingReviewContentSeedMigrationTest {
                                  'PS-TRAP-PASSIVE_VOICE-1', 'PS-TRAP-PASSIVE_VOICE-2')
                   AND kp.code LIKE 'TRAP\\_%'
                 """, Map.of(), String.class)).isEmpty();
+    }
+
+    @Test
+    void theReviewSearchWithTheShortWritingFlagReturnsOnlyTheSeededShortSets() {
+        var reader = new JdbcLearningContentReader(jdbc);
+        for (String point : POINTS) {
+            java.util.UUID id = jdbc.queryForObject("SELECT id FROM knowledge_points WHERE code = :code",
+                    Map.of("code", point), java.util.UUID.class);
+            var found = reader.searchPracticeSets(id, List.of(), 1, 10, null, null, true);
+            assertThat(found).as("short sets found for %s", point).hasSizeGreaterThanOrEqualTo(3)
+                    .allSatisfy(set -> {
+                        assertThat(set.code()).startsWith("PS-WR-");
+                        assertThat(set.questionCount()).isEqualTo(1);
+                    });
+            assertThat(reader.countEligiblePracticeSets(List.of(id), List.of(), 1, true).get(id))
+                    .as("short sets counted for %s", point).isGreaterThanOrEqualTo(3);
+            assertThat(reader.searchPracticeSets(id, List.of(found.getFirst().packageId()), 1, 10, null, null, true))
+                    .as("an excluded set is not offered again (%s)", point)
+                    .extracting(set -> set.packageId()).doesNotContain(found.getFirst().packageId());
+        }
+    }
+
+    @Test
+    void theShortWritingFlagLeavesOutSetsThatAreNotASingleShortPrompt() {
+        var reader = new JdbcLearningContentReader(jdbc);
+        // A grammar point with ordinary multiple-choice review sets has none that are a short writing prompt.
+        java.util.UUID id = jdbc.queryForObject(
+                "SELECT id FROM knowledge_points WHERE code = 'TFNG_FALSE_VS_NOT_GIVEN'", Map.of(), java.util.UUID.class);
+        assertThat(reader.countEligiblePracticeSets(List.of(id), List.of(), 1, false).get(id)).isPositive();
+        assertThat(reader.countEligiblePracticeSets(List.of(id), List.of(), 1, true).get(id)).isZero();
+        assertThat(reader.searchPracticeSets(id, List.of(), 1, 10, null, null, true)).isEmpty();
     }
 
     private static Set<String> distinctPoints(Object versionId) {

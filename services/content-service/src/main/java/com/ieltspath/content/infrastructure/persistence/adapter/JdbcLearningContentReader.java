@@ -141,6 +141,25 @@ public class JdbcLearningContentReader implements LearningContentReader {
         return ELIGIBLE_PRACTICE_SET.formatted(knowledgePointExpression, LESSON_OR_TEST_QUESTION_VERSIONS);
     }
 
+    /**
+     * Review material for a Writing point is a free-standing set of exactly one short writing prompt, so the learner
+     * writes a new sentence instead of answering multiple choice.
+     */
+    private static final String SHORT_WRITING_ONLY = """
+            AND p.lesson_id IS NULL AND p.topic_id IS NULL AND p.course_id IS NULL
+            AND (SELECT count(*) FROM content_sections s JOIN section_questions sq ON sq.section_id = s.id
+                 WHERE s.package_version_id = p.current_published_version_id) = 1
+            AND EXISTS (SELECT 1 FROM content_sections s
+                        JOIN section_questions sq ON sq.section_id = s.id
+                        JOIN question_versions qv ON qv.id = sq.question_version_id
+                        WHERE s.package_version_id = p.current_published_version_id
+                          AND qv.answer_spec->>'type' = 'ESSAY' AND qv.answer_spec->>'task' = 'SHORT')
+            """;
+
+    private static String eligiblePracticeSet(String knowledgePointExpression, boolean shortWritingOnly) {
+        return eligiblePracticeSet(knowledgePointExpression) + (shortWritingOnly ? SHORT_WRITING_ONLY : "");
+    }
+
     @Override
     public com.ieltspath.content.application.result.ProgressMetadataResult progressMetadata(Collection<UUID> courseIds) {
         if (courseIds.isEmpty()) return new com.ieltspath.content.application.result.ProgressMetadataResult("empty", true, List.of());
@@ -625,6 +644,13 @@ public class JdbcLearningContentReader implements LearningContentReader {
     @Override
     public Map<UUID, Integer> countEligiblePracticeSets(Collection<UUID> knowledgePointIds,
                                                         Collection<UUID> excludePackageIds, int minQuestions) {
+        return countEligiblePracticeSets(knowledgePointIds, excludePackageIds, minQuestions, false);
+    }
+
+    @Override
+    public Map<UUID, Integer> countEligiblePracticeSets(Collection<UUID> knowledgePointIds,
+                                                        Collection<UUID> excludePackageIds, int minQuestions,
+                                                        boolean shortWritingOnly) {
         Map<UUID, Integer> counts = new LinkedHashMap<>();
         if (knowledgePointIds.isEmpty()) {
             return counts;
@@ -642,7 +668,7 @@ public class JdbcLearningContentReader implements LearningContentReader {
                 SELECT kp.id, (SELECT count(*) FROM content_packages p WHERE %s %s) AS available
                 FROM knowledge_points kp
                 WHERE kp.id IN (:knowledgePointIds)
-                """.formatted(eligiblePracticeSet("kp.id"), exclusion), params,
+                """.formatted(eligiblePracticeSet("kp.id", shortWritingOnly), exclusion), params,
                 rs -> {
                     counts.put(uuid(rs, "id"), rs.getInt("available"));
                 });
@@ -824,6 +850,14 @@ public class JdbcLearningContentReader implements LearningContentReader {
     public List<PracticeSetResult> searchPracticeSets(UUID knowledgePointId, Collection<UUID> excludePackageIds,
                                                       int minQuestions, int limit, UUID preferredLessonId,
                                                       String trapErrorCode) {
+        return searchPracticeSets(knowledgePointId, excludePackageIds, minQuestions, limit, preferredLessonId,
+                trapErrorCode, false);
+    }
+
+    @Override
+    public List<PracticeSetResult> searchPracticeSets(UUID knowledgePointId, Collection<UUID> excludePackageIds,
+                                                      int minQuestions, int limit, UUID preferredLessonId,
+                                                      String trapErrorCode, boolean shortWritingOnly) {
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("knowledgePointId", knowledgePointId)
                 .addValue("minQuestions", minQuestions)
@@ -874,7 +908,8 @@ public class JdbcLearningContentReader implements LearningContentReader {
                               ELSE 0 END DESC,
                          %s ranked.matched_question_count DESC, ranked.id
                 LIMIT :limit
-                """.formatted(trapCount, eligiblePracticeSet(":knowledgePointId"), exclusion, preferred), params,
+                """.formatted(trapCount, eligiblePracticeSet(":knowledgePointId", shortWritingOnly), exclusion, preferred),
+                params,
                 (rs, i) -> new PracticeSetResult(uuid(rs, "id"), uuid(rs, "current_published_version_id"),
                         rs.getString("code"), rs.getInt("question_count"), rs.getInt("matched_question_count"),
                         rs.getBigDecimal("band"), rs.getString("required_feature_key"),

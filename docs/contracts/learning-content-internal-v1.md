@@ -260,6 +260,15 @@ Practice search eligibility also excludes question versions used by `COURSE_TEST
 
 The request/response illustrates KP1 and its `PS-KP1-A` package. The V4 one-question package is ineligible with the default `minQuestions=3`.
 
+**Short writing sets.** The review of a Writing criterion is a one-question short writing prompt (`PS-WR-*`), so Learning
+sends `minQuestions: 1` together with an additive boolean `shortWritingOnly: true` on both `POST /practice-sets/search` and
+`POST /practice-sets/availability`. When `shortWritingOnly` is true Content returns (and counts) only PUBLISHED, free-standing
+`PRACTICE_SET` packages (`lessonId`, `topicId` and `courseId` all null) that have exactly one question, that question being an
+`ESSAY` whose answer spec has `task: "SHORT"`, mapped to the requested KP; the other rules (exclusions, question-reuse exclusion,
+order) are unchanged. Absent, null or false it changes nothing. `minQuestions: 1` is already accepted. Learning still opens a prompt
+only after reading its package version and checking it is a single short `ESSAY` with a question id, and treats a point with no
+such prompt as exhausted (a blocking review becomes optional, an optional one is skipped).
+
 ## `GET /lessons/{id}/practice-sets`
 
 Added 2026-10-03. Returns the lesson's Practice: PUBLISHED `PRACTICE_SET` packages with a current version whose `lessonId` is this lesson, ordered by `code`. Each item is `{packageId, packageVersionId, code, title, questionCount, knowledgePointIds, requiredFeatureKey, skills, band}`; `band` and `requiredFeatureKey` may be `null`. `band` follows the owning course or topic range described above. No question, answer or explanation. Optional `?skill=X` (added 2026-10-07) returns only sets whose `skills` is exactly `[X]`, so mixed sets are excluded; an unknown value or `ALL` returns `400`. `404` when the lesson is unknown or unpublished; `[]` when it has no Practice (the Writing lessons).
