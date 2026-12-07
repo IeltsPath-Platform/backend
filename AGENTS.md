@@ -172,9 +172,10 @@ src/main/java/com/ieltspath/<service>
   `notification.grading-{requested,completed,due-soon,overdue}.v1` (tên nằm trong các lớp
   `Grading{Requested,Completed,DueSoon,Overdue}Topology` của `common-events`). Ngoại lệ: bốn queue chấm bài được khai báo
   ở cả Assessment lẫn Notification từ cùng các lớp đó, và cả hai luôn dùng `AssessmentMessaging.EXCHANGE`, để thông báo
-  không mất khi Notification chưa từng khởi động. Hai queue của `assessment.grading-expiry.v1`
-  (`notification.grading-expiry.v1` ở Notification, `access.grading-expiry-refund.v1` ở Access; `GradingExpiry{,Refund}Topology`,
-  `docs/contracts/grading-expiry-v1.md`) cũng được Assessment khai báo cùng consumer để thông báo và lượt chấm hoàn lại không mất.
+  không mất khi Notification chưa từng khởi động. Ba queue của `assessment.grading-expiry.v1`
+  (`notification.grading-expiry.v1` ở Notification, `access.grading-expiry-refund.v1` ở Access, `learning.grading-expiry.v1` ở
+  Learning; `GradingExpiry{,Refund,Learning}Topology`, `docs/contracts/grading-expiry-v1.md`) cũng được Assessment khai báo cùng
+  consumer để thông báo, lượt chấm hoàn lại và việc thu hồi "đã xong" của block viết không mất.
   Consumer assessment của Learning và consumer Community của Notification
   vẫn giữ retry/topology riêng; không dùng hai helper này. Đổi tên queue hoặc payload của bốn queue chấm bài phải sửa
   `common-events` và contract tương ứng (`docs/contracts/grading-*-v1.md`) cùng lúc.
@@ -253,6 +254,10 @@ src/main/java/com/ieltspath/<service>
   learner report/tree only after evidence; exclude child KPs from parent-only rollups, availability, and progression.
 - Skill của lesson suy ra từ câu hỏi trong các block; lesson có thể chứa nhiều skill. Khóa lesson, review và Practice
   được áp theo từng skill; bài học hoàn thành theo các block bắt buộc, Practice phải đạt riêng cho từng skill có yêu cầu.
+  Block viết (essay, mọi task) cũng bắt buộc: xong khi block có bài chấm xong (đạt hay không) hoặc bài gửi thẳng giám khảo mà
+  yêu cầu giám khảo đã được lưu; review huỷ hoặc hết hạn mà không còn bài nào khác giữ block thì block và hoàn thành bài bị thu
+  hồi. Một luật duy nhất (`LessonCompletion`) dùng cho nộp trắc nghiệm, chấm essay, gửi giám khảo, thu hồi, mở bài và
+  `/complete`; Content đọc trước transaction (`lesson-writing-v1.md`).
 - Thứ tự topic theo user từ Content `topic-sequence`, không LLM/goal; mỗi course là một chuỗi chung mọi skill. Placement
   không bắt buộc: mọi course luôn mở; band chỉ gợi ý course và không đổi trạng thái topic. Đề placement chia theo ba
   kho (`BAND_0_3`, `BAND_3_5`, `BAND_5_9`, trần band 3.0/5.0/9.0) và học viên làm lại được: Learning cho tối đa 3

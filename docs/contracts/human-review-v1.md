@@ -197,7 +197,10 @@ Role `CUSTOMER`, own jobs only.
   HUMAN_GRADING_CONFLICT` (graded meanwhile), `503` when Access or Assessment cannot be reached. A cancelled review reads as
   `status` `CANCELLED` at `GET /api/learning/writing-submissions/{id}/human-review`, no longer blocks the same prompt
   (`EXAMINER_REVIEW_PENDING`), and asking the Mentor again for that same essay answers `409 REVIEW_CANCELLED`: the learner
-  sends the essay again as a new one, which spends a new credit.
+  sends the essay again as a new one, which spends a new credit. Learning also marks the request closed: an essay of a
+  lesson's writing block sent straight to an examiner no longer finishes its block, which is taken back (with the lesson's
+  completion it had made) unless another essay keeps it done ([`lesson-writing-v1`](lesson-writing-v1.md)). A review closed by
+  Assessment after 48 hours without a grader is treated the same ([`grading-expiry-v1`](grading-expiry-v1.md)).
 
 The flow of one job, from the moment the learner chooses the examiner:
 

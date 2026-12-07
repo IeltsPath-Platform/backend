@@ -68,6 +68,9 @@ Bài học có block viết chỉ xong khi trắc nghiệm đạt **và** block 
 - [ ] Tests xanh; suite learning-service xanh.
 - [ ] Không lời gọi Content nào trong transaction trên các đường mới (test stub).
 
+## Implementation status
+Code and tests written, not yet compiled or run (see `reports/phase-04-implementation-report.md`). Success criteria stay open until the controller's build and test run is green.
+
 ## Risk Assessment
 - **Thu hồi làm khoá lại bài đã mở** (đã chấp nhận) → thông báo rõ ở frontend (phase 8).
 - **Người hết điểm bị kẹt** ở bài Writing (đã chấp nhận) → lỗi 402 rõ ở frontend.

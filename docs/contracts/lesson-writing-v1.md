@@ -23,9 +23,24 @@ Content marks an `EXERCISE` block that holds exactly one `ESSAY` question with `
   `latestSubmission` is `{id, status, overallBand, passed}` of the learner's newest submission for the block, or `null`.
   `sampleAnswer` (the Content `explanation`) is present only after the learner has passed the block. `answerSpec` is
   never returned. Auto-graded blocks gain `blockKind: "EXERCISE"` and are otherwise unchanged.
-- A lesson is complete when every block with `blockKind = "EXERCISE"` has passed. Essay blocks do not count, so a
-  learner without points can still finish every lesson and topic. A lesson with no auto-graded block uses
-  `POST /lessons/{id}/complete`.
+- A lesson is complete when every block with `blockKind = "EXERCISE"` has passed **and** every essay block (any task,
+  `SHORT` included) is **done** (changed 2026-12-07; before that essay blocks did not count). An essay block is done when
+  the learner has an essay on it that is `GRADED` (passed or not), or one `AWAITING_EXAMINER` whose examiner review request
+  is stored and not closed ([`human-review-v1`](human-review-v1.md)). `GRADING`, `PAYMENT_PENDING`, `FAILED`, and an essay
+  waiting for an examiner without a stored request do not make a block done; free writing and practice essays never do.
+  A lesson of only essay blocks ("Viết cả bài") completes as soon as they are done, with no call to
+  `POST /lessons/{id}/complete`. A lesson with neither an exercise nor an essay block uses `POST /lessons/{id}/complete`.
+  A done essay block is recorded as passed in the learner's progress (like an exercise block); a lesson already completed
+  before this rule stays completed and is not touched by its essay blocks.
+- `POST /lessons/{id}/complete` → 409 `LESSON_HAS_EXERCISES` while the lesson has an exercise block, and 409
+  `LESSON_HAS_WRITING` while any essay block is not done.
+- What completes a lesson (an exercise submission, an essay graded, an essay sent to an examiner, `POST …/complete`) is one
+  rule. Opening a lesson (`GET /lessons/{id}`) also records an essay block that is done but missing from the progress and
+  completes the lesson when nothing else is missing, so a completion that failed midway is made good.
+- Content is never asked while a database transaction is open: what completing the lesson needs (the lesson, the lessons
+  of its topic, the lesson's Practice sets) is read first, including when the grading job settles a Premium essay. If
+  Content does not answer then, the grade or the review request is kept and the block is recorded the next time the lesson
+  is opened.
 - `POST /lessons/{id}/exercises/{blockId}/submissions` on an essay block → 409 `ESSAY_BLOCK`.
 - Lesson gates (`REVIEW_REQUIRED`, `TOPIC_LOCKED`, `LESSON_LOCKED`) apply to essay submissions exactly as to exercises.
 
@@ -72,7 +87,7 @@ revision flow as any lesson essay, with these differences:
   `corrections` use every approved Writing error code. Band caps, next bands, criterion study points and task checks do not apply.
 - `countsForMastery` (all essay results, added 2026-12-07): true when this essay holds the prompt that counts toward mastery, or when no essay does yet (so a first essay counts); false when an earlier essay already holds it or the prompt has no question id. Clients warn before a submit that will cost points but not count.
 - Writing progress (`GET /writing/progress`) lists Task 1 and Task 2 only; a short answer is never part of it, and `task=SHORT` is `400 INVALID_TASK`.
-- Examiner: asking an examiner to review a short answer (lesson review request, or a practice essay sent to an examiner) is `409 EXAMINER_NOT_AVAILABLE_FOR_SHORT`; nothing is spent.
+- Examiner: asking an examiner to review a short answer (lesson review request, an essay sent straight to an examiner from a lesson, or a practice essay sent to an examiner) is `409 EXAMINER_NOT_AVAILABLE_FOR_SHORT`; nothing is spent.
 
 ## `POST /lessons/{lessonId}/essays/{blockId}/submissions`
 
@@ -249,6 +264,40 @@ The same response applies to lesson, course Practice, free-writing and revision 
 Assessment result shapes are unchanged. The learner can use a criterion point's KP ID with the existing
 [free-practice API](free-practice-v1.md); its reserve and exhaustion rules still apply.
 
+## `POST /lessons/{lessonId}/essays/{blockId}/examiner-submissions`
+
+Added 2026-12-07. Sends the essay of a lesson's writing block straight to the examiner the learner chose, in place of the AI
+grade (the lesson counterpart of `POST /practice-attempts/{id}/essays/{questionVersionId}/examiner-submissions` and
+`POST /free-writing/examiner-submissions`, which share its steps). Request:
+`{"requestId":"<UUID>","essayText":"...","examinerId":"<UUID>"}`; `requestId` and `examinerId` are required (422 when
+missing). The response is the submission, status `AWAITING_EXAMINER`, with no grade; the examiner's review is read from
+`GET /writing-submissions/{id}/human-review`.
+
+Order: validate the text → look up `requestId` → load the lesson from Content (the block must be an essay block with a
+question id; `SHORT` is refused with `409 EXAMINER_NOT_AVAILABLE_FOR_SHORT` before anything is stored) → check the word
+range → gate check, then store the essay `AWAITING_EXAMINER` (point cost 0) → spend the human-grading credit and create the
+review at Assessment (no transaction open) → store the request → mark the block done and complete the lesson when nothing
+else is missing (a second short transaction under the learner's lock; what it needs from Content is read before it opens).
+The block is done only after the request is stored: a missing credit (`402 HUMAN_GRADING_CREDIT_REQUIRED`) or a refusal from
+Assessment (`409 EXAMINER_UNAVAILABLE`, …; the credit is given back) leaves the essay stored, the block not done, and the
+lesson as it was.
+
+Resending the same `requestId` continues the essay already stored (also to another examiner after a refusal) and runs the
+last step again; it never stores, spends or asks twice. A stored `requestId` that belongs to another learner, lesson or
+block, or that is not an essay waiting for an examiner → `409 REQUEST_CONFLICT`. A block with a non-stale `GRADING` essay →
+`409 GRADING_IN_PROGRESS`. The lesson gates apply as to any essay (`403 LESSON_LOCKED`, `TOPIC_LOCKED`, `REVIEW_REQUIRED`).
+
+### When an examiner review no longer stands
+
+A review the learner cancels (`POST /api/learning/examiner-reviews/{reviewSubmissionId}/cancel`) or that Assessment closes
+because nobody graded it ([`grading-expiry-v1`](grading-expiry-v1.md); Learning consumes the event from
+`learning.grading-expiry.v1`, and only for `skill = WRITING`) is marked closed on its request. The essay then no longer
+finishes its block. When no other essay keeps the block done (a `GRADED` essay, or another open request), the block is taken
+back from the progress; if it had finished the lesson, the lesson is no longer completed and a topic that had been passed
+only through its lessons (a topic without a topic test) is no longer passed. The learner writes again with the AI or sends
+the essay to an examiner again. A lesson completed before essay blocks counted has no recorded essay block and is never
+un-completed. Taking back is idempotent and reads nothing from Content. It never changes mastery evidence.
+
 ## `GET /writing-submissions/{submissionId}`
 
 Only the owner can read a submission; another user's id → 404.
@@ -348,7 +397,9 @@ Body `{detail, code}`, as in `lesson-learning-v1`.
 | 404 | `NOT_FOUND` | Lesson, block or submission not found for this learner |
 | 409 | `NOT_ESSAY_BLOCK` | Essay submitted to a block whose `blockKind` is not `ESSAY` |
 | 409 | `ESSAY_BLOCK` | Exercise submission sent to an essay block |
-| 409 | `REQUEST_CONFLICT` | `requestId` already used for another learner, lesson or block |
+| 409 | `LESSON_HAS_WRITING` | `POST /lessons/{id}/complete` while an essay block of the lesson is not done |
+| 409 | `EXAMINER_NOT_AVAILABLE_FOR_SHORT`, `EXAMINER_UNAVAILABLE`, `HUMAN_GRADING_CONFLICT`, `HUMAN_REVIEW_REJECTED` | `…/examiner-submissions`: a short answer, or Assessment refused the review |
+| 402 | `HUMAN_GRADING_CREDIT_REQUIRED` | `…/examiner-submissions` without a human-grading credit || 409 | `REQUEST_CONFLICT` | `requestId` already used for another learner, lesson or block |
 | 409 | `GRADING_IN_PROGRESS` | The block already has a recent `GRADING` submission |
 | 422 | `ESSAY_EMPTY`, `ESSAY_TOO_SHORT`, `ESSAY_TOO_LONG` | Empty; under 50 words; over 1,000 words or 10,000 characters. Checked before the balance or the LLM |
 | 402 | `INSUFFICIENT_POINTS` | Balance below the cost before grading (no LLM call), or, on a resend, debit refused after grading (`PAYMENT_PENDING`, with `submissionId`) |

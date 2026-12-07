@@ -62,8 +62,8 @@ any number of instances can run the timer.
 
 ## What the consumers do
 
-Two queues are bound to the routing key. **Both Assessment and the consumer declare each queue**, from the same helper in
-`common-events`, so a notice or refund published before the consumer ever started is not lost.
+Three queues are bound to the routing key. **Both Assessment and the consumer declare each queue**, from the same helper in
+`common-events`, so a notice, refund or closure published before the consumer ever started is not lost.
 
 ### Notification (`GradingExpiryTopology`)
 
@@ -83,6 +83,17 @@ idempotent per submission (a repeated delivery refunds once). A submission that 
 (nothing to give back); a submission recorded for another learner is a broken contract and goes to the dead-letter queue;
 any other failure is retried.
 
+### Learning (`GradingExpiryLearningTopology`)
+
+Queue `learning.grading-expiry.v1` (retry `….retry`, 30 seconds, dead-letter `….dlq`, at most 5 retries), added 2026-12-07.
+Learning refuses an event that breaks the contract (not JSON, an event type other than the routing key, a missing or
+non-UUID `eventId`, `learnerId` or `submissionId`) into the dead-letter queue and acknowledges any event whose `skill` is
+not `WRITING`. For a Writing review it marks the request of the learner's essay `submissionId` closed and, when the essay
+belonged to a lesson's writing block that no other essay keeps done, takes the block (and the lesson's completion it had
+made) back: see [`lesson-writing-v1.md`](lesson-writing-v1.md). The step is idempotent per essay, so a repeated delivery
+changes nothing; a temporary failure is retried by the shared `MessageRetry`. An event for an essay that is not the learner's
+changes nothing.
+
 ## Reading it
 
 `GET /api/assessments/grading-jobs/mine` items gain `cancelAt`, `autoCancelled` and `keptWaiting`. `cancelAt` is when an open
@@ -92,15 +103,16 @@ Mentor review is closed if nothing changes: `overdue_notified_at` + 48 hours, or
 
 ## Queue infrastructure
 
-| What | Notification | Access |
-|---|---|---|
-| Queue | `notification.grading-expiry.v1` | `access.grading-expiry-refund.v1` |
-| Retry queue | `notification.grading-expiry.v1.retry` | `access.grading-expiry-refund.v1.retry` |
-| Dead-letter queue (DLQ) | `notification.grading-expiry.v1.dlq` | `access.grading-expiry-refund.v1.dlq` |
-| Dead-letter exchange (DLX) | `notification.grading-expiry.dlx` | `access.grading-expiry-refund.dlx` |
-| Exchange and routing key | `assessment.events` / `assessment.grading-expiry.v1` | the same |
+| What | Notification | Access | Learning |
+|---|---|---|---|
+| Queue | `notification.grading-expiry.v1` | `access.grading-expiry-refund.v1` | `learning.grading-expiry.v1` |
+| Retry queue | `notification.grading-expiry.v1.retry` | `access.grading-expiry-refund.v1.retry` | `learning.grading-expiry.v1.retry` |
+| Dead-letter queue (DLQ) | `notification.grading-expiry.v1.dlq` | `access.grading-expiry-refund.v1.dlq` | `learning.grading-expiry.v1.dlq` |
+| Dead-letter exchange (DLX) | `notification.grading-expiry.dlx` | `access.grading-expiry-refund.dlx` | `learning.grading-expiry.dlx` |
+| Exchange and routing key | `assessment.events` / `assessment.grading-expiry.v1` | the same | the same |
 
 - Whoever changes a queue name, the retry delay, the retry count or the payload must change `GradingExpiryTopology`,
-  `GradingExpiryRefundTopology` (or `GradingExpiryV1`), both consumers and **this contract together**.
-- The Access queue is declared by Assessment as well, like Learning's `learning.human-review-completed.v1`: an exception to the
-  rule that a consumer owns its queues (`AGENTS.md` §3.5), for the same reason.
+  `GradingExpiryRefundTopology`, `GradingExpiryLearningTopology` (or `GradingExpiryV1`), the consumers and **this contract
+  together**.
+- The Access and Learning queues are declared by Assessment as well, like Learning's `learning.human-review-completed.v1`: an
+  exception to the rule that a consumer owns its queues (`AGENTS.md` §3.5), for the same reason.
