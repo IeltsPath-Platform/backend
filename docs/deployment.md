@@ -83,6 +83,16 @@ Next the workflow installs the service files, validates Compose, pulls images, a
 
 The provisional container limits total approximately 8 GiB before the OS and filesystem cache. They are **not measured production sizing**. A 12 GiB VPS is a safer initial allocation; an 8 GiB machine needs empirical adjustment before acceptance. Observability adds approximately 1.8 GiB. Record `docker stats --no-stream`, OOM events, JVM heap pressure, upload behavior, and normal concurrency after the first real test, then adjust limits from evidence.
 
+### Mock exam release order
+
+The mock exam release (QUIZ removal plus timed mock exams) has migrations in three services: Assessment V40–V41, Content V170, Learning V81. All three deploy together through the workflow, but if they ever go out separately the order is **Assessment, then Content, then Learning**:
+
+- Assessment V40 stops with an explicit error when any `QUIZ` attempt exists. Content V170 deletes `QUIZ` packages. Content therefore must not run first, or it would remove packages a learner already sat. If V40 stops the deployment, review or delete those attempts privately and rerun; do not edit the migration.
+- Learning V81 and the Learning start route depend on Assessment's `/internal/assessments/mock-attempts` routes and on Content's `/internal/learning-content/mock-packages`; with either missing the start answers `503 MOCK_EXAM_UNAVAILABLE` and charges nothing.
+- `shared/common-events` changes (`AssessmentCompleted.v2` gained the optional `partial`) are additive; the common-events artifact is installed before the services are built.
+
+New settings, all with defaults that need no change on deploy: `assessment.mock.limit-per-24h.free` (1), `assessment.mock.limit-per-24h.premium` (3), `assessment.mock.grace-seconds` (10), `assessment.mock.sweep-ms` (15000), `assessment.mock.speaking-timeout-seconds` (600) and `learning.mock-exam.free-point-cost` (12); see [`contracts/mock-exam-v1.md`](contracts/mock-exam-v1.md). The sweep runs on every Assessment instance and locks each exam row with `FOR UPDATE SKIP LOCKED`, so more than one instance is safe. A mock exam that was open during a rolling restart keeps its server-owned deadlines; no learner clock is lost.
+
 ## Backups and restoration
 
 Every pre-deploy backup runs `pg_dump -Fc` for all nine databases, retaining role-independent object ownership. It also stores root-only env files needed to recreate roles/integrations. The entire snapshot is streamed over SSH to the separate host and the sender waits for success before continuing. Both locations keep the newest completed snapshot from each of **seven UTC calendar days and four Sundays**. Repeated deploys on one day replace that day's retained copy after acknowledgement, rather than evicting older calendar days. Failed/incomplete directories are not counted or silently deleted; inspect and clean these separately. Backup copies on the VPS do not provide disaster recovery without the successful off-host acknowledgement. The destination filesystem must provide encryption at rest because backups contain both personal data and credentials.
