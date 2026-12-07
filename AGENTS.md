@@ -158,8 +158,8 @@ src/main/java/com/ieltspath/<service>
   (`infra/api-gateway`) dựng đồ thị từ các biến đó và fail khi có vòng; nó không thấy lời gọi không khai báo ở config-repo
   và không tính event. Cần dữ liệu của service đang gọi mình thì nhận qua event hoặc để bên kia đẩy sang, đừng thêm cạnh ngược.
 - Bất đồng bộ qua transactional outbox + RabbitMQ; event có version trong tên và contract ở `docs/contracts/`. Consumer
-  phải idempotent và có retry/dead-letter (xem consumer của learning-service). Điểm thưởng của learning (streak, nhiệm vụ,
-  huy hiệu) đi qua bảng `reward_grants` (outbox) rồi exchange `learning.points` sang access, không gọi HTTP cộng điểm
+  phải idempotent và có retry/dead-letter (xem consumer của learning-service). Learning không thưởng point; point hoàn cho lượt chấm AI
+  đi qua bảng `reward_grants` (outbox) rồi exchange `learning.points` sang access, không gọi HTTP cộng điểm
   (contract C6 trong `plans/261017-1931-mastery-practice-and-progress/reports/work-split.md`, `gamification-v1.md`).
 - `shared/` chỉ chứa technical concern dùng chung; không chuyển entity hay use case nghiệp vụ vào đó. `common-events`
   chỉ chứa tên và hình dạng event dùng chung cùng helper AMQP, không có logic nghiệp vụ. Đổi tên exchange/routing key
@@ -216,7 +216,7 @@ src/main/java/com/ieltspath/<service>
 - Nhóm cấu hình nghiệp vụ: `learning.mastery.*` (ngưỡng mastery, lịch ôn; Admin ghi đè ở `learning_rule_configs`),
   `learning.flags.*` (ngưỡng cờ bất thường), `content.ai.*` (bản nháp AI và hạn mức của khu author), `learning.work-items.*` (chu kỳ đồng bộ hàng việc), `learning.writing.*` (hạn mức chấm essay), `learning.free-practice.*`
   (số gói dự trữ cho bài ôn), `learning.gamification.*` (múi giờ mặc định, XP, tim, nhiệm vụ), `learning.rewards.*` (gửi
-  điểm thưởng sang access, relay chạy mỗi 5 giây), `learning.snapshots.*` (bản chụp tuần/tháng, giữ 12 tuần/36 tháng), `learning.league.*` (chốt
+  point hoàn sang access, relay chạy mỗi 5 giây), `learning.snapshots.*` (bản chụp tuần/tháng, giữ 12 tuần/36 tháng), `learning.league.*` (chốt
   tuần), `learning.user.base-url` (gọi user-service), `assessment.qa.*` (tỷ lệ lấy mẫu QA
   Mentor). Trọng số và ngưỡng điểm khóa nằm trong DB (`course_score_configs`), không trong yaml. Chính sách dùng AI:
   `docs/ai-policy.md`.
@@ -339,7 +339,7 @@ src/main/java/com/ieltspath/<service>
   công khai lấy streak từ learning qua community); streak và nhiệm vụ ngày chạy trong transaction của lần nộp qua listener `BEFORE_COMMIT` trên
   `QuestionEventsAppended` (mang các câu MỚI của lần ghi, nên nộp lặp không cộng thêm); XP tuần của league và huy hiệu
   được gọi từ nơi phát sinh sự kiện, cùng transaction, và cấp đúng một lần nhờ khóa duy nhất. Mọi thưởng
-  XP đi qua sổ `xp_ledger` có khóa duy nhất theo nguồn và tham chiếu; thưởng điểm đi qua `reward_grants`. Mua bằng điểm
+  XP đi qua sổ `xp_ledger` có khóa duy nhất theo nguồn và tham chiếu; không có thưởng point, `reward_grants` chỉ còn dùng để hoàn point. Mua bằng điểm
   (hồi tim, đóng băng streak) dùng `requestId` làm khóa idempotent của access; thiếu điểm trả `402 INSUFFICIENT_POINTS`,
   access lỗi trả `503 ACCESS_UNAVAILABLE`.
 - Báo cáo: `GET /api/learning/report` có khối `skills`, `focus`, `estimatedBand` (luôn là ước tính, band kỹ năng đạt khi
