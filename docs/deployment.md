@@ -123,17 +123,15 @@ Deploy in this order and wait for each service to be healthy before the next:
 
 | Step | Release | Notes |
 | --- | --- | --- |
-| 1 | learning-service | Migrations `V76`–`V78`. Reads the new optional fields and accepts SHORT. New essays need a question id from Content: until step 2 they answer `503 ESSAY_PROMPT_UNIDENTIFIED`. |
-| 2 | content-service | Sends `questionId` on questions and accepts SHORT when reading lessons and publishing packages. |
-| 3 | learning-service | No separate release: the question-id requirement is part of step 1. |
-| 4 | assessment-service | Migration `V39` and the examiner checklist form. |
-| 5 | content-service seed | Migrations `V160`–`V165` (IELTS 6.0 Writing seed and Writing review content). |
-| 6 | Reseed and rebuild | Not a deploy; see below. |
+| 1 | learning-service | Migrations `V76`–`V78`. Reads the new optional fields and accepts SHORT. New essays need a question id from Content: until step 3 they answer `503 ESSAY_PROMPT_UNIDENTIFIED`. |
+| 2 | assessment-service | Migration `V39` and the examiner checklist form. Additive: it changes nothing for essays that are not short answers, and only the new Learning sends short answers. |
+| 3 | content-service | Sends `questionId` on questions, accepts SHORT, and runs the seed migrations `V160`–`V165` (IELTS 6.0 Writing seed and Writing review content) from the same image. |
+| 4 | Reseed and rebuild | Not a deploy; see below. |
 
-The seed migrations are in the same Content image as step 2. Unless the seed is released on its own, it runs with step 2.
-Do not let it run before step 4: examiner requests for SHORT answers then fail until Assessment is updated. A failure
-other than the codes Learning treats as a refusal leaves the learner's human-grading credit spent. AI grading is not
-affected.
+Keep Content last. The seed migrations ship in the Content image, so they run with step 3: the short prompts they publish
+let learners send short answers to an examiner, and that fails until Assessment has `V39`. A failure other than the codes
+Learning treats as a refusal leaves the learner's human-grading credit spent. AI grading is not affected. The window in
+which new essays answer `503 ESSAY_PROMPT_UNIDENTIFIED` lasts from step 1 to step 3, so run the steps back to back.
 
 ### Migrations to run
 
@@ -163,6 +161,15 @@ Flyway does not roll these back (see Rollback and key rotation).
 The rebuild does not delete evidence. Rows written before this release stay in `kp_evidence`, including multiple-choice
 answers on Writing points and essays counted under the old rule, and the rebuilt profiles are computed from them. That is
 why step 1 must come first on demo data. No SQL cleanup is provided for other data.
+
+Two Content migrations also change what old Learning rows point at, which is another reason the reseed is required and no
+backfill is provided:
+
+- `V160` moves lessons between the three IELTS 6.0 Writing topics. A learner's `lesson_progress.topic_id` still holds the old
+  topic, so a lesson completed before the release shows as incomplete in its new topic, the next lesson is gated and the
+  topic test stays locked, until the learner opens each moved lesson again.
+- `V160` also removes the knowledge point `V60_DATA_TREND_WORDS` (merged into `DEMO_WRITING_TREND_LANGUAGE`). Learning keeps
+  that id in its evidence, mastery profiles and review items.
 
 ### Manual content before a demo or release
 
