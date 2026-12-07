@@ -38,9 +38,4 @@ final class ShortChecklistResolver {
             return answerSpecJson;
         }
     }
-
-    /** Whether the stored spec may be a short writing prompt, so the caller knows to look up knowledge point codes. */
-    static boolean mayBeShort(String answerSpecJson) {
-        return answerSpecJson != null && answerSpecJson.contains("\"SHORT\"");
-    }
 }

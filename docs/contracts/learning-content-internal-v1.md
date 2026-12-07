@@ -199,7 +199,7 @@ Every `Question` (and every item of `GET /package-versions/{id}`) also carries `
 A short writing prompt (added 2026-12-07) is an `ESSAY` question whose `answerSpec` has `"task":"SHORT"` and no `passBand`:
 `{"type":"ESSAY","task":"SHORT","format":"PARAGRAPH|REWRITE|CORRECT|OUTLINE|COMPLETE","minWords":20,"maxWords":80,"chartFacts":"<optional>","checklist":[{"code","knowledgePointCode","criterion","knowledgePointId"}]}`.
 Content publishes it only when the checklist is not empty, its item codes are unique, every `knowledgePointCode` is a knowledge point the question version is mapped to, the checklist names at most 4 different points, `1 ≤ minWords ≤ maxWords`
-and `format` is one of the listed values. Such a block is an `ESSAY` block with exactly one question like any other essay, and a package (practice set, topic or course test) may hold it without a `passBand`.
+and `format` is one of the listed values. Such a block is an `ESSAY` block with exactly one question like any other essay, and a practice set may hold it without a `passBand`. Topic tests, course tests and practice tests refuse it at publish (their essays are graded by Assessment's essay path, which has no checklist).
 When Content serves the spec (lesson `Question.answerSpec` and package `Item.answerSpec`) it adds `knowledgePointId` (UUID) to every checklist item whose `knowledgePointCode` is one of the question version's own knowledge points; an item whose code is not gets no id.
 The field is additive: Learning treats a missing id as "this item moves no mastery". A short prompt is never returned as a Writing task of a practice test.
 

@@ -75,6 +75,16 @@ Please run, from `backend`:
 - Real-LLM trial and its log (needs a model and a shell).
 - Phase file checkboxes not ticked; AGENTS.md 3.8 not touched (docs limited to the two contracts as instructed).
 
+## Review fixes (after the independent review; nothing compiled or run here either)
+
+- **H1** `SubmitPracticeAttemptUseCase`: an AI-graded SHORT answer claims the prompt only when it writes evidence (at least one assessed KP); other tasks unchanged. Tests: two cases in `SubmitPracticeAttemptUseCaseTest` (nothing assessed: no claim, empty evidence; assessed: claim and evidence).
+- **H2** `PublishContentPackageUseCase`: SHORT is refused in TOPIC_TEST, COURSE_TEST and PRACTICE_TEST (Vietnamese `InvalidContentStateException`: "Câu viết ngắn chỉ dùng được trong bộ luyện tập ..."); only PRACTICE_SET accepts it. Tests: topic and course test (parameterized), practice test. Contract note updated.
+- **M1** `FreeWritingPrompts.resolve` skips SHORT items (404 `NOT_FOUND`); both free paths (AI and examiner) go through it. Test: `FreeWritingPromptsTest`.
+- **M3** `ShortChecklistRule`: the given-text check and the 3-word minimum apply to PASS only (a FAIL is never downgraded); the given-text match is whole-word, case and spacing insensitive (regex with letter/digit look-around). Tests updated: `ShortChecklistRuleTest` ("he go to school" is not inside "she goes to school every day"; FAIL stays), `EssayGraderShortTest`. `lesson-writing-v1.md` wording updated.
+- **M4** `JdbcLearningContentReader`: rows are read first, then one `IN (:ids)` query resolves the checklist KPs of all SHORT versions of the lesson (or package); no query when there is none. `ShortChecklistResolver.mayBeShort` removed.
+- **M7** `PracticeAttemptView.Essay` gains `format`, `maxWords`, `checklist[{code, criterion}]` (JSON: left out when empty), filled in `PracticeAttemptViewAssembler`; no KP ids. Tests in `PracticeAttemptViewAssemblerTest`.
+- **L1** `V77`: `COALESCE(prompt_snapshot->>'task', '') = 'SHORT'`; the Testcontainers constraint test also checks a row whose snapshot has no `task` is refused.
+
 Unresolved questions: (1) should different PASS items be forced to quote different text? (2) should the short template get a `docs/ai-policy.md` line like v1?
 
 Status: DONE_WITH_CONCERNS

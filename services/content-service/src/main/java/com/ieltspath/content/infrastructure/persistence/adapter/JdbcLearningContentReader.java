@@ -425,8 +425,10 @@ public class JdbcLearningContentReader implements LearningContentReader {
                             rs.getString("text_content"), rs.getInt("sort_order")));
         });
 
-        Map<UUID, List<LessonContentResult.Question>> questionsByBlock = new LinkedHashMap<>();
-        jdbc.query("""
+        record QuestionRow(UUID blockId, int sortOrder, UUID id, UUID questionId, String stem, String options,
+                           String answerSpec, String explanation, String hint, String specType, String specTask,
+                           String specPassBand, String specChartFacts) {}
+        List<QuestionRow> questionRows = jdbc.query("""
                 SELECT bq.block_id, bq.sort_order, qv.id, qv.question_id, qv.stem, qv.options::text AS options,
                        qv.answer_spec::text AS answer_spec, qv.explanation, qv.hint,
                        qv.answer_spec->>'type' AS spec_type, qv.answer_spec->>'task' AS spec_task,
@@ -436,20 +438,26 @@ public class JdbcLearningContentReader implements LearningContentReader {
                 JOIN question_versions qv ON qv.id = bq.question_version_id
                 WHERE b.lesson_id = :lessonId AND qv.status = 'PUBLISHED'
                 ORDER BY bq.block_id, bq.sort_order
-                """, byLesson, rs -> {
-            UUID versionId = uuid(rs, "id");
-            List<LessonContentResult.QuestionAsset> assets = questionAssets.getOrDefault(versionId, List.of());
-            questionsByBlock.computeIfAbsent(uuid(rs, "block_id"), ignored -> new ArrayList<>())
-                    .add(new LessonContentResult.Question(versionId, rs.getInt("sort_order"), rs.getString("stem"),
-                            rs.getString("options"),
-                            withChecklistIds(rs.getString("answer_spec"), questionPoints.getOrDefault(versionId, List.of())),
-                            rs.getString("explanation"),
-                            rs.getString("hint"), questionPoints.getOrDefault(versionId, List.of()),
-                            new LessonBlockKind.QuestionSpec(rs.getString("spec_type"), rs.getString("spec_task"),
-                                    rs.getString("spec_pass_band"), rs.getString("spec_chart_facts"),
+                """, byLesson, (rs, i) -> new QuestionRow(uuid(rs, "block_id"), rs.getInt("sort_order"), uuid(rs, "id"),
+                uuid(rs, "question_id"), rs.getString("stem"), rs.getString("options"), rs.getString("answer_spec"),
+                rs.getString("explanation"), rs.getString("hint"), rs.getString("spec_type"), rs.getString("spec_task"),
+                rs.getString("spec_pass_band"), rs.getString("spec_chart_facts")));
+        // One query for every short writing prompt of the lesson, and none when it has none.
+        Map<UUID, Map<String, UUID>> checklistPoints = shortChecklistPoints(questionRows.stream()
+                .filter(row -> "SHORT".equals(row.specTask())).map(QuestionRow::id).toList());
+        Map<UUID, List<LessonContentResult.Question>> questionsByBlock = new LinkedHashMap<>();
+        for (QuestionRow row : questionRows) {
+            List<LessonContentResult.QuestionAsset> assets = questionAssets.getOrDefault(row.id(), List.of());
+            questionsByBlock.computeIfAbsent(row.blockId(), ignored -> new ArrayList<>())
+                    .add(new LessonContentResult.Question(row.id(), row.sortOrder(), row.stem(), row.options(),
+                            ShortChecklistResolver.withKnowledgePointIds(row.answerSpec(),
+                                    checklistPoints.getOrDefault(row.id(), Map.of())),
+                            row.explanation(), row.hint(), questionPoints.getOrDefault(row.id(), List.of()),
+                            new LessonBlockKind.QuestionSpec(row.specType(), row.specTask(), row.specPassBand(),
+                                    row.specChartFacts(),
                                     assets.stream().map(LessonContentResult.QuestionAsset::assetType).toList()),
-                            assets, uuid(rs, "question_id")));
-        });
+                            assets, row.questionId()));
+        }
 
         Map<UUID, List<UUID>> sensesByBlock = new LinkedHashMap<>();
         jdbc.query("""
@@ -933,29 +941,37 @@ public class JdbcLearningContentReader implements LearningContentReader {
                             rs.getString("text_content")));
         });
 
-        Map<UUID, List<PackageVersionContentResult.Item>> itemsBySection = new LinkedHashMap<>();
-        jdbc.query("""
+        record ItemRow(UUID sectionId, int sortOrder, double maxScore, UUID groupId, UUID id, UUID questionId, String stem,
+                       String options, String answerSpec, String explanation, String hint, String guide,
+                       String specTask) {}
+        List<ItemRow> itemRows = jdbc.query("""
                 SELECT sq.section_id, sq.sort_order, sq.max_score, sq.group_id, qv.id, qv.question_id, qv.stem,
                        qv.options::text AS options,
                        qv.answer_spec::text AS answer_spec, qv.explanation, qv.hint,
-                       CASE WHEN qv.answer_spec ->> 'type' = 'ESSAY' THEN qv.guide END AS guide
+                       CASE WHEN qv.answer_spec ->> 'type' = 'ESSAY' THEN qv.guide END AS guide,
+                       qv.answer_spec->>'task' AS spec_task
                 FROM section_questions sq
                 JOIN content_sections s ON s.id = sq.section_id
                 JOIN question_versions qv ON qv.id = sq.question_version_id
                 WHERE s.package_version_id = :versionId
                 ORDER BY sq.section_id, sq.sort_order
-                """, byVersion, rs -> {
-            UUID versionId = uuid(rs, "id");
-            itemsBySection.computeIfAbsent(uuid(rs, "section_id"), ignored -> new ArrayList<>())
-                    .add(new PackageVersionContentResult.Item(versionId, rs.getInt("sort_order"),
-                            rs.getString("stem"), rs.getString("options"),
-                            withChecklistIds(rs.getString("answer_spec"), mappings.getOrDefault(versionId, List.of())
-                                    .stream().map(PackageVersionContentResult.KnowledgePointMapping::knowledgePointId).toList()),
-                            rs.getString("explanation"), rs.getString("hint"), rs.getDouble("max_score"),
-                            rs.getObject("group_id", UUID.class),
-                            mappings.getOrDefault(versionId, List.of()), rs.getString("guide"),
-                            imagesByQuestion.getOrDefault(versionId, List.of()), uuid(rs, "question_id")));
-        });
+                """, byVersion, (rs, i) -> new ItemRow(uuid(rs, "section_id"), rs.getInt("sort_order"),
+                rs.getDouble("max_score"), rs.getObject("group_id", UUID.class), uuid(rs, "id"), uuid(rs, "question_id"),
+                rs.getString("stem"), rs.getString("options"), rs.getString("answer_spec"), rs.getString("explanation"),
+                rs.getString("hint"), rs.getString("guide"), rs.getString("spec_task")));
+        // One query for every short writing prompt of the package, and none when it has none.
+        Map<UUID, Map<String, UUID>> checklistPoints = shortChecklistPoints(itemRows.stream()
+                .filter(row -> "SHORT".equals(row.specTask())).map(ItemRow::id).distinct().toList());
+        Map<UUID, List<PackageVersionContentResult.Item>> itemsBySection = new LinkedHashMap<>();
+        for (ItemRow row : itemRows) {
+            itemsBySection.computeIfAbsent(row.sectionId(), ignored -> new ArrayList<>())
+                    .add(new PackageVersionContentResult.Item(row.id(), row.sortOrder(), row.stem(), row.options(),
+                            ShortChecklistResolver.withKnowledgePointIds(row.answerSpec(),
+                                    checklistPoints.getOrDefault(row.id(), Map.of())),
+                            row.explanation(), row.hint(), row.maxScore(), row.groupId(),
+                            mappings.getOrDefault(row.id(), List.of()), row.guide(),
+                            imagesByQuestion.getOrDefault(row.id(), List.of()), row.questionId()));
+        }
 
         Map<UUID, List<PackageVersionContentResult.QuestionGroup>> groupsBySection = new LinkedHashMap<>();
         jdbc.query("""
@@ -1152,17 +1168,23 @@ public class JdbcLearningContentReader implements LearningContentReader {
     }
 
     /**
-     * A short writing prompt carries its checklist with the id of each item's knowledge point, resolved among the
-     * points of the question version itself. Any other spec is returned as stored, with no extra query.
+     * For each short writing prompt version, the knowledge points it is mapped to by code, so each checklist item can be
+     * given the id of its point. One query for all the given versions; the points are those of the version itself, so a
+     * checklist code can never resolve to a point the question does not measure.
      */
-    private String withChecklistIds(String answerSpec, List<UUID> questionKnowledgePointIds) {
-        if (!ShortChecklistResolver.mayBeShort(answerSpec) || questionKnowledgePointIds.isEmpty()) return answerSpec;
-        Map<String, UUID> idByCode = new HashMap<>();
-        jdbc.query("SELECT id, code FROM knowledge_points WHERE id IN (:ids)",
-                Map.of("ids", questionKnowledgePointIds), rs -> {
-            idByCode.put(rs.getString("code"), uuid(rs, "id"));
+    private Map<UUID, Map<String, UUID>> shortChecklistPoints(List<UUID> questionVersionIds) {
+        if (questionVersionIds.isEmpty()) return Map.of();
+        Map<UUID, Map<String, UUID>> pointsByVersion = new HashMap<>();
+        jdbc.query("""
+                SELECT qkp.question_version_id, kp.id, kp.code
+                FROM question_knowledge_points qkp
+                JOIN knowledge_points kp ON kp.id = qkp.knowledge_point_id
+                WHERE qkp.question_version_id IN (:ids)
+                """, Map.of("ids", questionVersionIds), rs -> {
+            pointsByVersion.computeIfAbsent(uuid(rs, "question_version_id"), ignored -> new HashMap<>())
+                    .put(rs.getString("code"), uuid(rs, "id"));
         });
-        return ShortChecklistResolver.withKnowledgePointIds(answerSpec, idByCode);
+        return pointsByVersion;
     }
 
     private static UUID uuid(ResultSet rs, String column) throws SQLException {
