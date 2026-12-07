@@ -34,7 +34,7 @@ QUIZ chỉ là tên loại chừa sẵn: không có luật publish riêng, khôn
 - `assessment-completed-v2.md:70`, `content-package-authoring-v1.md:232`, `learning-content-internal-v1.md`, `lesson-learning-v1.md`, README của assessment, content, learning; `.sdd/database/DATABASE_V5.md`.
 
 ## Dữ liệu
-Không có migration hay seed nào chèn QUIZ, nhưng form tạo package từng cho tạo QUIZ nên môi trường có thể còn dòng QUIZ. Migration phải xử lý các dòng đó (lưu trữ hoặc xóa) hoặc kiểm tra trước và dừng rõ ràng, không siết ràng buộc mù. Chọn cách xử lý theo câu hỏi mở 4.
+Form package cũ từng cho tạo QUIZ nên môi trường có thể còn dữ liệu. Đã chốt: Assessment V40 dừng rõ ràng nếu có lượt QUIZ; Content V170 xóa package QUIZ. Deploy Assessment trước Content, xử lý dữ liệu riêng nếu guard dừng; không sửa migration đã áp dụng.
 
 ## Kiểm chứng
 Migration chạy được trên DB có sẵn dòng QUIZ và trên DB trống; test từng service xanh; không còn chữ `QUIZ` trong code (trừ ghi chú migration).

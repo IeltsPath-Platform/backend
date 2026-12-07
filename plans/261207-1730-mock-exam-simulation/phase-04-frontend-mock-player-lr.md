@@ -16,11 +16,11 @@ Khung làm bài của đề đầu vào: `features/learning-path/pages/Placement
 
 ## Việc cần làm
 - **Route và menu học viên**: trang thư viện đề thi thử (danh sách đề, nhãn Premium, số lượt còn lại trong 24h, phí điểm), trang bắt đầu và xác nhận ("Bắt đầu sẽ tính giờ"), trang làm bài, trang kết quả.
-- **Màn làm bài**: header có tên phần, đồng hồ đếm ngược theo hạn server (đồng bộ với giờ server khi tải và định kỳ), cảnh báo ở 10' và 5' (câu hỏi mở 3), nút sang phần sau có xác nhận ("không quay lại được"), tự chuyển và tự nộp khi hết giờ.
+- **Màn làm bài**: header có tên phần, đồng hồ đếm ngược theo hạn server (đồng bộ với giờ server khi tải và định kỳ), cảnh báo 10' và 5' đã chốt, nút sang phần sau có xác nhận ("không quay lại được"), tự chuyển và tự nộp khi hết giờ.
 - **Listening**: phát một lần, không tua lại; rà lại sau mỗi phần và 2' kiểm tra cuối. Nhớ vị trí khi refresh.
 - **Reading**: các passage và câu hỏi, cho chuyển giữa passage trong cùng phần; điểm số lưu liên tục.
 - **Mất kết nối và refresh**: tải lại lượt, giờ lấy từ server, khôi phục câu trả lời đã lưu.
-- **Kết quả**: band Listening, Reading, điểm thô; thông báo "Writing và Speaking có trong phase sau" nếu đề chưa có, hoặc chờ nếu đã có.
+- **Kết quả**: đã tích hợp report đủ bốn kỹ năng ở phase 6; chờ AI Writing/Speaking, sau đó hiển thị Listening/Reading cùng report chi tiết. Không còn placeholder "phase sau".
 - Bỏ chữ QUIZ nếu còn sót ở frontend (đã xử lý ở phase 1).
 
 ## Kiểm chứng

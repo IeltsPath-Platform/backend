@@ -23,12 +23,14 @@ POST /api/assessments/grading/results/{resultId}/finalize       FinalizeAssessme
 OutboxRelay                                                     committed row -> RabbitMQ (publisher confirm + mandatory routing)
 ```
 
-- A result is never announced partially graded. Finalization requires every attempt
-  item to have an item result with `score` and `max_score`.
-- A COMPLETED version is immutable. A regrade opens the next `result_version` for the
-  same attempt, and that version is finalized and announced on its own.
-- Every completed result version emits an event, including an attempt without an active
-  goal. The new producer always sends `learning_goal_id: null`; it does not query User Service.
+- Finalization requires every attempt item to have an item result with `score` and `max_score`.
+  A MOCK result can nevertheless have `partial: true` when AI could not produce a skill band; this is a terminal grading
+  outcome, not an event emitted while jobs are still waiting. Learning refunds the mock start fee for that outcome.
+- A COMPLETED version is immutable. A regrade opens and finalizes the next `result_version` for the
+  same attempt; event emission follows the exception below for MOCK examiner versions.
+- Completed result versions emit an event, including attempts without an active goal. The exception is a later MOCK
+  examiner version: it updates stored skill/overall bands directly and emits neither this event nor HumanReviewCompleted
+  to Learning, so it does not create new mastery evidence. The producer sends `learning_goal_id: null`; it does not query User Service.
 - `uq_outbox_assessment_completed_result` allows at most one `AssessmentCompleted.v2`
   row per result version.
 

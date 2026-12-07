@@ -6,23 +6,29 @@ priority: P1
 dependencies: [4, 5]
 ---
 
-# Phase 6: Màn thi thử Writing + Speaking và kết quả
+# Phase 6: Writing, Speaking và kết quả
 
-## Cơ sở dùng lại
-Writing theo giao diện thi thật của phòng luyện đề: `features/practice/writing/WritingExamPage` (hai cột, đề bên trái, ô viết bên phải, đếm từ, đồng hồ, tự nộp khi hết giờ). Speaking không có trên máy ở IDP (thi trực tiếp với giám khảo), nên giao diện thu âm theo phòng luyện Speaking hiện có. Cùng với:
-`features/learning-path/placement/WritingSectionRunner`, `SpeakingSectionRunner`, `useMicRecorder`, `speakingRecordingApi`, `PlacementFinalReview`, `PlacementResultView`, `placementPolling`.
+## Đã triển khai
 
-## Việc cần làm
-- **Nhờ examiner trên trang kết quả**: mỗi kỹ năng Writing và Speaking có nút "Nhờ giám khảo chấm" khi đủ điều kiện (AI đã chấm, phần làm đủ dài, còn trong thời hạn); hiện phí trước khi xác nhận (Free: điểm; Premium: credit còn lại); lý do bị từ chối hiển thị rõ (trống, quá ngắn, hết hạn, thiếu điểm hoặc credit).
-- **Kết quả**: từng kỹ năng có trạng thái (AI đã chấm / chờ giám khảo / giám khảo đã chấm); khi examiner chấm xong hiện cả điểm AI và điểm giám khảo, band tổng được cập nhật; thông báo khi examiner chấm xong.
-- **Writing**: hai task trong một hạn 60'; đếm từ, nhắc đủ số từ tối thiểu cho từng task; tự lưu nháp; tự nộp khi hết giờ.
-- **Speaking**: ba phần, thu âm trực tiếp bằng micro, giới hạn theo đề; Part 2 có 1' chuẩn bị; kiểm tra micro trước khi bắt đầu; nộp từng phần lên kho; xử lý mất mạng khi tải lên (thử lại, báo rõ phần nào chưa lên).
-- **Kết quả**: chờ chấm với trạng thái từng kỹ năng, polling có giới hạn; khi xong hiện band bốn kỹ năng, band tổng, nhận xét từng task, đáp án và giải thích Listening và Reading; xem lại bài đã nộp.
-- **Overview**: biểu đồ lịch sử band hiện lượt MOCK (dữ liệu từ phase 5).
-- **Đề không đủ bốn kỹ năng** (đề cũ): không cho bắt đầu, báo lỗi rõ.
+- `MockExamPage` dùng lại `WritingSectionRunner` và `SpeakingSectionRunner` cùng đồng hồ server. Writing có hai task, đếm từ, tự lưu draft khi ngừng gõ, nộp và xử lý hết giờ. Task 1 hiển thị chart từ snapshot.
+- Speaking có hướng dẫn, kiểm tra micro, Part 2 chuẩn bị 60 giây, thu âm theo câu, tải ngay khi thu xong. Blob và URL playback giữ trong bộ nhớ của lần mở trang; upload lỗi được thử lại lúc nộp.
+- `MockExamResultPage` polling AI có giới hạn; hiển thị bốn band, overall, partial/refund, report và đáp án/giải thích phần khách quan.
+- `MockExaminerPanel` nhờ examiner riêng Writing/Speaking, hiện credit trước xác nhận, chỉ Premium, cần đồng ý chia sẻ bản ghi Speaking. Hiện trạng thái, band/nhận xét và thao tác khi examiner quá hạn.
+- Đã thêm polling khi examiner `PENDING` và tải lại report khi review kết thúc để band không giữ điểm AI cũ, gồm cả lần tải đầu đã `DONE`; test hồi quy đang được chốt.
+- Overview đã có lịch sử band MOCK.
 
-## Kiểm chứng
-Vitest cho Writing, Speaking (mock micro), chờ kết quả, lỗi tải lên; chạy tay một lượt đủ 4 kỹ năng với AI thật. `tsc`, `eslint`, `build` sạch.
+## Kiểm chứng còn lại
 
-## Rủi ro
-Quyền truy cập micro bị từ chối hoặc trình duyệt không hỗ trợ: cần màn hướng dẫn và không cho bắt đầu Speaking khi chưa kiểm tra xong. Mất kết nối giữa chừng phải không mất bản ghi đã thu.
+- [x] Frontend affected suite cuối: 85 file / 530 test pass trong `codex-mock-fe-final-all-tests.log`, gồm hồi quy UI trong lượt tiếp tục.
+- [x] Regression pending → DONE/CANCELLED, lần tải đầu DONE và retry refresh khi lỗi tạm thời; production build (tsc/Vite) và full lint pass sau thay đổi cuối. Còn warning chunk size có sẵn.
+- [ ] Một lượt thật đủ bốn kỹ năng từ danh sách tới report với audio và AI thật; examiner đổi band trên trang đang mở.
+- [ ] Micro thật, quyền bị từ chối/micro mất, upload lỗi và thử lại, hết giờ lúc đang thu/tải lên, refresh giữa các phần.
+- [ ] Audio Listening phát một lần, vị trí sau refresh, lỗi tải audio, trình duyệt chặn autoplay.
+
+## Khoảng cách với yêu cầu ban đầu
+
+- Kiểm tra micro hiện ở màn Speaking sau các phần trước. Preflight micro/audio **trước khi trừ phí bắt đầu cả bài** chưa được xác nhận triển khai.
+- Blob chưa upload chỉ giữ trong bộ nhớ của lần mở trang; chưa có bằng chứng khôi phục blob sau refresh/đóng tab. Không mô tả là lưu bền.
+- Chưa có bằng chứng độc quyền một thiết bị; khóa server theo kỹ năng/thời hạn không phải cơ chế một phiên duy nhất.
+
+Cần kiểm tra hoặc triển khai trước khi đánh dấu yêu cầu tương ứng hoàn thành. Log mới nhất ở [reports/verification.md](./reports/verification.md).

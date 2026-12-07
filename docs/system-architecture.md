@@ -1,6 +1,6 @@
 # Kiến trúc hệ thống IELTSPath (backend)
 
-- Cập nhật lần cuối: 2026-11-18 (thang bài ôn, chẩn đoán dò ngược, giỏ ôn và mastery); 2026-11-11 (common-llm); 2026-10-25; thêm KP con theo mã lỗi, bằng chứng `error_trap`, chọn bộ theo bẫy, phản hồi `fixHint` và `ERROR_PATTERN` cho Learning
+- Cập nhật lần cuối: 2026-12-08 (MOCK AI/examiner và credit recovery); 2026-11-18 (thang bài ôn, chẩn đoán dò ngược, giỏ ôn và mastery); 2026-11-11 (common-llm); 2026-10-25; thêm KP con theo mã lỗi, bằng chứng `error_trap`, chọn bộ theo bẫy, phản hồi `fixHint` và `ERROR_PATTERN` cho Learning
 - Đọc khi cần hiểu toàn hệ thống. Quy tắc bắt buộc nằm ở [`AGENTS.md`](../AGENTS.md); hướng dẫn chạy chi tiết ở
   [`local-development.md`](local-development.md); tổng quan và bảng pattern ở [`README.md`](../README.md).
   Code là nguồn đúng khi tài liệu này lệch.
@@ -349,7 +349,10 @@ transaction (`learning.remote_call.in_transaction`) và ném lỗi khi `learning
 Khi nộp `TOPIC_GATE`/`COURSE_GATE`, essay đã gửi qua `/api/assessments/submissions` được xếp thành grading job miễn phí.
 Scheduler claim job trong transaction ngắn, gọi Assessment LLM ngoài transaction rồi ghi band và hoàn tất result/outbox
 trong transaction mới. Thiếu cấu hình, lỗi LLM hoặc hết quota ngày chuyển essay sang hàng chờ EXAMINER; essay không nộp
-được tính 0 và không tạo job. `MOCK` tiếp tục do EXAMINER chấm.
+được tính 0 và không tạo job. `MOCK` có luồng riêng: AI chấm Writing/Speaking khi nộp, kể cả tự nộp; draft đã lưu được chấm,
+phần trống có band 0. Lỗi chấm tạo kết quả partial, Learning hoàn phí và Assessment trả lượt 24h. Sau AI, học viên Premium
+có thể nhờ examiner chấm lại từng kỹ năng bằng credit (một mỗi essay, một cho Speaking); kết quả tạo version mới và tính lại
+overall, không phát mastery Writing/Speaking. Xem [`contracts/mock-exam-v1.md`](contracts/mock-exam-v1.md).
 
 Examiner chấm xong một bài Writing gửi từ lesson/Practice/free writing: Assessment ghi `assessment.human-review-completed.v1`
 (band tiêu chí và mã lỗi, không có văn bản) cùng transaction với kết quả. Learning áp kết quả vào mastery như bài AI: evidence
@@ -418,6 +421,8 @@ Bảng dưới liệt kê các job nền và cách mỗi job tránh xử lý tr�
 | assessment | `GradingDeadlineScheduler` | Store chọn các job bằng `FOR UPDATE SKIP LOCKED`; ghi thông báo/outbox trong transaction. Gồm nhắc giám khảo (36h), báo học viên quá hạn (48h) và tự hủy bài Mentor 48h sau thông báo quá hạn nếu học viên không làm gì; hoàn lượt do Access xử lý qua `assessment.grading-expiry.v1` (`grading-expiry-v1.md`) | Không |
 | assessment | `SpeakingRecordingRetentionScheduler` | Xóa theo ngưỡng thời gian; chạy lặp an toàn | Không |
 | assessment | `PlacementSpeakingTimeoutScheduler` | Quét hạn bằng `FOR UPDATE SKIP LOCKED`; kết quả quá 10 phút thành `FAILED` một lần | Không |
+| assessment | `MockExamDeadlineScheduler` | Khóa từng lượt quá hạn bằng `FOR UPDATE SKIP LOCKED`; khóa kỹ năng và tự nộp dựa trên mốc server đã lưu; chạy nhiều instance không nộp trùng | Chấm/gọi service sau transaction quét |
+| assessment | `MockExaminerCreditRecoveryScheduler` | Assessment V43 lưu intent duy nhất đang hoạt động theo lượt/kỹ năng, generation và work snapshot bất biến; cập nhật trạng thái có khóa ngắn. Nhiều instance có thể replay cùng key; Access V23 idempotent debit và terminal close chặn worker cũ trừ lại sau hoàn. Quét tối đa 100 intent mỗi `assessment.mock.examiner-recovery-ms` (30000 ms) | Access/User qua resilience ngoài transaction và khóa; `REFUND_PENDING` giữ lại đến khi close được xác nhận |
 | content | `ScheduledPublishJob` | Advisory lock tránh hai instance publish cùng đợt | Không |
 | content | `AiDraftScheduler` | Claim từng bản nháp bằng `FOR UPDATE SKIP LOCKED`, tăng `attempt_count` và gán `claim_token`; cập nhật kết quả có điều kiện theo token. Bản treo được đưa lại hàng chờ tối đa ba lần, sau đó thất bại và hoàn lượt trong cùng transaction | Generator/LLM ngoài transaction claim; claim cũ không thể ghi đè lượt mới |
 | learning | `LeagueCloseJob` | Advisory transaction lock quanh cập nhật tuần | Không |

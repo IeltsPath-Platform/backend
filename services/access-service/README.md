@@ -12,6 +12,7 @@ Gói học, subscription, activation key và ví point. Cổng 8084, DB `access_
 | Admin | `POST /api/access/admin/points/adjust` | `ADMIN` |
 | Thao tác trên user khác | `GET /api/access/users/{userId}/entitlement`, `POST /api/access/points/refund` | Chỉ `ADMIN`; chưa service nào gọi |
 | Nội bộ | `POST /internal/access/points/debit` | Service khác, mang bearer của học viên. Không có route cộng điểm: điểm chỉ được cộng qua message `points.grant.requested` (queue `access.points-grant`) |
+| Credit examiner MOCK | `POST /internal/access/mock-examiner-credits/consume`, `…/close` | Chỉ service identity của Assessment; body `{userId, creditKey}`, dùng credit Premium |
 | Quản lý bán hàng | `/api/access/manager/**` (tạo gói `plans`, loại mã `key-products`, tạo đợt, giao, thu hồi, phát, xuất CSV) | `STAFF_MANAGER` (không có ADMIN) |
 | Sale | `/api/access/sale/**` (kho của tôi, phát key, key đã phát) | `SALES_STAFF`, chỉ key của chính mình |
 
@@ -28,6 +29,7 @@ Hợp đồng đầy đủ, trạng thái key và mã lỗi: `docs/contracts/key
 ## Luật của `/internal/access/**`
 
 - Gateway chặn `/internal/**` với client; chỉ service gọi trực tiếp được.
+- Credit MOCK dùng terminal key (V23): `close` hoàn một lần nếu đã trừ và chặn consume đến trễ, kể cả close đến trước debit. Assessment lưu intent V43 và đối soát sau lỗi/restart; không đổi consume/refund của lesson/practice. Chi tiết service token, response và recovery: [mock-exam-v1](../../docs/contracts/mock-exam-v1.md#durable-examiner-credit-recovery).
 - Debit chỉ cho **chính subject của token**: `userId` trong body khác subject → 403.
 - Idempotency theo `idempotencyKey`: gửi lại cùng nội dung (`userId`, `amount`, `referenceType`, `referenceId`) → trả ledger
   cũ, ví trừ một lần; dùng lại key cho nội dung khác → 409. Hai request song song cùng key → cả hai nhận cùng ledger.
