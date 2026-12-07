@@ -104,7 +104,7 @@ Otherwise nothing is created and the answer is `409` with code `EXAMINER_UNAVAIL
 The review always belongs to the authenticated learner (the JWT subject). `learnerId` is optional and only checked: a
 value that differs from the JWT subject returns `403`.
 
-`source` is `LESSON` or `PRACTICE`; `task` is `TASK_1` or `TASK_2`. `requestId` is the idempotency key. Repeating it
+`source` is `LESSON` or `PRACTICE`; `task` is `TASK_1`, `TASK_2` or `SHORT` (see [Short writing reviews](#short-writing-reviews)). `requestId` is the idempotency key. Repeating it
 with the same payload returns the same review ID. Reusing it with another payload, or requesting a second review for the
 same `sourceSubmissionId`, returns `409`. Assessment creates an independent submission and queues a `HUMAN` job with
 reason `HUMAN_CREDIT` for that examiner. The submission appears only in that examiner's queue, with its source and
@@ -333,6 +333,65 @@ The admin screen shows them under the tab "Đã chấm" of the queue, in a block
 These `/internal/assessments/...` endpoints require the gateway-signed internal service JWT. If a request has already
 consumed a credit but Assessment cannot create the review, Learning calls the Access refund endpoint documented in
 [`admin-area-v1.md`](admin-area-v1.md).
+
+## Short writing reviews
+
+A short writing answer (`task` `SHORT`) is judged against the checklist of its prompt, not on a rubric and not with a band. The flow
+is the same as for any Writing review (credit, examiner chosen by the learner, one queue entry, blind to the learner).
+
+**Request.** `POST /internal/assessments/human-reviews` with `"task": "SHORT"` and **no** `rubric` (Content has no rubric for short
+writing). The checklist travels in the prompt snapshot, at least one item, each with a distinct non-blank `code` and a `criterion`:
+
+```json
+{
+  "requestId": "8a8ead2e-91cc-42a0-a981-4f7f475f0b2b",
+  "sourceSubmissionId": "9d272143-3d16-4ed8-ad24-f641eab4f906",
+  "source": "LESSON",
+  "task": "SHORT",
+  "promptSnapshot": {"stem": "Describe the main trend.",
+                     "checklist": [{"code": "OV_TREND", "criterion": "States the overall trend"},
+                                   {"code": "DATA_FIG", "criterion": "Quotes a figure"}]},
+  "essay": "The chart shows that sales rose sharply.",
+  "examinerId": "5b1f0c6e-3d0a-4a43-9c0e-0f1d9a7d2c11"
+}
+```
+
+A `SHORT` request without a usable checklist is `400`; any other task without a `rubric` is `400`. The checklist items carry no knowledge
+point: Learning keeps those with the essay and never sends them.
+
+**What the examiner reads.** `GET /api/assessments/grading-jobs/{jobId}/essay` answers `task` `SHORT`, no rubric and
+`checklist: [{code, criterion}]` in the order requested (the field is left out for every other task). The chart facts and the model answer
+of the prompt are not sent.
+
+**Completion.** `POST /api/assessments/grading-jobs/{jobId}/human-review` takes the checklist instead of the bands:
+
+```json
+{
+  "errorCodes": ["LINKER_MISUSE"],
+  "feedback": "Optional comment.",
+  "annotations": [],
+  "checklist": [{"code": "OV_TREND", "judgment": "PASS"}, {"code": "DATA_FIG", "judgment": "FAIL"}]
+}
+```
+
+- `checklist` is the only field that tells a short review from the others. `judgment` is `PASS` or `FAIL` (`400` otherwise). Every item of
+  the review must be judged **exactly once**: a missing, repeated or unknown `code` answers `422 CHECKLIST_INCOMPLETE` with
+  `details.expectedCodes` (the review's codes, comma separated). The order the examiner sends is free; Assessment stores them in the
+  order of the checklist.
+- `band` and `criteria` must not be sent (`400`); `feedback` is optional; `speakingDetail` is not allowed. `errorCodes` is required (it
+  may be `[]`) and `annotations` work as for any essay; the same catalogue checks apply.
+- A banded review (Task 1, Task 2, Speaking) that sends a `checklist` is `400`, and one without `band`, `criteria` and `feedback` is `400`.
+- Repeating the identical review is idempotent (`204`, nothing is announced twice); a different one after completion is `409`.
+
+**What the learner reads.** `GET /internal/assessments/human-reviews/{id}` for a `DONE` short review has `checklist: [{code, judgment}]`
+and no `band` and no `criteria` (both are left out, as for a pending review); `errorCodes`, `annotations` and `feedback` (when written) are
+as above. Learning passes `checklist` on in `GET /api/learning/writing-submissions/{id}/human-review`, next to the study points.
+
+**Applied to mastery.** The completion announces `assessment.human-review-completed.v1` with the optional `checklist`
+([`human-review-completed-v1.md`](human-review-completed-v1.md)).
+
+**Not listed.** A short review has no band, so it is not part of the examiner's finished list
+(`GET /api/assessments/examiners/me/completed`) nor of the band history built from it.
 
 ## Speaking reviews
 

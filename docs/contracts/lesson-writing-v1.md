@@ -87,7 +87,7 @@ revision flow as any lesson essay, with these differences:
   `corrections` use every approved Writing error code. Band caps, next bands, criterion study points and task checks do not apply.
 - `countsForMastery` (all essay results, added 2026-12-07): true when this essay holds the prompt that counts toward mastery, or when no essay does yet (so a first essay counts); false when an earlier essay already holds it or the prompt has no question id. Clients warn before a submit that will cost points but not count.
 - Writing progress (`GET /writing/progress`) lists Task 1 and Task 2 only; a short answer is never part of it, and `task=SHORT` is `400 INVALID_TASK`.
-- Examiner: asking an examiner to review a short answer (lesson review request, an essay sent straight to an examiner from a lesson, or a practice essay sent to an examiner) is `409 EXAMINER_NOT_AVAILABLE_FOR_SHORT`; nothing is spent.
+- Examiner (updated 2026-12-07): a short answer can be reviewed by an examiner on every examiner path (a lesson review request, an essay sent straight to an examiner from a lesson, a practice essay or a free-writing essay sent to an examiner). The examiner judges each checklist item `PASS` or `FAIL`; there is no band and no rubric, so Learning never asks Content for a rubric for it. The review is created with `task` `SHORT` and the prompt's checklist items (`code`, `criterion`; never the knowledge point), see [`human-review-v1.md`](human-review-v1.md#short-writing-reviews). A short answer whose stored prompt has no checklist is `409 NOT_REVIEWABLE` on a review request, before any credit is spent. `GET /writing-submissions/{id}/human-review` returns `checklist: [{code, judgment}]` for a finished short review (left out for every other review), with `band` and `criteria` empty. The result is applied to mastery per knowledge point on the same counting rule as the AI's checklist grade ([`human-review-completed-v1.md`](human-review-completed-v1.md#a-short-writing-review)); a failed item becomes a study point of kind `KNOWLEDGE_POINT`.
 
 ## `POST /lessons/{lessonId}/essays/{blockId}/submissions`
 
@@ -274,8 +274,7 @@ missing). The response is the submission, status `AWAITING_EXAMINER`, with no gr
 `GET /writing-submissions/{id}/human-review`.
 
 Order: validate the text → look up `requestId` → load the lesson from Content (the block must be an essay block with a
-question id; `SHORT` is refused with `409 EXAMINER_NOT_AVAILABLE_FOR_SHORT` before anything is stored) → check the word
-range → gate check, then store the essay `AWAITING_EXAMINER` (point cost 0) → spend the human-grading credit and create the
+question id) → check the word range (a short answer is held to its own range) → gate check, then store the essay `AWAITING_EXAMINER` (point cost 0) → spend the human-grading credit and create the
 review at Assessment (no transaction open) → store the request → mark the block done and complete the lesson when nothing
 else is missing (a second short transaction under the learner's lock; what it needs from Content is read before it opens).
 The block is done only after the request is stored: a missing credit (`402 HUMAN_GRADING_CREDIT_REQUIRED`) or a refusal from
@@ -398,7 +397,7 @@ Body `{detail, code}`, as in `lesson-learning-v1`.
 | 409 | `NOT_ESSAY_BLOCK` | Essay submitted to a block whose `blockKind` is not `ESSAY` |
 | 409 | `ESSAY_BLOCK` | Exercise submission sent to an essay block |
 | 409 | `LESSON_HAS_WRITING` | `POST /lessons/{id}/complete` while an essay block of the lesson is not done |
-| 409 | `EXAMINER_NOT_AVAILABLE_FOR_SHORT`, `EXAMINER_UNAVAILABLE`, `HUMAN_GRADING_CONFLICT`, `HUMAN_REVIEW_REJECTED` | `…/examiner-submissions`: a short answer, or Assessment refused the review |
+| 409 | `EXAMINER_UNAVAILABLE`, `HUMAN_GRADING_CONFLICT`, `HUMAN_REVIEW_REJECTED` | `…/examiner-submissions`: Assessment refused the review |
 | 402 | `HUMAN_GRADING_CREDIT_REQUIRED` | `…/examiner-submissions` without a human-grading credit || 409 | `REQUEST_CONFLICT` | `requestId` already used for another learner, lesson or block |
 | 409 | `GRADING_IN_PROGRESS` | The block already has a recent `GRADING` submission |
 | 422 | `ESSAY_EMPTY`, `ESSAY_TOO_SHORT`, `ESSAY_TOO_LONG` | Empty; under 50 words; over 1,000 words or 10,000 characters. Checked before the balance or the LLM |
