@@ -66,12 +66,20 @@ phase phải có test cho các dòng được gán cho phase đó.
 | Package QUIZ có sẵn | Xóa các package QUIZ chưa có ai làm; nếu có lượt làm QUIZ thì migration dừng và báo rõ để xử lý tay, không siết ràng buộc mù. |
 | Giao diện | Giống giao diện thi IELTS trên máy của IDP, dùng lại component của phòng luyện đề 4 kỹ năng (chi tiết ở phase 4 và 6). |
 
+## Đã chốt thêm (2026-12-07, sau khảo sát code phase 3)
+
+| Mục | Quyết định |
+|---|---|
+| Nơi đặt phí và chấm AI | **Learning điều phối**: trừ điểm, hoàn điểm (`RewardGrantService`), ý định `PENDING` và đối soát, chấm AI Writing/Speaking, nhận yêu cầu examiner. **Assessment** giữ lượt thi, đồng hồ từng kỹ năng, giới hạn 24h, chấm Listening/Reading. Lý do: điểm, hoàn điểm và chấm LLM/Azure đã nằm ở Learning; Assessment chưa có client trừ điểm. |
+| Điểm lượt thi Free | **12 điểm** (cấu hình được), xấp xỉ chi phí chấm AI một đề (Writing 3 + 3, Speaking 5). |
+| Điểm nhờ examiner (Free) | Dùng đúng giá của luồng nhờ examiner hiện có, không đặt giá mới. |
+| Đồng hồ | Mỗi kỹ năng một cửa sổ thời gian; hạn = lúc cửa sổ mở + thời gian của phần đầu kỹ năng. Cửa sổ kế tiếp mở đúng lúc cửa sổ trước kết thúc (học viên nộp sớm hoặc hết giờ), nên mọi hạn suy ra từ mốc giờ đã lưu, không thêm cột. Học viên bỏ dở thì job nền khóa lần lượt từng kỹ năng, nộp lượt ở hạn cuối và chấm phần đã làm. |
+| Bắt đầu lượt | Chỉ qua đường nội bộ `POST /internal/assessments/mock-attempts` (Learning gọi sau khi trừ điểm); đường công khai từ chối MOCK để không lách phí. |
+
 ## Còn mở
 
-1. **Mức điểm** (phase 3): điểm của lượt Free, và điểm Free trả thêm cho mỗi kỹ năng nhờ examiner. Chốt sau khi tính chi phí AI của 2 task Writing và 3 phần Speaking và công examiner.
-2. **Đường nhờ examiner cho bài thi thử** (phase 5): luồng nhờ Mentor hiện chỉ hỗ trợ essay lesson/Practice và Speaking luyện tập (Learning); bài thi thử nằm ở Assessment nên cần mở rộng nguồn. Writing có hàng chờ examiner của Assessment cho essay bài cổng; cần kiểm Speaking có đi đường đó được không, hay dùng đường Speaking của Learning (có sẵn trên `dev`).
-3. **Cập nhật band tổng sau khi examiner chấm** (phase 5): cập nhật thẳng điểm lưu trong DB (lịch sử band đọc từ đó); không gửi sự kiện vì thi thử không ghi mastery. Xác nhận lại khi làm.
-
+1. **Đường nhờ examiner cho bài thi thử** (phase 5): Assessment đã có hàng chờ chấm người (`InternalHumanReviewController`, Learning gọi qua `HumanReviewClient`); cần kiểm Speaking của thi thử đi được đường đó.
+2. **Cập nhật band tổng sau khi examiner chấm** (phase 5): cập nhật thẳng điểm lưu trong DB (lịch sử band đọc từ đó); không gửi sự kiện vì thi thử không ghi mastery. Xác nhận lại khi làm.
 ## Rủi ro chính
 
 - Tự nộp bằng server là việc mới: hiện hết hạn do client gọi và nộp muộn bị chuyển `EXPIRED` mất điểm.
