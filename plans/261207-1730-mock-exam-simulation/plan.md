@@ -1,6 +1,6 @@
 ---
 title: "Mock exam: thi thử mô phỏng thi thật 4 kỹ năng, bỏ QUIZ"
-status: pending
+status: in-progress
 priority: P1
 created: 2026-12-07
 branch: tách từng phase khỏi `dev` (sau khi nhánh Writing đã vào dev)
@@ -31,13 +31,13 @@ Bỏ hẳn loại QUIZ.
 
 | Phase | Tên | Status | Phụ thuộc | Repo |
 | --- | --- | --- | --- | --- |
-| 1 | [Bỏ QUIZ](./phase-01-remove-quiz.md) | Pending | — | backend + frontend |
-| 2 | [Soạn đề mock và quyền Premium (Content)](./phase-02-mock-authoring-and-access.md) | Pending | 1 | backend (content) + frontend admin |
-| 3 | [Lượt thi có giờ, tự nộp, giới hạn và phí (Assessment)](./phase-03-timed-sectioned-attempt.md) | Pending | 1, 2 | backend (assessment) |
-| 4 | [Màn thi thử Listening + Reading](./phase-04-frontend-mock-player-lr.md) | Pending | 3 | frontend |
-| 5 | [Chấm Writing + Speaking bằng AI, band tổng](./phase-05-writing-speaking-ai-grading.md) | Pending | 3 | backend (assessment, learning) |
-| 6 | [Màn thi thử Writing + Speaking và kết quả](./phase-06-frontend-writing-speaking.md) | Pending | 4, 5 | frontend |
-| 7 | [Tài liệu và kiểm chứng](./phase-07-docs-and-verification.md) | Pending | 1–6 | backend + frontend |
+| 1 | [Bỏ QUIZ](./phase-01-remove-quiz.md) | Completed | — | backend + frontend |
+| 2 | [Soạn đề mock và quyền Premium (Content)](./phase-02-mock-authoring-and-access.md) | Completed | 1 | backend (content) + frontend admin |
+| 3 | [Lượt thi có giờ, tự nộp, giới hạn và phí (Assessment)](./phase-03-timed-sectioned-attempt.md) | Completed | 1, 2 | backend (assessment) |
+| 4 | [Màn thi thử Listening + Reading](./phase-04-frontend-mock-player-lr.md) | Completed (còn kiểm tay Listening với audio thật) | 3 | frontend |
+| 5 | [Chấm Writing + Speaking bằng AI, band tổng](./phase-05-writing-speaking-ai-grading.md) | Completed (nhờ examiner hoãn) | 3 | backend (assessment, learning) |
+| 6 | [Màn thi thử Writing + Speaking và kết quả](./phase-06-frontend-writing-speaking.md) | In progress | 4, 5 | frontend |
+| 7 | [Tài liệu và kiểm chứng](./phase-07-docs-and-verification.md) | In progress | 1–6 | backend + frontend |
 
 Mốc dùng được: sau phase 4 học viên thi thử được L+R có giờ và có band hai kỹ năng; sau phase 6 là đủ 4 kỹ năng.
 

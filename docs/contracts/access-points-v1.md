@@ -66,6 +66,10 @@ must belong to the same user and be at least `amount` points, and each debit is 
 answered `FAILED` with `INVALID_PAYLOAD`. A refund is written as an `AI_GRADING_REFUND` ledger entry, is never capped and
 does not count toward the daily learning-reward limit.
 
+The mock exam reuses `AI_GRADING_REFUND` for the fee a Free learner paid to start it (`mock-exam-v1.md`): the debit has
+reference type `MOCK_EXAM`, and Learning refunds it when the exam could not be opened after the fee was taken, or when the
+graded result is `partial`. The refund rules above are unchanged: the entry is the learner's own debit and is refunded at most once.
+
 The daily learning-reward limit is shared by `STREAK_MILESTONE`, `KP_MASTERED`, and `DAILY_QUEST`, uses a rolling 24 hours (not a calendar day), and
 defaults to 20 points. `BADGE` grants are exempt from the daily limit and do not count toward the daily total. Configure the limit
 with `access.points.daily-earn-limit` or `ACCESS_POINTS_DAILY_EARN_LIMIT`. A partially granted request is `capped`;

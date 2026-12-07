@@ -1,7 +1,7 @@
 ---
 phase: 5
 title: "Chấm Writing + Speaking bằng AI, band tổng"
-status: in-progress
+status: completed
 priority: P1
 dependencies: [3]
 ---

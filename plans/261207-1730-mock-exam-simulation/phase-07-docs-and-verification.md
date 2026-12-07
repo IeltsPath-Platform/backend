@@ -1,7 +1,7 @@
 ---
 phase: 7
 title: "Tài liệu và kiểm chứng"
-status: pending
+status: in-progress
 priority: P1
 dependencies: [1, 2, 3, 4, 5, 6]
 ---

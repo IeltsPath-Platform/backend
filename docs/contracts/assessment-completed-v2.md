@@ -71,6 +71,7 @@ LLM/examiner comparison fields are not added to AssessmentCompleted.v2. See
 | `status` | string | Always `COMPLETED`. |
 | `completed_at` | ISO-8601 instant | |
 | `overall_band` | number or null | The grader's band for this version (0.0–9.0, half-band steps); `null` when none was recorded. Optional on older events. Placement no longer writes mastery or tests out KPs; the field remains for compatibility. |
+| `partial` | boolean, absent unless true | Added with the mock exam (2026-12-07). Present and `true` only when a skill that was handed in could not be graded, so the result has no overall band. For a `MOCK` attempt Learning then gives the start fee back and the attempt no longer counts toward the 24-hour limit (`mock-exam-v1.md`). Consumers that predate it ignore the key. |
 | `item_results[]` | array | One entry per attempt item. |
 
 Each `item_results[]` entry:

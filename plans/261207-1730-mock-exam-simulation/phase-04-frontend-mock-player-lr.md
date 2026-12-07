@@ -1,7 +1,7 @@
 ---
 phase: 4
 title: "Màn thi thử Listening + Reading"
-status: pending
+status: completed
 priority: P1
 dependencies: [3]
 ---

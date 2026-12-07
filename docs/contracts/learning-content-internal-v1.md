@@ -381,6 +381,13 @@ The original `PLACEMENT-4SKILLS` package is backfilled to `BAND_5_9`, preserving
 A placement pool is immutable after creation. Content reports the pool; Assessment applies its ceiling
 (3.0, 5.0 or 9.0).
 
+## `GET /mock-packages` (2026-12-07)
+
+Returns the published mock exams (package type `MOCK_TEST`, package and current version both `PUBLISHED`) as
+`[{packageId, packageVersionId, code, title, premiumOnly}]`. `premiumOnly` is true when the package has a
+`required_feature_key`. An empty catalogue returns `200 []`. Learning lists it to learners as `GET /api/learning/mock-exams`
+(`mock-exam-v1.md`); the path is served as `/internal/learning-content/mock-packages`.
+
 ## `GET /package-versions/{id}`
 
 Returns one PUBLISHED version with `{packageVersionId, packageId, packageType, topicId, rules, sections, placementPool, title}`. `title` (added 2026-11-29, additive) is the package's title; Learning keeps it on a Speaking submission when it opens one, so the learner's history can name the test. `placementPool` (added 2026-11-17) is the placement package's pool, or null for other types; it is retained when resolving media. `topicId` is required for `TOPIC_TEST` and nullable for other types. `rules` is the parsed version rules object; the V9 seed versions use `{}`. MVP final tests have no time limit: when `rules` has no time key, Assessment sets `expiresAt=null`. Defining a timed package rule is deferred beyond MVP. Sections have `{sectionId, title, skill, instructions, sortOrder, passage, audio?, items}`; `passage` is the full text of the attached `PASSAGE` asset or `null`. `audio` (added 2026-10-01, absent when the section has no `AUDIO` asset) is `{assetId, mediaUrl, durationSeconds, transcript}`, resolved like a lesson audio block; the transcript must not reach a learner before the result allows it. Items have `{questionVersionId, sortOrder, stem, options, answerSpec, explanation, maxScore, knowledgePointMappings}`. Each mapping has `{knowledgePointId, weight}`; weight does not affect grading or mastery.
