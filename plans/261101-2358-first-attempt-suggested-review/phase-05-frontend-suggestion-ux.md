@@ -1,7 +1,7 @@
 ---
 phase: 5
 title: "Frontend suggestion UX"
-status: pending
+status: completed
 priority: P2
 effort: "3h"
 dependencies: [3, 4]

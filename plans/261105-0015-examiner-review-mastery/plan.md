@@ -1,7 +1,7 @@
 ---
 title: "Examiner Writing review drives mastery and reviews"
 description: "Kết quả examiner chấm Writing (band tiêu chí + mã lỗi) ghi evidence, cập nhật mastery và tạo bài ôn không chặn, như luồng LLM"
-status: pending
+status: completed
 priority: P2
 branch: "feat/examiner-review-mastery"
 tags: [learning-service, assessment-service, content-service, frontend, writing, mastery, review, tdd]
@@ -35,13 +35,13 @@ quả examiner theo đúng đường của luồng LLM và luồng bẫy mã l�
 
 | Phase | Name | Repo | Depends on | Status |
 |-------|------|------|------------|--------|
-| 1 | [Shared event contract](./phase-01-shared-event-contract.md) | backend (common-events, docs) | - | Pending |
-| 2 | [Assessment publishes the review result](./phase-02-assessment-publishes-the-review-result.md) | backend | 1 | Pending |
-| 3 | [Content maps grammar error codes](./phase-03-content-maps-grammar-error-codes.md) | backend | expert approval | Pending |
-| 4 | [Learning evidence model and rule](./phase-04-learning-evidence-model-and-rule.md) | backend | - | Pending |
-| 5 | [Learning applies the result and creates reviews](./phase-05-learning-applies-the-result-and-creates-reviews.md) | backend | 1, 4 | Pending |
-| 6 | [Frontend study points on the examiner result](./phase-06-frontend-study-points-on-the-examiner-result.md) | frontend | 5 (JSON chốt ở phase 5) | Pending |
-| 7 | [Docs and full verification](./phase-07-docs-and-full-verification.md) | backend + frontend | 1-6 | Pending |
+| 1 | [Shared event contract](./phase-01-shared-event-contract.md) | backend (common-events, docs) | - | Completed |
+| 2 | [Assessment publishes the review result](./phase-02-assessment-publishes-the-review-result.md) | backend | 1 | Completed |
+| 3 | [Content maps grammar error codes](./phase-03-content-maps-grammar-error-codes.md) | backend | expert approval | Completed |
+| 4 | [Learning evidence model and rule](./phase-04-learning-evidence-model-and-rule.md) | backend | - | Completed |
+| 5 | [Learning applies the result and creates reviews](./phase-05-learning-applies-the-result-and-creates-reviews.md) | backend | 1, 4 | Completed |
+| 6 | [Frontend study points on the examiner result](./phase-06-frontend-study-points-on-the-examiner-result.md) | frontend | 5 (JSON chốt ở phase 5) | Completed |
+| 7 | [Docs and full verification](./phase-07-docs-and-full-verification.md) | backend + frontend | 1-6 | Completed |
 
 Thứ tự: 1 → 2; 4 → 5 (5 cần 1); 6 sau khi 5 chốt JSON. Phase 3 độc lập, **chặn bởi duyệt nội dung**, không chặn phase khác:
 code phase 5 đúng cả khi mapping chưa có (mã không có KP con thì bỏ qua). Phase 2 và 5 deploy cùng lúc là an toàn theo cả hai
