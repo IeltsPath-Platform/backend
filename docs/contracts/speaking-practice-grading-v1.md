@@ -103,7 +103,10 @@ Prompt version `spk5` asks each criterion call for every place a mistake happens
 its own part, exact excerpt and a solution, never only the fault: the corrected sentence and rule for GRA, the better word
 and alternatives for LR, and for FC how to cut, link, develop or replace the sentence, written about the learner's own topic.
 Up to 15 entries per criterion and 45 in all; a weakness may be up to 850 characters. Entries that carry a code, a part or an
-excerpt that is not valid are dropped as before. A code without a trap point only explains the result and adds no evidence.
+excerpt that is not valid are dropped as before. Every `SPK_*` code has a trap point under the point it is linked to (Content
+V160), so a marked code is evidence against that trap point; a code without one (an unknown or retired code) only explains the
+result and adds no evidence. The same codes are the ones an examiner chooses when grading a Speaking answer
+([`human-review-v1.md`](human-review-v1.md)).
 
 Busy provider. A grade is five model calls (FC, LR, GRA, overview, synthesis) and one failed call spoils it, so each call is
 asked again, up to two tries two seconds apart, when the provider answers 5xx (Google's "high demand" 503) or the
