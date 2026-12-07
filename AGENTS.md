@@ -372,7 +372,7 @@ src/main/java/com/ieltspath/<service>
   ≥ 80% KP ở band đó `MAINTAIN`) và `target` (đọc từ user-service); bản chụp tuần/tháng do `SnapshotJob` ghi và
   `progress-snapshots-v1.md` mô tả. Cờ `INACTIVE` mở bằng job hằng ngày và tự đóng khi học viên trả lời lại.
 - Mọi lượt ghi của một học viên chạy trong một `@Transactional` mở đầu bằng `pg_advisory_xact_lock` theo user.
-- Bằng chứng bài học chỉ ghi ở lần nộp đầu của mỗi khối; bài ôn ghi mỗi set (nộp một lần); kết quả thi ghi theo
+- Bằng chứng bài học chỉ ghi ở lần nộp đầu của mỗi khối (bài viết: chỉ bài được tính của đề, theo luật đếm ở trên); bài ôn ghi mỗi set (nộp một lần); kết quả thi ghi theo
   `(attempt_id, result_version)`, chấm lại thì thay bằng chứng của version cũ.
 - Học viên không bao giờ nhận `answerSpec` hay `chartFacts` nguyên văn. Ngoại lệ có chủ đích: sau khi bài Task 1 được
   chấm, học viên nhận phát biểu đúng cho từng câu số liệu họ viết sai (`dataChecks[].expected`, một câu ngắn do model

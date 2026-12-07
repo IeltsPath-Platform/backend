@@ -197,9 +197,10 @@ Questions in an `ESSAY` block also carry `assets: [{assetId, assetType, mediaUrl
 Every `Question` (and every item of `GET /package-versions/{id}`) also carries `questionId` (added 2026-12-07, UUID): the question that all of its versions share. Learning uses it to tell a rewritten version of a writing prompt from a different prompt, so that only a learner's first graded essay on a prompt counts toward mastery. Consumers must treat the field as optional when reading (a Content that does not send it yet); Learning refuses to store a new essay whose prompt has none (`503 ESSAY_PROMPT_UNIDENTIFIED`).
 
 A short writing prompt (added 2026-12-07) is an `ESSAY` question whose `answerSpec` has `"task":"SHORT"` and no `passBand`:
-`{"type":"ESSAY","task":"SHORT","format":"PARAGRAPH|REWRITE|CORRECT|OUTLINE|COMPLETE","minWords":20,"maxWords":80,"chartFacts":"<optional>","checklist":[{"code","knowledgePointCode","criterion","knowledgePointId"}]}`.
+`{"type":"ESSAY","task":"SHORT","format":"PARAGRAPH|REWRITE|CORRECT|OUTLINE|COMPLETE","minWords":20,"maxWords":80,"chartFacts":"<optional>","checklist":[{"code","knowledgePointCode","criterion"}]}`
+(stored form; the served form adds `knowledgePointId`, see below).
 Content publishes it only when the checklist is not empty, its item codes are unique, every `knowledgePointCode` is a knowledge point the question version is mapped to, the checklist names at most 4 different points, `1 ≤ minWords ≤ maxWords`
-and `format` is one of the listed values. Such a block is an `ESSAY` block with exactly one question like any other essay, and a practice set may hold it without a `passBand`. Topic tests, course tests and practice tests refuse it at publish (their essays are graded by Assessment's essay path, which has no checklist).
+and `format` is one of the listed values. Such a block is an `ESSAY` block with exactly one question like any other essay, and a practice set may hold it without a `passBand`. Topic tests (`TOPIC_TEST`), course tests (`COURSE_TEST`) and `PRACTICE_TEST` packages refuse it at publish (their essays are graded by Assessment's essay path, which has no checklist).
 When Content serves the spec (lesson `Question.answerSpec` and package `Item.answerSpec`) it adds `knowledgePointId` (UUID) to every checklist item whose `knowledgePointCode` is one of the question version's own knowledge points; an item whose code is not gets no id.
 The field is additive: Learning treats a missing id as "this item moves no mastery". A short prompt is never returned as a Writing task of a practice test.
 
@@ -268,6 +269,9 @@ sends `minQuestions: 1` together with an additive boolean `shortWritingOnly: tru
 order) are unchanged. Absent, null or false it changes nothing. `minQuestions: 1` is already accepted. Learning still opens a prompt
 only after reading its package version and checking it is a single short `ESSAY` with a question id, and treats a point with no
 such prompt as exhausted (a blocking review becomes optional, an optional one is skipped).
+
+The IELTS 6.0 Writing material seeds three such review sets for each Writing knowledge point (`PS-WR-<TAG>-1` to `-3`,
+27 in all, Content V164). They are AI-authored and need examiner review before release.
 
 ## `GET /lessons/{id}/practice-sets`
 

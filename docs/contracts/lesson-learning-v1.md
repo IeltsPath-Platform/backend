@@ -300,6 +300,11 @@ reviews send `minQuestions = 1` and `shortWritingOnly = true` (see
   of error traps are unchanged.
 - A review a learner starts from the review basket for a Writing point that has no review yet still uses multiple-choice
   sets; only reviews raised by an essay (`WRITING_CRITERION`) are written.
+- **Multiple choice on a Writing point writes no mastery.** An objective answer on a point of skill `WRITING` (lesson
+  exercise, Practice, review set, free practice, diagnostic probe, topic or course test) writes no `kp_evidence` row and
+  changes no mastery profile; its answer is still logged as a question event. An error-trap child point is exempt, so its
+  evidence and `ERROR_PATTERN` reviews work as before. Writing mastery comes only from written essays
+  ([lesson-writing-v1](lesson-writing-v1.md)).
 
 ### `GET /review-basket/summary`
 
@@ -543,8 +548,8 @@ Deploy the Java Learning Service consumer accepting a nullable `learning_goal_id
 
 Every submission writes one row per question to the per-question event log, in the same transaction as its evidence. Each row carries the question, its knowledge points, `correct`, `duration_ms`, the error tag of a wrong objective answer (`error_code`, or null), its source (`lesson_exercise`, `practice_set`, `review_set`, `lesson_writing`, `assessment`), and `first_submission`.
 
-- `first_submission` is true for the first counted submission of a lesson block, Practice package, or review set. A repeat is logged with `first_submission=false` and adds no mastery evidence. Replaying the same `requestId` returns the saved response and writes nothing.
-- A lesson essay is one event for its prompt. Its `error_code` is null: the essay grader's categories are not error-taxonomy codes yet.
+- `first_submission` is true for the first counted submission of a lesson block, Practice package, or review set. A repeat is logged with `first_submission=false` and adds no mastery evidence. For a lesson essay it is true only for the essay that counts for its prompt ([lesson-writing-v1](lesson-writing-v1.md)). Replaying the same `requestId` returns the saved response and writes nothing.
+- A lesson essay (a short answer included) is one event for its prompt. Its `error_code` is the most frequent correction error code of the grade, ignoring suggestions, or null when the grade has none.
 - An assessment result writes one event per item with the item's `duration_ms` and `error_code` from `AssessmentCompleted.v2`. A regrade replaces only the events of its own attempt.
 
 Assessment's save-response endpoint accepts an optional `elapsedMs`: the learner's running total on that item. The server keeps the larger of the stored and reported values, capped at two hours, so a late, smaller report never shrinks the stored time.
@@ -555,6 +560,7 @@ Each graded lesson Writing essay and essay Practice submission stores the prompt
 `prompt_version`, formatted as `<rubricCode>@<rubricVersion>+tpl<templateVersion>`. This is an internal audit field and
 is not added to learner-facing responses.
 
+A short writing answer (`task` `SHORT`) reads no rubric: it is graded against its own checklist.
 For each writing task, Learning's `EssayGrader` grades with Content's current `ACTIVE` rubric
 (`GET /internal/learning-content/rubrics/active?task=TASK_1`) and the template set by `learning.writing.default-template`.
 It does not call Assessment before grading, and a rubric that becomes `ACTIVE` is used by the next grading. If the rubric

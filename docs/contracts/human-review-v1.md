@@ -12,7 +12,7 @@ Role `CUSTOMER`, own essays only. Both calls forward the learner's bearer token.
 `POST /api/learning/writing-submissions/{id}/human-review` — body `{ "examinerId": "…" }` (required: the learner picks
 the examiner from `GET /api/users/examiners`, see [`user-internal-v1.md`](user-internal-v1.md)); `202`,
 `{ "reviewSubmissionId": "…", "status": "REQUESTED" }`.
-The essay (lesson block or Practice) must be `GRADED`. Learning asks Access to consume one human-grading credit for the
+The essay (lesson block or Practice) must be `GRADED`, or `AWAITING_EXAMINER` when it was sent straight to an examiner (no AI grade); any other status answers `409 NOT_REVIEWABLE`. Learning asks Access to consume one human-grading credit for the
 essay (idempotent by essay id), then asks Assessment for the review below. An active Premium subscription can use the
 credits granted by its package (4 for 30 days or 12 for 90 days); each accepted request spends one credit. A credit is given
 back only when this call spent it (`charged: true` in the Access

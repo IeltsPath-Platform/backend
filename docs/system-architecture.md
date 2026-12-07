@@ -352,8 +352,10 @@ trong transaction mới. Thiếu cấu hình, lỗi LLM hoặc hết quota ngày
 được tính 0 và không tạo job. `MOCK` tiếp tục do EXAMINER chấm.
 
 Examiner chấm xong một bài Writing gửi từ lesson/Practice/free writing: Assessment ghi `assessment.human-review-completed.v1`
-(band tiêu chí và mã lỗi, không có văn bản) cùng transaction với kết quả. Learning áp kết quả vào mastery như bài AI: evidence
-`human_review` thay evidence tiêu chí AI của cùng bài, mã lỗi đã duyệt thành evidence `error_trap`, và tạo tối đa 2 bài ôn không chặn.
+(band tiêu chí và mã lỗi, hoặc PASS/FAIL theo checklist với bài viết ngắn, không có văn bản) cùng transaction với kết quả.
+Learning áp kết quả vào mastery như bài AI, chỉ khi bài đó là bài được tính của đề (`questionId`): evidence `human_review`
+thay evidence AI của cùng bài, mã lỗi đã duyệt thành evidence `error_trap`, và tạo tối đa 2 bài ôn không chặn. Bài khác của
+cùng đề chỉ nhận nhận xét và điểm cần học.
 Bài free writing (kho luyện tập, không thuộc lesson) là ngoại lệ, giống khi AI chấm: không ghi evidence, không đổi mastery, không tạo
 bài ôn; học viên chỉ đọc "điểm cần học". Xem `docs/contracts/human-review-completed-v1.md`.
 

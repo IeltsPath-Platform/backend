@@ -1,7 +1,7 @@
 # Lesson writing API v1
 
 **Status: approved 2026-10-01.** Owner: Learning Service (`/api/learning`). Extends
-[`lesson-learning-v1.md`](lesson-learning-v1.md) with Writing essay blocks: Task 2 (plan `260930-0737`) and Task 1 Academic (plan `260930-0812`, added 2026-10-01).
+[`lesson-learning-v1.md`](lesson-learning-v1.md) with Writing essay blocks: Task 2 and Task 1 Academic (added 2026-10-01).
 
 **Implemented 2026-10-01** in `learning-service` (`SubmitLessonEssayUseCase`, `GetWritingSubmissionUseCase`, `EssayGrader`), Task 1 and Task 2 alike.
 In `latestSubmission`, `overallBand` and `passed` are `null` unless the submission is `GRADED`, so a withheld grade is
@@ -24,14 +24,14 @@ Content marks an `EXERCISE` block that holds exactly one `ESSAY` question with `
   `sampleAnswer` (the Content `explanation`) is present only after the learner has passed the block. `answerSpec` is
   never returned. Auto-graded blocks gain `blockKind: "EXERCISE"` and are otherwise unchanged.
 - A lesson is complete when every block with `blockKind = "EXERCISE"` has passed **and** every essay block (any task,
-  `SHORT` included) is **done** (changed 2026-12-07; before that essay blocks did not count). An essay block is done when
+  `SHORT` included) is **done**. An essay block is done when
   the learner has an essay on it that is `GRADED` (passed or not), or one `AWAITING_EXAMINER` whose examiner review request
   is stored and not closed ([`human-review-v1`](human-review-v1.md)). `GRADING`, `PAYMENT_PENDING`, `FAILED`, and an essay
   waiting for an examiner without a stored request do not make a block done; free writing and practice essays never do.
   A lesson of only essay blocks ("Viết cả bài") completes as soon as they are done, with no call to
   `POST /lessons/{id}/complete`. A lesson with neither an exercise nor an essay block uses `POST /lessons/{id}/complete`.
-  A done essay block is recorded as passed in the learner's progress (like an exercise block); a lesson already completed
-  before this rule stays completed and is not touched by its essay blocks.
+  A done essay block is recorded as passed in the learner's progress (like an exercise block). A lesson already completed
+  keeps its completion; its essay blocks change nothing.
 - `POST /lessons/{id}/complete` → 409 `LESSON_HAS_EXERCISES` while the lesson has an exercise block, and 409
   `LESSON_HAS_WRITING` while any essay block is not done.
 - What completes a lesson (an exercise submission, an essay graded, an essay sent to an examiner, `POST …/complete`) is one
@@ -45,6 +45,8 @@ Content marks an `EXERCISE` block that holds exactly one `ESSAY` question with `
 - Lesson gates (`REVIEW_REQUIRED`, `TOPIC_LOCKED`, `LESSON_LOCKED`) apply to essay submissions exactly as to exercises.
 
 ## Course practice essays (2026-10-20)
+
+Practice sets are not attached to the IELTS 6.0 Writing lessons; this section applies to the other courses.
 
 The open attempt returned by `POST /api/learning/lessons/{lessonId}/practice-attempts` and
 `GET /api/learning/practice-attempts/{attemptId}` contains essays in `sections[].essays`, alongside the section's
@@ -70,7 +72,7 @@ A short writing prompt is an `ESSAY` block whose question has `answerSpec.task =
 ([`learning-content-internal-v1.md`](learning-content-internal-v1.md)). It runs through the same submit, grading, settle and
 revision flow as any lesson essay, with these differences:
 
-- `GET /lessons/{id}`: the `question` also has `format`, `maxWords` and `checklist: [{code, criterion}]` (all absent for Task 1 and Task 2); `passBand` is absent.
+- `GET /lessons/{id}`: the `question` also has `format`, `maxWords` and `checklist: [{code, criterion}]`, which are left out for Task 1 and Task 2; `passBand` is `null`.
   The knowledge points behind the checklist are never returned.
 - Word rules come from the prompt: `minWords` to `maxWords` words (`422 ESSAY_TOO_SHORT` / `ESSAY_TOO_LONG`) and at most
   `maxWords × 15` characters (and never more than `learning.writing.max-chars`). The global 50-word minimum applies to Task 1 and Task 2 only.
@@ -87,7 +89,7 @@ revision flow as any lesson essay, with these differences:
   `corrections` use every approved Writing error code. Band caps, next bands, criterion study points and task checks do not apply.
 - `countsForMastery` (all essay results, added 2026-12-07): true when this essay holds the prompt that counts toward mastery, or when no essay does yet (so a first essay counts); false when an earlier essay already holds it or the prompt has no question id. Clients warn before a submit that will cost points but not count.
 - Writing progress (`GET /writing/progress`) lists Task 1 and Task 2 only; a short answer is never part of it, and `task=SHORT` is `400 INVALID_TASK`.
-- Examiner (updated 2026-12-07): a short answer can be reviewed by an examiner on every examiner path (a lesson review request, an essay sent straight to an examiner from a lesson, a practice essay or a free-writing essay sent to an examiner). The examiner judges each checklist item `PASS` or `FAIL`; there is no band and no rubric, so Learning never asks Content for a rubric for it. The review is created with `task` `SHORT` and the prompt's checklist items (`code`, `criterion`; never the knowledge point), see [`human-review-v1.md`](human-review-v1.md#short-writing-reviews). A short answer whose stored prompt has no checklist is `409 NOT_REVIEWABLE` on a review request, before any credit is spent. `GET /writing-submissions/{id}/human-review` returns `checklist: [{code, judgment}]` for a finished short review (left out for every other review), with `band` and `criteria` empty. The result is applied to mastery per knowledge point on the same counting rule as the AI's checklist grade ([`human-review-completed-v1.md`](human-review-completed-v1.md#a-short-writing-review)); a failed item becomes a study point of kind `KNOWLEDGE_POINT`.
+- Examiner: a short answer can be reviewed by an examiner on every examiner path (a lesson review request, an essay sent straight to an examiner from a lesson, a practice essay or a free-writing essay sent to an examiner). The examiner judges each checklist item `PASS` or `FAIL`; there is no band and no rubric, so Learning never asks Content for a rubric for it. The review is created with `task` `SHORT` and the prompt's checklist items (`code`, `criterion`; never the knowledge point), see [`human-review-v1.md`](human-review-v1.md#short-writing-reviews). A short answer whose stored prompt has no checklist is `409 NOT_REVIEWABLE` on a review request, before any credit is spent. `GET /writing-submissions/{id}/human-review` returns `checklist: [{code, judgment, criterion}]` for a finished short review (left out for every other review); `criterion` is the wording of the item from the stored prompt, `null` when that prompt has no item with the code, and `band` is `null`. The result is applied to mastery per knowledge point on the same counting rule as the AI's checklist grade ([`human-review-completed-v1.md`](human-review-completed-v1.md#a-short-writing-review)); a failed item becomes a study point of kind `KNOWLEDGE_POINT`.
 
 ## `POST /lessons/{lessonId}/essays/{blockId}/submissions`
 
@@ -294,7 +296,7 @@ because nobody graded it ([`grading-expiry-v1`](grading-expiry-v1.md); Learning 
 finishes its block. When no other essay keeps the block done (a `GRADED` essay, or another open request), the block is taken
 back from the progress; if it had finished the lesson, the lesson is no longer completed and a topic that had been passed
 only through its lessons (a topic without a topic test) is no longer passed. The learner writes again with the AI or sends
-the essay to an examiner again. A lesson completed before essay blocks counted has no recorded essay block and is never
+the essay to an examiner again. A lesson completed without a recorded essay block has none to take back and is never
 un-completed. Taking back is idempotent and reads nothing from Content. It never changes mastery evidence.
 
 ## `GET /writing-submissions/{submissionId}`
@@ -347,7 +349,9 @@ count against their trap points (see
   the same KP is mapped twice, and a question point's judgment overrides the essay's pass result. Criterion knowledge points
   appear only in `studyPoints[]`; a question point's judgment appears in `taskKnowledgePointJudgments[]`. A grade stored as
   `kpj2` is read with the older rule: sub-point judgments decide their own points. The question's event carries the most
-  frequent correction `errorCode`; the knowledge point of a correction's error code adds no evidence.
+  frequent correction `errorCode`; the knowledge point of a correction's error code adds no evidence. A short answer's
+  evidence comes from its checklist, grouped by knowledge point (see [Short writing](#short-writing-task-short-added-2026-12-07)).
+  Multiple-choice answers on a Writing point never write this evidence ([lesson-learning-v1](lesson-learning-v1.md)).
 
 ## Optional criterion reviews
 
@@ -404,9 +408,14 @@ Body `{detail, code}`, as in `lesson-learning-v1`.
 | 409 | `ESSAY_BLOCK` | Exercise submission sent to an essay block |
 | 409 | `LESSON_HAS_WRITING` | `POST /lessons/{id}/complete` while an essay block of the lesson is not done |
 | 409 | `EXAMINER_UNAVAILABLE`, `HUMAN_GRADING_CONFLICT`, `HUMAN_REVIEW_REJECTED` | `…/examiner-submissions`: Assessment refused the review |
-| 402 | `HUMAN_GRADING_CREDIT_REQUIRED` | `…/examiner-submissions` without a human-grading credit || 409 | `REQUEST_CONFLICT` | `requestId` already used for another learner, lesson or block |
+| 402 | `HUMAN_GRADING_CREDIT_REQUIRED` | `…/examiner-submissions` without a human-grading credit |
+| 400 | `EXAMINER_REQUIRED` | `…/examiner-submissions` without `examinerId` |
+| 409 | `REQUEST_CONFLICT` | `requestId` already used for another learner, lesson or block, or a resend whose essay is not waiting for an examiner |
 | 409 | `GRADING_IN_PROGRESS` | The block already has a recent `GRADING` submission |
-| 422 | `ESSAY_EMPTY`, `ESSAY_TOO_SHORT`, `ESSAY_TOO_LONG` | Empty; under 50 words; over 1,000 words or 10,000 characters. Checked before the balance or the LLM |
+| 409 | `NOT_REVIEWABLE` | `…/human-review` request for an essay that is neither graded nor waiting for an examiner, or a short answer whose prompt has no checklist (before any credit is spent) |
+| 503 | `ESSAY_PROMPT_UNIDENTIFIED` | Content sent no question id for the prompt: nothing stored, no charge |
+| 503 | `ESSAY_PROMPT_INVALID` | A short prompt whose word range or checklist is incomplete |
+| 422 | `ESSAY_EMPTY`, `ESSAY_TOO_SHORT`, `ESSAY_TOO_LONG` | Empty; under 50 words; over 1,000 words or 10,000 characters; for a short answer, outside its `minWords`–`maxWords` or over `maxWords × 15` characters. Checked before the balance or the LLM |
 | 402 | `INSUFFICIENT_POINTS` | Balance below the cost before grading (no LLM call), or, on a resend, debit refused after grading (`PAYMENT_PENDING`, with `submissionId`) |
 | 503 | `GRADING_UNAVAILABLE` | LLM not configured when the essay is sent; no row, no charge |
 | 503 | `PAYMENT_UNAVAILABLE` | On a resend: Access Service failed during the debit; status `PAYMENT_PENDING`, resend the same `requestId` |

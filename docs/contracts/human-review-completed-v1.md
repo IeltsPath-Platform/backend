@@ -57,8 +57,12 @@ In one transaction under the learner's lock:
    evidence is written, no AI evidence is removed, no mastery is rebuilt and no review is made.
 2. **Criteria.** Each criterion band reaching the prompt's pass band is correct for its knowledge point; a lower band is wrong and
    is a failed criterion. Two criteria on one point must both pass.
-3. **The examiner's result replaces the AI's.** The AI's criterion evidence for this essay (lesson or practice) is removed, and only that
-   source is touched. Evidence of other sources stays.
+3. **Counting.** The result is evidence only when this essay counts for its prompt (`questionId`, the rule in
+   [lesson-writing-v1](lesson-writing-v1.md)): either this essay already holds the prompt, or no essay does and this one takes it.
+   When it already holds the prompt, the AI's criterion evidence for this essay (lesson or practice) is removed first, so the
+   examiner's result replaces it, and only that source is touched; evidence of other sources stays. When another essay holds the
+   prompt (a revision, a later essay, a retaken Practice set or test), steps 2 to 6 are skipped: the result is feedback only, with
+   study points (step 7) and the pass result, and no evidence, no AI evidence removed, no mastery rebuild and no review.
 4. **Evidence (`source = human_review`, weight 0.75 by default, `learning.mastery.mp1.source-weights.human-review`).** One answer per
    criterion point, correct or not as above.
 5. **Marked errors (`source = error_trap`, weight 0.3).** Each approved code with a trap point is one wrong answer on that trap point,

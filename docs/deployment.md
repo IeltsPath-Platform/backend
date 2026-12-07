@@ -111,6 +111,71 @@ To roll back compatible code, rerun the protected workflow with the previous ful
 
 For internal JWT rotation, update the one JSON key and redeploy Gateway plus all downstream services together; transient requests can fail during this single-VPS replacement. External JWT rotation signs users out and requires login again. For Supabase and LLM keys, create the replacement, deploy it to the receiving services, verify behavior, then revoke the old key; refreshing Spring config does not rebuild existing storage HTTP clients. For database credentials, changing the env JSON alone does **not** alter an existing role: coordinate `ALTER ROLE` privately with deployment or introduce temporary separately reviewed credentials. RabbitMQ users and Redis authentication also need a coordinated maintenance/change procedure; changing an init env var does not reset persisted RabbitMQ users. Re-render and redeploy Learning Service when rotating Redis credentials. Keep prior private env files only as long as the recovery policy permits.
 
+## Writing learning redesign rollout
+
+One-time runbook for the release that moves IELTS Writing to short answers, makes only a learner's first graded essay per
+question count toward mastery, and adds the IELTS 6.0 Writing content. Nothing is backfilled by SQL: step 6 below replaces
+that.
+
+### Deploy order
+
+Deploy in this order and wait for each service to be healthy before the next:
+
+| Step | Release | Notes |
+| --- | --- | --- |
+| 1 | learning-service | Migrations `V76`–`V78`. Reads the new optional fields and accepts SHORT. New essays need a question id from Content: until step 2 they answer `503 ESSAY_PROMPT_UNIDENTIFIED`. |
+| 2 | content-service | Sends `questionId` on questions and accepts SHORT when reading lessons and publishing packages. |
+| 3 | learning-service | No separate release: the question-id requirement is part of step 1. |
+| 4 | assessment-service | Migration `V39` and the examiner checklist form. |
+| 5 | content-service seed | Migrations `V160`–`V165` (IELTS 6.0 Writing seed and Writing review content). |
+| 6 | Reseed and rebuild | Not a deploy; see below. |
+
+The seed migrations are in the same Content image as step 2. Unless the seed is released on its own, it runs with step 2.
+Do not let it run before step 4: examiner requests for SHORT answers then fail until Assessment is updated. A failure
+other than the codes Learning treats as a refusal leaves the learner's human-grading credit spent. AI grading is not
+affected.
+
+### Migrations to run
+
+Flyway applies these at service start; no manual SQL is needed.
+
+| Service | Versions |
+| --- | --- |
+| learning-service | `V76__writing_counted_prompts`, `V77__short_writing_grade_without_band`, `V78__human_review_request_closed` |
+| content-service | `V160__ielts_6_0_writing_regroup` to `V165__writing_error_trap_sets_topup` |
+| assessment-service | `V39__human_review_short_checklist` |
+
+Flyway does not roll these back (see Rollback and key rotation).
+
+### After the deploy: reseed demo data, then rebuild mastery once
+
+1. **Reseed demo data** (environments with `DEMO_DATA_ENABLED=true`; production sets it to `false`, so skip this there).
+   For each demo learner account run `scripts/demo-learner-state/seed_demo_learner.py setup --email <demo account>`.
+   `setup` deletes that account's study data in `learning_db` (`seed --reset` keeps a CSV copy in
+   `~/ieltspath-demo-backups`) and cancels its Premium subscription, so use demo accounts only. The script still refers to
+   Content migrations up to `V157`; check its steps against the IELTS 6.0 Writing structure before relying on it.
+2. **Rebuild mastery once**, after step 1: `POST /api/learning/admin/rule-configs/recompute`, called by a user with role
+   `CONTENT_AUTHOR` (the controller's `@PreAuthorize`). It runs `MasteryProfileMaintenance.recomputeAll` in the background.
+   Outside production, `LEARNING_MASTERY_REBUILD_ON_STARTUP=true` (`learning.mastery.rebuild-on-startup`) rebuilds every
+   profile at each start while it is `true`, so set it back to `false` after one start. The production renderer does not
+   pass that variable.
+
+The rebuild does not delete evidence. Rows written before this release stay in `kp_evidence`, including multiple-choice
+answers on Writing points and essays counted under the old rule, and the rebuilt profiles are computed from them. That is
+why step 1 must come first on demo data. No SQL cleanup is provided for other data.
+
+### Manual content before a demo or release
+
+- **Chart images are not uploaded.** Migration `V162` (`W60-5`, Task 1 bar chart) and `V163` (`W6-TT-TASK1-DATA`, Task 1
+  table) create image asset rows, but the files do not exist yet. Upload them as described in
+  [course-writing-charts](assets/course-writing-charts/README.md) before a learner sees the Task 1 lesson or test.
+- **Demo PDFs for `W60-4`, `W60-5` and `W60-6` are missing.** `V162` links slide, handout and practice documents named
+  `lesson-document/demo-seed-261201/w60-N-{slide,handout,practice}.pdf`, but `scripts/demo-lesson-files/lessons.json` has no
+  entries for these stems. Add them and run `scripts/demo-lesson-files/upload_demo_lesson_files.py`.
+- **AI-authored content needs examiner review.** Migrations `V160`–`V165` (IELTS 6.0 Writing lessons, short prompts with
+  checklists, review sets and error-trap sets) were drafted with AI, and their headers say so. An IELTS examiner must review
+  them before they reach learners.
+
 ## Optional observability
 
 Set `OBSERVABILITY_ENABLED` to string `true` and provide `GRAFANA_ADMIN_PASSWORD` in the private JSON. Deployment then loads the existing observability file plus [`docker-compose.prod-observability.yml`](../docker-compose.prod-observability.yml). For manual commands, use `compose.py --observability`. Every observability container gets its own env file; no monitoring service publishes a host port, including Grafana. Caddy remains the only published ingress. Access Grafana with an SSH tunnel to its Docker bridge IP on port 3000. Restrict that tunnel to administrators; do not expose the container IP publicly. Alloy's read-only Docker socket mount is inherited from the current observability design and still gives broad Docker metadata visibility; host administration is trusted.
