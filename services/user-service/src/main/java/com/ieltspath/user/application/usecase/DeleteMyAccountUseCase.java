@@ -76,7 +76,7 @@ public class DeleteMyAccountUseCase {
         // Staff accounts hold work for others (grading queues, keys, content); an administrator closes them instead.
         if (user.getRoles().stream().anyMatch(role -> role.getName() != RoleName.CUSTOMER)) {
             throw new UserManagementRuleViolationException("STAFF_ACCOUNT_SELF_DELETION",
-                    "Tài khoản nhân sự không tự xóa được. Vui lòng liên hệ quản trị viên để chuyển giao công việc và xóa tài khoản.");
+                    "Tài khoản nhân sự không tự xóa được. Vui lòng liên hệ quản trị viên để chuyển giao công việc và khóa tài khoản.");
         }
         boolean activeAdmin = user.getStatus() == UserStatus.ACTIVE
                 && user.getRoles().stream().anyMatch(role -> role.getName() == RoleName.ADMIN);

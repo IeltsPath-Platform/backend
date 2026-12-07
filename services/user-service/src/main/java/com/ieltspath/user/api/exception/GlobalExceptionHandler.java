@@ -271,6 +271,7 @@ public class GlobalExceptionHandler {
                 || request.getRequestURI().startsWith("/api/users/me/statistics/")
                 || request.getRequestURI().equals("/internal/users/public-profiles")
                 || request.getRequestURI().matches("/api/users/[^/]+/public-profile")
+                || request.getRequestURI().matches("/api/users/[^/]+/status")
                 ? error(HttpStatus.BAD_REQUEST, "Dữ liệu không hợp lệ", request, null)
                 : error(HttpStatus.INTERNAL_SERVER_ERROR, "Lỗi hệ thống không xác định", request, null);
     }

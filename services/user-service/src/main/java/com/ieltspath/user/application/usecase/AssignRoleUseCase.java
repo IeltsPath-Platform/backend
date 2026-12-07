@@ -72,14 +72,24 @@ public class AssignRoleUseCase {
         if (roles.size() != names.size()) {
             throw new RoleNotFoundException("Một hoặc nhiều vai trò không tồn tại");
         }
+        String previousRole = user.getRoles().stream().map(role -> role.getName().name()).sorted().findFirst().orElse(null);
         user.assignRoles(roles);
         User saved = userRepository.save(user);
         refreshTokens.revokeAllActiveForUser(user.getId(), LocalDateTime.now(), "ADMIN");
         accessTokens.revokeUser(user.getId(), Instant.now());
         sessionRevocations.allSessions(user.getId(), SessionRevocationOutbox.ADMIN);
         if (authAudit != null) authAudit.record("ROLE_CHANGED", user.getId(), null,
-                java.util.Map.of("reason", "ADMIN"));
+                roleChangeDetail(command.actorId(), previousRole, roleNames.iterator().next().name()));
         if (authMetrics != null) authMetrics.record("auth.session.revoked", "reason", "ADMIN");
         return saved;
+    }
+
+    private static java.util.Map<String, Object> roleChangeDetail(java.util.UUID actorId, String previousRole, String role) {
+        var detail = new java.util.HashMap<String, Object>();
+        detail.put("reason", "ADMIN");
+        detail.put("actorId", actorId);
+        detail.put("role", role);
+        if (previousRole != null) detail.put("previousRole", previousRole);
+        return detail;
     }
 }

@@ -1,11 +1,13 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.domain.vo.LockReason;
 import com.ieltspath.user.support.UserFixtures;
 import com.ieltspath.user.application.command.AssignRoleCommand;
 import com.ieltspath.user.application.command.ChangeUserStatusCommand;
 import com.ieltspath.user.application.command.CreateUserCommand;
 import com.ieltspath.user.domain.aggregate.Role;
 import com.ieltspath.user.domain.aggregate.User;
+import com.ieltspath.user.domain.exception.InvalidUserStatusException;
 import com.ieltspath.user.domain.exception.UserManagementRuleViolationException;
 import com.ieltspath.user.domain.repository.RoleRepository;
 import com.ieltspath.user.application.port.UserLock;
@@ -26,11 +28,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -47,14 +47,12 @@ class UserManagementRulesUseCaseTest {
 
     private AssignRoleUseCase assignRole;
     private ChangeUserStatusUseCase changeStatus;
-    private DeleteUserUseCase deleteUser;
     private CreateUserUseCase createUser;
 
     @BeforeEach
     void setUp() {
         assignRole = new AssignRoleUseCase(users, roles, userLock, refreshTokens, accessTokens, sessionRevocations);
         changeStatus = new ChangeUserStatusUseCase(users, userLock, refreshTokens, accessTokens, sessionRevocations);
-        deleteUser = new DeleteUserUseCase(users, userLock, refreshTokens, accessTokens, sessionRevocations);
         createUser = new CreateUserUseCase(users, roles, passwordEncoder, new PasswordPolicyService(password -> false,
                 new com.ieltspath.user.config.AuthPasswordProperties(8, 12)));
     }
@@ -124,8 +122,7 @@ class UserManagementRulesUseCaseTest {
 
         assertRule("ROLE_CHANGE_ROOT_ONLY", () -> assignRole.execute(new AssignRoleCommand(second, Set.of("CUSTOMER"), first)));
         assertRule("ROLE_CHANGE_ROOT_ONLY", () -> assignRole.execute(new AssignRoleCommand(first, Set.of("CUSTOMER"), second)));
-        assertRule("PEER_ADMIN_PROTECTED", () -> changeStatus.execute(new ChangeUserStatusCommand(second, UserStatus.LOCKED, first)));
-        assertRule("PEER_ADMIN_PROTECTED", () -> deleteUser.execute(first, second));
+        assertRule("PEER_ADMIN_PROTECTED", () -> changeStatus.execute(new ChangeUserStatusCommand(second, UserStatus.LOCKED, LockReason.SPAM, first)));
 
         verify(users, never()).save(any());
     }
@@ -142,8 +139,7 @@ class UserManagementRulesUseCaseTest {
 
         assertRule("ROOT_ADMIN_PROTECTED", () -> assignRole.execute(new AssignRoleCommand(rootId, Set.of("CUSTOMER"), otherAdmin)));
         assertRule("ROOT_ADMIN_PROTECTED", () -> assignRole.execute(new AssignRoleCommand(rootId, Set.of("ADMIN"), rootId)));
-        assertRule("ROOT_ADMIN_PROTECTED", () -> changeStatus.execute(new ChangeUserStatusCommand(rootId, UserStatus.LOCKED, otherAdmin)));
-        assertRule("ROOT_ADMIN_PROTECTED", () -> deleteUser.execute(rootId, otherAdmin));
+        assertRule("ROOT_ADMIN_PROTECTED", () -> changeStatus.execute(new ChangeUserStatusCommand(rootId, UserStatus.LOCKED, LockReason.SPAM, otherAdmin)));
 
         verify(users, never()).save(any());
     }
@@ -175,7 +171,7 @@ class UserManagementRulesUseCaseTest {
         when(users.findById(learner)).thenReturn(Optional.of(target));
         when(users.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        changeStatus.execute(new ChangeUserStatusCommand(learner, UserStatus.LOCKED, actorId));
+        changeStatus.execute(new ChangeUserStatusCommand(learner, UserStatus.LOCKED, LockReason.SPAM, actorId));
 
         verify(users).save(target);
     }
@@ -200,7 +196,7 @@ class UserManagementRulesUseCaseTest {
         when(users.findById(adminId)).thenReturn(Optional.of(user(adminId, UserStatus.ACTIVE, Set.of(RoleName.ADMIN))));
 
         assertRule("SELF_ACCOUNT_CHANGE", () -> changeStatus.execute(
-                new ChangeUserStatusCommand(adminId, UserStatus.LOCKED, adminId)));
+                new ChangeUserStatusCommand(adminId, UserStatus.LOCKED, LockReason.SPAM, adminId)));
 
         verify(users, never()).save(any());
     }
@@ -213,51 +209,38 @@ class UserManagementRulesUseCaseTest {
         when(users.findById(adminId)).thenReturn(Optional.of(user(adminId, UserStatus.ACTIVE, Set.of(RoleName.ADMIN))));
 
         assertRule("LAST_ADMIN", () -> changeStatus.execute(
-                new ChangeUserStatusCommand(adminId, UserStatus.LOCKED, rootId)));
+                new ChangeUserStatusCommand(adminId, UserStatus.LOCKED, LockReason.SPAM, rootId)));
 
         verify(users, never()).save(any());
     }
 
     @Test
-    void allowsThePlanListedPendingVerificationStatusForLastAdministrator() {
-        UUID adminId = UUID.randomUUID();
-        UUID rootId = rootActor();
-        User admin = user(adminId, UserStatus.ACTIVE, Set.of(RoleName.ADMIN));
-        when(users.lockActiveAdminUserIds()).thenReturn(List.of(adminId));
-        when(users.findById(adminId)).thenReturn(Optional.of(admin));
-        when(users.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        changeStatus.execute(new ChangeUserStatusCommand(adminId, UserStatus.PENDING_VERIFY, rootId));
-
-        verify(users).save(admin);
-    }
-
-    @Test
-    void rejectsDeletingSelfAndLastActiveAdministrator() {
-        UUID adminId = UUID.randomUUID();
-        UUID rootId = rootActor();
-        User admin = user(adminId, UserStatus.ACTIVE, Set.of(RoleName.ADMIN));
-        when(users.lockActiveAdminUserIds()).thenReturn(List.of(adminId));
-        when(users.findById(adminId)).thenReturn(Optional.of(admin));
-
-        assertRule("SELF_ACCOUNT_CHANGE", () -> deleteUser.execute(adminId, adminId));
-        assertRule("LAST_ADMIN", () -> deleteUser.execute(adminId, rootId));
-
+    void anAdministratorOnlyLocksAndUnlocks() {
+        for (UserStatus status : List.of(UserStatus.INACTIVE, UserStatus.PENDING_VERIFY, UserStatus.DELETED)) {
+            assertThatThrownBy(() -> changeStatus.execute(
+                    new ChangeUserStatusCommand(UUID.randomUUID(), status, null, UUID.randomUUID())))
+                    .isInstanceOf(InvalidUserStatusException.class)
+                    .hasMessageContaining("chỉ được khóa hoặc mở khóa");
+        }
         verify(users, never()).save(any());
     }
 
     @Test
-    void revokesActiveSessionsWhenDeletingAUser() {
-        UUID userId = UUID.randomUUID();
-        User user = user(userId, UserStatus.ACTIVE, Set.of(RoleName.CUSTOMER));
-        when(users.lockActiveAdminUserIds()).thenReturn(List.of());
-        when(users.findById(userId)).thenReturn(Optional.of(user));
-        when(users.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+    void lockingNeedsAReason() {
+        assertThatThrownBy(() -> changeStatus.execute(
+                new ChangeUserStatusCommand(UUID.randomUUID(), UserStatus.LOCKED, null, UUID.randomUUID())))
+                .isInstanceOf(InvalidUserStatusException.class)
+                .hasMessageContaining("lý do khóa");
+        verify(users, never()).save(any());
+    }
 
-        deleteUser.execute(userId, UUID.randomUUID());
-
-        verify(refreshTokens).revokeAllActiveForUser(eq(userId), any(LocalDateTime.class), eq("ADMIN"));
-        verify(sessionRevocations).allSessions(userId, SessionRevocationOutbox.ADMIN);
+    @Test
+    void creatingFromTheAdministratorScreenNeedsAStaffRole() {
+        assertRule("STAFF_ROLE_REQUIRED", () -> createUser.execute(new CreateUserCommand(
+                "new@example.com", "secret123", "New User", null, Set.of("CUSTOMER"), UUID.randomUUID())));
+        assertRule("STAFF_ROLE_REQUIRED", () -> createUser.execute(new CreateUserCommand(
+                "new@example.com", "secret123", "New User", null, null, UUID.randomUUID())));
+        verify(users, never()).save(any());
     }
 
     /** A root administrator the repository returns; its id is the actor of the call. */

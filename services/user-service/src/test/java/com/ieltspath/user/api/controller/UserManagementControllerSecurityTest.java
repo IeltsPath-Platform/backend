@@ -6,31 +6,23 @@ import com.ieltspath.user.application.command.AdminResetPasswordCommand;
 import com.ieltspath.user.application.command.AssignRoleCommand;
 import com.ieltspath.user.application.command.ChangeUserStatusCommand;
 import com.ieltspath.user.application.command.CreateUserCommand;
-import com.ieltspath.user.application.command.UpdateLearnerProfileCommand;
-import com.ieltspath.user.application.command.UpdateUserCommand;
-import com.ieltspath.user.application.result.AccountActionTokenResult;
 import com.ieltspath.user.application.result.LearnerProfileResult;
-import com.ieltspath.user.application.result.OAuthIdentityResult;
+import com.ieltspath.user.application.result.UserStatsResult;
 import com.ieltspath.user.application.usecase.AdminResetPasswordUseCase;
 import com.ieltspath.user.application.usecase.AssignRoleUseCase;
 import com.ieltspath.user.application.usecase.ChangeUserStatusUseCase;
 import com.ieltspath.user.application.usecase.CreateUserUseCase;
-import com.ieltspath.user.application.usecase.DeleteLearnerProfileUseCase;
-import com.ieltspath.user.application.usecase.DeleteUserUseCase;
-import com.ieltspath.user.application.usecase.GetActionTokensByUserIdUseCase;
-import com.ieltspath.user.application.usecase.GetAllUsersUseCase;
+import com.ieltspath.user.application.usecase.GetUserStatsUseCase;
 import com.ieltspath.user.application.usecase.GetUsersPageUseCase;
 import com.ieltspath.user.domain.result.UserPage;
 import com.ieltspath.user.application.usecase.GetLearnerProfileUseCase;
 import com.ieltspath.user.application.usecase.GetOAuthIdentitiesUseCase;
 import com.ieltspath.user.application.usecase.GetUserByIdUseCase;
-import com.ieltspath.user.application.usecase.RevokeUserActionTokensUseCase;
 import com.ieltspath.user.application.usecase.UnlinkOAuthIdentityUseCase;
-import com.ieltspath.user.application.usecase.UpdateLearnerProfileUseCase;
-import com.ieltspath.user.application.usecase.UpdateUserUseCase;
 import com.ieltspath.user.domain.aggregate.User;
 import com.ieltspath.user.domain.exception.UserManagementRuleViolationException;
 import com.ieltspath.user.domain.vo.Email;
+import com.ieltspath.user.domain.vo.RoleName;
 import com.ieltspath.user.domain.vo.UserStatus;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.OctetSequenceKey;
@@ -56,10 +48,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import javax.crypto.spec.SecretKeySpec;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -90,7 +82,7 @@ class UserManagementControllerSecurityTest {
     private MockMvc mockMvc;
 
     @MockBean
-    private GetAllUsersUseCase getAllUsersUseCase;
+    private GetUserStatsUseCase getUserStatsUseCase;
 
     @MockBean
     private GetUsersPageUseCase getUsersPageUseCase;
@@ -99,32 +91,20 @@ class UserManagementControllerSecurityTest {
     @MockBean
     private CreateUserUseCase createUserUseCase;
     @MockBean
-    private UpdateUserUseCase updateUserUseCase;
-    @MockBean
     private AssignRoleUseCase assignRoleUseCase;
     @MockBean
     private ChangeUserStatusUseCase changeUserStatusUseCase;
-    @MockBean
-    private DeleteUserUseCase deleteUserUseCase;
     @MockBean
     private AdminResetPasswordUseCase adminResetPasswordUseCase;
 
     @MockBean
     private GetLearnerProfileUseCase getLearnerProfileUseCase;
-    @MockBean
-    private UpdateLearnerProfileUseCase updateLearnerProfileUseCase;
-    @MockBean
-    private DeleteLearnerProfileUseCase deleteLearnerProfileUseCase;
 
     @MockBean
     private GetOAuthIdentitiesUseCase getOAuthIdentitiesUseCase;
     @MockBean
     private UnlinkOAuthIdentityUseCase unlinkOAuthIdentityUseCase;
 
-    @MockBean
-    private GetActionTokensByUserIdUseCase getActionTokensByUserIdUseCase;
-    @MockBean
-    private RevokeUserActionTokensUseCase revokeUserActionTokensUseCase;
 
     @DynamicPropertySource
     static void hmacProperties(DynamicPropertyRegistry registry) {
@@ -155,10 +135,6 @@ class UserManagementControllerSecurityTest {
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(get("/api/users/{id}/oauth", userId)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken))
-                .andExpect(status().isForbidden());
-
-        mockMvc.perform(get("/api/users/{id}/action-tokens", userId)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken))
                 .andExpect(status().isForbidden());
     }
@@ -201,9 +177,19 @@ class UserManagementControllerSecurityTest {
                 .andExpect(jsonPath("$.totalElements").value(0))
                 .andExpect(jsonPath("$.totalPages").value(0));
 
-        mockMvc.perform(get("/api/users/admin/all")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
-                .andExpect(status().isOk());
+    }
+
+    @Test
+    void theOverviewReadsCountsInsteadOfEveryAccount() throws Exception {
+        when(getUserStatsUseCase.execute()).thenReturn(new UserStatsResult(3,
+                Map.of(UserStatus.ACTIVE, 2L, UserStatus.LOCKED, 1L), Map.of(RoleName.CUSTOMER, 2L, RoleName.ADMIN, 1L)));
+        String adminToken = signedToken(INTERNAL_SECRET, UUID.randomUUID(), INTERNAL_ISSUER, List.of("ADMIN"));
+
+        mockMvc.perform(get("/api/users/admin/stats").header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(3))
+                .andExpect(jsonPath("$.byStatus.LOCKED").value(1))
+                .andExpect(jsonPath("$.byRole.CUSTOMER").value(2));
     }
 
     @Test
@@ -258,23 +244,14 @@ class UserManagementControllerSecurityTest {
     }
 
     @Test
-    void adminCanUpdateUser() throws Exception {
-        UUID targetId = UUID.randomUUID();
-        when(updateUserUseCase.execute(any(UpdateUserCommand.class))).thenReturn(user(targetId));
+    void anAdministratorCannotEditAnotherUsersNameOrPhone() throws Exception {
         String adminToken = signedToken(INTERNAL_SECRET, UUID.randomUUID(), INTERNAL_ISSUER, List.of("ADMIN"));
 
-        String body = """
-                {
-                    "fullName": "Updated Admin User",
-                    "phoneNumber": "0987654321"
-                }
-                """;
-
-        mockMvc.perform(put("/api/users/{id}", targetId)
+        mockMvc.perform(put("/api/users/{id}", UUID.randomUUID())
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(body))
-                .andExpect(status().isOk());
+                .content("{\"fullName\": \"Changed By Admin\", \"phoneNumber\": \"0987654321\"}"))
+                .andExpect(status().isMethodNotAllowed());
     }
 
     @Test
@@ -329,6 +306,17 @@ class UserManagementControllerSecurityTest {
     }
 
     @Test
+    void anUnknownLockReasonIsABadRequest() throws Exception {
+        String adminToken = signedToken(INTERNAL_SECRET, UUID.randomUUID(), INTERNAL_ISSUER, List.of("ADMIN"));
+
+        mockMvc.perform(put("/api/users/{id}/status", UUID.randomUUID())
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\": \"LOCKED\", \"lockReason\": \"XYZ\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void adminCanChangeUserStatus() throws Exception {
         UUID targetId = UUID.randomUUID();
         when(changeUserStatusUseCase.execute(any(ChangeUserStatusCommand.class))).thenReturn(user(targetId));
@@ -336,7 +324,8 @@ class UserManagementControllerSecurityTest {
 
         String body = """
                 {
-                    "status": "LOCKED"
+                    "status": "LOCKED",
+                    "lockReason": "SPAM"
                 }
                 """;
 
@@ -348,88 +337,36 @@ class UserManagementControllerSecurityTest {
     }
 
     @Test
-    void adminCanDeleteUser() throws Exception {
+    void theRemovedAdministratorOperationsAreGone() throws Exception {
         UUID targetId = UUID.randomUUID();
-        when(deleteUserUseCase.execute(eq(targetId), any(UUID.class))).thenReturn(user(targetId));
-        String adminToken = signedToken(INTERNAL_SECRET, UUID.randomUUID(), INTERNAL_ISSUER, List.of("ADMIN"));
+        String adminToken = "Bearer " + signedToken(INTERNAL_SECRET, UUID.randomUUID(), INTERNAL_ISSUER, List.of("ADMIN"));
 
-        mockMvc.perform(delete("/api/users/{id}", targetId)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
-                .andExpect(status().isOk());
+        for (String path : List.of("/api/users/" + targetId, "/api/users/" + targetId + "/profile")) {
+            mockMvc.perform(delete(path).header(HttpHeaders.AUTHORIZATION, adminToken))
+                    .andExpect(status().isMethodNotAllowed());
+        }
+        for (String path : List.of("/api/users/" + targetId + "/oauth/GOOGLE", "/api/users/" + targetId + "/action-tokens")) {
+            mockMvc.perform(delete(path).header(HttpHeaders.AUTHORIZATION, adminToken))
+                    .andExpect(result -> org.assertj.core.api.Assertions.assertThat(result.getHandler())
+                            .isNotInstanceOf(org.springframework.web.method.HandlerMethod.class));
+        }
     }
 
     @Test
-    void adminCanManageLearnerProfile() throws Exception {
+    void adminReadsALearnerProfileAndSignInProvidersButChangesNeither() throws Exception {
         UUID targetId = UUID.randomUUID();
         when(getLearnerProfileUseCase.execute(targetId)).thenReturn(profileResult(targetId, "Target Learner"));
-        when(updateLearnerProfileUseCase.execute(any(UpdateLearnerProfileCommand.class)))
-                .thenReturn(profileResult(targetId, "Admin Updated"));
-        String adminToken = signedToken(INTERNAL_SECRET, UUID.randomUUID(), INTERNAL_ISSUER, List.of("ADMIN"));
+        when(getOAuthIdentitiesUseCase.execute(targetId)).thenReturn(List.of());
+        String adminToken = "Bearer " + signedToken(INTERNAL_SECRET, UUID.randomUUID(), INTERNAL_ISSUER, List.of("ADMIN"));
 
-        mockMvc.perform(get("/api/users/{id}/profile", targetId)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+        mockMvc.perform(get("/api/users/{id}/profile", targetId).header(HttpHeaders.AUTHORIZATION, adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.displayName").value("Target Learner"));
-
-        String body = """
-                {
-                    "displayName": "Admin Updated",
-                    "visibility": "PUBLIC"
-                }
-                """;
-
-        mockMvc.perform(put("/api/users/{id}/profile", targetId)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body))
+        mockMvc.perform(get("/api/users/{id}/oauth", targetId).header(HttpHeaders.AUTHORIZATION, adminToken))
                 .andExpect(status().isOk());
-
-        mockMvc.perform(delete("/api/users/{id}/profile", targetId)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Xóa hồ sơ học tập thành công"));
-
-        verify(deleteLearnerProfileUseCase).execute(targetId);
-    }
-
-    @Test
-    void adminCanManageOAuthIdentities() throws Exception {
-        UUID targetId = UUID.randomUUID();
-        when(getOAuthIdentitiesUseCase.execute(targetId)).thenReturn(List.of());
-        String adminToken = signedToken(INTERNAL_SECRET, UUID.randomUUID(), INTERNAL_ISSUER, List.of("ADMIN"));
-
-        mockMvc.perform(get("/api/users/{id}/oauth", targetId)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
-                .andExpect(status().isOk());
-
-        mockMvc.perform(delete("/api/users/{id}/oauth/{provider}", targetId, "GOOGLE")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Hủy liên kết tài khoản OAuth của người dùng thành công"));
-
-        verify(unlinkOAuthIdentityUseCase).execute(targetId, "GOOGLE");
-    }
-
-    @Test
-    void adminCanManageActionTokens() throws Exception {
-        UUID targetId = UUID.randomUUID();
-        when(getActionTokensByUserIdUseCase.execute(targetId)).thenReturn(List.of(
-                new AccountActionTokenResult(UUID.randomUUID(), targetId, "PASSWORD_RESET",
-                        LocalDateTime.now().plusMinutes(15), null, LocalDateTime.now())
-        ));
-        String adminToken = signedToken(INTERNAL_SECRET, UUID.randomUUID(), INTERNAL_ISSUER, List.of("ADMIN"));
-
-        mockMvc.perform(get("/api/users/{id}/action-tokens", targetId)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].purpose").value("PASSWORD_RESET"));
-
-        mockMvc.perform(delete("/api/users/{id}/action-tokens", targetId)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Thu hồi toàn bộ token của người dùng thành công"));
-
-        verify(revokeUserActionTokensUseCase).execute(targetId);
+        mockMvc.perform(put("/api/users/{id}/profile", targetId).header(HttpHeaders.AUTHORIZATION, adminToken)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"displayName\":\"Changed\"}"))
+                .andExpect(status().isMethodNotAllowed());
     }
 
     private User user(UUID id) {

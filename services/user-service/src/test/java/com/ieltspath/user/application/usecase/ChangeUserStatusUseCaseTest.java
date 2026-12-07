@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.user.domain.vo.LockReason;
 import com.ieltspath.user.support.UserFixtures;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -40,6 +41,8 @@ class ChangeUserStatusUseCaseTest {
     private AccessTokenRevocationStore accessTokens;
     @Mock
     private SessionRevocationOutbox sessionRevocations;
+    @Mock
+    private AuthAuditSupport authAudit;
     @InjectMocks
     private ChangeUserStatusUseCase useCase;
 
@@ -56,7 +59,13 @@ class ChangeUserStatusUseCaseTest {
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        User updated = useCase.execute(new ChangeUserStatusCommand(userId, UserStatus.LOCKED, UUID.randomUUID()));
+        useCase.setAuthAudit(authAudit);
+        UUID actorId = UUID.randomUUID();
+
+        User updated = useCase.execute(new ChangeUserStatusCommand(userId, UserStatus.LOCKED, LockReason.SPAM, actorId));
+
+        verify(authAudit).record("ACCOUNT_STATUS_CHANGED", userId, null,
+                java.util.Map.of("reason", "LOCKED", "lockReason", "SPAM", "actorId", actorId));
 
         assertThat(updated.getStatus()).isEqualTo(UserStatus.LOCKED);
         verify(refreshTokens).revokeAllActiveForUser(eq(userId), any(LocalDateTime.class), eq("ADMIN"));
@@ -65,7 +74,7 @@ class ChangeUserStatusUseCaseTest {
 
     @Test
     void rejectsAMissingStatusBeforeAnyLookup() {
-        assertThatThrownBy(() -> useCase.execute(new ChangeUserStatusCommand(UUID.randomUUID(), null, UUID.randomUUID())))
+        assertThatThrownBy(() -> useCase.execute(new ChangeUserStatusCommand(UUID.randomUUID(), null, null, UUID.randomUUID())))
                 .isInstanceOf(InvalidUserStatusException.class)
                 .hasMessage("Trạng thái người dùng không được để trống");
         verifyNoInteractions(userRepository);

@@ -40,14 +40,12 @@ class LearnerProfileUseCaseTest {
 
     private GetLearnerProfileUseCase getLearnerProfileUseCase;
     private UpdateLearnerProfileUseCase updateLearnerProfileUseCase;
-    private DeleteLearnerProfileUseCase deleteLearnerProfileUseCase;
 
     @BeforeEach
     void setUp() {
         getLearnerProfileUseCase = new GetLearnerProfileUseCase(learnerProfileRepository, userRepository);
         updateLearnerProfileUseCase = new UpdateLearnerProfileUseCase(learnerProfileRepository, userRepository,
                 userLock);
-        deleteLearnerProfileUseCase = new DeleteLearnerProfileUseCase(learnerProfileRepository);
         // Updates read the account first; tests that need another answer stub it themselves.
         org.mockito.Mockito.lenient().when(userRepository.findById(any())).thenAnswer(inv -> Optional.of(
                 UserFixtures.user().id(inv.getArgument(0)).email(new Email("a@example.com")).fullName("A")
@@ -219,12 +217,5 @@ class LearnerProfileUseCaseTest {
 
     private UpdateLearnerProfileCommand timezoneCommand(UUID userId, String timezone) {
         return new UpdateLearnerProfileCommand(userId, "Learner", null, null, timezone, null);
-    }
-
-    @Test
-    void deleteLearnerProfileDeletesByUserId() {
-        UUID userId = UUID.randomUUID();
-        deleteLearnerProfileUseCase.execute(userId);
-        verify(learnerProfileRepository).deleteByUserId(userId);
     }
 }
