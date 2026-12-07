@@ -46,6 +46,12 @@ The exam uses the ordinary attempt routes: `GET /api/assessments/attempts/{id}`,
 - The server enforces the deadline lazily on every read (`structure`, `GET attempt`, saving a response) and by a sweep (`assessment.mock.sweep-ms`, 15 s). It waits `assessment.mock.grace-seconds` (10 s) past the deadline so a client that hands in on time is not refused for latency. Reloading or losing the connection never stops a clock.
 - When the last skill ends, the attempt is submitted and graded. The web client warns at 10 and 5 minutes left and hands the skill in by itself at zero.
 
+- An essay or a recording sent for a mock exam's item after its skill ended (handed in, locked by the clock, or the exam over) is refused with `InvalidAssessmentState` on `POST /api/assessments/submissions`. A repeat of a submission already taken (same `submissionKey`) is still answered.
+
+### `GET /api/assessments/mock-exams/allowance`
+
+What the learner has left of the 24-hour limit: `{limit, used, left, nextAt}`. `limit` is Free 1 or Premium 3; `used` counts the mock attempts started in the last 24 hours, not counting cancelled ones or ones with a partial result; `nextAt` is when the oldest counted attempt leaves the window (its start plus 24 hours), `null` while a slot is free. The web shows it above the exam list.
+
 ### `GET /api/assessments/attempts/{attemptId}/mock-result`
 
 The owner's graded exam, in the shape of the placement result (`overallBand`, `completedAt`, `skills[{skill, band}]`, `sections`, `speakingFeedback`, `partial`). `404` until grading completes; a skill without a band is left out of `skills`.
@@ -81,5 +87,3 @@ The owner's graded exam, in the shape of the placement result (`overallBand`, `c
 ## Not yet part of this contract
 
 - Asking an examiner to grade a mock exam's Writing or Speaking (priced like the existing examiner flow; the fee is not settled with the grading AI refund rules above).
-- A learner route that reports the attempts left in the 24-hour window.
-- A late learner submission to a locked skill is not yet refused by `CreateLearnerSubmissionUseCase`; the deadline is enforced on responses and sections.
