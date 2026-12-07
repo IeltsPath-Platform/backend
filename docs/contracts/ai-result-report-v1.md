@@ -113,7 +113,10 @@ A work item of kind `AI_RESULT_REPORT` cannot be set to `DONE` through `PATCH /a
 the examiner decides the fault.
 
 Accept, in one transaction under the learner's advisory lock: for `SCORE` drop the evidence, rebuild the learner's mastery
-profiles and handle the reviews; for both faults, when points were charged, queue a refund in `reward_grants` (reason
+profiles and handle the reviews. Each kind of result takes back its own rows by the reference that wrote them: a lesson
+essay and the essay of a Writing criterion review by the essay and the knowledge point, a Practice answer by the
+attempt's submit request and question, an Assessment essay by the result version and item. The review essay's prompt
+claim is released too, so the learner's next essay on that prompt counts; for both faults, when points were charged, queue a refund in `reward_grants` (reason
 `AI_GRADING_REFUND`, grant id = UUIDv5 of the report id, `referenceId` = the debit ledger entry id). The refund reaches
 Access over `learning.points` like every other grant (`access-points-v1.md`).
 

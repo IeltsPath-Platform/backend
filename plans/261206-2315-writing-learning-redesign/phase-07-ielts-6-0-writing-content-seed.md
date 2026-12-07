@@ -1,7 +1,7 @@
 ---
 phase: 7
 title: "IELTS 6.0 Writing content seed"
-status: pending
+status: completed
 priority: P1
 dependencies: [3, 4]
 ---

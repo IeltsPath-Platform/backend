@@ -1,7 +1,7 @@
 ---
 phase: 1
 title: "Writing first-attempt counting rule"
-status: pending
+status: completed
 priority: P1
 dependencies: []
 ---

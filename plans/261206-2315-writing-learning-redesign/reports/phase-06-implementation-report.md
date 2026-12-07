@@ -90,7 +90,7 @@ intended pool.
 - Sample answer comes with `writing.attempt` (attempt view), not with the reminder.
 - No in-review revision decision: the first graded essay decides; later revisions are practice only.
 - Review essays are AI-only (examiner route refuses FREE attempts) and give no XP.
-- An accepted AI-result report on a review essay does not retract its evidence: the evidence reference uses the attempt's `requestId`, null for review attempts. A fallback via `review_sets.request_id` was not added.
+- (Resolved, see the addendum below.) An accepted AI-result report on a review essay did not retract its evidence.
 - A review started from the review basket for a Writing point with no existing review still gets the multiple-choice flow (basket/availability untouched).
 - `DiagnosticFlow` probe reviews for Writing points were not changed.
 - Optional Writing review that fails two prompts becomes SKIPPED (spec: 2 failed prompts => optional; an optional review has nothing lower to fall to).
@@ -101,3 +101,20 @@ intended pool.
 - Nothing compiled, no test run. Highest-risk spots for the first compile: the new test fixtures (Mockito stubs on `LearningContentClient` default methods, `WritingGrade`/`PracticeAttemptView` constructors), `GetWritingReviewUseCaseTest` transaction stub, and `WritingReviewEssayLookupIntegrationTest` (assumes `practice_attempts` accepts a FREE attempt insert through `PracticeAttemptRepository.insert`, and GRADED rows can be written through the three-step save).
 - Existing integration tests that stub Writing availability were switched to `shortWritingAvailability`; any other test that creates Writing criterion reviews through a Mockito `PracticeContent` and still stubs `practiceSetAvailability` would now get no review.
 - ArchUnit run and the layering rule on `WritingReviewSets` (application service reading domain repositories) were checked by reading only.
+
+## Addendum: review essays and the AI-result report
+
+Finding: review-essay evidence was keyed by the review-submit request id, but the review's FREE attempt is never submitted as a set (`attempt.requestId()` is null). An accepted `SCORE` report released the prompt but could not find the rows, so wrong evidence stayed, mastery was not rebuilt and the next essay on the prompt counted again; a Mentor request could also stack human evidence on the AI rows.
+
+Fix (learning-service only):
+- `SubmitWritingReviewUseCase`: evidence rows (`practice_set`) are keyed `LessonEvidenceReference.forWriting(essay.id(), point)`, the scheme the lesson-essay path and `ApplyHumanReviewResultUseCase.aiReferences` already use.
+- `AiResultEvidenceDrop`: an essay whose attempt is FREE (only possible for a Writing review's open set) is resolved by the same essay-keyed references, source `PRACTICE_SET`; shared helper `removeKeyedByEssay` with the lesson-essay branch. The prompt claim is still released, and `ResolveAiResultReportUseCase` rebuilds profiles for the returned points.
+- `HumanReviewUseCase.request`: refuses the essay of a FREE attempt with `409 REVIEW_ESSAY_AI_ONLY` (Vietnamese message) before any credit call or review creation (new last constructor arg `PracticeAttemptRepository`; only `HumanReviewShortWritingTest` builds it directly).
+- Docs: `lesson-writing-v1.md`, `human-review-v1.md`, `ai-result-report-v1.md`, `AGENTS.md`.
+
+Tests added or changed:
+- `AiResultEvidenceDropTest`: review essay takes back exactly the essay-keyed `PRACTICE_SET` rows and returns their points; report releases the claim so the next essay claims the prompt and a further one does not (counts once).
+- `HumanReviewShortWritingTest`: refused Mentor request, no `consumeCredit`, no `createReview`.
+- `SubmitWritingReviewUseCaseTest`: evidence row source and reference pinned to the essay key.
+
+Limit: not compiled and not run (no usable shell). Evidence recorded before this change, if any, stays keyed by the old request id and is not retracted; the Writing review flow is new in this phase, so none is expected in real data.

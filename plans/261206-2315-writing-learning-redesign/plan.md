@@ -1,7 +1,7 @@
 ---
 title: "Writing learning redesign"
 description: "Writing học bằng viết ngắn trong bài học; mastery Writing chỉ từ bài viết, lần chấm đầu mỗi đề; seed đủ IELTS 6.0"
-status: pending
+status: completed
 priority: P1
 branch: "dev"
 tags: [learning-service, content-service, assessment-service, frontend, writing, mastery, tdd]
@@ -35,17 +35,17 @@ Ngoài phạm vi: General Training; Writing của Foundation/5.0/7.0/8.0 (chỉ 
 
 | Phase | Name | Status | Phụ thuộc | Repo |
 |-------|------|--------|-----------|------|
-| 1 | [Writing first-attempt counting rule](./phase-01-writing-first-attempt-counting-rule.md) | Pending | — | backend |
-| 2 | [Writing objective evidence filter](./phase-02-writing-objective-evidence-filter.md) | Pending | 1 | backend |
-| 3 | [Short writing prompt and checklist grading](./phase-03-short-writing-prompt-and-checklist-grading.md) | Pending | 1 | backend |
-| 4 | [Lesson completion with writing blocks](./phase-04-lesson-completion-with-writing-blocks.md) | Pending | 3 | backend |
-| 5 | [Examiner checklist review](./phase-05-examiner-checklist-review.md) | Pending | 3, 4 | backend + frontend (form giám khảo) |
-| 6 | [Writing reviews as short writing](./phase-06-writing-reviews-as-short-writing.md) | Pending | 3, 4 (spike trước phase 7) | backend (learning + content) |
-| 7 | [IELTS 6.0 Writing content seed](./phase-07-ielts-6-0-writing-content-seed.md) | Pending | 3, 4 | backend (content-service) |
-| 8 | [Frontend writing lesson flow](./phase-08-frontend-writing-lesson-flow.md) | Pending | 3, 4 (mềm: 5, 6) | frontend |
-| 9 | [Docs and full verification](./phase-09-docs-and-full-verification.md) | Pending | 1–8, 10, 11 | backend + frontend |
-| 10 | [Writing review content seed](./phase-10-writing-review-content-seed.md) | Pending | 3, 7 (sau spike phase 6) | backend (content-service) |
-| 11 | [Content Author writing authoring](./phase-11-content-author-writing-authoring.md) | Pending | 3, 6 | frontend (workspace Content Author) + content-service |
+| 1 | [Writing first-attempt counting rule](./phase-01-writing-first-attempt-counting-rule.md) | Completed | — | backend |
+| 2 | [Writing objective evidence filter](./phase-02-writing-objective-evidence-filter.md) | Completed | 1 | backend |
+| 3 | [Short writing prompt and checklist grading](./phase-03-short-writing-prompt-and-checklist-grading.md) | Completed | 1 | backend |
+| 4 | [Lesson completion with writing blocks](./phase-04-lesson-completion-with-writing-blocks.md) | Completed | 3 | backend |
+| 5 | [Examiner checklist review](./phase-05-examiner-checklist-review.md) | Completed | 3, 4 | backend + frontend (form giám khảo) |
+| 6 | [Writing reviews as short writing](./phase-06-writing-reviews-as-short-writing.md) | Completed | 3, 4 (spike trước phase 7) | backend (learning + content) |
+| 7 | [IELTS 6.0 Writing content seed](./phase-07-ielts-6-0-writing-content-seed.md) | Completed | 3, 4 | backend (content-service) |
+| 8 | [Frontend writing lesson flow](./phase-08-frontend-writing-lesson-flow.md) | Completed | 3, 4 (mềm: 5, 6) | frontend |
+| 9 | [Docs and full verification](./phase-09-docs-and-full-verification.md) | Completed | 1–8, 10, 11 | backend + frontend |
+| 10 | [Writing review content seed](./phase-10-writing-review-content-seed.md) | Completed | 3, 7 (sau spike phase 6) | backend (content-service) |
+| 11 | [Content Author writing authoring](./phase-11-content-author-writing-authoring.md) | Completed | 3, 6 | frontend (workspace Content Author) + content-service |
 
 Thứ tự gợi ý: 1 → 2 → 3 → 4 → spike phase 6 → 7 → 10 → 8 → 5 → 6 → 11 → 9 (phase 8 làm phần cốt lõi trước, bật UI giám khảo SHORT / ôn tập khi 5, 6 merge). Phase 1–2 nhỏ, có thể thành PR riêng sớm.
 

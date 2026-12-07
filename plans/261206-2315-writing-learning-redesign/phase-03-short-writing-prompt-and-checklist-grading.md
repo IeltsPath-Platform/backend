@@ -1,7 +1,7 @@
 ---
 phase: 3
 title: "Short writing prompt and checklist grading"
-status: pending
+status: completed
 priority: P1
 dependencies: [1]
 ---

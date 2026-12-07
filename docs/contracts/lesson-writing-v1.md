@@ -391,6 +391,12 @@ skill. They are accessible through `GET /reviews`, `GET /review-basket` (in `wea
 `required`, `consolidate` and `due`), and the existing review start/submission routes. A successful review set writes `review_set` evidence and updates mastery.
 Replaying an existing submission or resubmitting a revealed Practice package creates no additional reviews.
 
+The essay a learner writes for such a review is graded by the AI alone: it cannot be sent to a Mentor
+(`409 REVIEW_ESSAY_AI_ONLY`, see [human-review-v1](human-review-v1.md)). Its first graded essay on a prompt that does not
+yet count writes practice evidence (`source = practice_set`) whose reference is keyed by the essay, like a lesson essay's.
+An accepted AI-result report with fault `SCORE` on that essay therefore takes the evidence back, rebuilds the learner's
+mastery and frees the prompt, so the next essay on it counts exactly once. The review's outcome is not reopened.
+
 Free writing and essay revisions do not create criterion reviews in this version. Free writing has no lesson,
 while `review_items.lesson_id` remains required. A revision writes no evidence while its prompt already counts for
 another essay, and never triggers these optional reviews. Learners cannot start a new `PRIORITY` review themselves; basket start only reopens an
@@ -413,6 +419,7 @@ Body `{detail, code}`, as in `lesson-learning-v1`.
 | 409 | `REQUEST_CONFLICT` | `requestId` already used for another learner, lesson or block, or a resend whose essay is not waiting for an examiner |
 | 409 | `GRADING_IN_PROGRESS` | The block already has a recent `GRADING` submission |
 | 409 | `NOT_REVIEWABLE` | `…/human-review` request for an essay that is neither graded nor waiting for an examiner, or a short answer whose prompt has no checklist (before any credit is spent) |
+| 409 | `REVIEW_ESSAY_AI_ONLY` | `…/human-review` request for the essay of a Writing criterion review: the AI alone grades it (before any credit is spent) |
 | 503 | `ESSAY_PROMPT_UNIDENTIFIED` | Content sent no question id for the prompt: nothing stored, no charge |
 | 503 | `ESSAY_PROMPT_INVALID` | A short prompt whose word range or checklist is incomplete |
 | 422 | `ESSAY_EMPTY`, `ESSAY_TOO_SHORT`, `ESSAY_TOO_LONG` | Empty; under 50 words; over 1,000 words or 10,000 characters; for a short answer, outside its `minWords`–`maxWords` or over `maxWords × 15` characters. Checked before the balance or the LLM |

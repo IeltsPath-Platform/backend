@@ -1,7 +1,7 @@
 ---
 phase: 4
 title: "Lesson completion with writing blocks"
-status: pending
+status: completed
 priority: P1
 dependencies: [3]
 ---

@@ -1,7 +1,7 @@
 ---
 phase: 11
 title: "Content Author writing authoring"
-status: pending
+status: completed
 priority: P2
 dependencies: [3, 6]
 ---

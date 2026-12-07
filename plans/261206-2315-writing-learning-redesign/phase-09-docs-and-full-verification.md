@@ -1,7 +1,7 @@
 ---
 phase: 9
 title: "Docs and full verification"
-status: pending
+status: completed
 priority: P2
 dependencies: [1, 2, 3, 4, 5, 6, 7, 8, 10, 11]
 ---

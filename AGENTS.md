@@ -347,7 +347,10 @@ src/main/java/com/ieltspath/<service>
   là set đang mở của bài ôn Writing, gắn lesson của bài ôn). `POST /reviews/{id}/submissions` (answers rỗng) quyết định theo
   **bài đầu tiên được chấm** của đề: đạt → `DONE`; bài sửa không đổi kết quả. Trượt → quay lại nhắc lại; trượt đề thứ hai thì bài
   ôn chặn thành tùy chọn (tùy chọn thì `SKIPPED`); hết đề chưa xem cũng vậy. Bằng chứng của bài đầu tiên ghi một lần qua luật đếm
-  (`practice_set`, event `REVIEW_SET`), không XP. Bài ôn tùy chọn mà tiêu chí yếu lại ở bài được tính khác (AI hoặc giám khảo)
+  (`practice_set`, event `REVIEW_SET`), không XP; evidence khóa theo essay (`LessonEvidenceReference.forWriting`) vì attempt của
+  bài ôn không bao giờ nộp như một set, nên báo lỗi AI `SCORE` được chấp nhận gỡ được evidence, dựng lại mastery và trả đề
+  (`AiResultEvidenceDrop`). Essay của bài ôn chỉ do AI chấm: gửi giám khảo bị từ chối `409 REVIEW_ESSAY_AI_ONLY` trước khi trừ
+  lượt. Bài ôn tùy chọn mà tiêu chí yếu lại ở bài được tính khác (AI hoặc giám khảo)
   thì thành bắt buộc (`WritingCriterionReviews.promoteRepeated`, `promoteCriterionReviewsToBlocking`). Sai trắc nghiệm trên KP
   Writing không tạo bài ôn thường (`WritingObjectiveFilter`); bài ôn bẫy lỗi `ERROR_PATTERN` giữ nguyên. Bài ôn mở từ giỏ cho
   KP Writing chưa có bài ôn vẫn dùng bộ trắc nghiệm.

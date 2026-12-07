@@ -1,7 +1,7 @@
 ---
 phase: 6
 title: "Writing reviews as short writing"
-status: pending
+status: completed
 priority: P2
 dependencies: [3, 4]
 ---

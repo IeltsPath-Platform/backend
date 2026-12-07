@@ -1,7 +1,7 @@
 ---
 phase: 8
 title: "Frontend writing lesson flow"
-status: pending
+status: completed
 priority: P1
 dependencies: [3, 4]   # phase 5 (giám khảo SHORT) và 6 (ôn tập) là phụ thuộc mềm: phần UI tương ứng bật khi chúng merge
 ---

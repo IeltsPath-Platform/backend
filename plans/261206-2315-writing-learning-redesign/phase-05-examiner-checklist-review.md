@@ -1,7 +1,7 @@
 ---
 phase: 5
 title: "Examiner checklist review"
-status: pending
+status: completed
 priority: P2
 dependencies: [3, 4]
 ---

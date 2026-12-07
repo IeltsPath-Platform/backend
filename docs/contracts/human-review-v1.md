@@ -64,7 +64,13 @@ The AI path (`POST /api/learning/free-writing/submissions`,
 points) is unchanged; the learner picks one or the other, and which one is open is decided by active Premium status
 (examiner) or the points balance (AI).
 
+**A Writing review's essay is AI-only.** The essay written in the attempt of a Writing criterion review (a free attempt
+on the review's open set; see [lesson-writing-v1](lesson-writing-v1.md#optional-criterion-reviews)) cannot be sent to a Mentor:
+`POST /api/learning/writing-submissions/{id}/human-review` answers `409 REVIEW_ESSAY_AI_ONLY` before any credit is
+spent or any review is created, and the examiner-submission route of such an attempt is refused as well.
+
 Errors: `404 NOT_FOUND` (not the caller's), `404 NO_HUMAN_REVIEW` (nothing requested), `409 NOT_REVIEWABLE` (neither graded nor sent to an examiner),
+`409 REVIEW_ESSAY_AI_ONLY` (the essay belongs to a Writing review; no credit spent),
 `402 HUMAN_GRADING_CREDIT_REQUIRED`, `409 HUMAN_GRADING_CONFLICT`, `409 EXAMINER_UNAVAILABLE` (the chosen examiner is
 full, not accepting submissions or not an examiner), `422` (no `examinerId`), `503 HUMAN_REVIEW_UNAVAILABLE`. Learning stores
 `human_review_requests` (essay → review id) and, once the grade is applied, `human_review_outcomes` (the study points); the essay

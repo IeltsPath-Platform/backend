@@ -1,7 +1,7 @@
 ---
 phase: 2
 title: "Writing objective evidence filter"
-status: pending
+status: completed
 priority: P1
 dependencies: [1]
 ---
