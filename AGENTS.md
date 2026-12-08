@@ -396,6 +396,18 @@ src/main/java/com/ieltspath/<service>
   (`placement_speaking_outbox`). Mỗi báo cáo lưu hạn phản hồi `due_at` = lúc gửi + `response-hours` (72); quá hạn chỉ để
   nhắc, không tự quyết định. Notification gửi email tổng hợp mỗi giờ cho mọi giám khảo đang hoạt động (danh sách id từ
   user-service `/internal/users/examiner-ids`); chỉ còn báo cáo quá hạn thì nhắc tối đa một lần mỗi ngày.
+- Thi thử IELTS (`docs/contracts/mock-exam-v1.md`): một đề `MOCK_TEST` làm đủ Listening → Reading → Writing → Speaking, mỗi kỹ năng
+  một đồng hồ do Assessment giữ (hạn server, nộp một phần là nộp cả kỹ năng, không mở lại kỹ năng đã khóa, grace 10 giây, lịch
+  quét 15 giây). Learning điều phối: Free trả `learning.mock-exam.free-point-cost` (12) điểm trước khi vào thi, Premium không trả;
+  giới hạn lượt bắt đầu trong 24 giờ do Assessment giữ (Free 1, Premium 3), một học viên chỉ một lượt đang mở. Đề gắn
+  `required_feature_key` chỉ Premium làm được. Listening/Reading chấm khớp đáp án; Writing và Speaking do AI chấm khi nộp, essay chưa
+  kịp nộp thì chấm bản nháp đã lưu, và không ghi bằng chứng mastery. Kỹ năng đã nộp mà không chấm được thì kết quả `partial`
+  (không band tổng): Learning hoàn phí qua `AI_GRADING_REFUND` và lượt đó không còn tính vào giới hạn 24 giờ. Essay của thi
+  thử không tính vào hạn mức essay mỗi ngày. Sau khi có kết quả, học viên Premium nhờ examiner chấm lại Writing (1 credit mỗi
+  essay) hoặc Speaking (1 credit) trong 7 ngày, qua đúng hàng chờ chấm người (source `MOCK`); chấm xong ghi phiên bản kết quả
+  mới với band của examiner và tính lại band tổng. Examiner MOCK lưu intent/generation bền trước khi trừ credit (Assessment V43),
+  đối soát creation/refund qua service identity ngoài transaction; Access V23 terminal close chặn consume trễ sau hoàn.
+  Không báo đã hoàn credit khi `refundPending` còn true; không đổi hành vi key human review lesson/practice.
 - Consumer không gọi HTTP; ACK sau khi transaction commit; vi phạm contract hoặc hết lượt thử → DLQ.
 - Tác vụ LLM cho học viên phải có hạn mức theo ngày; Writing và Speaking áp dụng quota riêng cho Premium và không trừ điểm khi Premium được xác nhận. Essay bài thi do Learning chấm (`EssayGradingJob`) có hạn mức riêng kind `ASSESSMENT_ESSAY` (20 mỗi ngày, Premium 40, không trừ điểm), thử lại tối đa 4 lần với khoảng cách tăng gấp đôi từ 30 giây, và trả lại lượt khi lần chấm không ra điểm.
 ### 3.9 Pattern hệ thống: bắt buộc áp dụng

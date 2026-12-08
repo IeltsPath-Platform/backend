@@ -153,6 +153,8 @@ It continues returning `422 QUESTION_ALREADY_USED`, `QUESTION_PURPOSE_MISMATCH` 
 
 Package publication returns `422 QUESTION_NOT_PUBLISHED` if any question version used by the target version is not `PUBLISHED`; the error identifies affected question versions. This applies to immediate and scheduled publication.
 
+For `MOCK_TEST`, `MockTestPublishRules` additionally requires all four skills in exam order (Listening → Reading → Writing → Speaking), with each skill's parts contiguous. The first section of each skill sets a positive `timeLimitSeconds`; later parts share that clock and must not set another limit. Each skill has questions; Listening sections need audio, Reading sections need a passage, objective questions must be auto-gradable, Writing questions use ESSAY specs and Speaking questions use SPEAKING specs. Validation errors name the affected section in Vietnamese. Questions use purpose `EXAM` and the existing one-published-package ownership rule. Premium access uses the package's existing `accessLevel` / stored `required_feature_key`; the mock catalog exposes `premiumOnly`. See [mock-exam-v1](mock-exam-v1.md).
+
 ## 5. Section passage and audio
 
 Use the section prefix above; all operations require a draft and are transactional.
@@ -229,7 +231,7 @@ generation is enabled; the service generates it from the associated course and p
 is required. An enabled locked setting rejects a manually supplied code that differs from the current suggestion with
 `409 CODE_LOCKED`.
 
-- `packageType` is any of `PRACTICE_SET`, `PRACTICE_TEST`, `MOCK_TEST`, `PLACEMENT_TEST`, `QUIZ`, `TOPIC_TEST`,
+- `packageType` is any of `PRACTICE_SET`, `PRACTICE_TEST`, `MOCK_TEST`, `PLACEMENT_TEST`, `TOPIC_TEST`,
   `COURSE_TEST`. `LESSON` returns `400`.
 - `TOPIC_TEST`: `topicId` is required and the topic must exist; `lessonId`, `courseId` and `sourceCode` must be
   null. Otherwise `400 INVALID_PACKAGE_TOPIC`.
@@ -280,7 +282,7 @@ Returns `200` with the detail shape of section 1. The code and the package type 
 ## 9. Hide and restore a test
 
 `POST /api/content/admin/packages/{packageId}/archive` and `POST /api/content/admin/packages/{packageId}/restore`
-(`CONTENT_AUTHOR`) return `200` with the detail shape of section 1. Only `PRACTICE_TEST` and `PLACEMENT_TEST` can be
+(`CONTENT_AUTHOR`) return `200` with the detail shape of section 1. `PRACTICE_TEST`, `PLACEMENT_TEST` and `MOCK_TEST` can be
 hidden; any other type answers `409` with `details.code = PACKAGE_ARCHIVE_NOT_SUPPORTED`.
 
 - Archive sets the status to `ARCHIVED`. Learners no longer see the test: the library and the placement selection read

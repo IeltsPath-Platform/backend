@@ -69,13 +69,13 @@ class JdbcAuthorPackageReaderTest {
     @Test
     void pagesDoNotOverlapAndTheTotalCountsEveryMatch() {
         String tag = tag();
-        for (int i = 0; i < 5; i++) insertPackage(tag + "-P" + i, "QUIZ", "DRAFT");
+        for (int i = 0; i < 5; i++) insertPackage(tag + "-P" + i, "MOCK_TEST", "DRAFT");
         insertPackage(tag + "-OTHER", "PRACTICE_SET", "DRAFT");
 
-        var first = reader.list(filter(PackageType.QUIZ, null, tag), 0, 2);
-        var second = reader.list(filter(PackageType.QUIZ, null, tag), 1, 2);
-        var last = reader.list(filter(PackageType.QUIZ, null, tag), 2, 2);
-        var beyond = reader.list(filter(PackageType.QUIZ, null, tag), 3, 2);
+        var first = reader.list(filter(PackageType.MOCK_TEST, null, tag), 0, 2);
+        var second = reader.list(filter(PackageType.MOCK_TEST, null, tag), 1, 2);
+        var last = reader.list(filter(PackageType.MOCK_TEST, null, tag), 2, 2);
+        var beyond = reader.list(filter(PackageType.MOCK_TEST, null, tag), 3, 2);
 
         assertEquals(5, first.totalElements());
         assertEquals(5, last.totalElements());
@@ -97,7 +97,7 @@ class JdbcAuthorPackageReaderTest {
         insertVersion(withDraft, 2, "DRAFT");
         UUID withoutDraft = insertPackage(tag + "-B", "PRACTICE_SET", "PUBLISHED");
         insertVersion(withoutDraft, 1, "PUBLISHED");
-        UUID empty = insertPackage(tag + "-C", "QUIZ", "DRAFT");
+        UUID empty = insertPackage(tag + "-C", "MOCK_TEST", "DRAFT");
 
         List<AuthorPackageSummary> rows = list(filter(null, null, tag));
 
@@ -117,12 +117,12 @@ class JdbcAuthorPackageReaderTest {
     void listFiltersByTypeStatusAndText() {
         String tag = tag();
         insertPackage(tag + "-SET", "PRACTICE_SET", "DRAFT");
-        insertPackage(tag + "-QUIZ", "QUIZ", "PUBLISHED");
+        insertPackage(tag + "-MOCK", "MOCK_TEST", "PUBLISHED");
 
-        assertEquals(1, list(filter(PackageType.QUIZ, null, tag)).size());
+        assertEquals(1, list(filter(PackageType.MOCK_TEST, null, tag)).size());
         assertEquals(1, list(filter(null, PublicationStatus.DRAFT, tag)).size());
-        assertEquals(0, list(filter(PackageType.QUIZ, PublicationStatus.DRAFT, tag)).size());
-        assertEquals(1, list(filter(null, null, tag.toLowerCase() + "-quiz")).size());
+        assertEquals(0, list(filter(PackageType.MOCK_TEST, PublicationStatus.DRAFT, tag)).size());
+        assertEquals(1, list(filter(null, null, tag.toLowerCase() + "-mock")).size());
     }
 
     @Test
@@ -131,7 +131,7 @@ class JdbcAuthorPackageReaderTest {
         UUID practice = insertPackage(tag + "-PRACTICE", "PRACTICE_TEST", "DRAFT");
         UUID placement = insertPackage(tag + "-PLACEMENT", "PLACEMENT_TEST", "DRAFT");
         UUID anotherPlacement = insertPackage(tag + "-PLACEMENT-OTHER", "PLACEMENT_TEST", "DRAFT");
-        insertPackage(tag + "-QUIZ", "QUIZ", "DRAFT");
+        insertPackage(tag + "-MOCK", "MOCK_TEST", "DRAFT");
         jdbc.update("UPDATE content_packages SET placement_pool='BAND_3_5' WHERE id=:id", Map.of("id", placement));
         jdbc.update("UPDATE content_packages SET placement_pool='BAND_5_9' WHERE id=:id", Map.of("id", anotherPlacement));
 
@@ -157,7 +157,7 @@ class JdbcAuthorPackageReaderTest {
     @Test
     void excludedTypesKeepTotalsAndPageCountsAccurateAcrossSeveralPages() {
         String tag = tag();
-        for (int i = 0; i < 5; i++) insertPackage(tag + "-QUIZ-" + i, "QUIZ", "DRAFT");
+        for (int i = 0; i < 5; i++) insertPackage(tag + "-MOCK-" + i, "MOCK_TEST", "DRAFT");
         insertPackage(tag + "-PRACTICE", "PRACTICE_TEST", "DRAFT");
         insertPackage(tag + "-PLACEMENT", "PLACEMENT_TEST", "DRAFT");
         var filter = new AuthorPackageReader.Filter(null, null, null, null, null, tag, null, null, null,
@@ -182,7 +182,7 @@ class JdbcAuthorPackageReaderTest {
     @Test
     void searchTextIsLiteralNotAPattern() {
         String tag = tag();
-        insertPackage(tag + "-X", "QUIZ", "DRAFT");
+        insertPackage(tag + "-X", "MOCK_TEST", "DRAFT");
 
         assertEquals(0, list(filter(null, null, "%")).stream()
                 .filter(row -> row.code().startsWith(tag)).count());

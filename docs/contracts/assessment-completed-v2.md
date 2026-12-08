@@ -23,12 +23,14 @@ POST /api/assessments/grading/results/{resultId}/finalize       FinalizeAssessme
 OutboxRelay                                                     committed row -> RabbitMQ (publisher confirm + mandatory routing)
 ```
 
-- A result is never announced partially graded. Finalization requires every attempt
-  item to have an item result with `score` and `max_score`.
-- A COMPLETED version is immutable. A regrade opens the next `result_version` for the
-  same attempt, and that version is finalized and announced on its own.
-- Every completed result version emits an event, including an attempt without an active
-  goal. The new producer always sends `learning_goal_id: null`; it does not query User Service.
+- Finalization requires every attempt item to have an item result with `score` and `max_score`.
+  A MOCK result can nevertheless have `partial: true` when AI could not produce a skill band; this is a terminal grading
+  outcome, not an event emitted while jobs are still waiting. Learning refunds the mock start fee for that outcome.
+- A COMPLETED version is immutable. A regrade opens and finalizes the next `result_version` for the
+  same attempt; event emission follows the exception below for MOCK examiner versions.
+- Completed result versions emit an event, including attempts without an active goal. The exception is a later MOCK
+  examiner version: it updates stored skill/overall bands directly and emits neither this event nor HumanReviewCompleted
+  to Learning, so it does not create new mastery evidence. The producer sends `learning_goal_id: null`; it does not query User Service.
 - `uq_outbox_assessment_completed_result` allows at most one `AssessmentCompleted.v2`
   row per result version.
 
@@ -67,10 +69,11 @@ LLM/examiner comparison fields are not added to AssessmentCompleted.v2. See
 | `attempt_id` | UUID | Regrade lineage: every version of one attempt's result shares it. |
 | `result_id` | UUID | The versioned result row (a new id for each version). |
 | `result_version` | integer >= 1 | Monotonic per attempt. |
-| `assessment_type` | string | `PLACEMENT`, `OFFICIAL_PRACTICE`, `MOCK`, `TOPIC_GATE`, `QUIZ`, `COURSE_GATE` |
+| `assessment_type` | string | `PLACEMENT`, `OFFICIAL_PRACTICE`, `MOCK`, `TOPIC_GATE`, `COURSE_GATE` |
 | `status` | string | Always `COMPLETED`. |
 | `completed_at` | ISO-8601 instant | |
 | `overall_band` | number or null | The grader's band for this version (0.0–9.0, half-band steps); `null` when none was recorded. Optional on older events. Placement no longer writes mastery or tests out KPs; the field remains for compatibility. |
+| `partial` | boolean, absent unless true | Added with the mock exam (2026-12-07). Present and `true` only when a skill that was handed in could not be graded, so the result has no overall band. For a `MOCK` attempt Learning then gives the start fee back and the attempt no longer counts toward the 24-hour limit (`mock-exam-v1.md`). Consumers that predate it ignore the key. |
 | `item_results[]` | array | One entry per attempt item. |
 
 Each `item_results[]` entry:

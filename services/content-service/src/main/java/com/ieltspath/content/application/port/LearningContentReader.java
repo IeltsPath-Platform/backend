@@ -114,6 +114,9 @@ public interface LearningContentReader {
     /** Published placement tests with their current published version, ordered by package id. */
     List<PlacementPackageResult> placementTestPackages(PlacementPool pool);
 
+    /** Published mock exams with their current published version, ordered by code. */
+    default List<com.ieltspath.content.application.result.MockPackageResult> mockTestPackages() { return List.of(); }
+
     /** All question versions of a package version, including drafts, loaded in one query for publish validation. */
     List<PackageQuestionSpec> packageQuestionSpecs(UUID packageVersionId);
 

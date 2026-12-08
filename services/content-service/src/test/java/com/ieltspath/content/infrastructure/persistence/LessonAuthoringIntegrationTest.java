@@ -199,7 +199,7 @@ class LessonAuthoringIntegrationTest {
         useCase.addBlock(lesson.id(), BlockType.EXERCISE, 0, null, null, List.of(), List.of(questionId), List.of());
         useCase.knowledgePoints(lesson.id(), List.of(pointId));
         UUID packageId = UUID.randomUUID(), versionId = UUID.randomUUID(), sectionId = UUID.randomUUID();
-        jdbc.update("INSERT INTO content_packages(id,code,title,package_type,status) VALUES(?,?,?,'QUIZ','PUBLISHED')", packageId, fixturePrefix + "_PKG", "Package");
+        jdbc.update("INSERT INTO content_packages(id,code,title,package_type,status) VALUES(?,?,?,'MOCK_TEST','PUBLISHED')", packageId, fixturePrefix + "_PKG", "Package");
         jdbc.update("INSERT INTO content_package_versions(id,package_id,version_number,status) VALUES(?,?,1,'PUBLISHED')", versionId, packageId);
         jdbc.update("INSERT INTO content_sections(id,package_version_id,title,skill,sort_order) VALUES(?,?,?,'READING',0)", sectionId, versionId, "Section");
         jdbc.update("INSERT INTO section_questions(section_id,question_version_id,sort_order) VALUES(?,?,0)", sectionId, questionId);

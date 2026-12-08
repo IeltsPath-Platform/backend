@@ -84,7 +84,7 @@ class CreateContentPackageUseCaseTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = PackageType.class, names = {"PRACTICE_SET", "QUIZ", "MOCK_TEST", "PLACEMENT_TEST"})
+    @EnumSource(value = PackageType.class, names = {"PRACTICE_SET", "MOCK_TEST", "PLACEMENT_TEST"})
     void aSourceOnAnyOtherPackageTypeIsRefused(PackageType type) {
         assertThatThrownBy(() -> useCase.execute(new CreateContentPackageCommand("OTHER-" + type, "Other", type, null,
                 null, "IELTS_SPACE_PRO", null, null,
@@ -162,7 +162,7 @@ class CreateContentPackageUseCaseTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = PackageType.class, names = {"PRACTICE_SET", "QUIZ", "MOCK_TEST", "PLACEMENT_TEST",
+    @EnumSource(value = PackageType.class, names = {"PRACTICE_SET", "MOCK_TEST", "PLACEMENT_TEST",
             "PRACTICE_TEST"})
     void otherTypesRefuseATopicOrCourse(PackageType type) {
         assertThatThrownBy(() -> useCase.executeAsAuthor(command("T-" + type, type, UUID.randomUUID(), null)))
@@ -182,7 +182,7 @@ class CreateContentPackageUseCaseTest {
     void aDuplicateCodeIsRefused() {
         when(packages.existsByCode("DUP")).thenReturn(true);
 
-        assertThatThrownBy(() -> useCase.executeAsAuthor(command("DUP", PackageType.QUIZ, null, null)))
+        assertThatThrownBy(() -> useCase.executeAsAuthor(command("DUP", PackageType.MOCK_TEST, null, null)))
                 .isInstanceOf(com.ieltspath.content.domain.exception.DuplicateCodeException.class);
     }
 

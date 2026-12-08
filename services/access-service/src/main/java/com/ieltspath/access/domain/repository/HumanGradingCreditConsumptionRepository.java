@@ -12,4 +12,10 @@ public interface HumanGradingCreditConsumptionRepository {
     void markRefunded(UUID submissionId, int remainingCredits);
     /** Charges a submission whose earlier credit was refunded: clears the refund and records the new debit. */
     void markReconsumed(UUID submissionId, UUID subscriptionId, int remainingCredits, boolean creditSpent);
+
+    Optional<UUID> closedMockKeyOwner(UUID creditKey);
+    /** Registers the owner, preserving a terminal close recorded by a concurrent request. */
+    void registerMockKey(UUID creditKey, UUID userId);
+    Optional<UUID> mockKeyOwner(UUID creditKey);
+    void closeMockKey(UUID creditKey);
 }

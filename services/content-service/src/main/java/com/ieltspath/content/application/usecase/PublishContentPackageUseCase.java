@@ -126,6 +126,13 @@ public class PublishContentPackageUseCase {
             default -> { }
         }
 
+        if (pkg.getPackageType() == PackageType.MOCK_TEST) {
+            var content = lessons.packageVersionContent(targetVersion.getId())
+                    .orElseThrow(() -> new InvalidContentStateException("Không đọc được nội dung đề thi thử"));
+            List<String> issues = MockTestPublishRules.issues(content);
+            if (!issues.isEmpty()) throw new InvalidContentStateException(String.join("; ", issues));
+        }
+
         if (pkg.getPackageType() == PackageType.PRACTICE_SET || pkg.getPackageType() == PackageType.TOPIC_TEST
                 || pkg.getPackageType() == PackageType.COURSE_TEST) {
             var questions = lessons.packageQuestionSpecs(targetVersion.getId());
@@ -191,7 +198,7 @@ public class PublishContentPackageUseCase {
                 && autoGradable(question.answerSpecJson());
     }
 
-    private static boolean autoGradable(String answerSpecJson) {
+    static boolean autoGradable(String answerSpecJson) {
         if (answerSpecJson == null) return false;
         try {
             JsonNode spec = JSON.readTree(answerSpecJson);
