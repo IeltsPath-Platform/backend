@@ -21,11 +21,13 @@ Phạm vi: vai trò `ADMIN` trên web và API. "e2e" là kiểm qua Gateway trê
 | ADM-15 | Thống kê tài khoản | Mở Tổng quan hệ thống | Số theo vai trò và trạng thái khớp danh sách | e2e, giao diện |
 | ADM-16 | Dịch vụ | Mở trang Dịch vụ | 12/12 UP | giao diện |
 | ADM-17 | Thống kê học viên | Xem theo khoảng ngày | Ngày tính theo giờ Việt Nam | tự động |
-| DLQ-01 | Danh sách hàng đợi lỗi | Gọi bốn API `dead-letters` | Đủ hàng đợi, có số tin | e2e, tự động |
+| DLQ-01 | Danh sách hàng đợi lỗi | Mở menu "Hàng đợi lỗi" (`/admin/dead-letters`) | 8 cột theo service, đủ hàng đợi, có số tin; một service lỗi không làm mất cột khác | e2e, tự động |
 | DLQ-02 | Xem tin lỗi | Bấm "Xem tin" | Có mã tin, lý do, số lần; không có nội dung; số tin không đổi | tự động |
 | DLQ-03 | Chạy lại | Bấm "Chạy lại", hủy rồi đồng ý | Chỉ chạy khi đồng ý; log có id admin | tự động |
 | DLQ-04 | Chạy lại lỗi giữa chừng | Broker không nhận tin | 503 `DEAD_LETTER_REPLAY_STOPPED`, tin còn nguyên | tự động |
 | DLQ-05 | Tên hàng đợi lạ | Gọi tên không đăng ký | 404 `UNKNOWN_DEAD_LETTER_QUEUE` | e2e, tự động |
 | DLQ-06 | Cảnh báo | Hàng đợi còn tin quá 10 phút | Prometheus bật `DeadLetterMessagesWaiting` | `promtool test rules` |
+| DLQ-07 | Chạy lại sau khi đã sửa lỗi | `scripts/dev/demo-dead-letters.ps1 -Kind Fixable`, rồi "Chạy lại" | Tin được xử lý, hàng đợi trống | thủ công |
+| DLQ-08 | Chạy lại khi chưa sửa lỗi | `scripts/dev/demo-dead-letters.ps1 -Kind Invalid`, rồi "Chạy lại" | Tin quay lại hàng đợi lỗi, số tin không giảm | thủ công |
 
 Chỉnh điểm (gói và điểm) do phần việc riêng trên `dev` đảm nhận, không nằm trong bảng này.
