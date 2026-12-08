@@ -322,7 +322,7 @@ src/main/java/com/ieltspath/<service>
   đề; KP mà catalog không tra được thì bỏ khỏi prompt) và được đánh giá cùng band trong đúng một request LLM (`kpj3`, file
   `essay-kp-judgment-v3.txt`); đề không có KP thì không có khối `judgments` và `judgmentVersion` null. Không còn dùng KP con theo tiêu chí
   (`subKnowledgePoints`) khi dựng prompt; dữ liệu và API cũ giữ nguyên để đọc bài `kpj2`. Chỉ `PASS`/`FAIL` có excerpt
-  nguyên văn mới được nhận. KP của đề có judgment `PASS` ghi đúng, `FAIL` ghi sai; `NOT_ASSESSED`, hoặc KP không có trong
+  nguyên văn mới được nhận (trừ mục checklist viết ngắn `FAIL` vì thiếu hẳn nội dung: không có gì để trích, giữ `FAIL` khi có lý do). KP của đề có judgment `PASS` ghi đúng, `FAIL` ghi sai; `NOT_ASSESSED`, hoặc KP không có trong
   prompt (bị bỏ, hoặc vượt 4), nhận đạt/trượt của cả bài như trước. Correction có error type gắn đúng KP của đề có thể hạ
   `PASS` xuống `NOT_ASSESSED` hoặc nâng `NOT_ASSESSED` thành `FAIL`. KP tiêu chí thắng nếu cùng ID; judgment của KP đề thắng
   kết quả cả bài. KP của mã lỗi trong correction không tạo bằng chứng. Bài `kpj2` cũ đi theo luật cũ (KP con theo tiêu chí).

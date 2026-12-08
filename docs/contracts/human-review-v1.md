@@ -392,7 +392,7 @@ of the prompt are not sent.
 **What the learner reads.** `GET /internal/assessments/human-reviews/{id}` for a `DONE` short review has `checklist: [{code, judgment}]`
 and no `band` and no `criteria` (both are left out, as for a pending review); `errorCodes`, `annotations` and `feedback` (when written) are
 as above. Learning passes `checklist` on in `GET /api/learning/writing-submissions/{id}/human-review`, next to the study points, and
-adds the wording of each item: `checklist: [{code, judgment, criterion}]`. `criterion` is read from the checklist of the prompt Learning
+adds the wording of each item and whether it is required: `checklist: [{code, judgment, criterion, required}]`. `criterion` is read from the checklist of the prompt Learning
 kept with the essay (no call to Assessment or Content) and is `null` when that prompt has no item with the same `code`. The field is
 still left out for every other review.
 

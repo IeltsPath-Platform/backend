@@ -122,8 +122,8 @@ In one transaction under the learner's lock:
 A short writing answer has no rubric and no band, so Content is not asked for a rubric and steps 2 to 3 and 6 change as follows; steps
 1, 4, 5 and 7 are as above.
 
-- **Points.** The checklist items are grouped by knowledge point as the AI's short grade groups them: every item of a point `PASS` is
-  correct for the point, any `FAIL` makes it wrong. An item whose prompt has no knowledge point is judged but moves no mastery. Only points
+- **Points.** The checklist items are grouped by knowledge point as the AI's short grade groups them: every required item of a point
+  `PASS` is correct for the point, any required `FAIL` makes it wrong; optional items decide neither the point nor the pass result. An item whose prompt has no knowledge point is judged but moves no mastery. Only points
   in the learner's catalog are evidence.
 - **Counting.** The same rule as other essays: the first graded essay of a prompt counts. When the examiner grades the essay that holds the
   prompt, the AI's evidence for **every point of the question** (lesson or practice-set references) is removed and the examiner's evidence

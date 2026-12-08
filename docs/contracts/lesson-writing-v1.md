@@ -83,7 +83,7 @@ revision flow as any lesson essay, with these differences:
   The learner's answer is sent inside `<essay>` with closing tags made harmless and the model is told to treat it as data. A reply that is not a JSON object whose `judgments` name at least one checklist code is `INVALID_GRADE` (no charge, same as an essay).
 - Result (`GET /writing-submissions/{id}` and the submit response): `overallBand` is absent, `criteria` is `[]`, and the grade adds
   `checklist: [{code, knowledgePointId?, judgment: "PASS" | "FAIL" | "NOT_ASSESSED", excerpt?, reason?, fix?}]` (one entry per checklist item, in checklist order) and `rewrite` (the answer rewritten in English; absent when the model gave none or gave Vietnamese).
-  `excerpt` is an exact part of the learner's answer. A judgment is changed to `NOT_ASSESSED` when its quotation is not in the answer; a `PASS` is also changed when its quotation is whole-word text of the task, the checklist or the chart facts (case and spacing ignored) or has fewer than 3 words (a `FAIL` is never changed for these two); a `PASS` of a point the corrections show to be wrong is `NOT_ASSESSED`, and an unassessed item with such a correction is `FAIL`.
+  `excerpt` is an exact part of the learner's answer. A judgment is changed to `NOT_ASSESSED` when its quotation is not in the answer, except a `FAIL` with no quotation and a reason: that item is missing altogether, so it stays `FAIL` without an `excerpt`. A judgment is also held to these rules: a `PASS` is changed when its quotation is whole-word text of the task, the checklist or the chart facts (case and spacing ignored) or has fewer than 3 words (a `FAIL` is never changed for these two); a `PASS` of a point the corrections show to be wrong is `NOT_ASSESSED`, and an unassessed item with such a correction is `FAIL`.
   `passed` is true when at least one item was assessed and every assessed item is `PASS`.
   `taskKnowledgePointJudgments` is the per-point result (all assessed items `PASS` gives `PASS`, any `FAIL` gives `FAIL`, none assessed gives `NOT_ASSESSED`, which is no evidence); a point it could not assess gets no mastery evidence, not the pass of the whole answer.
   `corrections` use every approved Writing error code. Band caps, next bands, criterion study points and task checks do not apply.
@@ -420,6 +420,7 @@ Body `{detail, code}`, as in `lesson-learning-v1`.
 | 400 | `EXAMINER_REQUIRED` | `…/examiner-submissions` without `examinerId` |
 | 409 | `REQUEST_CONFLICT` | `requestId` already used for another learner, lesson or block, or a resend whose essay is not waiting for an examiner |
 | 409 | `GRADING_IN_PROGRESS` | The block already has a recent `GRADING` submission |
+| 409 | `ESSAY_PAYMENT_PENDING` | The block has a graded essay still `PAYMENT_PENDING`; the body names it in `submissionId`. Reading that essay retries the debit |
 | 409 | `NOT_REVIEWABLE` | `…/human-review` request for an essay that is neither graded nor waiting for an examiner, or a short answer whose prompt has no checklist (before any credit is spent) |
 | 409 | `REVIEW_ESSAY_AI_ONLY` | `…/human-review` request for the essay of a Writing criterion review: the AI alone grades it (before any credit is spent) |
 | 503 | `ESSAY_PROMPT_UNIDENTIFIED` | Content sent no question id for the prompt: nothing stored, no charge |
