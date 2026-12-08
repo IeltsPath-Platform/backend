@@ -25,6 +25,9 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+    # A migration that reaches a branch after a higher number was already applied to a developer database (an
+    # unmerged branch with its own migration) still has to run, so it is applied out of order.
+    out-of-order: true
     # db/callback/afterMigrate__demo_data.sql gives the test learners badges unless DEMO_DATA_ENABLED=false;
     # production sets it to false.
     locations: classpath:db/migration,classpath:db/callback
@@ -224,7 +227,7 @@ learning:
     min-total-words: 30
     too-short-band-cap: 5.0
     off-topic-band-cap: 4.0
-    not-english-band-cap: 3.0
+    not-english-band-cap: 2.0
   error-trap:
     review-limit: 1
   # Older name of mastery.priority-below; it is the default for that key.
