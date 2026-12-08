@@ -192,10 +192,11 @@ src/main/java/com/ieltspath/<service>
   và các service đã triển khai. Các biến bắt buộc là `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`,
   `EXTERNAL_JWT_SECRET`, `GATEWAY_INTERNAL_JWT_SECRET`; có thể override cổng bằng `MVP_POSTGRES_PORT`,
   `RABBITMQ_HOST_PORT`, `MVP_RABBITMQ_UI_PORT`, `MVP_GATEWAY_PORT`, `MVP_EUREKA_PORT`.
-- Essay của thi đầu vào, thi chủ đề, thi cuối khóa và official practice chỉ do bộ chấm Writing của Learning chấm, qua `EssayGradingRequested.v1`
+- Phần AI chấm essay của thi đầu vào, thi chủ đề, thi cuối khóa và official practice chỉ dùng bộ chấm Writing của Learning, qua `EssayGradingRequested.v1`
   và `EssayGradingCompleted.v1` (`docs/contracts/essay-grading-v1.md`). Assessment không có client LLM, hạn mức hay biến `ASSESSMENT_LLM_*`.
   Learning thử lại tối đa 4 lần và đếm hạn mức ngày riêng (20, Premium 40). Essay Learning không chấm được (lỗi, hết hạn mức) chuyển
-  ngay sang hàng chờ EXAMINER, riêng thi đầu vào ra kết quả không có điểm Writing; yêu cầu Learning im lặng quá
+  sang bài độc lập nguồn `TEST` trong hàng chung cho thi chủ đề/đề luyện; thi cuối luôn gửi giáo viên, AI chỉ xem trước.
+  Thi chủ đề/đề luyện phát kết quả tạm rồi một version đủ, giữ `completedAt`; thi đầu vào vẫn ra kết quả thiếu Writing; yêu cầu Learning im lặng quá
   `assessment.essay-grading.stuck-after` (10 phút) được gửi lại tối đa `resend-limit` (2) lần với cùng mã yêu cầu rồi chuyển giám khảo.
   Không ghi essay/prompt vào log.
 - Content sinh bản nháp bằng OpenAI-compatible LLM qua `CONTENT_LLM_BASE_URL`, `CONTENT_LLM_API_KEY`,
@@ -376,6 +377,10 @@ src/main/java/com/ieltspath/<service>
   ≥ 80% KP ở band đó `MAINTAIN`) và `target` (đọc từ user-service); bản chụp tuần/tháng do `SnapshotJob` ghi và
   `progress-snapshots-v1.md` mô tả. Cờ `INACTIVE` mở bằng job hằng ngày và tự đóng khi học viên trả lời lại.
 - Mọi lượt ghi của một học viên chạy trong một `@Transactional` mở đầu bằng `pg_advisory_xact_lock` theo user.
+- Bài thi trong khóa: essay trống được 0, không gửi giáo viên. Giáo viên chấm nguồn `TEST` ghi comparison và QA,
+  ráp `AssessmentCompleted.v2`, không phát `HumanReviewCompleted` sang Learning. Kết quả trả `awaitingExaminer` và
+  `items[].examinerReview`; thi cuối chưa có kết quả trả `RESULT_PENDING_EXAMINER`, thi lại cùng đề khi còn chờ trả
+  `COURSE_TEST_PENDING`. Học viên đọc band/tiêu chí/nhận xét giáo viên, không đọc điểm AI xem trước như điểm chính thức.
 - Bằng chứng bài học chỉ ghi ở lần nộp đầu của mỗi khối (bài viết: chỉ bài được tính của đề, theo luật đếm ở trên); bài ôn ghi mỗi set (nộp một lần); kết quả thi ghi theo
   `(attempt_id, result_version)`, chấm lại thì thay bằng chứng của version cũ.
 - Học viên không bao giờ nhận `answerSpec` hay `chartFacts` nguyên văn. Ngoại lệ có chủ đích: sau khi bài Task 1 được

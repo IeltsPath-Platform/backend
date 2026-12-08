@@ -358,10 +358,12 @@ rồi luật chạy lại với câu trả lời. Lời gọi và thứ tự gi�
 transaction (`learning.remote_call.in_transaction`) và ném lỗi khi `learning.remote-call-guard=FAIL`, mặc định của test và của
 `docker-compose.yml` local.
 
-Khi nộp `TOPIC_GATE`/`COURSE_GATE`, essay đã gửi qua `/api/assessments/submissions` được xếp thành grading job miễn phí.
-Scheduler claim job trong transaction ngắn, gọi Assessment LLM ngoài transaction rồi ghi band và hoàn tất result/outbox
-trong transaction mới. Thiếu cấu hình, lỗi LLM hoặc hết quota ngày chuyển essay sang hàng chờ EXAMINER; essay không nộp
-được tính 0 và không tạo job. `MOCK` có luồng riêng: AI chấm Writing/Speaking khi nộp, kể cả tự nộp; draft đã lưu được chấm,
+Khi nộp `TOPIC_GATE`/`OFFICIAL_PRACTICE`, essay có nội dung được Learning chấm miễn phí qua outbox
+`EssayGradingRequested.v1`/`EssayGradingCompleted.v1`. Lỗi, thiếu cấu hình hay hết quota tạo bài độc lập nguồn `TEST`
+trong hàng chờ chung. Assessment phát kết quả tạm chỉ gồm câu đã chấm, rồi một version đủ khi giáo viên chấm hết,
+giữ `completedAt`. `COURSE_GATE` luôn gửi essay có nội dung vào hàng chung; AI chỉ xem trước. Essay trống được 0,
+không tạo job. Khóa theo attempt ngăn hai giáo viên phát trùng version; QA và comparison được ghi cùng transaction.
+`MOCK` có luồng riêng: AI chấm Writing/Speaking khi nộp, kể cả tự nộp; draft đã lưu được chấm,
 phần trống có band 0. Lỗi chấm tạo kết quả partial, Learning hoàn phí và Assessment trả lượt 24h. Sau AI, học viên Premium
 có thể nhờ examiner chấm lại từng kỹ năng bằng credit (một mỗi essay, một cho Speaking); kết quả tạo version mới và tính lại
 overall, không phát mastery Writing/Speaking. Xem [`contracts/mock-exam-v1.md`](contracts/mock-exam-v1.md).
@@ -431,6 +433,7 @@ Bảng dưới liệt kê các job nền và cách mỗi job tránh xử lý tr�
 | notification | `LearningMailScheduler` | Mỗi giám khảo được nhận job bằng một lệnh `DELETE ... RETURNING`; hai instance không nhận cùng job, job đến sau nằm cho lần sau | SMTP ngoài claim; job bị giữ lại nếu gửi lỗi hoặc chạm giới hạn ngày |
 | notification | `LearningMailScheduler.flushAiReportDigests` (mỗi giờ) | Báo cáo mới được giành bằng một lệnh `UPDATE ... WHERE digested_at IS NULL RETURNING`; instance không giành được gì thì không gửi. Mỗi email có id cố định theo (giám khảo, giờ) hoặc (giám khảo, ngày) và log gửi chỉ nhận một lần | Gọi user-service trước khi giành, ngoài transaction; SMTP ngoài transaction |
 | notification | `NotificationRetentionScheduler` | Xóa theo cutoff và lô giới hạn; chạy lặp an toàn | Không |
+| assessment | `TestExaminerRecoveryScheduler` | Mỗi phút giành tối đa 100 việc HUMAN cũ bằng `FOR UPDATE OF j SKIP LOCKED`; khóa attempt, request id cố định và liên kết unique chống trùng; chuyển việc cũ CANCELLED không phát event; giữ draft cũ, tạo version mới. Loại attempt ngoài ba gate được log và giữ nguyên. Cấu hình `assessment.test-examiner-recovery.enabled` (mặc định true), `.interval` (PT1M) | Không gọi HTTP |
 | assessment | `EssayGradingResendScheduler` | Khóa các job đang chờ từng dòng (`FOR UPDATE SKIP LOCKED`); gửi lại cùng mã yêu cầu, hết lượt thì chuyển giám khảo trong cùng transaction | Không gọi HTTP |
 | assessment | `GradingDeadlineScheduler` | Store chọn các job bằng `FOR UPDATE SKIP LOCKED`; ghi thông báo/outbox trong transaction. Gồm nhắc giám khảo (36h), báo học viên quá hạn (48h) và tự hủy bài Mentor 48h sau thông báo quá hạn nếu học viên không làm gì; hoàn lượt do Access xử lý qua `assessment.grading-expiry.v1` (`grading-expiry-v1.md`) | Không |
 | assessment | `SpeakingRecordingRetentionScheduler` | Xóa theo ngưỡng thời gian; chạy lặp an toàn | Không |

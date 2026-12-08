@@ -38,18 +38,16 @@ OutboxRelay                                                     committed row ->
 
 ### Course essay grading policy
 
-COURSE_GATE attempts containing essays require a human examiner to finalize the
-result. Submitted essays queue both an LLM job (comparison and provisional text
-feedback only) and a HUMAN job with reason COURSE_GATE_POLICY. LLM completion never
-finalizes this result or emits this event. The assigned examiner saves item scores,
-judgments and band through the grading API, then finalizes; comparison data, human
-job completion, result completion and outbox insertion commit atomically. Missing
-LLM grades do not prevent human finalization. Objective-only course tests retain
-deterministic auto grading. Topic, practice and placement LLM policies are unchanged.
+COURSE_GATE essays with content receive standalone source `TEST` reviews with reason `COURSE_GATE_POLICY`.
+AI grades remain comparison previews. Once all reviews finish, Assessment derives each essay's correctness from
+teacher band ? frozen `passBand` and completes the result and outbox atomically. Blank essays score zero without
+examiner work. Topic and official practice tests may first publish a partial version without pending essays; all
+reviews finishing produces one complete version with the original `completed_at` (PostgreSQL microsecond precision).
+No intermediate review completion emits another partial version. Comparison and QA writes remain in the same
+transaction; no `assessment.human-review-completed.v1` event goes to Learning for source `TEST`.
 
-The event schema and consumer behavior do not change. Provisional feedback and
-LLM/examiner comparison fields are not added to AssessmentCompleted.v2. See
-[assessment-grading-v1](assessment-grading-v1.md) and [AI policy](../ai-policy.md).
+Provisional feedback and comparison fields stay outside this event. See
+[assessment-grading-v1](assessment-grading-v1.md) and [essay-grading-v1](essay-grading-v1.md).
 
 ## Envelope
 

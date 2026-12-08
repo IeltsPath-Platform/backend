@@ -24,9 +24,13 @@ and served the placement test only; they were renamed before any deployment.
    nothing is pending: the placement result for a placement test, the gate result otherwise. A course test still waits for
    its examiner; the AI grade is a preview. A result for a job that has already moved on changes nothing.
 4. **An essay nobody graded** (Learning failed it, the learner was past the daily allowance, or Learning never answered) is moved
-   on by one rule: a placement test completes the job without a band, so the result has no Writing score; a topic test, course
-   test or official practice test gets an examiner job (course tests already have theirs). The reason on that job stays
-   `LLM_FAILED`, or `LLM_QUOTA` for `DAILY_LIMIT_REACHED`, or `LLM_NOT_CONFIGURED` for `NOT_CONFIGURED`.
+   on by one rule: placement completes without a Writing band (unchanged). Topic and official practice tests create
+   standalone source `TEST` reviews in the shared examiner pool, using the frozen submission and question snapshots.
+   Their first result is `partial`, omitting only pending essays, even when no items remain. Once all reviews finish,
+   one complete next version retains the original `completedAt`. Course essays with content always enter this pool
+   with `COURSE_GATE_POLICY`; their AI jobs are previews and failures only fail those jobs. Course results wait for all
+   reviews. Blank essays earn zero without a review. Fallback reasons are `LLM_FAILED`, `LLM_QUOTA` for
+   `DAILY_LIMIT_REACHED`, and `LLM_NOT_CONFIGURED` for `NOT_CONFIGURED`.
 5. **A request Learning never answers.** After `assessment.essay-grading.stuck-after` (10 minutes) Assessment sends the request
    again, up to `assessment.essay-grading.resend-limit` (2) times, with the same request id: a new `outbox_events` row carries the
    same payload, so Learning applies it once and a request it already holds is not graded twice. A scheduler checks every minute and
@@ -109,3 +113,13 @@ web shows these with the same components as practice: the placement report, and 
 results under each essay question (not the course test, whose band comes from the examiner). It falls back to the
 comments in the result
 when the detail is missing.
+
+### Examiner feedback for course tests
+
+`GET /api/assessments/attempts/{id}/result` carries `awaitingExaminer` and each item's optional `examinerReview`
+(`PENDING` or `DONE`, band, criterion bands/comments and general feedback). Teacher feedback takes precedence over
+AI detail, including course tests. See [assessment-grading-v1](assessment-grading-v1.md).
+
+The `test_examiner_reviews` link and deterministic request id (`test-review:<attempt>:<item>`) prevent duplicates.
+Completing a `TEST` review records the comparison and existing QA sample, then assembles the result in the same
+transaction; it does not publish `assessment.human-review-completed.v1` to Learning.
