@@ -9,7 +9,7 @@ Gói học, subscription, activation key và ví point. Cổng 8084, DB `access_
 | --- | --- | --- |
 | Catalog | `GET /api/access/plans`, `GET /api/access/key-products` | Người dùng đăng nhập |
 | Học viên | `GET /api/access/me/subscription`, `GET /api/access/me/points`, `GET /api/access/me/points/history` (lọc tùy chọn `type`, `direction=IN|OUT`), `POST /api/access/me/keys/activate` | Người dùng đăng nhập, theo subject của token |
-| Admin | `POST /api/access/admin/points/adjust` | `ADMIN` |
+| Điều chỉnh điểm | `POST /api/access/admin/points/adjust` | `STAFF_MANAGER` |
 | Thao tác trên user khác | `GET /api/access/users/{userId}/entitlement`, `POST /api/access/points/refund` | Chỉ `ADMIN`; chưa service nào gọi |
 | Nội bộ | `POST /internal/access/points/debit` | Service khác, mang bearer của học viên. Không có route cộng điểm: điểm chỉ được cộng qua message `points.grant.requested` (queue `access.points-grant`) |
 | Quản lý bán hàng | `/api/access/manager/**` (tạo gói `plans`, loại mã `key-products`, tạo đợt, giao, thu hồi, phát, xuất CSV) | `STAFF_MANAGER` (không có ADMIN) |

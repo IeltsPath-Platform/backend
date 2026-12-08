@@ -123,3 +123,9 @@ until that queue is deleted; neither queue exists on `main`, so only development
 `error: "INVALID_PAYLOAD"`. Reusing a grant ID with different request data returns `FAILED` with
 `error: "GRANT_ID_CONFLICT"`. A repeated identical grant is safe and does not add points twice; the settled status
 reflects the original credit result.
+
+## Manual adjustment
+
+`POST /api/access/admin/points/adjust` requires `STAFF_MANAGER`; `ADMIN` is refused with 403 (changed 2026-12-08). The
+path is unchanged. The manager finds the learner with `GET /api/users/learners`, see
+[`user-management-v1.md`](user-management-v1.md).
