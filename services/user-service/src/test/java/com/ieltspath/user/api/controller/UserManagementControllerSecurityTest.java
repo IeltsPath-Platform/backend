@@ -306,6 +306,20 @@ class UserManagementControllerSecurityTest {
     }
 
     @Test
+    void aRequestThatCannotBeReadIsABadRequestOnEveryPath() throws Exception {
+        String adminToken = signedToken(INTERNAL_SECRET, UUID.randomUUID(), INTERNAL_ISSUER, List.of("ADMIN"));
+
+        mockMvc.perform(put("/api/users/{id}/roles", UUID.randomUUID())
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"roles\": "))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/users/{id}", "not-an-id")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void anUnknownLockReasonIsABadRequest() throws Exception {
         String adminToken = signedToken(INTERNAL_SECRET, UUID.randomUUID(), INTERNAL_ISSUER, List.of("ADMIN"));
 

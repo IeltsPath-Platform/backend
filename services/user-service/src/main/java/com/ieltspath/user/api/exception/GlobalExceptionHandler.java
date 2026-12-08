@@ -267,13 +267,8 @@ public class GlobalExceptionHandler {
             org.springframework.web.multipart.support.MissingServletRequestPartException.class,
             MethodArgumentTypeMismatchException.class})
     ResponseEntity<ErrorResponse> handleMalformedRequest(Exception exception, HttpServletRequest request) {
-        return request.getRequestURI().equals("/api/users/me/avatar")
-                || request.getRequestURI().startsWith("/api/users/me/statistics/")
-                || request.getRequestURI().equals("/internal/users/public-profiles")
-                || request.getRequestURI().matches("/api/users/[^/]+/public-profile")
-                || request.getRequestURI().matches("/api/users/[^/]+/status")
-                ? error(HttpStatus.BAD_REQUEST, "Dữ liệu không hợp lệ", request, null)
-                : error(HttpStatus.INTERNAL_SERVER_ERROR, "Lỗi hệ thống không xác định", request, null);
+        // A request that cannot be read is the sender's mistake, whatever the path.
+        return error(HttpStatus.BAD_REQUEST, "Dữ liệu không hợp lệ", request, null);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)

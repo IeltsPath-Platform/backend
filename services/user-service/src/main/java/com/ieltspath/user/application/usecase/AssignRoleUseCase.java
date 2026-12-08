@@ -51,7 +51,7 @@ public class AssignRoleUseCase {
         // Lock before the first read; a copy read earlier stays cached and could overwrite a concurrent deletion.
         userLock.lock(command.userId());
         User user = userRepository.findById(command.userId())
-                .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng: " + command.userId()));
+                .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng."));
         if (command.roles() == null || command.roles().isEmpty()) {
             throw new RoleNotFoundException("Cần chọn ít nhất một vai trò");
         }

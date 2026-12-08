@@ -44,7 +44,7 @@ New passwords for registration, administrator-created users, password changes, a
 ### User list pagination
 
 Compared with the previous contract, `GET /api/users` returned an array; it now returns `{ "content": [...], "page": 0, "size": 25, "totalElements": 0, "totalPages": 0 }`.
-`page` is zero-based. `size` defaults to 25 and must be 1–100. Optional `role`, `status`, and `search` filters are applied in the database; `search` matches email or full name without case sensitivity. Results are ordered by creation time and then `id` for a stable page boundary. Invalid page parameters return HTTP 400 with a Vietnamese message.
+`page` is zero-based. `size` defaults to 25 and must be 1–100. Optional `role`, `status`, and `search` filters are applied in the database; `search` matches email or full name without case sensitivity. Results are ordered by creation time and then `id` for a stable page boundary. Invalid page parameters return HTTP 400 with a Vietnamese message. Any request that cannot be read (a malformed body, an unknown enum value, an id that is not a UUID) also returns 400.
 
 ## Password reset by an administrator
 
@@ -105,7 +105,7 @@ Rule failures use the standard user-service error envelope and include `details.
 
 | HTTP | `details.code` | Meaning |
 |---|---|---|
-| 422 | `ROLE_CONFLICT` | The request carried more than one role (or none) for the account. The message lists the roles received. |
+| 422 | `ROLE_CONFLICT` | The request carried more than one role (or none) for the account. |
 | 403 | `ROLE_CHANGE_ROOT_ONLY` | Only the root administrator changes roles. |
 | 403 | `ADMIN_GRANT_ROOT_ONLY` | Only the root administrator creates an `ADMIN` account. |
 | 403 | `PEER_ADMIN_PROTECTED` | The target is another administrator and the caller is not the root. |

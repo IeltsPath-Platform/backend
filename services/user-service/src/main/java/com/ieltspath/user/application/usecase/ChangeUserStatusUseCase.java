@@ -54,7 +54,7 @@ public class ChangeUserStatusUseCase {
         // Lock before the first read; a copy read earlier stays cached and could overwrite a concurrent deletion.
         userLock.lock(command.userId());
         User user = userRepository.findById(command.userId())
-                .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng: " + command.userId()));
+                .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng."));
         if (command.userId().equals(command.actorId()) && command.status() != UserStatus.ACTIVE) {
             throw new UserManagementRuleViolationException(
                     "SELF_ACCOUNT_CHANGE", "Quản trị viên không thể tự đổi trạng thái tài khoản của mình.");

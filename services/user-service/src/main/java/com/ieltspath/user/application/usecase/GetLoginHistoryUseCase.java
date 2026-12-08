@@ -23,7 +23,7 @@ public class GetLoginHistoryUseCase {
     @Transactional(readOnly = true)
     public PageResult<LoginHistoryResult> execute(UUID userId, PageQuery query) {
         userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng: " + userId));
+                .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng."));
         OwnedPage<LoginAttempt> page = loginHistoryRepository.findByUserId(userId, query.page(), query.size());
         return new PageResult<>(
                 page.items().stream().map(LoginHistoryResult::from).toList(),

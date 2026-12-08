@@ -171,7 +171,7 @@ public class LinkGoogleAccountUseCase {
     private User lockAndReload(UUID userId) {
         userLock.lock(userId);
         return userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng: " + userId));
+                .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng."));
     }
 
     private void requireGoogleEligible(User user) {
