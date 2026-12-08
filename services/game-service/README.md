@@ -96,9 +96,9 @@ Service; `GRAMMAR` calls Content Service. Both use the same
 [snapshot contract](../../docs/contracts/game-content-snapshot-v1.md). Game forwards its authenticated bearer
 token and `X-Correlation-Id`.
 
-The root Compose stack includes Config Server, Content, Library and Game; container URLs use the service names. For
-Java running on the host, `LIBRARY_SERVICE_URL` defaults to `http://localhost:8081` in Config Server and
-`CONTENT_SERVICE_URL` must be set to `http://localhost:8082`.
+The root Compose stack passes container URLs (`CONTENT_SERVICE_URL`, `LIBRARY_SERVICE_URL`, `USER_SERVICE_URL`)
+using the service names. For Java running on the host, all three default to `http://localhost:<port>`
+(`8082`, `8081`, `8085`) in Config Server, matching the other business services.
 
 Run the full stack with `docker compose up -d --build`; for host development start PostgreSQL using
 `docker compose up -d postgres` and set `GAME_DB_URL=jdbc:postgresql://localhost:5440/game_db` plus the local

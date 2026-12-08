@@ -76,8 +76,9 @@ Gateway giữ các path công khai nhưng trỏ từng nhóm tới chủ sở h�
 | content | library | `GET /api/content/vocabulary/senses`, `POST /api/content/admin/vocabulary/bulk` khi duyệt course draft và soạn lesson, bearer của tác giả | `LIBRARY_SERVICE_URL` (khóa `content.library.base-url`, mặc định `http://localhost:8081`) |
 | community | user | `POST /internal/users/public-profiles`, `GET /internal/users/public-profiles/search`, bearer của người xem | `USER_SERVICE_URL` (khóa `community.user-service.base-url`) |
 | community | learning | `GET /internal/learning/users/{userId}/shareables` (thành tích được chia sẻ lên bảng tin; lỗi thì `503`, không tạo thẻ); `POST /internal/learning/streaks` (streak và band mục tiêu của mục tiêu `ACTIVE` của tối đa 100 học viên một lần, thêm cạnh hồ sơ công khai; lỗi thì ẩn cả hai, hồ sơ vẫn trả) | `LEARNING_SERVICE_URL` (khóa `community.learning-service.base-url`, mặc định `http://localhost:8086`) |
-| game (`VOCABULARY`) | library | `POST /internal/game-content/snapshots` | `LIBRARY_SERVICE_URL` (mặc định `http://localhost:8081`) |
-| game (`GRAMMAR`) | content | `POST /internal/game-content/snapshots` | `CONTENT_SERVICE_URL` |
+| game (`VOCABULARY`, Wordly/Rocket) | library | `POST /internal/game-content/snapshots`, `POST /internal/game-content/wordly/{random,catalog}`, `GET /internal/game-content/wordly/filters` | `LIBRARY_SERVICE_URL` (khóa `game.library.base-url`, mặc định `http://localhost:8081`) |
+| game (`GRAMMAR`) | content | `POST /internal/game-content/snapshots` | `CONTENT_SERVICE_URL` (khóa `game.content.base-url`, mặc định `http://localhost:8082`) |
+| game | user | `GET /api/users/me` lấy `fullName` khi tạo hoặc vào phòng chơi | `USER_SERVICE_URL` (khóa `game.user.base-url`, mặc định `http://localhost:8085`) |
 | learning | content | `/internal/learning-content/{topic-sequence,topics/{id}/lessons,lessons/{id},lessons/{id}/practice-sets,topics/{id}/practice-sets,topics/{id}/test-packages,practice-sets/search,practice-sets/availability,package-versions/{id}}` | `CONTENT_SERVICE_URL` (mặc định `http://localhost:8082`) |
 | learning | user | `GET /internal/users/{id}/study-timezone` khi mở phiên học (lỗi thì dùng múi giờ đã lưu rồi `Asia/Ho_Chi_Minh`), `POST /internal/users/display-names` cho bảng league | `USER_SERVICE_URL` (mặc định `http://localhost:8085`) |
 | notification | user | `GET /internal/users/examiner-ids` một lần mỗi lượt gửi email tổng hợp báo cáo kết quả AI cho giám khảo (job theo giờ, token nội bộ của Notification, ngoài transaction); lỗi thì bỏ lượt, báo cáo chờ lượt sau | `USER_SERVICE_URL` (khóa `notification.user.base-url`, mặc định `http://localhost:8085`) |
@@ -490,8 +491,7 @@ Claude sẽ ghi số request lỗi và thời gian dừng tới lỗi cuối sau
   `DEMO_DATA_ENABLED=false` (production tắt).
 - Dùng `docker compose up -d --build` cho toàn stack. Khi chạy Java trên host, dùng `docker compose up -d postgres rabbitmq`
   rồi trỏ `*_DB_URL` tới `localhost:5440/<service>_db`. `.env` ở root được Compose và các service Java nghiệp vụ nạp;
-  Config Server và Eureka không nạp file này. Bài Listening cần `CONTENT_MEDIA_BASE_URL`. Game chạy trên host cần đặt
-  `CONTENT_SERVICE_URL=http://localhost:8082`; `LIBRARY_SERVICE_URL` mặc định `http://localhost:8081`.
+  Config Server và Eureka không nạp file này. Bài Listening cần `CONTENT_MEDIA_BASE_URL`.
 
 ## 8. Quyết định kiến trúc đã quan sát
 
@@ -564,7 +564,6 @@ hoạt động upload.
 | Application layer user-service import Spring | Khác Clean Architecture thuần; là baseline hiện hữu |
 | `GetAllUsersUseCase` dùng `findAll()` không phân trang | Giới hạn hiện tại |
 | Template service mới dùng `application/port`; user-service dùng `domain/repository` | Khác biệt template/hiện hữu |
-| `CONTENT_SERVICE_URL` của game trong config-repo mặc định `http://content-service:8082` | Sai khi game chạy trên host; đặt biến này thành `http://localhost:8082` |
 | Content V7 xóa vĩnh viễn năm bảng catalog | Chỉ chạy trên Testcontainers cho tới khi duyệt chạy trên `content_db` dùng chung |
 | Vòng đời outbox đã phát | User, access, assessment, community và library xóa dòng đã phát sau 30 ngày theo lô; dòng chưa phát, `FAILED`, `NOT_RELAYED` và community `failed_at` được giữ. Access có `AccessOutboxRelay`; content và game đã bỏ bảng outbox |
 | Notification nhận Community event qua RabbitMQ và lưu idempotent theo event id | WebSocket chỉ push sau commit; REST là nguồn đồng bộ lại khi reconnect |

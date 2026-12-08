@@ -107,10 +107,8 @@ CI (`.github/workflows/ci.yml`) chạy `mvn -B -ntp verify` trên 4 job song son
 ## 5. Cạm bẫy đã biết
 
 - config-repo của user-service mặc định `LEARNING_SERVICE_URL` và `ASSESSMENT_SERVICE_URL` là localhost (chạy trên host). Docker Compose đặt hai biến này sang tên service trong mạng Docker.
-- `CONTENT_SERVICE_URL` của game-service trong config-repo mặc định `http://content-service:8082` (tên trong Docker) và ghi
-  đè default local → khi chạy game trên host, đặt `CONTENT_SERVICE_URL=http://localhost:8082`.
-- Game gọi library qua `LIBRARY_SERVICE_URL` (mặc định `http://localhost:8081`) cho `VOCABULARY`, gọi content qua
-  `CONTENT_SERVICE_URL` cho `GRAMMAR`. Content gọi library qua `LIBRARY_SERVICE_URL` (khóa `content.library.base-url`) để tra và tạo từ vựng khi soạn bài; library không gọi lại content (video chỉ lưu `topicId` như tham chiếu).
+- Game gọi library qua `LIBRARY_SERVICE_URL` (mặc định `http://localhost:8081`) cho `VOCABULARY`/từ vựng Wordly & Rocket, gọi content qua
+  `CONTENT_SERVICE_URL` (mặc định `http://localhost:8082`) cho `GRAMMAR` và gọi user qua `USER_SERVICE_URL` (mặc định `http://localhost:8085`) để lấy tên hiển thị; trong Compose các biến này trỏ theo tên service. Content gọi library qua `LIBRARY_SERVICE_URL` (khóa `content.library.base-url`) để tra và tạo từ vựng khi soạn bài; library không gọi lại content (video chỉ lưu `topicId` như tham chiếu).
 - Gateway và 9 business service đặt `spring.cloud.config.fail-fast: true` (business service retry 10 lần, khoảng 33 giây):
   không gọi được Config Server thì service dừng thay vì chạy bằng default localhost; Compose `restart: unless-stopped`
   khởi động lại. Test Spring mới (`@SpringBootTest`, `@WebMvcTest`, `@DataJpaTest`...) phải đặt
@@ -120,7 +118,6 @@ CI (`.github/workflows/ci.yml`) chạy `mvn -B -ntp verify` trên 4 job song son
   từng chết khi khởi động vì `VocabularyRepositoryAdapter`): dùng `mvn clean package` khi không có service nào chạy từ IDE.
 - Entity map cột `jsonb` từ `String` phải có `@JdbcTypeCode(SqlTypes.JSON)`; thiếu thì PostgreSQL từ chối khi ghi (outbox
   access từng làm mọi lần trừ point lỗi 500). Test Mockito không bắt được, cần test Testcontainers.
-- Trong Compose, Game gọi Content và Library qua tên service; khi chạy Game trên host, đặt `CONTENT_SERVICE_URL=http://localhost:8082`.
 - Mặc định `*_DB_URL` trong config-repo của mọi service nghiệp vụ trỏ `localhost:5440`, cổng PostgreSQL của Compose; chỉ cần đặt
   `<SERVICE>_DB_PASSWORD` trong `.env` khi chạy trên host. Nếu DB chạy nơi khác, đặt thêm `<SERVICE>_DB_URL`.
 - assessment dùng RabbitMQ với `RABBITMQ_USERNAME`/`RABBITMQ_PASSWORD` từ `.env`; mặc định `guest` sẽ bị broker từ chối.

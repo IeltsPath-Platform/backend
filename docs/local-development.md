@@ -140,9 +140,8 @@ Gateway giữ path công khai: `/api/content/videos/**`, `/api/content/vocabular
 tới library; `/api/learning/**` tới learning, cùng goal (`/api/users/me/learning-goals/**`), study-time
 (`/api/users/me/study-sessions/**`, `/api/users/me/statistics/study-time`) và activity (`/api/learning-support/activities/**`)
 mà Gateway viết lại sang learning. `POST /api/learning/practice-sessions` đi thẳng tới learning-service và dùng tier rate limit `default` từ `default-filters`. Gateway chặn
-`/internal/**`. Game chọn snapshot `VOCABULARY` từ library (`LIBRARY_SERVICE_URL` mặc định `http://localhost:8081`),
-`GRAMMAR` từ content. Khi game chạy trên host, đặt `CONTENT_SERVICE_URL=http://localhost:8082` vì Config Server vẫn
-mặc định địa chỉ `http://content-service:8082`. Library không gọi Content; video chỉ lưu `topicId` như tham chiếu. Content V7 xóa năm bảng catalog;
+`/internal/**`. Game chọn snapshot `VOCABULARY`/từ vựng từ library (`LIBRARY_SERVICE_URL` mặc định `http://localhost:8081`),
+`GRAMMAR` từ content (`CONTENT_SERVICE_URL` mặc định `http://localhost:8082`), và đọc tên hiển thị từ user (`USER_SERVICE_URL` mặc định `http://localhost:8085`); trong Compose các biến này trỏ theo tên service. Library không gọi Content; video chỉ lưu `topicId` như tham chiếu. Content V7 xóa năm bảng catalog;
 chỉ cho Flyway chạy migration phá hủy này trên Testcontainers cho tới khi có duyệt riêng đối với `content_db` dùng chung.
 
 Nội dung demo Reading, Writing, Listening và lesson nhiều skill nằm trong các migration Content V9–V23. V13 thêm gợi ý
