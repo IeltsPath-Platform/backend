@@ -23,7 +23,8 @@ GET  /api/notifications/admin/dead-letters                       # count per dea
 POST /api/notifications/admin/dead-letters/{queue}/replay?max=50  # {moved, remaining}
 ```
 
-Replace `notifications` with the service's prefix (`/api/access/...`, `/api/assessments/...`, `/api/learning/...`) for its own
+Replace `notifications` with the service's prefix (`/api/access/...`, `/api/assessments/...`, `/api/learning/...`, `/api/content/...`, `/api/community/...`,
+`/api/games/...`, `/api/library/...`) for its own
 queues. Only queues the
 service declares are accepted; any other name returns 404.
 

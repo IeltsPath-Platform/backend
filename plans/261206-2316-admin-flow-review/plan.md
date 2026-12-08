@@ -28,6 +28,10 @@ Leader duyệt các đề xuất trong `reports/analysis-261207-2145-admin-flow-
 | 11 (giới hạn bài giám khảo) | **Giữ API.** Plan ghi giám khảo tự chỉnh được là sai: `/me/examiner-profile` không có `dailyLimit` |
 | 12 (cộng đồng) | `dev` đã đổi thành chỉ dành cho học viên |
 
+Leader duyệt ngày 2026-12-08: sửa `DeadLetterReplayer` (`common-events`) ngay trong nhánh này; chạy lại bị dừng giữa
+chừng trả 503 thay vì 500; bỏ các API quản trị của user-service đã ghi trong `docs/contracts/user-management-v1.md`.
+Content, Community, Game, Library cũng có API xem và chạy lại hàng đợi lỗi `user-deleted`.
+
 Khác với plan gốc: D3 giữ mật khẩu tạm, không bắt đổi lần đầu; không làm màn nhật ký chung (xem trong Chi tiết người
 dùng); hàng đợi lỗi là một khối trong trang Dịch vụ, không phải tab; Access, Assessment, Learning, Notification có API chạy
 lại và xem metadata tin lỗi. Test case: `reports/test-cases-261208-0846-admin-flow-report.md` (chưa chép vào Report 5.0).

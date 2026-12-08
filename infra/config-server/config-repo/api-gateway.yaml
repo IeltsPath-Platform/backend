@@ -172,7 +172,7 @@ spring:
             - id: library-service
               uri: lb://LIBRARY-SERVICE
               predicates:
-                - Path=/api/content/videos/**,/api/content/vocabulary/**,/api/content/admin/vocabulary/**
+                - Path=/api/content/videos/**,/api/content/vocabulary/**,/api/content/admin/vocabulary/**,/api/library/admin/**
 
             - id: library-flashcard-image-upload-limited
               uri: lb://LIBRARY-SERVICE
@@ -397,6 +397,7 @@ app:
       - /api/content
       - /api/assessments
       - /api/learning-support
+      - /api/library
       - /api/games
       - /api/notifications
       - /ws/notifications
