@@ -28,6 +28,13 @@ configuration screen.
   made for its wrong knowledge points. When those reviews are no longer `PENDING` the status reads `RETEST_READY` and the
   learner takes the course test again with another code. A retest replaces the final component.
 - A configuration change moves the totals of undecided courses; a `PASSED` course keeps its decision.
+- A partial topic test completes the topic and opens the next one, including an essay-only test with no graded items.
+  Passing and mid-course remediation wait until all its scores arrive. The first test's delayed grade updates its
+  mid-course score; a retake never replaces that first score. Milestone tests likewise update their original assignment.
+- A course with a counted first topic test or milestone awaiting an examiner defers its decision. Its final-test
+  assignment is still consumed, and the learner may retake it. When the missing scores arrive, the same transaction
+  decides the course using its latest final test and that test's wrong knowledge points. REMEDIATION may upgrade to
+  PASSED when the new total qualifies; PASSED is never downgraded.
 
 ## `GET /api/learning/courses/{courseId}/score`
 
@@ -41,12 +48,16 @@ Role `CUSTOMER`, own score only. There is no staff endpoint that accepts a learn
   "total": 0.685, "passThreshold": 0.7, "midRemediationBelow": 0.6,
   "topErrorCodes": ["TFNG_NG_AS_FALSE"],
   "remediation": [{ "kind": "POST_COURSE", "topicId": null, "open": true, "createdAt": "…" }],
-  "decidedAt": "…"
+  "decidedAt": "…", "awaitingExaminer": false
 }
 ```
 
 `status`: `IN_PROGRESS`, `REMEDIATION`, `RETEST_READY`, `PASSED`. A component is `null` when the course does not have it.
 `404 COURSE_NOT_FOUND`.
+
+`awaitingExaminer` is true while a counted first topic test or milestone test in this course awaits grading.
+Components and total remain calculable interim values; clients must not present them as final while the flag is true.
+The practice-test milestone list also returns `awaitingExaminer`, and its `percent` is null while waiting.
 
 ## `GET` / `PUT /api/learning/admin/score-config?courseId=`
 
