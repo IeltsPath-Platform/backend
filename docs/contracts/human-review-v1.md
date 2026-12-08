@@ -103,7 +103,7 @@ learner and is already `GRADED`. Access credit consumption remains a separate ca
 examiner reads the essay against the same chart. Learning sends it only when the prompt has images; an entry without a `url`
 is ignored. Reviews created before this field existed have no images.
 
-`examinerId` is required: the examiner the learner chose. Assessment asks User Service whether that user is an active
+Exactly one of `examinerId` and `systemReason` is required. `examinerId` is the examiner the learner chose. For these paid requests, Assessment asks User Service whether that user is an active
 examiner who accepts submissions and checks that the examiner has not yet received `dailyLimit` submissions today.
 Otherwise nothing is created and the answer is `409` with code `EXAMINER_UNAVAILABLE` and `details.reason`
 `NOT_ACCEPTING`, `FULL` or `OVERDUE_BACKLOG` (the examiner has 5 or more open jobs already late, see below);
@@ -112,11 +112,18 @@ Otherwise nothing is created and the answer is `409` with code `EXAMINER_UNAVAIL
 The review always belongs to the authenticated learner (the JWT subject). `learnerId` is optional and only checked: a
 value that differs from the JWT subject returns `403`.
 
-`source` is `LESSON` or `PRACTICE` (Assessment itself also creates reviews with source `MOCK` for a mock exam, see [mock-exam-v1](mock-exam-v1.md); this route does not accept it); `task` is `TASK_1`, `TASK_2` or `SHORT` (see [Short writing reviews](#short-writing-reviews)). `requestId` is the idempotency key. Repeating it
+`source` is `LESSON`, `PRACTICE` or `TEST` (Assessment itself also creates reviews with source `MOCK` for a mock exam, see [mock-exam-v1](mock-exam-v1.md); this route does not accept `MOCK`); `task` is `TASK_1`, `TASK_2` or `SHORT` (see [Short writing reviews](#short-writing-reviews)). `requestId` is the idempotency key. Repeating it
 with the same payload returns the same review ID. Reusing it with another payload, or requesting a second review for the
 same `sourceSubmissionId`, returns `409`. Assessment creates an independent submission and queues a `HUMAN` job with
 reason `HUMAN_CREDIT` for that examiner. The submission appears only in that examiner's queue, with its source and
 rubric; it has no attempt or result ID.
+
+When `systemReason` is supplied, it must be `LLM_FAILED`, `LLM_QUOTA` or `LLM_NOT_CONFIGURED`.
+Assessment's local services also accept `COURSE_GATE_POLICY`; that reason is not accepted over this internal HTTP route.
+These requests create a standalone HUMAN review in the shared pool, with the given reason and null
+`requested_examiner_id` / `requested_at`. They do not check examiner availability, consume credits, or emit a
+notification addressed to a chosen examiner. A retry with a changed reason conflicts. Source `TEST` Speaking reviews
+validate recording keys against the learner's `speaking/{learnerId}/` folder, as mock exam reviews do.
 
 ```json
 {
@@ -158,7 +165,9 @@ Only the authenticated learner can read their review; another learner's review a
 
 Pending response uses `status: "PENDING"` with grade fields omitted; a cancelled one uses `status: "CANCELLED"`, also with
 no grade. A `DONE` response contains the examiner's overall
-band, criteria, error codes, and feedback. `examinerId` is the examiner the learner chose; the learner reads that
+band, criteria, error codes, and feedback. `systemSent` distinguishes a system pool review from a credit request and is
+passed through Learning to the learner. `examinerId` is the examiner the learner chose, or the actual assignee of a
+completed system review (null while that review is pending); the learner reads that
 examiner's name, photo, band and certificates from User Service. The examiner does not see the learner (below).
 
 `studyPoints` is added to the `DONE` response (`[]` before the grade is applied): each point is either
@@ -169,8 +178,20 @@ is available. Only approved error codes appear. The review gates nothing: Practi
 
 ## Choosing and replacing the examiner
 
-There is no shared queue: every human-graded submission waits for one named examiner, and no other examiner sees it.
-A submission can wait without an examiner only for jobs created before this rule; the learner then chooses.
+Credit requests wait for one named examiner, and no other examiner sees them. Legacy attempt jobs without a chosen
+examiner still require learner choice. System reviews use the shared queue described below.
+
+A system pool job has `grading_mode='HUMAN'`, a non-null `human_review_submission_id`, null `requested_examiner_id`,
+and reason `LLM_FAILED`, `LLM_QUOTA`, `LLM_NOT_CONFIGURED` or `COURSE_GATE_POLICY`. Old jobs attached directly to an
+attempt are not pool jobs. Open pool jobs appear as `IN_POOL` to the learner, with `canChoose=false`, `canCancel=false`,
+`deadline=null` and `cancelAt=null`. Choosing/replacing the examiner, cancelling, or keeping waiting returns 400:
+"Bài này do hệ thống gửi cho giáo viên, bạn không cần chọn giáo viên."
+
+Any examiner may see and claim an unassigned pool job. A current holder retains access; another examiner can take over
+only when the unfinished claim is older than 48 hours. A takeover clears the old draft, and the previous holder loses
+read, draft and completion access. Pool jobs never expire automatically and are excluded from chosen-examiner
+reminder, overdue, cancellation and credit-refund processing. Deleting the holder releases unfinished work to the pool.
+The holder's dashboard includes these jobs, but they do not consume the chosen-examiner daily capacity.
 
 Role `CUSTOMER`, own jobs only.
 
@@ -180,7 +201,7 @@ Role `CUSTOMER`, own jobs only.
   `cancelAt` is when an open Mentor review is closed if nobody grades it (`null` once the learner chose to keep waiting),
   `autoCancelled` is true when the system closed it and `keptWaiting` is true once the learner chose to keep waiting for a late
   examiner (see [`grading-expiry-v1.md`](grading-expiry-v1.md)).
-  `state` is `AWAITING_CHOICE` (no examiner yet), `WAITING`, `OVERDUE` (no result 48 hours after `requestedAt`),
+  `state` is `AWAITING_CHOICE` (no examiner yet), `IN_POOL` (system review), `WAITING`, `OVERDUE` (no result 48 hours after `requestedAt`),
   `COMPLETED`, `CANCELLED` (the learner gave the job up, see below) or `CLOSED`. `deadline` is `requestedAt` + 48 hours;
   `changesLeft` starts at 2; `canCancel` is true for an `OVERDUE` job with `changesLeft` 0.
 - `POST /api/assessments/grading-jobs/{id}/keep-waiting` — no body; returns the updated job with `keptWaiting: true` and no
@@ -236,13 +257,17 @@ The flow of one job, from the moment the learner chooses the examiner:
 (`GET /api/learning/writing-submissions/{id}/human-review`), so the learner's essay page finds its job; it is `null` for
 jobs of an exam attempt.
 
+Speaking recordings referenced by any open human review are excluded from the 90-day retention purge. Once the review
+finishes, normal age-based cleanup applies. Account deletion still removes the learner's recordings.
+
 ## Examiner completion
 
-`GET /api/assessments/grading-jobs` returns the caller's own queue: the open jobs whose chosen examiner is the caller
+`GET /api/assessments/grading-jobs` returns the caller's queue: the open jobs whose chosen examiner is the caller,
+plus eligible pool jobs (unassigned, held by the caller, or with an unfinished claim older than 48 hours)
 (administrators are not granted this endpoint). It does not include the learner's identity. `POST
 /api/assessments/grading-jobs/{jobId}/claim` starts the job, and only the chosen examiner may claim it
 (`409 JOB_ALREADY_CLAIMED` for anyone else, also for a job nobody was chosen for); `GET /api/assessments/grading-jobs/{jobId}/essay` returns its prompt, `images` (the prompt's chart, empty when it has none), essay, task, source, and rubric without
-learner identity. Only the examiner who claimed it can submit the grade. Sampled quality-check jobs (reason
+learner identity. The chosen-examiner restriction does not apply to pool jobs. Only the examiner who claimed it can submit the grade. Sampled quality-check jobs (reason
 `QA_SAMPLE`) have no chosen examiner and keep their separate rule: any examiner may claim one after it has waited 24 hours.
 
 An examiner takes at most `dailyLimit` new submissions a day (default 30, between 1 and 50, set by an administrator).

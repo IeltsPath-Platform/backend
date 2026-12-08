@@ -15,15 +15,15 @@ Customer submission/job creation and owner-only job lookup keep their existing c
 List response: `{content: [...], page, size, totalElements}`. Each entry contains
 `id`, `submissionId`, `attemptId`, `attemptItemId`, `attemptType`, `source`, `skill`,
 `task`, `status`, `reason`, `assignedExaminerId`, `claimedAt`, `createdAt`,
-`waitSeconds`, and `overdue`. Attempt fields may be null for standalone submissions.
+`waitSeconds`, `overdue`, and `systemSent`. Attempt fields may be null for standalone submissions.
 For attempt jobs, `source` is the attempt type; standalone review jobs use `LESSON`
-or `PRACTICE`. Timestamps use ISO-8601 UTC. Reason is COURSE_GATE_POLICY,
+or `PRACTICE`, `MOCK`, `TEST`. Timestamps use ISO-8601 UTC. Reason is COURSE_GATE_POLICY,
 LLM_FAILED, LLM_QUOTA, LLM_NOT_CONFIGURED, HUMAN_CREDIT, or QA_SAMPLE. QA_SAMPLE
 jobs use the QA review routes in [admin-area-v1](admin-area-v1.md#examiner-quality-review).
 
 A claim remains QUEUED until finalization, so the default queue shows its assignee.
 A job a learner chose an examiner for can be claimed only by that examiner
-([`human-review-v1`](human-review-v1.md): there is no shared queue); the learner may replace
+([`human-review-v1`](human-review-v1.md)); the learner may replace
 the examiner once the job is late, which drops the previous claim and unfinished review.
 After **more than 24 hours**, an unfinished claim on a `QA_SAMPLE` job can be replaced
 by another examiner. Reading/saving/finalizing uses the current assignee. Claims and
@@ -33,6 +33,13 @@ Because result finalization covers the whole attempt, claiming an essay also cla
 the other unassigned/expired HUMAN jobs of that attempt. A live claim held by another
 examiner blocks the claim. This keeps one examiner responsible for the attempt.
 Standalone jobs are claimed individually.
+
+Standalone system reviews (`human_review_submission_id` set, no requested examiner, reason `LLM_FAILED`, `LLM_QUOTA`,
+`LLM_NOT_CONFIGURED` or `COURSE_GATE_POLICY`) use a shared pool and return `systemSent=true`. Both list rows and total
+counts include only unassigned pool jobs, the caller's own claims, and unfinished claims older than 48 hours. Claiming
+changes only the assignee and claim time; it never sets the requested examiner. Concurrent claims have one winner.
+Taking over a claim clears the previous draft and revokes the previous holder's access. Paid requests and QA samples
+keep their existing rules. The examiner dashboard also counts pool jobs held by the caller.
 
 Essay response: `{jobId, attemptId, attemptItemId, prompt, essay, task, rubric, source}`.
 `prompt` is the snapshotted Content stem (standalone: submission stem). `source` is
