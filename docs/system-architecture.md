@@ -199,8 +199,10 @@ Tracing dùng Micrometer Tracing với OpenTelemetry và gửi OTLP. Mặc đị
 - Hạ tầng nằm trong `docker-compose.observability.yml`, chạy cùng `docker-compose.yml` với profile `observability`. Cần `GRAFANA_ADMIN_PASSWORD` trong `.env`. Chỉ Grafana publish cổng, và chỉ trên `127.0.0.1:3000`; Loki, Tempo và Alloy không mở ra host.
 
 Các service Java mở `/actuator/prometheus` trong mạng nội bộ; Gateway không route actuator. Metric
-`dead_letter_messages{queue}` là gauge độ sâu DLQ hiện tại ở Notification, Access và Learning. Nếu broker không trả được
-số lượng, gauge trả `NaN` để biểu thị trạng thái chưa biết.
+`dead_letter_messages{queue}` là gauge độ sâu DLQ hiện tại ở Notification, Access, Learning và Assessment. Nếu broker
+không trả được số lượng, gauge trả `NaN` để biểu thị trạng thái chưa biết. `infra/prometheus/rules/dead-letters.yml` cảnh
+báo khi một DLQ còn tin hoặc không đọc được quá 10 phút; cảnh báo chỉ tồn tại khi chạy profile `observability` và repo
+chưa cấu hình nơi nhận (Alertmanager).
 
 ## 4. Mô hình bảo mật
 
@@ -224,10 +226,11 @@ Client --external JWT--> Gateway: kiểm issuer, subject UUID, role hợp lệ
   khóa (bắt buộc lý do)/mở khóa và điều chỉnh point. ADMIN không sửa họ tên, SĐT, hồ sơ học tập và không có thao tác xóa
   tài khoản (khác SRS v1 FT-08 và màn User Detail của FDS v1). Mỗi thao tác tạo, phân quyền, khóa, đặt lại mật khẩu ghi
   `actorId` vào `auth_audit_events` (best-effort, giữ 365 ngày); lịch sử point nằm ở access-service.
-- Chạy lại dead-letter: `/api/{access,learning,notifications}/admin/dead-letters`, mọi ADMIN; log ghi id người chạy,
-  hàng đợi, `max`, số đã chuyển và còn lại. Access, Learning, Notification đăng ký đủ DLQ của mình (Notification có test
-  chặn DLQ mới mà thiếu route). Listener kiểm routing key thì chạy lại qua exchange nguồn, còn lại gửi thẳng về queue.
-  Chỉ hàng đợi khai báo trong `DeadLetterReplayConfig` mới hiện; Assessment chưa có API này.
+- Chạy lại dead-letter: `/api/{access,assessments,learning,notifications}/admin/dead-letters`, mọi ADMIN; log ghi id người
+  chạy, hàng đợi, `max`, số đã chuyển và còn lại. Bốn service đăng ký đủ DLQ của mình (Notification và Assessment có test
+  chặn DLQ mới mà thiếu route; Content, Community, Game, Library cũng có DLQ `user-deleted` nhưng chưa có API). Listener
+  kiểm routing key thì chạy lại qua exchange nguồn, còn lại gửi thẳng về queue. `GET .../{queue}/messages` chỉ trả
+  metadata, không trả nội dung tin. Chạy lại dừng giữa chừng trả 503 kèm số đã chuyển (`shared/common-events/README.md`).
 - Hai secret tách biệt: `EXTERNAL_JWT_SECRET`, `GATEWAY_INTERNAL_JWT_SECRET` (Base64, ≥ 32 byte). Giá trị không ghi trong
   tài liệu. Game WebSocket xác thực bằng ticket ngắn hạn cấp qua REST (`/ws/games/**` là public ở Gateway).
 

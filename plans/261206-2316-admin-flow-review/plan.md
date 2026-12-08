@@ -1,6 +1,6 @@
 ---
 title: "Rà soát và sửa luồng màn hình Admin"
-status: đã làm, chờ review và commit
+status: đã làm, chờ merge
 priority: P1
 branch: "feat/admin-flow-review"
 tags: [user-service, access-service, learning-service, frontend, rbac, audit]
@@ -18,7 +18,7 @@ Mọi dẫn chứng dưới đây đã kiểm trên code nhánh `feat/admin-root
 ## Tiến độ (2026-12-07)
 
 Leader duyệt các đề xuất trong `reports/analysis-261207-2145-admin-flow-solution-report.md`. Làm trên nhánh
-`feat/admin-flow-review` (tách từ `dev`, backend và web), **chưa commit**.
+`feat/admin-flow-review` (tách từ `dev`, backend và web), đã commit.
 
 | Mục | Kết quả |
 |---|---|
@@ -29,8 +29,8 @@ Leader duyệt các đề xuất trong `reports/analysis-261207-2145-admin-flow-
 | 12 (cộng đồng) | `dev` đã đổi thành chỉ dành cho học viên |
 
 Khác với plan gốc: D3 giữ mật khẩu tạm, không bắt đổi lần đầu; không làm màn nhật ký chung (xem trong Chi tiết người
-dùng); hàng đợi lỗi là một khối trong trang Dịch vụ, không phải tab; hàng đợi của Assessment chưa có API chạy lại (Access, Learning,
-Notification đã đăng ký đủ, log ghi cả `max`); Report test case chưa viết.
+dùng); hàng đợi lỗi là một khối trong trang Dịch vụ, không phải tab; Access, Assessment, Learning, Notification có API chạy
+lại và xem metadata tin lỗi. Test case: `reports/test-cases-261208-0846-admin-flow-report.md` (chưa chép vào Report 5.0).
 
 ## 1. Vấn đề tìm thấy
 
