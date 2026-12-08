@@ -74,6 +74,6 @@ class CodePatternTest {
     void everyPackageTypeHasAStableCodeAbbreviation() {
         var abbreviations = java.util.Arrays.stream(com.ieltspath.content.domain.vo.PackageType.values())
                 .map(com.ieltspath.content.domain.vo.PackageType::codeAbbreviation).toList();
-        assertEquals(java.util.List.of("MT", "PL", "PS", "PT", "QZ", "LS", "TT", "CT"), abbreviations);
+        assertEquals(java.util.List.of("MT", "PL", "PS", "PT", "LS", "TT", "CT"), abbreviations);
     }
 }

@@ -7,6 +7,8 @@ see [`human-review-completed-v1.md`](human-review-completed-v1.md).
 
 ## Learner-facing API (Learning)
 
+Mock exam examiner requests are owned by Assessment and use source `MOCK`; they do not use the Learning request routes below or emit mastery events. They retain the Premium credit price (one per eligible essay, one per Speaking), but use durable request generations and mock-specific terminal credit compensation in Access so a stale request cannot consume a refunded generation again. Recovery and the service-token protected `/internal/access/mock-examiner-credits/consume` and `/close` routes are specified in [mock-exam-v1.md](mock-exam-v1.md#durable-examiner-credit-recovery). Ordinary lesson/practice requests keep the consume/refund behavior described below.
+
 Role `CUSTOMER`, own essays only. Both calls forward the learner's bearer token.
 
 `POST /api/learning/writing-submissions/{id}/human-review` — body `{ "examinerId": "…" }` (required: the learner picks
@@ -104,7 +106,7 @@ Otherwise nothing is created and the answer is `409` with code `EXAMINER_UNAVAIL
 The review always belongs to the authenticated learner (the JWT subject). `learnerId` is optional and only checked: a
 value that differs from the JWT subject returns `403`.
 
-`source` is `LESSON` or `PRACTICE`; `task` is `TASK_1` or `TASK_2`. `requestId` is the idempotency key. Repeating it
+`source` is `LESSON` or `PRACTICE` (Assessment itself also creates reviews with source `MOCK` for a mock exam, see [mock-exam-v1](mock-exam-v1.md); this route does not accept it); `task` is `TASK_1` or `TASK_2`. `requestId` is the idempotency key. Repeating it
 with the same payload returns the same review ID. Reusing it with another payload, or requesting a second review for the
 same `sourceSubmissionId`, returns `409`. Assessment creates an independent submission and queues a `HUMAN` job with
 reason `HUMAN_CREDIT` for that examiner. The submission appears only in that examiner's queue, with its source and

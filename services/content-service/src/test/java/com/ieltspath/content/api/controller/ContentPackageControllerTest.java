@@ -177,7 +177,7 @@ class ContentPackageControllerTest {
 
         mockMvc.perform(post("/api/content/packages")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"code\":\"Q1\",\"title\":\"Quiz\",\"packageType\":\"QUIZ\",\"lessonId\":\""
+                .content("{\"code\":\"Q1\",\"title\":\"Mock\",\"packageType\":\"MOCK_TEST\",\"lessonId\":\""
                         + UUID.randomUUID() + "\"}"))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.details.code").value("INVALID_PACKAGE_LESSON"));

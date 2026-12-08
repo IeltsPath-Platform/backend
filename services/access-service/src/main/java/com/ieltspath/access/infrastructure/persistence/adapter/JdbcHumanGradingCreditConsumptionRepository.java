@@ -22,6 +22,30 @@ public class JdbcHumanGradingCreditConsumptionRepository implements HumanGrading
     }
 
     @Override
+    public Optional<UUID> closedMockKeyOwner(UUID creditKey) {
+        return jdbc.query("SELECT user_id FROM mock_examiner_credit_keys WHERE credit_key=? AND closed_at IS NOT NULL",
+                (row, index) -> row.getObject(1, UUID.class), creditKey).stream().findFirst();
+    }
+
+    @Override
+    public Optional<UUID> mockKeyOwner(UUID creditKey) {
+        return jdbc.query("SELECT user_id FROM mock_examiner_credit_keys WHERE credit_key=?",
+                (row, index) -> row.getObject(1, UUID.class), creditKey).stream().findFirst();
+    }
+
+    @Override
+    public void registerMockKey(UUID creditKey, UUID userId) {
+        jdbc.update("INSERT INTO mock_examiner_credit_keys(credit_key,user_id) VALUES (?,?) ON CONFLICT DO NOTHING",
+                creditKey, userId);
+    }
+
+    @Override
+    public void closeMockKey(UUID creditKey) {
+        jdbc.update("UPDATE mock_examiner_credit_keys SET closed_at=COALESCE(closed_at,CURRENT_TIMESTAMP) WHERE credit_key=?",
+                creditKey);
+    }
+
+    @Override
     public Optional<HumanGradingCreditConsumption> findBySubmissionId(UUID submissionId) {
         return jdbc.query("""
                 SELECT submission_id, user_id, subscription_id, remaining_credits, refunded_at, credit_spent

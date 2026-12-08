@@ -33,6 +33,17 @@ spring:
       mandatory: true
 
 assessment:
+  # Mock exams run on the server's clock. Each skill locks at its deadline; the job below closes the skills of exams the
+  # learner left. A request that arrives within grace-seconds after a deadline is still taken, for network delay.
+  mock:
+    grace-seconds: ${ASSESSMENT_MOCK_GRACE_SECONDS:10}
+    sweep-ms: ${ASSESSMENT_MOCK_SWEEP_MS:15000}
+    # How long Learning has to grade the recordings before the Speaking skill is left without a band.
+    speaking-timeout-seconds: ${ASSESSMENT_MOCK_SPEAKING_TIMEOUT_SECONDS:600}
+    # Mock exams one learner may start in a rolling 24 hours (refunded ones do not count).
+    limit-per-24h:
+      free: ${ASSESSMENT_MOCK_LIMIT_FREE:1}
+      premium: ${ASSESSMENT_MOCK_LIMIT_PREMIUM:3}
   placement:
     speaking-grading:
       enabled: ${ASSESSMENT_PLACEMENT_SPEAKING_GRADING_ENABLED:true}

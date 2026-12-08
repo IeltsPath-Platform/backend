@@ -62,9 +62,9 @@ class ContentPackageTest {
     @Test
     @DisplayName("Only a practice test has a source, and only a placement test has a pool")
     void sourceAndPoolBelongToTheirType() {
-        ContentPackage quiz = ContentPackage.create("QZ_01", "Quiz", PackageType.QUIZ, null);
-        assertThatThrownBy(() -> quiz.changeSource("CAMBRIDGE")).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> quiz.changePlacementPool(com.ieltspath.content.domain.vo.PlacementPool.BAND_0_3))
+        ContentPackage mock = ContentPackage.create("MT_01", "Mock", PackageType.MOCK_TEST, null);
+        assertThatThrownBy(() -> mock.changeSource("CAMBRIDGE")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> mock.changePlacementPool(com.ieltspath.content.domain.vo.PlacementPool.BAND_0_3))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -96,8 +96,8 @@ class ContentPackageTest {
         published.restore();
         assertThat(published.getStatus()).isEqualTo(PublicationStatus.PUBLISHED);
 
-        ContentPackage quiz = ContentPackage.create("QZ_02", "Quiz", PackageType.QUIZ, null);
-        assertThatThrownBy(quiz::archive)
+        ContentPackage mock = ContentPackage.create("PS_02", "Set", PackageType.PRACTICE_SET, null);
+        assertThatThrownBy(mock::archive)
                 .isInstanceOf(com.ieltspath.content.domain.exception.PackageArchiveNotSupportedException.class);
     }
 
