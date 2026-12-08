@@ -33,7 +33,7 @@ chừng trả 503 thay vì 500; bỏ các API quản trị của user-service đ
 Content, Community, Game, Library cũng có API xem và chạy lại hàng đợi lỗi `user-deleted`.
 
 Khác với plan gốc: D3 giữ mật khẩu tạm, không bắt đổi lần đầu; không làm màn nhật ký chung (xem trong Chi tiết người
-dùng); hàng đợi lỗi là một khối trong trang Dịch vụ, không phải tab; Access, Assessment, Learning, Notification có API chạy
+dùng); hàng đợi lỗi là màn riêng `/admin/dead-letters` (leader yêu cầu tách khỏi trang Dịch vụ ngày 2026-12-08); Access, Assessment, Learning, Notification có API chạy
 lại và xem metadata tin lỗi. Test case: `reports/test-cases-261208-0846-admin-flow-report.md` (chưa chép vào Report 5.0).
 
 ## 1. Vấn đề tìm thấy
