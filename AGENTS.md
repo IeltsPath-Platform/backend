@@ -407,7 +407,10 @@ src/main/java/com/ieltspath/<service>
   giới hạn lượt bắt đầu trong 24 giờ do Assessment giữ (Free 1, Premium 3), một học viên chỉ một lượt đang mở. Đề gắn
   `required_feature_key` chỉ Premium làm được. Listening/Reading chấm khớp đáp án; Writing và Speaking do AI chấm khi nộp, essay chưa
   kịp nộp thì chấm bản nháp đã lưu, và không ghi bằng chứng mastery. Kỹ năng đã nộp mà không chấm được thì kết quả `partial`
-  (không band tổng): Learning hoàn phí qua `AI_GRADING_REFUND` và lượt đó không còn tính vào giới hạn 24 giờ. Essay của thi
+  (không band tổng): hệ thống gửi giáo viên miễn phí qua hàng chung, không tạo intent credit, không hoàn point, lượt 24 giờ
+  vẫn tính. Chỉ khi còn kỹ năng thiếu điểm mà không gửi giáo viên được (ví dụ `RECORDING_UNAVAILABLE`) mới đặt `refundable`
+  để Learning hoàn phí qua `AI_GRADING_REFUND` và trả lượt; event MOCK dùng `partial = refundable`. `NO_SPEECH` tính band 0,
+  không gửi, không hoàn. Kết quả giáo viên giữ cờ hoàn phí, trả nhận xét từng bài và không phát thêm event sang Learning. Essay của thi
   thử không tính vào hạn mức essay mỗi ngày. Sau khi có kết quả, học viên Premium nhờ examiner chấm lại Writing (1 credit mỗi
   essay) hoặc Speaking (1 credit) trong 7 ngày, qua đúng hàng chờ chấm người (source `MOCK`); chấm xong ghi phiên bản kết quả
   mới với band của examiner và tính lại band tổng. Examiner MOCK lưu intent/generation bền trước khi trừ credit (Assessment V43),
