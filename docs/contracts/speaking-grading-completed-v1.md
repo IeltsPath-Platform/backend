@@ -21,3 +21,7 @@ Learning publishes one result through its transactional outbox for each accepted
 The `band` is the mean of the four criteria, rounded to the nearest half band. Learning also keeps the whole graded result (transcripts, pronunciation, errors) in `placement_speaking_jobs.result` and serves it to the learner with `GET /api/learning/test-grades/{attemptId}` ([placement-writing-grading-v1](essay-grading-v1.md#learner-read)); it never travels in this event.
 
 Correlation and trace context are carried in AMQP headers and stored with the outbox row. Neither event may contain transcript, recording bytes, or signed URL. See also [SpeakingGradingRequested.v1](speaking-grading-requested-v1.md).
+
+If every recording has an empty speech analysis, Learning emits `FAILED` with `failure_code: NO_SPEECH` immediately, without an LLM call or retry. Assessment does not send silent recordings to an examiner. A placement has no Speaking band in this case. The same worker handles mock exams; mock grading treats `NO_SPEECH` as band 0 without a refund. Deploy these consumers together with the silence detection change.
+
+For placement, technical failures `NOT_CONFIGURED`, `SPEECH_FAILED`, `RUBRIC_UNAVAILABLE`, `TRANSCRIPT_TOO_LONG`, `LLM_FAILED`, `GRADING_FAILED` and `INVALID_RESULT` create a shared examiner review. Assessment's own deadline adds `TIMEOUT` to that list. `RECORDING_UNAVAILABLE` cannot be reviewed. The event shape is unchanged.
