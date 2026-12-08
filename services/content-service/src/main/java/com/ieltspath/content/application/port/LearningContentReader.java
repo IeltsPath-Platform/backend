@@ -80,6 +80,13 @@ public interface LearningContentReader {
     Map<UUID, Integer> countEligiblePracticeSets(Collection<UUID> knowledgePointIds,
                                                  Collection<UUID> excludePackageIds, int minQuestions);
 
+    /** With {@code shortWritingOnly}, only free-standing sets of a single short writing prompt are counted. */
+    default Map<UUID, Integer> countEligiblePracticeSets(Collection<UUID> knowledgePointIds,
+                                                         Collection<UUID> excludePackageIds, int minQuestions,
+                                                         boolean shortWritingOnly) {
+        return countEligiblePracticeSets(knowledgePointIds, excludePackageIds, minQuestions);
+    }
+
     /** Whether a question of the package version has a skill outside the lesson's taught skills. */
     boolean packageVersionLeavesLessonSkills(UUID packageVersionId, UUID lessonId);
 
@@ -124,6 +131,14 @@ public interface LearningContentReader {
                                                        int minQuestions, int limit, UUID preferredLessonId,
                                                        String trapErrorCode) {
         return searchPracticeSets(knowledgePointId, excludePackageIds, minQuestions, limit, preferredLessonId);
+    }
+
+    /** With {@code shortWritingOnly}, only free-standing sets of a single short writing prompt are returned. */
+    default List<PracticeSetResult> searchPracticeSets(UUID knowledgePointId, Collection<UUID> excludePackageIds,
+                                                       int minQuestions, int limit, UUID preferredLessonId,
+                                                       String trapErrorCode, boolean shortWritingOnly) {
+        return searchPracticeSets(knowledgePointId, excludePackageIds, minQuestions, limit, preferredLessonId,
+                trapErrorCode);
     }
 
     Optional<PackageVersionContentResult> publishedPackageVersion(UUID packageVersionId);

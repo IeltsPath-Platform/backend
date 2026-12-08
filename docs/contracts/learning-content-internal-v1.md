@@ -194,6 +194,19 @@ Returns `{lessonId, topicId, code, title, summary, sortOrder, knowledgePointIds,
 
 Questions in an `ESSAY` block also carry `assets: [{assetId, assetType, mediaUrl, altText, sortOrder}]` (added 2026-10-01), the images attached to the question version in `sortOrder`; questions in `EXERCISE` blocks do not have the key. `mediaUrl` is resolved by Content from the stored media reference (for `IMAGE`: an `https://` URL or a `data:image/png|jpeg|svg+xml;base64,` URI, returned unchanged; any other value fails with `INVALID_MEDIA_REFERENCE`). `altText` is the asset's text. A `TASK_1` essay must have `chartFacts` and at least one `IMAGE`, otherwise the lesson fails with `INVALID_LESSON_BLOCK`.
 
+Every `Question` (and every item of `GET /package-versions/{id}`) also carries `questionId` (added 2026-12-07, UUID): the question that all of its versions share. Learning uses it to tell a rewritten version of a writing prompt from a different prompt, so that only a learner's first graded essay on a prompt counts toward mastery. Consumers must treat the field as optional when reading (a Content that does not send it yet); Learning refuses to store a new essay whose prompt has none (`503 ESSAY_PROMPT_UNIDENTIFIED`).
+
+A short writing prompt (added 2026-12-07) is an `ESSAY` question whose `answerSpec` has `"task":"SHORT"` and no `passBand`:
+`{"type":"ESSAY","task":"SHORT","format":"PARAGRAPH|REWRITE|CORRECT|OUTLINE|COMPLETE","minWords":20,"maxWords":80,"chartFacts":"<optional>","checklist":[{"code","knowledgePointCode","criterion","required"}]}`
+(stored form; the served form adds `knowledgePointId`, see below).
+`required` is an optional boolean; an item without it is required. Only required items decide whether an answer passes and what their
+knowledge point gets (all of them `PASS` is correct, any `FAIL` is wrong, anything else is no evidence); optional items are only
+commented on. Every point the checklist names needs at least one required item.
+Content publishes it only when the checklist is not empty, its item codes are unique, every `knowledgePointCode` is a knowledge point the question version is mapped to, the checklist names at most 4 different points, `1 ≤ minWords ≤ maxWords`
+and `format` is one of the listed values. Such a block is an `ESSAY` block with exactly one question like any other essay, and a practice set may hold it without a `passBand`. Topic tests (`TOPIC_TEST`), course tests (`COURSE_TEST`) and `PRACTICE_TEST` packages refuse it at publish (their essays are graded by Assessment's essay path, which has no checklist).
+When Content serves the spec (lesson `Question.answerSpec` and package `Item.answerSpec`) it adds `knowledgePointId` (UUID) to every checklist item whose `knowledgePointCode` is one of the question version's own knowledge points; an item whose code is not gets no id.
+The field is additive: Learning treats a missing id as "this item moves no mastery". A short prompt is never returned as a Writing task of a practice test.
+
 L1 example, using its Q12 fill block and roof passage:
 
 ```json
@@ -250,6 +263,18 @@ must tolerate `null` values.
 Practice search eligibility also excludes question versions used by `COURSE_TEST`, `MOCK_TEST` or `PLACEMENT_TEST` packages. The same exclusion applies to availability counts and `hasPracticeSet`. Reservation checks also include `COURSE_TEST` questions, so they cannot be reused as practice material.
 
 The request/response illustrates KP1 and its `PS-KP1-A` package. The V4 one-question package is ineligible with the default `minQuestions=3`.
+
+**Short writing sets.** The review of a Writing criterion is a one-question short writing prompt (`PS-WR-*`), so Learning
+sends `minQuestions: 1` together with an additive boolean `shortWritingOnly: true` on both `POST /practice-sets/search` and
+`POST /practice-sets/availability`. When `shortWritingOnly` is true Content returns (and counts) only PUBLISHED, free-standing
+`PRACTICE_SET` packages (`lessonId`, `topicId` and `courseId` all null) that have exactly one question, that question being an
+`ESSAY` whose answer spec has `task: "SHORT"`, mapped to the requested KP; the other rules (exclusions, question-reuse exclusion,
+order) are unchanged. Absent, null or false it changes nothing. `minQuestions: 1` is already accepted. Learning still opens a prompt
+only after reading its package version and checking it is a single short `ESSAY` with a question id, and treats a point with no
+such prompt as exhausted (a blocking review becomes optional, an optional one is skipped).
+
+The IELTS 6.0 Writing material seeds three such review sets for each Writing knowledge point (`PS-WR-<TAG>-1` to `-3`,
+27 in all, Content V168). They are AI-authored and need examiner review before release.
 
 ## `GET /lessons/{id}/practice-sets`
 

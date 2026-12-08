@@ -75,4 +75,21 @@ class LessonBlockKindTest {
     void essayWithoutPassBandIsRejected() {
         assertRejected(task2(null));
     }
+
+    @Test
+    void aShortWritingPromptMakesAnEssayBlockWithoutAPassBandOrImages() {
+        assertThat(LessonBlockKind.classify(List.of(new QuestionSpec("ESSAY", "SHORT", null, null, List.of()))))
+                .isEqualTo(LessonBlockKind.ESSAY);
+        assertThat(LessonBlockKind.classify(List.of(new QuestionSpec("ESSAY", "SHORT", "6.3", "facts", List.of()))))
+                .as("a stray pass band on a short prompt is not an error here")
+                .isEqualTo(LessonBlockKind.ESSAY);
+    }
+
+    @Test
+    void aShortWritingPromptMustStillBeTheOnlyQuestionOfItsBlock() {
+        QuestionSpec shortPrompt = new QuestionSpec("ESSAY", "SHORT", null, null, List.of());
+        assertRejected(shortPrompt, objective("CHOICE"));
+        assertRejected(shortPrompt, shortPrompt);
+        assertRejected(shortPrompt, task2("6.0"));
+    }
 }

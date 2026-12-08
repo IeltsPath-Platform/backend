@@ -1,7 +1,7 @@
 ---
 phase: 6
 title: "Frontend study points on the examiner result"
-status: pending
+status: completed
 priority: P2
 dependencies: [5]
 ---

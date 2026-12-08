@@ -163,6 +163,43 @@ class ContentPackageAuthoringErrorTest {
     }
 
     @Test
+    void authorListForwardsKnowledgePointAndStandaloneFilters() throws Exception {
+        when(listPackages.execute(any(), org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyInt()))
+                .thenReturn(new com.ieltspath.content.application.usecase.ListAuthorPackagesUseCase.Page(0, 0, 25, java.util.List.of()));
+        UUID knowledgePointId = UUID.randomUUID();
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/content/admin/packages")
+                        .param("type", "PRACTICE_SET").param("knowledgePointId", knowledgePointId.toString())
+                        .param("standalone", "true")).andExpect(status().isOk());
+
+        var filter = org.mockito.ArgumentCaptor.forClass(com.ieltspath.content.application.port.AuthorPackageReader.Filter.class);
+        org.mockito.Mockito.verify(listPackages).execute(filter.capture(), org.mockito.ArgumentMatchers.eq(0), org.mockito.ArgumentMatchers.eq(25));
+        org.assertj.core.api.Assertions.assertThat(filter.getValue().knowledgePointId()).isEqualTo(knowledgePointId);
+        org.assertj.core.api.Assertions.assertThat(filter.getValue().standalone()).isTrue();
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/content/admin/packages")
+                        .param("knowledgePointId", "not-a-uuid")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void reviewPracticeSetIsCreatedWithoutALesson() throws Exception {
+        var repository = mock(com.ieltspath.content.domain.repository.ContentPackageRepository.class);
+        when(repository.save(any())).thenAnswer(call -> call.getArgument(0));
+        var useCase = new CreateContentPackageUseCase(repository,
+                mock(com.ieltspath.content.application.port.LearningContentReader.class));
+        when(codeSettings.createPackage(any())).thenAnswer(call -> useCase.executeAsAuthor(call.getArgument(0)));
+
+        mockMvc.perform(post("/api/content/admin/packages").contentType("application/json")
+                        .content("{\"code\":\"REVIEW-W50\",\"title\":\"Ôn tập\",\"packageType\":\"PRACTICE_SET\",\"lessonId\":null}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.lessonId").doesNotExist());
+
+        var saved = org.mockito.ArgumentCaptor.forClass(com.ieltspath.content.domain.aggregate.ContentPackage.class);
+        org.mockito.Mockito.verify(repository).save(saved.capture());
+        org.assertj.core.api.Assertions.assertThat(saved.getValue().getLessonId()).isNull();
+        org.assertj.core.api.Assertions.assertThat(saved.getValue().getPackageType())
+                .isEqualTo(com.ieltspath.content.domain.vo.PackageType.PRACTICE_SET);
+    }
+
+    @Test
     void finalTestWithoutItsTopicIsBadRequestWithItsCode() throws Exception {
         when(codeSettings.createPackage(any())).thenThrow(new InvalidPackageTopicException("topic missing"));
 

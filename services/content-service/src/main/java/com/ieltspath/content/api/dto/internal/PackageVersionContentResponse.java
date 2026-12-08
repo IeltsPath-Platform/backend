@@ -54,7 +54,8 @@ public record PackageVersionContentResponse(
             UUID groupId,
             List<KnowledgePointMapping> knowledgePointMappings,
             String guide,
-            List<Image> images
+            List<Image> images,
+            UUID questionId
     ) {}
 
     public record Image(String mediaUrl, String altText) {}
@@ -76,7 +77,8 @@ public record PackageVersionContentResponse(
                                         i.knowledgePointMappings().stream()
                                                 .map(m -> new KnowledgePointMapping(m.knowledgePointId(), m.weight()))
                                                 .toList(), i.guide(), i.images().stream()
-                                                .map(image -> new Image(image.mediaUrl(), image.altText())).toList()))
+                                                .map(image -> new Image(image.mediaUrl(), image.altText())).toList(),
+                                        i.questionId()))
                                 .toList()))
                         .toList(), result.placementPool(), result.title());
     }

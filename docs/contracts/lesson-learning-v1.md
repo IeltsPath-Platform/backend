@@ -256,6 +256,58 @@ The associated lesson is a preference when selecting a set, not an eligibility r
 review `DONE`, writes `review_set` evidence and updates mastery. Optional reviews end `SKIPPED` on a failed set. Exception: a suggested review from Practice (optional, trigger `PRACTICE`) can start at the theory stage, and a failed set turns it blocking and sends it to the theory stage instead of `SKIPPED`.
 Creation limits and excluded Writing sources are described in [lesson-writing-v1](lesson-writing-v1.md).
 
+#### Writing criterion reviews are short writing, not multiple choice
+
+A `WRITING_CRITERION` review (`trigger_kind`) is practised by writing, one new short writing prompt at a time. Its set is a
+published, free-standing `PRACTICE_SET` package of exactly one `ESSAY` question whose answer spec has `task: "SHORT"` and a
+question id (packages `PS-WR-*`); a package of several questions or of another essay task is never given. A review of a
+Writing point therefore needs such a package for the point, not three questions: availability and set search for Writing
+reviews send `minQuestions = 1` and `shortWritingOnly = true` (see
+[learning-content-internal-v1](learning-content-internal-v1.md#post-practice-setssearch)).
+
+- **Reminder first.** The first `GET /reviews/{reviewId}` of a fresh Writing review (blocking or optional) returns `stage: THEORY`
+  (`theoryReason: WRONG_IN_LESSON`) when there is anything to remind the learner of: the lesson's theory for the point
+  or the learner's own failed sentence. A review with neither goes straight to the prompt. The response then has no `set`, an
+  empty `quickCheck` and `writing: {failedSentence: {excerpt, reason?, fix?}}`. The sentence is an exact quote of the learner's
+  graded essay (the essay that raised the review, or after a failed prompt the essay that failed it) taken from a FAIL
+  checklist item, a FAIL knowledge point judgment, or an error marked against the point; a grade that only has bands quotes
+  nothing, and `failedSentence` is then omitted. When that essay was a short answer judged by a checklist the reminder also
+  has `writing.failedEssay: {submissionId, prompt, checklist: [{code, criterion}]}`; the client reads the essay and its
+  grade from `GET /writing-submissions/{submissionId}`. `POST /reviews/{reviewId}/theory-check` with `answers: []` (the quick check
+  is optional) moves the review to `PRACTICE`.
+- **Prompt.** At `PRACTICE` the response has `set: {reviewSetId, packageId, packageVersionId, questions: []}` and
+  `writing: {attempt}`, where `attempt` is the practice attempt view of the one-question package (the same shape as
+  `GET /practice-attempts/{id}`, with the essay's `format`, `maxWords` and checklist). The `sampleAnswer` is withheld
+  from both responses until the essay is graded. The attempt is a free practice attempt that belongs to the review; repeated GETs return the same
+  set and attempt. `maxFailedSets` is `2` while the review blocks and `null` otherwise.
+- **Writing.** The learner writes through `POST /practice-attempts/{attemptId}/essays/{questionVersionId}/submissions`
+  (AI grading only; the examiner route refuses it). A free attempt accepts essays only while it is the open set of a
+  `WRITING_CRITERION` review, and files the essay under the review's lesson.
+- **Deciding.** `POST /reviews/{reviewId}/submissions` with `{reviewSetId, requestId, answers: []}` decides the review from
+  the **first graded essay** of the attempt for the prompt; later revisions are practice only and never change the outcome.
+  A non-empty `answers` returns `422 INVALID_ANSWERS`; no graded essay yet returns `409 ESSAY_NOT_GRADED`; `THEORY_REQUIRED`,
+  `REVIEW_SET_CLOSED` and `REQUEST_CONFLICT` are as for other reviews. A pass makes the review `DONE`. A failed prompt sends the
+  review back to the reminder (`THEORY`, `SECOND_FAIL`) which then shows the sentence that failed this prompt. The second
+  failed prompt makes a blocking review optional (`blocking: false`, stays `PENDING`, `REPEATED_FAIL`); an optional review that
+  fails two prompts becomes `SKIPPED`. The response has `results: []`, `setPassed`, `reviewStatus`, `stage`, `failedSets` and
+  `blocking`.
+- **Evidence.** The first graded essay counts once per prompt (the counting rule of
+  [lesson-writing-v1](lesson-writing-v1.md)): practice evidence (`practice_set` source) for the points the grade judged, and a
+  `REVIEW_SET` question event. A prompt another essay already counted decides the review but writes no evidence. Review essays
+  cost points like any practice essay and give no XP.
+- **No prompt left.** When no unseen short prompt remains, a blocking review becomes optional and an optional one `SKIPPED`;
+  the learner is never stuck.
+- A criterion found weak by another counted essay (AI or examiner) while an optional review of it from a different essay waits
+  makes that review blocking. Multiple-choice mistakes on a Writing point create no ordinary review; `ERROR_PATTERN` reviews
+  of error traps are unchanged.
+- A review a learner starts from the review basket for a Writing point that has no review yet still uses multiple-choice
+  sets; only reviews raised by an essay (`WRITING_CRITERION`) are written.
+- **Multiple choice on a Writing point writes no mastery.** An objective answer on a point of skill `WRITING` (lesson
+  exercise, Practice, review set, free practice, diagnostic probe, topic or course test) writes no `kp_evidence` row and
+  changes no mastery profile; its answer is still logged as a question event. An error-trap child point is exempt, so its
+  evidence and `ERROR_PATTERN` reviews work as before. Writing mastery comes only from written essays
+  ([lesson-writing-v1](lesson-writing-v1.md)).
+
 ### `GET /review-basket/summary`
 
 Role `CUSTOMER`. The counts of the basket without its items, for a badge that is read on every page.
@@ -498,8 +550,8 @@ Deploy the Java Learning Service consumer accepting a nullable `learning_goal_id
 
 Every submission writes one row per question to the per-question event log, in the same transaction as its evidence. Each row carries the question, its knowledge points, `correct`, `duration_ms`, the error tag of a wrong objective answer (`error_code`, or null), its source (`lesson_exercise`, `practice_set`, `review_set`, `lesson_writing`, `assessment`), and `first_submission`.
 
-- `first_submission` is true for the first counted submission of a lesson block, Practice package, or review set. A repeat is logged with `first_submission=false` and adds no mastery evidence. Replaying the same `requestId` returns the saved response and writes nothing.
-- A lesson essay is one event for its prompt. Its `error_code` is null: the essay grader's categories are not error-taxonomy codes yet.
+- `first_submission` is true for the first counted submission of a lesson block, Practice package, or review set. A repeat is logged with `first_submission=false` and adds no mastery evidence. For a lesson essay it is true only for the essay that counts for its prompt ([lesson-writing-v1](lesson-writing-v1.md)). Replaying the same `requestId` returns the saved response and writes nothing.
+- A lesson essay (a short answer included) is one event for its prompt. Its `error_code` is the most frequent correction error code of the grade, ignoring suggestions, or null when the grade has none.
 - An assessment result writes one event per item with the item's `duration_ms` and `error_code` from `AssessmentCompleted.v2`. A regrade replaces only the events of its own attempt.
 
 Assessment's save-response endpoint accepts an optional `elapsedMs`: the learner's running total on that item. The server keeps the larger of the stored and reported values, capped at two hours, so a late, smaller report never shrinks the stored time.
@@ -510,6 +562,7 @@ Each graded lesson Writing essay and essay Practice submission stores the prompt
 `prompt_version`, formatted as `<rubricCode>@<rubricVersion>+tpl<templateVersion>`. This is an internal audit field and
 is not added to learner-facing responses.
 
+A short writing answer (`task` `SHORT`) reads no rubric: it is graded against its own checklist.
 For each writing task, Learning's `EssayGrader` grades with Content's current `ACTIVE` rubric
 (`GET /internal/learning-content/rubrics/active?task=TASK_1`) and the template set by `learning.writing.default-template`.
 It does not call Assessment before grading, and a rubric that becomes `ACTIVE` is used by the next grading. If the rubric

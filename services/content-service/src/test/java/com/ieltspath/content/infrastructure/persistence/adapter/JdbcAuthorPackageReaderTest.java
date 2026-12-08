@@ -242,6 +242,50 @@ class JdbcAuthorPackageReaderTest {
         assertEquals(0, list(withAccess(tag, Boolean.FALSE, "LISTENING")).size());
     }
 
+    @Test
+    void listFindsReviewSetsWithoutALessonByTheKnowledgePointOfTheirQuestions() {
+        String tag = tag();
+        List<UUID> points = jdbc.getJdbcOperations().queryForList(
+                "SELECT id FROM knowledge_points ORDER BY code LIMIT 2", UUID.class);
+        UUID onFirst = insertPackage(tag + "-ONE", "PRACTICE_SET", "PUBLISHED");
+        UUID onSecond = insertPackage(tag + "-TWO", "PRACTICE_SET", "PUBLISHED");
+        UUID inLesson = insertPackage(tag + "-LESSON", "PRACTICE_SET", "PUBLISHED");
+        UUID lesson = jdbc.getJdbcOperations().queryForObject("SELECT id FROM lessons LIMIT 1", UUID.class);
+        jdbc.update("UPDATE content_packages SET lesson_id=:lesson WHERE id=:id", Map.of("lesson", lesson, "id", inLesson));
+        mapQuestionToPoint(onFirst, points.get(0));
+        mapQuestionToPoint(onSecond, points.get(1));
+        mapQuestionToPoint(inLesson, points.get(0));
+
+        var onFirstPoint = new AuthorPackageReader.Filter(PackageType.PRACTICE_SET, null, null, null, null, tag, null,
+                null, null, List.of(), points.get(0), null);
+        assertEquals(java.util.Set.of(onFirst, inLesson), new java.util.HashSet<>(ids(list(onFirstPoint))));
+        assertEquals(2, reader.list(onFirstPoint, 0, 1).totalElements());
+
+        var standaloneOnFirstPoint = new AuthorPackageReader.Filter(PackageType.PRACTICE_SET, null, null, null, null, tag,
+                null, null, null, List.of(), points.get(0), Boolean.TRUE);
+        assertEquals(List.of(onFirst), ids(list(standaloneOnFirstPoint)));
+        assertEquals(1, reader.list(standaloneOnFirstPoint, 0, 5).totalElements());
+
+        var standaloneOnly = new AuthorPackageReader.Filter(PackageType.PRACTICE_SET, null, null, null, null, tag, null,
+                null, null, List.of(), null, Boolean.TRUE);
+        assertEquals(java.util.Set.of(onFirst, onSecond), new java.util.HashSet<>(ids(list(standaloneOnly))));
+
+        var notStandalone = new AuthorPackageReader.Filter(PackageType.PRACTICE_SET, null, null, null, null, tag, null,
+                null, null, List.of(), null, Boolean.FALSE);
+        assertEquals(3, list(notStandalone).size());
+    }
+
+    /** Gives the package a published version with one question mapped to the knowledge point. */
+    private static void mapQuestionToPoint(UUID packageId, UUID pointId) {
+        UUID version = insertVersion(packageId, 1, "PUBLISHED");
+        jdbc.update("UPDATE content_packages SET current_published_version_id=:v WHERE id=:id",
+                Map.of("v", version, "id", packageId));
+        UUID questionVersion = insertQuestion("EXAM", "PUBLISHED", "stem " + packageId);
+        insertSectionQuestion(insertSection(version, 1), questionVersion, 1);
+        jdbc.update("INSERT INTO question_knowledge_points (question_version_id, knowledge_point_id, weight) "
+                + "VALUES (:qv, :kp, 1.0)", Map.of("qv", questionVersion, "kp", pointId));
+    }
+
     private static List<UUID> ids(List<AuthorPackageSummary> rows) {
         return rows.stream().map(AuthorPackageSummary::id).toList();
     }

@@ -1,7 +1,7 @@
 ---
 phase: 1
 title: "Shared event contract"
-status: pending
+status: completed
 priority: P2
 dependencies: []
 ---

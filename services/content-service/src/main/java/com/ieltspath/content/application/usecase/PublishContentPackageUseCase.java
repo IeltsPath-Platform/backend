@@ -24,6 +24,7 @@ import com.ieltspath.content.domain.vo.Skill;
 import com.ieltspath.content.domain.vo.TestSource;
 import com.ieltspath.content.domain.vo.LessonBlockKind;
 import com.ieltspath.content.application.result.PackageQuestionSpec;
+import com.ieltspath.content.application.service.ShortWritingSpec;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -137,6 +138,9 @@ public class PublishContentPackageUseCase {
             var questions = lessons.packageQuestionSpecs(targetVersion.getId());
             for (var question : questions) {
                 JsonNode spec = parseSpec(question.answerSpecJson());
+                if (pkg.getPackageType() != PackageType.PRACTICE_SET && ShortWritingSpec.isShort(spec)) {
+                    throw shortWritingOnlyInPracticeSets();
+                }
                 if ((question.questionType() == QuestionType.ESSAY
                         || LessonBlockKind.ESSAY_SPEC_TYPE.equals(spec.path("type").asText())) && !validEssay(question, spec)) {
                     throw new InvalidContentStateException("Bài viết cần band đạt từ 0 đến 9, bước 0.5");
@@ -149,12 +153,21 @@ public class PublishContentPackageUseCase {
         }
         if (pkg.getPackageType() == PackageType.PRACTICE_TEST) {
             var questions = lessons.packageQuestionSpecs(targetVersion.getId());
+            if (questions.stream().anyMatch(question -> ShortWritingSpec.isShort(parseSpec(question.answerSpecJson())))) {
+                throw shortWritingOnlyInPracticeSets();
+            }
             if (questions.isEmpty() || questions.stream().anyMatch(question -> !gradableQuestion(question))) {
                 throw new InvalidContentStateException(
                         "Bài kiểm tra luyện tập cần câu hỏi Reading hoặc Listening chấm tự động được, hoặc bài viết có band đạt");
             }
         }
 
+    }
+
+    /** Tests are graded by Assessment's essay path, which has no checklist: a short answer can only be set as practice. */
+    private static InvalidContentStateException shortWritingOnlyInPracticeSets() {
+        return new InvalidContentStateException(
+                "Câu viết ngắn chỉ dùng được trong bộ luyện tập (practice set), không dùng được trong bài kiểm tra");
     }
 
     private static JsonNode parseSpec(String raw) {
@@ -168,8 +181,10 @@ public class PublishContentPackageUseCase {
 
     private static boolean validEssay(PackageQuestionSpec question, JsonNode spec) {
         if (question.skill() != Skill.WRITING || question.questionType() != QuestionType.ESSAY
-                || !LessonBlockKind.ESSAY_SPEC_TYPE.equals(spec.path("type").asText())
-                || !spec.path("passBand").isNumber()) return false;
+                || !LessonBlockKind.ESSAY_SPEC_TYPE.equals(spec.path("type").asText())) return false;
+        // A short writing prompt is judged against a checklist and has no pass band.
+        if (ShortWritingSpec.isShort(spec)) return ShortWritingSpec.valid(spec, null);
+        if (!spec.path("passBand").isNumber()) return false;
         var band = spec.path("passBand").decimalValue();
         return band.signum() >= 0 && band.compareTo(java.math.BigDecimal.valueOf(9)) <= 0
                 && band.remainder(new java.math.BigDecimal("0.5")).signum() == 0;

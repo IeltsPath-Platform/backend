@@ -125,9 +125,11 @@ class RubricRepositoryIntegrationTest {
 
     @Test
     void rubricOmitsSubKnowledgePointsWhenTheirTopicBecomesInactive() {
+        // The two sub points live in different chặng (topic sentences are taught in the first, linking in the last).
         jdbc.getJdbcTemplate().update("""
                 UPDATE topics SET status = 'INACTIVE'
-                WHERE id = (SELECT topic_id FROM knowledge_points WHERE code = 'DEMO_WRITING_LINKING')
+                WHERE id IN (SELECT topic_id FROM knowledge_points
+                             WHERE code IN ('DEMO_WRITING_LINKING', 'DEMO_WRITING_TOPIC_SENTENCE'))
                 """);
         try {
             Rubric task1 = rubrics.findActive("TASK_1").getFirst();
@@ -138,7 +140,8 @@ class RubricRepositoryIntegrationTest {
         } finally {
             jdbc.getJdbcTemplate().update("""
                     UPDATE topics SET status = 'ACTIVE'
-                    WHERE id = (SELECT topic_id FROM knowledge_points WHERE code = 'DEMO_WRITING_LINKING')
+                    WHERE id IN (SELECT topic_id FROM knowledge_points
+                                 WHERE code IN ('DEMO_WRITING_LINKING', 'DEMO_WRITING_TOPIC_SENTENCE'))
                     """);
         }
     }

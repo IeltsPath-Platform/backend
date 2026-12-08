@@ -32,7 +32,13 @@ relay as the other assessment events (at-least-once). The AMQP `message-id` is t
 - `errorCodes` lists each code the examiner recorded (in the list or marked in the essay) with how often it was marked in the essay; at
   least 1, most frequent first. Every recorded code is sent; Learning counts only the approved ones.
 - `sourceSubmissionId` is the learner's essay in Learning. Learning reads the essay's task, source and prompt from its own store.
-- **No essay text, comment, feedback, excerpt, suggestion, examiner identity or source/task field** is in the event.
+- `checklist` is **optional** and only present for a short writing review (`task` SHORT), which is judged against the prompt's checklist
+  and has no band: its `criteria` is then `[]`. Each entry is `{"code": "OV_TREND", "judgment": "PASS"}` with `judgment` `PASS` or `FAIL`,
+  one entry per checklist item, in the order of the prompt's checklist. For every other review the field is left out (not `null`), so
+  an event of a rubric review is exactly as it was before the field existed, and a consumer that ignores unknown fields reads both.
+  Learning must be deployed before Assessment starts sending it.
+- **No essay text, comment, feedback, excerpt, suggestion, examiner identity, checklist criterion text, knowledge point or source/task
+  field** is in the event. The items' knowledge points come from the prompt Learning stored with the essay, never from the event.
 
 ## When it is sent
 
@@ -75,6 +81,9 @@ A message whose review belongs to a Speaking submission but names another submis
 
 Queue `learning.human-review-completed.v1` (retry after 30 s, at most 5 retries, then the DLQ `learning.human-review-completed.v1.dlq`).
 A message that breaks the contract, or whose essay is not the learner's, is dead-lettered without retry. Any other failure is retried.
+A `checklist` that is empty, repeats a code, or judges neither `PASS` nor `FAIL` breaks the contract. So does a review whose kind does not
+match the essay: a `checklist` for an essay whose prompt is not short writing, no `checklist` for a short writing essay, or a checklist
+whose codes are not exactly the items of the essay's stored prompt. Nothing is written for such a message.
 
 In one transaction under the learner's lock:
 
@@ -83,15 +92,21 @@ In one transaction under the learner's lock:
    evidence is written, no AI evidence is removed, no mastery is rebuilt and no review is made.
 2. **Criteria.** Each criterion band reaching the prompt's pass band is correct for its knowledge point; a lower band is wrong and
    is a failed criterion. Two criteria on one point must both pass.
-3. **The examiner's result replaces the AI's.** The AI's criterion evidence for this essay (lesson or practice) is removed, and only that
-   source is touched. Evidence of other sources stays.
+3. **Counting.** The result is evidence only when this essay counts for its prompt (`questionId`, the rule in
+   [lesson-writing-v1](lesson-writing-v1.md)): either this essay already holds the prompt, or no essay does and this one takes it.
+   When it already holds the prompt, the AI's criterion evidence for this essay (lesson or practice) is removed first, so the
+   examiner's result replaces it, and only that source is touched; evidence of other sources stays. When another essay holds the
+   prompt (a revision, a later essay, a retaken Practice set or test), steps 2 to 6 are skipped: the result is feedback only, with
+   study points (step 7) and the pass result, and no evidence, no AI evidence removed, no mastery rebuild and no review.
 4. **Evidence (`source = human_review`, weight 0.75 by default, `learning.mastery.mp1.source-weights.human-review`).** One answer per
    criterion point, correct or not as above.
 5. **Marked errors (`source = error_trap`, weight 0.3).** Each approved code with a trap point is one wrong answer on that trap point,
    once per review. An unapproved code is neither counted nor shown.
 6. **Optional reviews, at most `learning.human-review.review-limit` (default 2) in total.** A new review is never blocking. The marked errors come first
    (`ERROR_PATTERN`, on the parent point, when a practice set with at least two matching traps exists); then the weakest failed criteria
-   (`WRITING_CRITERION`, lesson essays only). A point with a pending review is skipped.
+   (`WRITING_CRITERION`, lesson essays only; each is practised by an unseen short writing prompt, see
+   [lesson-learning-v1](lesson-learning-v1.md#writing-criterion-reviews-are-short-writing-not-multiple-choice)). A point with a
+   pending review is skipped.
    A criterion the examiner finds below the pass band again while a `WRITING_CRITERION` review of that point is still pending
    makes that review blocking (`review_items.blocking`, trigger kept): it then holds the lessons that teach Writing until it is
    done, and the review basket lists it as required. The review must have come from a DIFFERENT essay (`source_submission_id`
@@ -101,6 +116,24 @@ In one transaction under the learner's lock:
    A point the examiner grades at or above the pass band closes its waiting OPTIONAL `WRITING_CRITERION` review (any essay):
    that review becomes `DONE` with `done_at` set. A blocking review is not closed, and a review of another trigger is untouched.
 7. **Study points** are stored for the learner (see `GET …/human-review` in [`human-review-v1.md`](human-review-v1.md)).
+
+### A short writing review
+
+A short writing answer has no rubric and no band, so Content is not asked for a rubric and steps 2 to 3 and 6 change as follows; steps
+1, 4, 5 and 7 are as above.
+
+- **Points.** The checklist items are grouped by knowledge point as the AI's short grade groups them: every required item of a point
+  `PASS` is correct for the point, any required `FAIL` makes it wrong; optional items decide neither the point nor the pass result. An item whose prompt has no knowledge point is judged but moves no mastery. Only points
+  in the learner's catalog are evidence.
+- **Counting.** The same rule as other essays: the first graded essay of a prompt counts. When the examiner grades the essay that holds the
+  prompt, the AI's evidence for **every point of the question** (lesson or practice-set references) is removed and the examiner's evidence
+  takes its place. When another essay holds the prompt, the result is feedback only: study points and the pass result, no evidence. When
+  nothing holds the prompt, this essay takes it, and gives it up again if it wrote no evidence at all.
+- **Reviews.** No criterion is weak or passed, so no `WRITING_CRITERION` review is made, promoted or closed; the marked errors still
+  plan their `ERROR_PATTERN` reviews.
+- **Study points.** Each point with a failed item is `{kind: "KNOWLEDGE_POINT", knowledgePointId, code?, name?, practiceKnowledgePointId?,
+  reviewItemId?}`, after the marked errors. The overall band of the stored result is `null`; `passed` is true when every item is `PASS`.
+- A practice set that counts a short essay an examiner graded adds no evidence of its own: the checklist already judged its points.
 
 Mastery is rebuilt from the evidence of the affected points; no milestone is emitted. A review that was already `DONE` before this event
 existed is not applied afterwards (no backfill).

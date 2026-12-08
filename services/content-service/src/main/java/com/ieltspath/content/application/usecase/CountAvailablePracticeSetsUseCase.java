@@ -32,6 +32,7 @@ public class CountAvailablePracticeSetsUseCase {
             throw new IllegalArgumentException("Số câu tối thiểu phải từ 1");
         }
         List<UUID> exclude = command.excludePackageIds() == null ? List.of() : command.excludePackageIds();
-        return reader.countEligiblePracticeSets(knowledgePoints.stream().distinct().toList(), exclude, minQuestions);
+        return reader.countEligiblePracticeSets(knowledgePoints.stream().distinct().toList(), exclude, minQuestions,
+                Boolean.TRUE.equals(command.shortWritingOnly()));
     }
 }

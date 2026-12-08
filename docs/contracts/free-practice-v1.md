@@ -95,7 +95,9 @@ attempt submission route; that response carries the `gamification` block ([gamif
 - `403 COURSE_NOT_OPEN`, `403 COURSE_NOT_JOINED` as above; `404 NOT_FOUND` for an unknown point; `409
   FREE_PRACTICE_UNAVAILABLE` for a point with no skill to practise.
 - Its answers count as practice evidence for mastery (under `MP1`, with the practice weight and at most three practice
-  answers in the mastery window), and they earn answer XP like any first submission.
+  answers in the mastery window), and they earn answer XP like any first submission. The exception is a point of skill
+  `WRITING`: its multiple-choice answers write no mastery evidence (error-trap child points excepted), see
+  [lesson-learning-v1](lesson-learning-v1.md).
 
 ## Error-trap fields (2026-10-25)
 

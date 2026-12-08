@@ -197,7 +197,7 @@ public class InternalLearningContentController {
     public List<PracticeSetResponse> searchPracticeSets(@Valid @RequestBody PracticeSetSearchRequest request) {
         return searchPracticeSets.execute(new SearchPracticeSetsCommand(request.knowledgePointId(),
                         request.excludePackageIds(), request.minQuestions(), request.limit(),
-                        request.preferredLessonId(), request.trapErrorCode()))
+                        request.preferredLessonId(), request.trapErrorCode(), request.shortWritingOnly()))
                 .stream().map(PracticeSetResponse::from).toList();
     }
 
@@ -219,7 +219,8 @@ public class InternalLearningContentController {
     public PracticeSetAvailabilityResponse practiceSetAvailability(
             @Valid @RequestBody PracticeSetAvailabilityRequest request) {
         return new PracticeSetAvailabilityResponse(countAvailablePracticeSets.execute(new CountPracticeSetsCommand(
-                request.knowledgePointIds(), request.excludePackageIds(), request.minQuestions())));
+                request.knowledgePointIds(), request.excludePackageIds(), request.minQuestions(),
+                request.shortWritingOnly())));
     }
 
     /**

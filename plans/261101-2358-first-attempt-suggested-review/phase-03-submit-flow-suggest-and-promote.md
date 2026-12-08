@@ -1,7 +1,7 @@
 ---
 phase: 3
 title: "Submit flow: suggest and promote"
-status: pending
+status: completed
 priority: P1
 effort: "4h"
 dependencies: [1, 2]

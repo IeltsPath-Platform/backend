@@ -16,5 +16,11 @@ public record PracticeSetAvailabilityRequest(
         @Size(max = 1000, message = "Danh sách gói loại trừ tối đa 1000 gói")
         List<@NotNull UUID> excludePackageIds,
         @Min(value = 1, message = "Số câu tối thiểu phải từ 1")
-        Integer minQuestions
-) {}
+        Integer minQuestions,
+        Boolean shortWritingOnly
+) {
+    public PracticeSetAvailabilityRequest(List<UUID> knowledgePointIds, List<UUID> excludePackageIds,
+                                          Integer minQuestions) {
+        this(knowledgePointIds, excludePackageIds, minQuestions, null);
+    }
+}

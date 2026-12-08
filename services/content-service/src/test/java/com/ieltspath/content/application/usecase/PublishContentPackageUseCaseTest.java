@@ -473,6 +473,83 @@ class PublishContentPackageUseCaseTest {
         assertThat(result.currentPublishedVersionId()).isEqualTo(draft.getId());
     }
 
+    private static final String SHORT_SPEC = "{\"type\":\"ESSAY\",\"task\":\"SHORT\",\"format\":\"PARAGRAPH\","
+            + "\"minWords\":20,\"maxWords\":80,\"checklist\":[{\"code\":\"OV_TREND\","
+            + "\"knowledgePointCode\":\"W_OVERVIEW\",\"criterion\":\"States the main trend\"}]}";
+
+    private ContentPackage practiceSetWith(String answerSpec) {
+        UUID lessonId = UUID.randomUUID();
+        ContentPackage practice = ContentPackage.create("PS-SHORT-" + UUID.randomUUID(), "Practice",
+                PackageType.PRACTICE_SET, null, lessonId);
+        ContentPackageVersion draft = ContentPackageVersion.create(practice.getId(), 1, "{}");
+        practice.addVersion(draft);
+        when(contentPackageRepository.findById(practice.getId())).thenReturn(Optional.of(practice));
+        when(lessons.packageVersionLeavesLessonSkills(draft.getId(), lessonId)).thenReturn(false);
+        when(lessons.questionsUsedElsewhere(draft.getId())).thenReturn(List.of());
+        when(lessons.questionsWithWrongPurpose(draft.getId(), QuestionPurpose.LEARNING)).thenReturn(List.of());
+        when(lessons.packageQuestionSpecs(draft.getId())).thenReturn(List.of(new PackageQuestionSpec(UUID.randomUUID(),
+                QuestionType.ESSAY, com.ieltspath.content.domain.vo.Skill.WRITING, answerSpec)));
+        return practice;
+    }
+
+    @Test
+    void aPracticeSetWithAShortWritingPromptNeedsNoPassBand() {
+        ContentPackage practice = practiceSetWith(SHORT_SPEC);
+        when(contentPackageRepository.save(any(ContentPackage.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var result = publishContentPackageUseCase.execute(new PublishContentPackageCommand(practice.getId(),
+                practice.getVersions().getFirst().getId(), userId));
+
+        assertThat(result.status()).isEqualTo(PublicationStatus.PUBLISHED);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"TOPIC_TEST", "COURSE_TEST"})
+    void aTestPackageRefusesAShortWritingPrompt(String typeName) {
+        PackageType type = PackageType.valueOf(typeName);
+        ContentPackage pkg = type == PackageType.TOPIC_TEST
+                ? ContentPackage.createFinalTest("SHORT-TEST", "Test", type, null, UUID.randomUUID(), null)
+                : ContentPackage.createFinalTest("SHORT-TEST", "Test", type, null, null, UUID.randomUUID());
+        ContentPackageVersion draft = ContentPackageVersion.create(pkg.getId(), 1, "{}");
+        pkg.addVersion(draft);
+        when(contentPackageRepository.findById(pkg.getId())).thenReturn(Optional.of(pkg));
+        when(lessons.packageQuestionSpecs(draft.getId())).thenReturn(List.of(new PackageQuestionSpec(UUID.randomUUID(),
+                QuestionType.ESSAY, com.ieltspath.content.domain.vo.Skill.WRITING, SHORT_SPEC)));
+
+        assertThatThrownBy(() -> publishContentPackageUseCase.execute(
+                new PublishContentPackageCommand(pkg.getId(), draft.getId(), userId)))
+                .isInstanceOf(InvalidContentStateException.class)
+                .hasMessageContaining("chỉ dùng được trong bộ luyện tập");
+        verify(contentPackageRepository, never()).save(any());
+    }
+
+    @Test
+    void aPracticeTestRefusesAShortWritingPrompt() {
+        ContentPackage practice = practiceTest("IELTS_SPACE_PRO");
+        ContentPackageVersion draft = practice.getVersions().getFirst();
+        when(contentPackageRepository.findById(practice.getId())).thenReturn(Optional.of(practice));
+        when(lessons.practiceTestPublishIssues(draft.getId())).thenReturn(List.of());
+        when(lessons.packageQuestionSpecs(draft.getId())).thenReturn(List.of(new PackageQuestionSpec(UUID.randomUUID(),
+                QuestionType.ESSAY, com.ieltspath.content.domain.vo.Skill.WRITING, SHORT_SPEC)));
+
+        assertThatThrownBy(() -> publishContentPackageUseCase.execute(
+                new PublishContentPackageCommand(practice.getId(), draft.getId(), userId)))
+                .isInstanceOf(InvalidContentStateException.class)
+                .hasMessageContaining("chỉ dùng được trong bộ luyện tập");
+        verify(contentPackageRepository, never()).save(any());
+    }
+
+    @Test
+    void aPracticeSetWithAnIncompleteShortWritingPromptCannotPublish() {
+        ContentPackage practice = practiceSetWith("{\"type\":\"ESSAY\",\"task\":\"SHORT\",\"format\":\"PARAGRAPH\","
+                + "\"minWords\":20,\"maxWords\":80,\"checklist\":[]}");
+
+        assertThatThrownBy(() -> publishContentPackageUseCase.execute(new PublishContentPackageCommand(practice.getId(),
+                practice.getVersions().getFirst().getId(), userId)))
+                .isInstanceOf(InvalidContentStateException.class);
+        verify(contentPackageRepository, never()).save(any());
+    }
+
     @Test
     void aFailedSecondVersionLeavesTheFirstOneLive() {
         version.publish(userId);
