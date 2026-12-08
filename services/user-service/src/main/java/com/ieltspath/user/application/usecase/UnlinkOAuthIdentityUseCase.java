@@ -54,7 +54,7 @@ public class UnlinkOAuthIdentityUseCase {
                 .orElseThrow(() -> new OAuthIdentityNotFoundException("Không tìm thấy liên kết OAuth cho nhà cung cấp: " + provider));
 
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng với id: " + userId));
+                .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng."));
 
         // Bảo vệ an toàn tài khoản: Nếu user chưa tạo mật khẩu và chỉ còn duy nhất 1 liên kết OAuth thì không cho gỡ
         if (user.getPasswordHash() == null || user.getPasswordHash().isBlank()) {

@@ -1,20 +1,20 @@
 package com.ieltspath.user.application.usecase;
 
-import com.ieltspath.user.domain.aggregate.User;
+import com.ieltspath.user.application.result.UserStatsResult;
 import com.ieltspath.user.domain.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-
 @Service
 @RequiredArgsConstructor
-public class GetAllUsersUseCase {
+public class GetUserStatsUseCase {
     private final UserRepository userRepository;
 
     @Transactional(readOnly = true)
-    public List<User> execute() {
-        return userRepository.findAll();
+    public UserStatsResult execute() {
+        var byStatus = userRepository.countByStatus();
+        long total = byStatus.values().stream().mapToLong(Long::longValue).sum();
+        return new UserStatsResult(total, byStatus, userRepository.countByRole());
     }
 }

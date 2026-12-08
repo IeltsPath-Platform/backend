@@ -19,7 +19,7 @@ public final class RoleAssignmentPolicy {
             String given = roles == null ? "[]" : roles.stream().map(RoleName::name).sorted().collect(Collectors.joining(", ", "[", "]"));
             throw new UserManagementRuleViolationException(
                     "ROLE_CONFLICT",
-                    "Mỗi tài khoản chỉ được giữ đúng một vai trò, nhưng nhận được " + given + "."
+                    "Mỗi tài khoản chỉ được giữ đúng một vai trò. Hãy chọn một vai trò."
             );
         }
     }

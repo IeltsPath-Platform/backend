@@ -47,6 +47,8 @@ class AssignRoleUseCaseTest {
     private AccessTokenRevocationStore accessTokens;
     @Mock
     private SessionRevocationOutbox sessionRevocations;
+    @Mock
+    private AuthAuditSupport authAudit;
     @InjectMocks
     private AssignRoleUseCase useCase;
 
@@ -58,6 +60,7 @@ class AssignRoleUseCaseTest {
                 .email(new Email("admin@example.com"))
                 .fullName("Admin One")
                 .status(UserStatus.ACTIVE)
+                .roles(Set.of(Role.builder().id(UUID.randomUUID()).name(RoleName.CUSTOMER).build()))
                 .build();
         Role admin = Role.builder().id(UUID.randomUUID()).name(RoleName.ADMIN).build();
         UUID rootId = UUID.randomUUID();
@@ -69,7 +72,13 @@ class AssignRoleUseCaseTest {
         when(roleRepository.findByNames(Set.of("ADMIN"))).thenReturn(List.of(admin));
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
+        useCase.setAuthAudit(authAudit);
+
         User updated = useCase.execute(new AssignRoleCommand(userId, Set.of("ADMIN"), rootId));
+
+        verify(authAudit).record("ROLE_CHANGED", userId, null,
+                java.util.Map.of("reason", "ADMIN", "actorId", rootId, "role", "ADMIN",
+                        "previousRole", "CUSTOMER"));
 
         assertThat(updated.getRoles()).extracting(role -> role.getName().name()).containsExactly("ADMIN");
         verify(refreshTokens).revokeAllActiveForUser(eq(userId), any(LocalDateTime.class), eq("ADMIN"));

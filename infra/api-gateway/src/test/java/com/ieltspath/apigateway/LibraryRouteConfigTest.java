@@ -62,7 +62,8 @@ class LibraryRouteConfigTest {
         }
         assertTrue(libraryIndex >= 0 && libraryIndex < contentIndex);
         assertEquals("lb://LIBRARY-SERVICE", yaml.getProperty(prefix + libraryIndex + "].uri"));
-        assertEquals("Path=/api/content/videos/**,/api/content/vocabulary/**,/api/content/admin/vocabulary/**",
+        assertEquals("Path=/api/content/videos/**,/api/content/vocabulary/**,/api/content/admin/vocabulary/**,"
+                        + "/api/library/admin/**",
                 yaml.getProperty(prefix + libraryIndex + "].predicates[0]"));
         assertEquals("Path=/api/content/**", yaml.getProperty(prefix + contentIndex + "].predicates[0]"));
         boolean hasContentJwtPrefix = false;

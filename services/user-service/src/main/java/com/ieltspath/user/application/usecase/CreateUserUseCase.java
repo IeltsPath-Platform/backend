@@ -18,10 +18,13 @@ import com.ieltspath.user.domain.vo.UserStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ieltspath.user.domain.exception.UserManagementRuleViolationException;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -35,6 +38,12 @@ public class CreateUserUseCase {
     private final PasswordEncoder passwordEncoder;
     private final PasswordPolicyService passwordPolicy;
 
+    private AuthAuditSupport authAudit;
+
+    @Autowired
+    void setAuthAudit(AuthAuditSupport authAudit) { this.authAudit = authAudit; }
+
+    /** Self registration passes no {@code actorId}; an administrator creating a staff account passes their own. */
     @Transactional
     public User execute(CreateUserCommand command) {
         log.info("Create local user requested roleCount={}", command.roles() == null ? 0 : command.roles().size());
@@ -50,6 +59,10 @@ public class CreateUserUseCase {
                 passwordEncoder.encode(requirePassword(command.password(), email.value(), command.fullName(), phoneNumber.value())),
                 new FullName(command.fullName()).value(), phoneNumber, resolveRoles(command.roles(), command.actorId()));
         User savedUser = userRepository.save(user);
+        if (authAudit != null && command.actorId() != null) {
+            authAudit.record("ADMIN_USER_CREATED", savedUser.getId(), null, Map.of("actorId", command.actorId(),
+                    "role", savedUser.getRoles().iterator().next().getName().name()));
+        }
         log.info("Create local user completed userId={} status={}", savedUser.getId(), savedUser.getStatus());
         return savedUser;
     }
@@ -60,6 +73,11 @@ public class CreateUserUseCase {
                 : requestedRoles.stream().map(role -> RoleName.from(role).name()).collect(Collectors.toSet());
         Set<RoleName> names = roleNames.stream().map(RoleName::valueOf).collect(Collectors.toSet());
         RoleAssignmentPolicy.validate(names);
+        // Learners register themselves; the administrator screen creates staff accounts only.
+        if (actorId != null && names.contains(RoleName.CUSTOMER)) {
+            throw new UserManagementRuleViolationException("STAFF_ROLE_REQUIRED",
+                    "Học viên tự đăng ký tài khoản. Hãy chọn một vai trò nhân sự.");
+        }
         if (names.contains(RoleName.ADMIN)) {
             boolean actorIsRoot = actorId != null && userRepository.findById(actorId).map(User::isRootAdmin).orElse(false);
             AdminManagementPolicy.requireCanCreateWithRoles(actorIsRoot, names);

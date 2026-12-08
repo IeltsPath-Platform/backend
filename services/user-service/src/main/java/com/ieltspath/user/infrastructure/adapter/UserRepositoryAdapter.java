@@ -92,6 +92,18 @@ public class UserRepositoryAdapter implements UserRepository {
     }
 
     @Override
+    public Map<UserStatus, Long> countByStatus() {
+        return userJpaRepository.countGroupedByStatus().stream()
+                .collect(Collectors.toMap(row -> UserStatus.valueOf((String) row[0]), row -> ((Number) row[1]).longValue()));
+    }
+
+    @Override
+    public Map<RoleName, Long> countByRole() {
+        return userJpaRepository.countGroupedByRole().stream()
+                .collect(Collectors.toMap(row -> RoleName.valueOf((String) row[0]), row -> ((Number) row[1]).longValue()));
+    }
+
+    @Override
     public UserPage findPage(RoleName role, UserStatus status, String search, int page, int size) {
         Page<UUID> ids = userJpaRepository.findPageIds(role == null ? null : role.name(),
                 status == null ? null : status.name(), search == null ? null : search.toLowerCase(Locale.ROOT),
