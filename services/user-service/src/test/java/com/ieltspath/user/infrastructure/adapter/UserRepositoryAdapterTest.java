@@ -102,14 +102,14 @@ class UserRepositoryAdapterTest {
         UserJpaEntity secondEntity = UserJpaEntity.builder().id(secondId).build();
         User first = UserFixtures.user().id(firstId).email(new Email("first@example.test")).build();
         User second = UserFixtures.user().id(secondId).email(new Email("second@example.test")).build();
-        when(userJpaRepository.findPageIds("ADMIN", "ACTIVE", "admin", PageRequest.of(0, 2, Sort.unsorted())))
+        when(userJpaRepository.findPageIds("ADMIN", "ACTIVE", "admin", null, PageRequest.of(0, 2, Sort.unsorted())))
                 .thenReturn(new PageImpl<>(List.of(firstId, secondId), PageRequest.of(0, 2), 3));
         when(userJpaRepository.findAllWithRolesByIdIn(List.of(firstId, secondId)))
                 .thenReturn(List.of(secondEntity, firstEntity));
         when(userMapper.toDomain(firstEntity)).thenReturn(first);
         when(userMapper.toDomain(secondEntity)).thenReturn(second);
 
-        UserPage page = repositoryAdapter.findPage(RoleName.ADMIN, UserStatus.ACTIVE, "Admin", 0, 2);
+        UserPage page = repositoryAdapter.findPage(RoleName.ADMIN, UserStatus.ACTIVE, "Admin", null, 0, 2);
 
         assertThat(page.content()).containsExactly(first, second);
         assertThat(page.totalElements()).isEqualTo(3);

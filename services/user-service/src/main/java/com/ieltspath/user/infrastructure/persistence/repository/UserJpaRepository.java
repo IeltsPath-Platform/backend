@@ -36,6 +36,7 @@ public interface UserJpaRepository extends JpaRepository<UserJpaEntity, UUID> {
                   WHERE ur.user_id = u.id AND r.name = :role))
               AND (CAST(:search AS varchar) IS NULL OR position(:search in lower(u.email)) > 0
                   OR position(:search in lower(u.full_name)) > 0)
+              AND (CAST(:excludedId AS varchar) IS NULL OR u.id <> CAST(CAST(:excludedId AS varchar) AS uuid))
             ORDER BY u.created_at ASC, u.id ASC
             """,
             countQuery = """
@@ -46,9 +47,10 @@ public interface UserJpaRepository extends JpaRepository<UserJpaEntity, UUID> {
                   WHERE ur.user_id = u.id AND r.name = :role))
               AND (CAST(:search AS varchar) IS NULL OR position(:search in lower(u.email)) > 0
                   OR position(:search in lower(u.full_name)) > 0)
+              AND (CAST(:excludedId AS varchar) IS NULL OR u.id <> CAST(CAST(:excludedId AS varchar) AS uuid))
             """, nativeQuery = true)
     Page<UUID> findPageIds(@Param("role") String role, @Param("status") String status,
-                           @Param("search") String search, Pageable pageable);
+                           @Param("search") String search, @Param("excludedId") String excludedId, Pageable pageable);
 
     @Query(value = "SELECT u.status, count(*) FROM users u WHERE u.status <> 'DELETED' GROUP BY u.status", nativeQuery = true)
     List<Object[]> countGroupedByStatus();
