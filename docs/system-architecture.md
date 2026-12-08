@@ -199,8 +199,10 @@ Tracing dùng Micrometer Tracing với OpenTelemetry và gửi OTLP. Mặc đị
 - Hạ tầng nằm trong `docker-compose.observability.yml`, chạy cùng `docker-compose.yml` với profile `observability`. Cần `GRAFANA_ADMIN_PASSWORD` trong `.env`. Chỉ Grafana publish cổng, và chỉ trên `127.0.0.1:3000`; Loki, Tempo và Alloy không mở ra host.
 
 Các service Java mở `/actuator/prometheus` trong mạng nội bộ; Gateway không route actuator. Metric
-`dead_letter_messages{queue}` là gauge độ sâu DLQ hiện tại ở Notification, Access và Learning. Nếu broker không trả được
-số lượng, gauge trả `NaN` để biểu thị trạng thái chưa biết.
+`dead_letter_messages{queue}` là gauge độ sâu DLQ hiện tại ở mọi service có consumer RabbitMQ. Nếu broker
+không trả được số lượng, gauge trả `NaN` để biểu thị trạng thái chưa biết. `infra/prometheus/rules/dead-letters.yml` cảnh
+báo khi một DLQ còn tin hoặc không đọc được quá 10 phút; cảnh báo chỉ tồn tại khi chạy profile `observability` và repo
+chưa cấu hình nơi nhận (Alertmanager).
 
 ## 4. Mô hình bảo mật
 
@@ -218,8 +220,18 @@ Client --external JWT--> Gateway: kiểm issuer, subject UUID, role hợp lệ
 - Role chuẩn (`CanonicalRoles.ALL`): `ADMIN`, `CUSTOMER`, `CONTENT_AUTHOR`, `EXAMINER`, `SALES_STAFF`. Đăng ký công khai
   chỉ tạo `CUSTOMER`.
 - Trong quản lý user, ADMIN không ngang quyền nhau: chỉ quản trị viên gốc (`users.root_admin`, một tài khoản, chỉ đặt
-  bằng SQL; demo là `admin@ielts.demo`) được phân quyền, cấp ADMIN và khóa/xóa/đặt lại mật khẩu admin khác; không ai đổi
+  bằng SQL; demo là `admin@ielts.demo`) được phân quyền, cấp ADMIN và khóa/đặt lại mật khẩu admin khác; không ai đổi
   tài khoản gốc qua API. Đây là cờ trong DB, không phải role mới (`AdminManagementPolicy`, `docs/contracts/user-management-v1.md`).
+- Từ 2026-12-07, với tài khoản người khác ADMIN chỉ: xem, tạo tài khoản nhân sự, phân quyền (admin gốc), đặt lại mật khẩu,
+  khóa (bắt buộc lý do)/mở khóa và điều chỉnh point. ADMIN không sửa họ tên, SĐT, hồ sơ học tập và không có thao tác xóa
+  tài khoản (khác SRS v1 FT-08 và màn User Detail của FDS v1). Mỗi thao tác tạo, phân quyền, khóa, đặt lại mật khẩu ghi
+  `actorId` vào `auth_audit_events` (best-effort, giữ 365 ngày); lịch sử point nằm ở access-service.
+- Chạy lại dead-letter: `/api/{access,assessments,learning,notifications,content,community,games,library}/admin/dead-letters`,
+  mọi ADMIN; log ghi id người chạy, hàng đợi, `max`, số đã chuyển và còn lại. Mọi service có consumer đều đăng ký đủ DLQ
+  của mình, kể cả DLQ `user-deleted` của Content, Community, Game, Library (Gateway chuyển `/api/library/admin/**` tới
+  Library); test chặn DLQ mới mà thiếu route ở Notification và các service mới thêm. Listener
+  kiểm routing key thì chạy lại qua exchange nguồn, còn lại gửi thẳng về queue. `GET .../{queue}/messages` chỉ trả
+  metadata, không trả nội dung tin. Chạy lại dừng giữa chừng trả 503 kèm số đã chuyển (`shared/common-events/README.md`).
 - Hai secret tách biệt: `EXTERNAL_JWT_SECRET`, `GATEWAY_INTERNAL_JWT_SECRET` (Base64, ≥ 32 byte). Giá trị không ghi trong
   tài liệu. Game WebSocket xác thực bằng ticket ngắn hạn cấp qua REST (`/ws/games/**` là public ở Gateway).
 

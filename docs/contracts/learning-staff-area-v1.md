@@ -59,19 +59,20 @@ learner (`422 NOTE_REQUIRED`, `422 NO_LEARNER`). `404` when the item is not in t
 ## Activity statistics (`ADMIN`)
 
 `GET /api/learning/admin/activity-stats?from=2026-09-01&to=2026-09-30` (ISO dates, both ends included). Activity means an
-answer in the question event log, not a login. Every day and week is in UTC, so the client must show them with that in mind.
+answer in the question event log, not a login. Every day and week is in Vietnam time (`Asia/Ho_Chi_Minh`; UTC before
+2026-12-07), including `from` and `to`. `weekStart` is the instant of that Monday midnight, so it reads as Sunday 17:00 UTC.
 
 ```json
 { "from": "2026-09-01", "to": "2026-09-30",
   "daily": [{ "day": "2026-09-01", "dau": 42, "wau": 120, "mau": 310 }],
-  "retention": [{ "weekStart": "2026-08-31T00:00:00Z", "size": 55, "week1": 0.42, "week2": 0.31, "week4": 0.2,
+  "retention": [{ "weekStart": "2026-08-30T17:00:00Z", "size": 55, "week1": 0.42, "week2": 0.31, "week4": 0.2,
                   "week8": null }] }
 ```
 
 - `dau`, `wau`, `mau`: distinct learners with an answer that day, in the 7 days up to and including it, and in the 30 days up
   to and including it.
 - `retention`: one entry per weekly cohort that starts in the range. A cohort is the learners whose first answer ever fell in
-  that week (weeks start on Monday, UTC). `weekN` (N = 1, 2, 4, 8) is the share of the cohort that answered during the 168
+  that week (weeks start on Monday, Vietnam time). `weekN` (N = 1, 2, 4, 8) is the share of the cohort that answered during the 168
   hours that start N weeks after the cohort week, and is `null` while that week has not ended, so it is never shown as a
   false zero.
 - `400 INVALID_RANGE` when `to` is before `from`, `400 RANGE_TOO_LONG` for more than 180 days.

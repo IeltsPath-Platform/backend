@@ -25,7 +25,7 @@ public class UpdateLearnerProfileUseCase {
         userLock.lock(command.userId());
         // Account deletion takes the same lock, so a deleted account is seen here and its profile is never refilled.
         userRepository.findById(command.userId())
-                .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng với id: " + command.userId()))
+                .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng."))
                 .requireNotDeleted();
         LearnerProfile profile = learnerProfileRepository.findByUserId(command.userId())
                 .orElseGet(() -> LearnerProfile.createDefault(command.userId(), command.displayName()));

@@ -10,7 +10,11 @@ import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitAdmin;
 import org.springframework.amqp.rabbit.support.DefaultMessagePropertiesConverter;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -22,6 +26,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public class DeadLetterReplayer {
     public static final int MAX_PER_CALL = 500;
+    public static final int MAX_PEEK = 50;
+    private static final int MAX_REASON_LENGTH = 300;
     private static final long CONFIRM_TIMEOUT_MILLIS = 5_000;
 
     private final ConnectionFactory connections;
@@ -76,9 +82,88 @@ public class DeadLetterReplayer {
                 }
             }
         } catch (Exception failure) {
-            throw new IllegalStateException("Dead-letter replay stopped after " + moved + " messages", failure);
+            throw new DeadLetterReplayStoppedException(moved, remainingAfterFailure(deadLetterQueue), failure);
         }
         return new ReplayResult(deadLetterQueue, moved, messagesIn(deadLetterQueue));
+    }
+
+    /**
+     * Describes the messages at the head of a dead-letter queue without consuming them: each is taken unacknowledged and all
+     * are handed back at the end, so the queue keeps them in place (the broker marks them redelivered).
+     *
+     * @param limit how many to describe, kept between 1 and {@value #MAX_PEEK}
+     */
+    public List<DeadLetterMessage> peek(String deadLetterQueue, int limit) {
+        if (routes.stream().noneMatch(route -> route.deadLetterQueue().equals(deadLetterQueue))) {
+            throw new UnknownDeadLetterQueueException(deadLetterQueue);
+        }
+        int wanted = Math.max(1, Math.min(limit, MAX_PEEK));
+        List<DeadLetterMessage> messages = new ArrayList<>();
+        try (var connection = connections.createConnection()) {
+            Channel channel = connection.createChannel(false);
+            try {
+                long lastTag = 0;
+                while (messages.size() < wanted) {
+                    GetResponse response = channel.basicGet(deadLetterQueue, false);
+                    if (response == null) {
+                        break;
+                    }
+                    lastTag = response.getEnvelope().getDeliveryTag();
+                    messages.add(describe(converter.toMessageProperties(response.getProps(), response.getEnvelope(), "UTF-8")));
+                }
+                if (lastTag > 0) {
+                    channel.basicNack(lastTag, true, true);
+                }
+            } finally {
+                // Closing the channel also returns anything still unacknowledged when reading failed.
+                if (channel.isOpen()) {
+                    channel.close();
+                }
+            }
+        } catch (Exception failure) {
+            throw new IllegalStateException("Could not read the dead-letter queue " + deadLetterQueue, failure);
+        }
+        return messages;
+    }
+
+    private static DeadLetterMessage describe(MessageProperties properties) {
+        Map<String, Object> headers = properties.getHeaders();
+        int attempts = headers.get(MessageHeaders.RETRY_COUNT) instanceof Number count ? count.intValue() : 0;
+        int rejections = 0;
+        Instant lastFailedAt = null;
+        Object routingKey = headers.get(MessageHeaders.ORIGINAL_ROUTING_KEY);
+        List<Map<String, ?>> deaths = properties.getXDeathHeader();
+        for (Map<String, ?> death : deaths == null ? List.<Map<String, ?>>of() : deaths) {
+            if (!"rejected".equals(String.valueOf(death.get("reason")))) {
+                continue;
+            }
+            if (death.get("count") instanceof Number count) {
+                rejections += count.intValue();
+            }
+            if (death.get("time") instanceof Date time && (lastFailedAt == null || time.toInstant().isAfter(lastFailedAt))) {
+                lastFailedAt = time.toInstant();
+            }
+            if (routingKey == null && death.get("routing-keys") instanceof List<?> keys && !keys.isEmpty()) {
+                routingKey = keys.get(0);
+            }
+        }
+        // Consumers name their reason header after their own service: x-<service>-failure.
+        String failure = headers.entrySet().stream()
+                .filter(header -> header.getKey().startsWith("x-") && header.getKey().endsWith("-failure"))
+                .map(header -> String.valueOf(header.getValue()))
+                .findFirst()
+                .map(reason -> reason.length() > MAX_REASON_LENGTH ? reason.substring(0, MAX_REASON_LENGTH) : reason)
+                .orElse(null);
+        return new DeadLetterMessage(properties.getMessageId(), properties.getType(),
+                routingKey == null ? null : routingKey.toString(), Math.max(attempts, rejections), lastFailedAt, failure);
+    }
+
+    private Long remainingAfterFailure(String deadLetterQueue) {
+        try {
+            return messagesIn(deadLetterQueue);
+        } catch (RuntimeException brokerUnavailable) {
+            return null;
+        }
     }
 
     /** @return true when one message was moved, false when the dead-letter queue was empty. */

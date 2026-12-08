@@ -50,6 +50,18 @@ public interface UserJpaRepository extends JpaRepository<UserJpaEntity, UUID> {
     Page<UUID> findPageIds(@Param("role") String role, @Param("status") String status,
                            @Param("search") String search, Pageable pageable);
 
+    @Query(value = "SELECT u.status, count(*) FROM users u WHERE u.status <> 'DELETED' GROUP BY u.status", nativeQuery = true)
+    List<Object[]> countGroupedByStatus();
+
+    @Query(value = """
+            SELECT r.name, count(*) FROM user_roles ur
+            JOIN roles r ON r.id = ur.role_id
+            JOIN users u ON u.id = ur.user_id
+            WHERE u.status <> 'DELETED'
+            GROUP BY r.name
+            """, nativeQuery = true)
+    List<Object[]> countGroupedByRole();
+
     // No entity graph: fetching the roles collection together with a page limit would page in memory.
     List<UserJpaEntity> findByIdGreaterThanOrderByIdAsc(UUID id, org.springframework.data.domain.Pageable pageable);
 

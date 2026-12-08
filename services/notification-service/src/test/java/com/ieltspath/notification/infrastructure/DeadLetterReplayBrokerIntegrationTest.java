@@ -3,9 +3,18 @@ package com.ieltspath.notification.infrastructure;
 import com.ieltspath.events.access.AccessMessaging;
 import com.ieltspath.events.access.SubscriptionGrantedTopology;
 import com.ieltspath.events.messaging.DeadLetterReplayer;
+import com.ieltspath.events.messaging.DeadLetterRoute;
+import com.ieltspath.events.messaging.DeadLetterReplayStoppedException;
+import com.ieltspath.events.messaging.UnknownDeadLetterQueueException;
+import org.springframework.amqp.core.AmqpAdmin;
+import org.springframework.amqp.rabbit.connection.ConnectionFactory;
+import java.util.List;
 import com.ieltspath.events.messaging.ReplayResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.amqp.core.Declarables;
+import org.springframework.amqp.core.Queue;
+import org.springframework.context.ApplicationContext;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageBuilder;
 import org.springframework.amqp.core.MessageProperties;
@@ -22,6 +31,9 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
@@ -60,6 +72,9 @@ class DeadLetterReplayBrokerIntegrationTest {
     @Autowired RabbitTemplate rabbit;
     @Autowired JdbcTemplate jdbc;
     @Autowired DeadLetterReplayer replayer;
+    @Autowired ApplicationContext context;
+    @Autowired ConnectionFactory connections;
+    @Autowired AmqpAdmin amqpAdmin;
 
     @BeforeEach
     void clean() {
@@ -94,6 +109,63 @@ class DeadLetterReplayBrokerIntegrationTest {
                 .anyMatch(c -> c.deadLetterQueue().equals(SubscriptionGrantedTopology.DLQ) && c.messages() == 1)),
                 "the listener refused it again, so it is back in the dead-letter queue");
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM notifications", Integer.class));
+    }
+
+    @Test
+    void peekingDescribesAParkedMessageAndLeavesItWhereItIs() throws Exception {
+        String messageId = parkOneMalformedMessage();
+
+        for (int call = 0; call < 2; call++) {
+            var seen = replayer.peek(SubscriptionGrantedTopology.DLQ, 20);
+
+            assertEquals(1, seen.size());
+            assertEquals(messageId, seen.get(0).messageId());
+        }
+        assertTrue(eventually(() -> waiting() == 1), "peeking consumed nothing");
+        assertThrows(UnknownDeadLetterQueueException.class, () -> replayer.peek("some.other.queue", 1));
+    }
+
+    @Test
+    void aReplayTheBrokerRefusesKeepsTheMessageAndSaysHowFarItGot() throws Exception {
+        parkOneMalformedMessage();
+        DeadLetterReplayer nowhere = new DeadLetterReplayer(connections, amqpAdmin,
+                List.of(DeadLetterRoute.toQueue(SubscriptionGrantedTopology.DLQ, "no.such.queue")));
+
+        DeadLetterReplayStoppedException stopped = assertThrows(DeadLetterReplayStoppedException.class,
+                () -> nowhere.replay(SubscriptionGrantedTopology.DLQ, 10));
+
+        assertEquals(0, stopped.moved());
+        assertTrue(eventually(() -> waiting() == 1), "the message stayed in the dead-letter queue");
+    }
+
+    private String parkOneMalformedMessage() throws InterruptedException {
+        String messageId = UUID.randomUUID().toString();
+        rabbit.send(AccessMessaging.EXCHANGE, AccessMessaging.SUBSCRIPTION_GRANTED_ROUTING_KEY,
+                MessageBuilder.withBody("not json".getBytes(StandardCharsets.UTF_8))
+                        .setContentType(MessageProperties.CONTENT_TYPE_JSON).setMessageId(messageId).build());
+        assertTrue(eventually(() -> waiting() == 1), "the malformed message reached the dead-letter queue");
+        return messageId;
+    }
+
+    private long waiting() {
+        return replayer.counts().stream().filter(c -> c.deadLetterQueue().equals(SubscriptionGrantedTopology.DLQ))
+                .mapToLong(c -> c.messages()).sum();
+    }
+
+    /** A queue added without a route would fill up unseen: not listed, not measured, not replayable. */
+    @Test
+    void everyDeadLetterQueueThisServiceDeclaresCanBeSeenAndReplayed() {
+        Set<String> declared = new HashSet<>();
+        context.getBeansOfType(Queue.class).values().forEach(queue -> declared.add(queue.getName()));
+        context.getBeansOfType(Declarables.class).values().forEach(group -> group.getDeclarablesByType(Queue.class)
+                .forEach(queue -> declared.add(queue.getName())));
+        // The learning mail queues are declared only when mail is on, which it is not here.
+        LearningMailTopology.QUEUES.forEach(queue -> declared.add(queue + ".dlq"));
+        declared.removeIf(name -> !name.endsWith(".dlq"));
+
+        Set<String> routed = replayer.routes().stream().map(DeadLetterRoute::deadLetterQueue).collect(Collectors.toSet());
+
+        assertEquals(Set.of(), declared.stream().filter(name -> !routed.contains(name)).collect(Collectors.toSet()));
     }
 
     @Test
