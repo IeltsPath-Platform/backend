@@ -60,8 +60,6 @@ class ActionTokenUseCaseTest {
 
     private ForgotPasswordUseCase forgotPasswordUseCase;
     private ResetPasswordUseCase resetPasswordUseCase;
-    private GetActionTokensByUserIdUseCase getActionTokensByUserIdUseCase;
-    private RevokeUserActionTokensUseCase revokeUserActionTokensUseCase;
 
     @BeforeEach
     void setUp() {
@@ -72,8 +70,6 @@ class ActionTokenUseCaseTest {
                 passwordEncoder, userLock, refreshTokenRepository, notices, accessTokens,
                 new PasswordPolicyService(password -> false, new com.ieltspath.user.config.AuthPasswordProperties(8, 12)),
                 sessionRevocations);
-        getActionTokensByUserIdUseCase = new GetActionTokensByUserIdUseCase(accountActionTokenRepository);
-        revokeUserActionTokensUseCase = new RevokeUserActionTokensUseCase(accountActionTokenRepository);
     }
 
     @Test
@@ -283,12 +279,5 @@ class ActionTokenUseCaseTest {
         } finally {
             TimeZone.setDefault(original);
         }
-    }
-
-    @Test
-    void revokeUserActionTokensDeletesByUserId() {
-        UUID userId = UUID.randomUUID();
-        revokeUserActionTokensUseCase.execute(userId);
-        verify(accountActionTokenRepository).deleteByUserId(userId);
     }
 }

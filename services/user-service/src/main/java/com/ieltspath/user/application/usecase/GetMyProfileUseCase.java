@@ -20,7 +20,7 @@ public class GetMyProfileUseCase {
     public User execute(UUID userId) {
         log.info("Get my profile requested userId={}", userId);
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException("Không tìm thấy hồ sơ người dùng: " + userId));
+                .orElseThrow(() -> new UserNotFoundException("Không tìm thấy hồ sơ người dùng."));
         log.info("Get my profile completed userId={}", user.getId());
         return user;
     }

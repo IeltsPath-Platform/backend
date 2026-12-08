@@ -19,6 +19,7 @@ import com.ieltspath.community.domain.vo.PostCategory;
 import com.ieltspath.community.domain.vo.ReactionType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.amqp.core.AmqpAdmin;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -28,6 +29,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -54,6 +56,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class CommunityOutboxUseCaseIntegrationTest {
     @Container
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:15-alpine");
+
+    /** {@code spring.rabbitmq.dynamic=false} leaves no admin, which the dead-letter replayer needs to start. */
+    @MockitoBean
+    AmqpAdmin amqpAdmin;
 
     private static final UUID AUTHOR = UUID.fromString("10000000-0000-4000-8000-000000000021");
     private static final UUID ACTOR = UUID.fromString("10000000-0000-4000-8000-000000000022");

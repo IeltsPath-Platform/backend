@@ -79,7 +79,7 @@ public class RefreshTokenUseCase {
         }
 
         User user = userRepository.findById(storedToken.getUserId())
-                .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng: " + storedToken.getUserId()));
+                .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng."));
         if (user.getStatus() != UserStatus.ACTIVE) {
             throw invalidToken();
         }

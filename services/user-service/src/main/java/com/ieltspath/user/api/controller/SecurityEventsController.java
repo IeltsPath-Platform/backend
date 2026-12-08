@@ -16,12 +16,17 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/users")
 @RequiredArgsConstructor
 public class SecurityEventsController {
+    /** Only an administrator causes these, including in older rows that name no actor. */
+    private static final Set<String> ADMINISTRATOR_ONLY_EVENTS = Set.of("ADMIN_USER_CREATED", "ROLE_CHANGED",
+            "ACCOUNT_STATUS_CHANGED");
+
     private final GetAuthAuditEventsUseCase getAuthAuditEvents;
     private final CurrentUserProvider currentUser;
 
@@ -33,12 +38,14 @@ public class SecurityEventsController {
     }
 
     /**
-     * An event with an {@code actorId} was done by someone else, such as an administrator resetting the password. Its
-     * address, browser and actor belong to that person, so the account owner sees only that it happened.
+     * An administrator-only event, or one with an {@code actorId}, was done by someone else. Its address, browser and
+     * actor belong to that person, so the account owner sees only that it happened.
      */
     private static AuthAuditEventResponse forOwner(AuthAuditEventResult event) {
-        if (event.detail() == null || !event.detail().containsKey("actorId")) return AuthAuditEventResponse.from(event);
-        Map<String, Object> detail = new HashMap<>(event.detail());
+        boolean byAnotherPerson = ADMINISTRATOR_ONLY_EVENTS.contains(event.eventType())
+                || event.detail() != null && event.detail().containsKey("actorId");
+        if (!byAnotherPerson) return AuthAuditEventResponse.from(event);
+        Map<String, Object> detail = event.detail() == null ? new HashMap<>() : new HashMap<>(event.detail());
         detail.remove("actorId");
         return new AuthAuditEventResponse(event.id(), event.eventType(), null, null, event.correlationId(), detail,
                 event.createdAt());

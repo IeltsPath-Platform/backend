@@ -26,7 +26,7 @@ public class GetLearnerProfileUseCase {
 
     private LearnerProfile createDefaultProfile(UUID userId) {
         String fullName = userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng với id: " + userId))
+                .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng."))
                 .getFullName();
         return learnerProfileRepository.save(LearnerProfile.createDefault(userId, fullName));
     }

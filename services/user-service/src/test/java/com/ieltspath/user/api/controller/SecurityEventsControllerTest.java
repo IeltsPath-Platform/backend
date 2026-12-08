@@ -1,5 +1,7 @@
 package com.ieltspath.user.api.controller;
 
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import com.ieltspath.commonsecurity.config.CommonSecurityAutoConfiguration;
 import com.ieltspath.commonsecurity.currentuser.CurrentUserProvider;
 import com.ieltspath.user.api.exception.GlobalExceptionHandler;
@@ -79,6 +81,25 @@ class SecurityEventsControllerTest {
                 .andExpect(jsonPath("$.items[0].eventType").value("PASSWORD_RESET"))
                 .andExpect(jsonPath("$.items[0].detail.method").value("ADMIN"))
                 .andExpect(jsonPath("$.items[0].detail.actorId").doesNotExist())
+                .andExpect(jsonPath("$.items[0].ipAddress").isEmpty())
+                .andExpect(jsonPath("$.items[0].userAgent").isEmpty());
+    }
+
+    /** Rows written before the actor was recorded still carry the administrator's address and browser. */
+    @ParameterizedTest
+    @ValueSource(strings = {"ROLE_CHANGED", "ACCOUNT_STATUS_CHANGED"})
+    @WithMockUser
+    void hidesWhereAnAdministratorActedFromEvenWhenTheOldRowNamesNoActor(String eventType) throws Exception {
+        UUID userId = UUID.randomUUID();
+        when(currentUser.requireUserId()).thenReturn(userId);
+        when(getEvents.execute(eq(userId), any(), isNull())).thenReturn(new PageResult<>(List.of(
+                new AuthAuditEventResult(UUID.randomUUID(), userId, eventType, "198.51.100.*", "Admin browser",
+                        "request-3", Map.of("reason", "ADMIN"), LocalDateTime.now())), 0, 50, 1));
+
+        mvc.perform(get("/api/users/me/security-events"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].eventType").value(eventType))
+                .andExpect(jsonPath("$.items[0].detail.reason").value("ADMIN"))
                 .andExpect(jsonPath("$.items[0].ipAddress").isEmpty())
                 .andExpect(jsonPath("$.items[0].userAgent").isEmpty());
     }
