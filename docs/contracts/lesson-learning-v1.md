@@ -271,12 +271,14 @@ reviews send `minQuestions = 1` and `shortWritingOnly = true` (see
   empty `quickCheck` and `writing: {failedSentence: {excerpt, reason?, fix?}}`. The sentence is an exact quote of the learner's
   graded essay (the essay that raised the review, or after a failed prompt the essay that failed it) taken from a FAIL
   checklist item, a FAIL knowledge point judgment, or an error marked against the point; a grade that only has bands quotes
-  nothing, and `failedSentence` is then omitted. `POST /reviews/{reviewId}/theory-check` with `answers: []` (the quick check
+  nothing, and `failedSentence` is then omitted. When that essay was a short answer judged by a checklist the reminder also
+  has `writing.failedEssay: {submissionId, prompt, checklist: [{code, criterion}]}`; the client reads the essay and its
+  grade from `GET /writing-submissions/{submissionId}`. `POST /reviews/{reviewId}/theory-check` with `answers: []` (the quick check
   is optional) moves the review to `PRACTICE`.
 - **Prompt.** At `PRACTICE` the response has `set: {reviewSetId, packageId, packageVersionId, questions: []}` and
   `writing: {attempt}`, where `attempt` is the practice attempt view of the one-question package (the same shape as
-  `GET /practice-attempts/{id}`, with the essay's `format`, `maxWords` and checklist, and its `sampleAnswer` where the
-  attempt view gives one). The attempt is a free practice attempt that belongs to the review; repeated GETs return the same
+  `GET /practice-attempts/{id}`, with the essay's `format`, `maxWords` and checklist). The `sampleAnswer` is withheld
+  from both responses until the essay is graded. The attempt is a free practice attempt that belongs to the review; repeated GETs return the same
   set and attempt. `maxFailedSets` is `2` while the review blocks and `null` otherwise.
 - **Writing.** The learner writes through `POST /practice-attempts/{attemptId}/essays/{questionVersionId}/submissions`
   (AI grading only; the examiner route refuses it). A free attempt accepts essays only while it is the open set of a
