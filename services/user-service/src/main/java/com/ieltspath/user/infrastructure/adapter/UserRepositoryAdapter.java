@@ -104,9 +104,10 @@ public class UserRepositoryAdapter implements UserRepository {
     }
 
     @Override
-    public UserPage findPage(RoleName role, UserStatus status, String search, int page, int size) {
+    public UserPage findPage(RoleName role, UserStatus status, String search, UUID excludedId, int page, int size) {
         Page<UUID> ids = userJpaRepository.findPageIds(role == null ? null : role.name(),
                 status == null ? null : status.name(), search == null ? null : search.toLowerCase(Locale.ROOT),
+                excludedId == null ? null : excludedId.toString(),
                 PageRequest.of(page, size, Sort.unsorted()));
         if (ids.isEmpty()) return new UserPage(List.of(), page, size, ids.getTotalElements());
 

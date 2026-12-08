@@ -25,7 +25,8 @@ public interface UserRepository {
     Map<UserStatus, Long> countByStatus();
     /** Accounts per role, without self-deleted ones. A role with no account is left out. */
     Map<RoleName, Long> countByRole();
-    UserPage findPage(RoleName role, UserStatus status, String search, int page, int size);
+    /** {@code excludedId}, when given, is left out of both the rows and the total. */
+    UserPage findPage(RoleName role, UserStatus status, String search, UUID excludedId, int page, int size);
     /** Up to {@code limit} users whose id sorts after {@code lastId}, in id order, for walking all accounts in batches. */
     List<User> findAfterId(UUID lastId, int limit);
 }

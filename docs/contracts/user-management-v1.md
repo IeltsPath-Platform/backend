@@ -46,6 +46,13 @@ New passwords for registration, administrator-created users, password changes, a
 Compared with the previous contract, `GET /api/users` returned an array; it now returns `{ "content": [...], "page": 0, "size": 25, "totalElements": 0, "totalPages": 0 }`.
 `page` is zero-based. `size` defaults to 25 and must be 1–100. Optional `role`, `status`, and `search` filters are applied in the database; `search` matches email or full name without case sensitivity. Results are ordered by creation time and then `id` for a stable page boundary. Invalid page parameters return HTTP 400 with a Vietnamese message. Any request that cannot be read (a malformed body, an unknown enum value, an id that is not a UUID) also returns 400.
 
+`excludeSelf=true` (added 2026-12-08, default `false`) leaves the caller's own account out of `content` and the totals.
+
+### Learner search for the sales manager
+
+`GET /api/users/learners?page=0&size=10&search=` requires `STAFF_MANAGER`. It lists only `CUSTOMER` accounts, in the
+same page shape, and each row has only `id`, `email`, `fullName`, and `status`. `size` defaults to 10 and must be 1–100.
+
 ## Password reset by an administrator
 
 `PUT /api/users/{id}/password` with `{"newPassword": "..."}` is for a user who cannot sign in. The new password follows the

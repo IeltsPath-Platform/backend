@@ -72,8 +72,10 @@ public class UserManagementController {
                                      @RequestParam(defaultValue = "25") int size,
                                      @RequestParam(required = false) String role,
                                      @RequestParam(required = false) String status,
-                                     @RequestParam(required = false) String search) {
-        var result = getUsersPageUseCase.execute(page, size, role, status, search);
+                                     @RequestParam(required = false) String search,
+                                     @RequestParam(defaultValue = "false") boolean excludeSelf) {
+        var result = getUsersPageUseCase.execute(page, size, role, status, search,
+                excludeSelf ? currentUserProvider.requireUserId() : null);
         return new UserPageResponse(result.content().stream().map(this::toUserResponse).toList(), result.page(),
                 result.size(), result.totalElements(), result.totalPages());
     }

@@ -66,7 +66,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(UserManagementController.class)
+@WebMvcTest({UserManagementController.class, LearnerDirectoryController.class})
 @ImportAutoConfiguration(CommonSecurityAutoConfiguration.class)
 @TestPropertySource(properties = {
     "app.auth.external-jwt-issuer=urn:code-base:auth",
@@ -118,6 +118,27 @@ class UserManagementControllerSecurityTest {
     }
 
     @Test
+    void onlyTheSalesManagerSearchesLearners() throws Exception {
+        when(getUsersPageUseCase.execute(0, 10, "CUSTOMER", null, "minh", null))
+                .thenReturn(new com.ieltspath.user.domain.result.UserPage(List.of(), 0, 10, 0));
+        String manager = signedToken(INTERNAL_SECRET, UUID.randomUUID(), INTERNAL_ISSUER, List.of("STAFF_MANAGER"));
+        String admin = signedToken(INTERNAL_SECRET, UUID.randomUUID(), INTERNAL_ISSUER, List.of("ADMIN"));
+
+        mockMvc.perform(get("/api/users/learners").param("search", "minh")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+
+        mockMvc.perform(get("/api/users/learners")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/users")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + manager))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void customerCannotAccessAnyAdminEndpoint() throws Exception {
         UUID userId = UUID.randomUUID();
         String customerToken = signedToken(INTERNAL_SECRET, userId, INTERNAL_ISSUER, List.of("CUSTOMER"));
@@ -165,7 +186,7 @@ class UserManagementControllerSecurityTest {
 
     @Test
     void adminCanListUsers() throws Exception {
-        when(getUsersPageUseCase.execute(0, 25, null, null, null)).thenReturn(new UserPage(List.of(), 0, 25, 0));
+        when(getUsersPageUseCase.execute(0, 25, null, null, null, null)).thenReturn(new UserPage(List.of(), 0, 25, 0));
         String adminToken = signedToken(INTERNAL_SECRET, UUID.randomUUID(), INTERNAL_ISSUER, List.of("ADMIN"));
 
         mockMvc.perform(get("/api/users")
@@ -194,7 +215,7 @@ class UserManagementControllerSecurityTest {
 
     @Test
     void passesUserListFiltersAndPageParametersToTheUseCase() throws Exception {
-        when(getUsersPageUseCase.execute(1, 20, "ADMIN", "LOCKED", "minh"))
+        when(getUsersPageUseCase.execute(1, 20, "ADMIN", "LOCKED", "minh", null))
                 .thenReturn(new UserPage(List.of(), 1, 20, 0));
         String adminToken = signedToken(INTERNAL_SECRET, UUID.randomUUID(), INTERNAL_ISSUER, List.of("ADMIN"));
 
@@ -204,7 +225,7 @@ class UserManagementControllerSecurityTest {
                 .andExpect(jsonPath("$.page").value(1))
                 .andExpect(jsonPath("$.size").value(20));
 
-        verify(getUsersPageUseCase).execute(1, 20, "ADMIN", "LOCKED", "minh");
+        verify(getUsersPageUseCase).execute(1, 20, "ADMIN", "LOCKED", "minh", null);
     }
 
     @Test
