@@ -23,7 +23,7 @@ public class UpdateUserUseCase {
         // concurrent account deletion would write the old email, password and status back.
         userLock.lock(command.userId());
         User user = userRepository.findById(command.userId())
-                .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng: " + command.userId()));
+                .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng."));
         PhoneNumber phoneNumber = PhoneNumber.parse(command.phoneNumber());
         if (phoneNumber.value() != null && userRepository.existsByPhoneNumberAndIdNot(phoneNumber.value(), command.userId())) {
             throw new PhoneAlreadyExistsException("Số điện thoại đã tồn tại: " + phoneNumber.value());

@@ -5,6 +5,7 @@ import com.ieltspath.access.application.result.PointLedgerResult;
 import com.ieltspath.access.domain.aggregate.PointWallet;
 import com.ieltspath.access.domain.entity.PointLedgerEntry;
 import com.ieltspath.access.domain.exception.InsufficientPointsException;
+import com.ieltspath.access.domain.exception.PointBalanceLimitException;
 import com.ieltspath.access.domain.repository.PointLedgerRepository;
 import com.ieltspath.access.domain.repository.PointWalletRepository;
 import com.ieltspath.access.domain.vo.PointTransactionType;
@@ -26,7 +27,7 @@ import static org.mockito.Mockito.when;
 class AdjustPointsUseCaseTest {
     private final PointWalletRepository wallets = mock(PointWalletRepository.class);
     private final PointLedgerRepository ledger = mock(PointLedgerRepository.class);
-    private final AdjustPointsUseCase useCase = new AdjustPointsUseCase(wallets, ledger);
+    private final AdjustPointsUseCase useCase = new AdjustPointsUseCase(wallets, ledger, new PointBalanceLimit(1000));
     private final UUID userId = UUID.randomUUID();
     private PointWallet wallet;
 
@@ -57,6 +58,22 @@ class AdjustPointsUseCaseTest {
         assertThat(wallet.getBalance()).isEqualTo(30);
         verify(wallets, never()).save(any());
         verify(ledger, never()).save(any());
+    }
+
+    @Test
+    void anAdjustmentPastTheWalletLimitIsRefused() {
+        assertThatThrownBy(() -> useCase.execute(new AdjustPointsCommand(userId, 971, "Too much", "idem-over")))
+                .isInstanceOf(PointBalanceLimitException.class)
+                .hasMessageContaining("chỉ cộng thêm được 970 point");
+        assertThat(wallet.getBalance()).isEqualTo(30);
+        verify(ledger, never()).save(any());
+    }
+
+    @Test
+    void anAdjustmentMayFillTheWalletExactly() {
+        useCase.execute(new AdjustPointsCommand(userId, 970, "Fill", "idem-full"));
+
+        assertThat(wallet.getBalance()).isEqualTo(1000);
     }
 
     @Test

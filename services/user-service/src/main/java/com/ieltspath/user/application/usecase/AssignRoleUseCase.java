@@ -8,6 +8,7 @@ import com.ieltspath.user.domain.exception.UserNotFoundException;
 import com.ieltspath.user.domain.exception.UserManagementRuleViolationException;
 import com.ieltspath.user.domain.repository.RoleRepository;
 import com.ieltspath.user.domain.repository.UserRepository;
+import com.ieltspath.user.domain.service.AdminManagementPolicy;
 import com.ieltspath.user.domain.service.RoleAssignmentPolicy;
 import com.ieltspath.user.domain.vo.RoleName;
 import com.ieltspath.user.domain.vo.UserStatus;
@@ -50,36 +51,45 @@ public class AssignRoleUseCase {
         // Lock before the first read; a copy read earlier stays cached and could overwrite a concurrent deletion.
         userLock.lock(command.userId());
         User user = userRepository.findById(command.userId())
-                .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng: " + command.userId()));
+                .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng."));
         if (command.roles() == null || command.roles().isEmpty()) {
             throw new RoleNotFoundException("Cần chọn ít nhất một vai trò");
         }
+        boolean actorIsRoot = userRepository.findById(command.actorId()).map(User::isRootAdmin).orElse(false);
+        AdminManagementPolicy.requireCanChangeRoles(actorIsRoot, user);
         Set<String> names = command.roles().stream()
                 .map(role -> RoleName.from(role).name())
                 .collect(Collectors.toSet());
         Set<RoleName> roleNames = names.stream().map(RoleName::valueOf).collect(Collectors.toSet());
         RoleAssignmentPolicy.validate(roleNames);
-        boolean currentlyAdmin = user.getRoles().stream().anyMatch(role -> role.getName() == RoleName.ADMIN);
-        if (command.userId().equals(command.actorId()) && currentlyAdmin && !roleNames.contains(RoleName.ADMIN)) {
-            throw new UserManagementRuleViolationException(
-                    "SELF_ADMIN_REMOVAL", "An administrator cannot remove their own ADMIN role");
-        }
-        boolean activeAdmin = user.getStatus() == UserStatus.ACTIVE && currentlyAdmin;
+        // Removing one's own ADMIN cannot happen here: only the root changes roles, and nobody changes the root's.
+        boolean activeAdmin = user.getStatus() == UserStatus.ACTIVE && user.isAdmin();
         if (activeAdmin && !roleNames.contains(RoleName.ADMIN) && activeAdminIds.size() <= 1) {
-            throw new UserManagementRuleViolationException("LAST_ADMIN", "The last active administrator cannot lose ADMIN");
+            throw new UserManagementRuleViolationException("LAST_ADMIN",
+                    "Không thể gỡ vai trò của quản trị viên đang hoạt động cuối cùng.");
         }
         Set<Role> roles = new HashSet<>(roleRepository.findByNames(names));
         if (roles.size() != names.size()) {
             throw new RoleNotFoundException("Một hoặc nhiều vai trò không tồn tại");
         }
+        String previousRole = user.getRoles().stream().map(role -> role.getName().name()).sorted().findFirst().orElse(null);
         user.assignRoles(roles);
         User saved = userRepository.save(user);
         refreshTokens.revokeAllActiveForUser(user.getId(), LocalDateTime.now(), "ADMIN");
         accessTokens.revokeUser(user.getId(), Instant.now());
         sessionRevocations.allSessions(user.getId(), SessionRevocationOutbox.ADMIN);
         if (authAudit != null) authAudit.record("ROLE_CHANGED", user.getId(), null,
-                java.util.Map.of("reason", "ADMIN"));
+                roleChangeDetail(command.actorId(), previousRole, roleNames.iterator().next().name()));
         if (authMetrics != null) authMetrics.record("auth.session.revoked", "reason", "ADMIN");
         return saved;
+    }
+
+    private static java.util.Map<String, Object> roleChangeDetail(java.util.UUID actorId, String previousRole, String role) {
+        var detail = new java.util.HashMap<String, Object>();
+        detail.put("reason", "ADMIN");
+        detail.put("actorId", actorId);
+        detail.put("role", role);
+        if (previousRole != null) detail.put("previousRole", previousRole);
+        return detail;
     }
 }

@@ -204,6 +204,8 @@ class InternalLearningContentControllerTest {
             mock(GetActiveKnowledgePrerequisitesUseCase.class);
     private final com.ieltspath.content.application.usecase.GetPlacementTestPackagesUseCase placementTests =
             mock(com.ieltspath.content.application.usecase.GetPlacementTestPackagesUseCase.class);
+    private final com.ieltspath.content.application.usecase.GetMockTestPackagesUseCase mockTests =
+            mock(com.ieltspath.content.application.usecase.GetMockTestPackagesUseCase.class);
     private final ResolvePracticeTestKeysUseCase resolvePracticeTestKeys = mock(ResolvePracticeTestKeysUseCase.class);
     private MockMvc mockMvc;
 
@@ -213,11 +215,26 @@ class InternalLearningContentControllerTest {
         validator.afterPropertiesSet();
         mockMvc = MockMvcBuilders.standaloneSetup(new InternalLearningContentController(topicSequence, freeCourseIds, topicLessons,
                         lessonContent, testPackages, search, packageVersion, lessonPracticeSets, topicPracticeSets,
-                        availability, courseTests, placementTests, errorTypes, activeKnowledgePrerequisites,
+                        availability, courseTests, placementTests, mockTests, errorTypes, activeKnowledgePrerequisites,
                         resolvePracticeTestKeys, new MediaReferencePolicy("")))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setValidator(validator)
                 .build();
+    }
+
+    @Test
+    void publishedMockExamsAreListedWithTheirPremiumTag() throws Exception {
+        UUID packageId = UUID.randomUUID();
+        UUID versionId = UUID.randomUUID();
+        when(mockTests.execute()).thenReturn(List.of(
+                new com.ieltspath.content.application.result.MockPackageResult(packageId, versionId, "MOCK-1", "Mock exam 1", true)));
+
+        mockMvc.perform(get("/internal/learning-content/mock-packages"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].packageId").value(packageId.toString()))
+                .andExpect(jsonPath("$[0].packageVersionId").value(versionId.toString()))
+                .andExpect(jsonPath("$[0].code").value("MOCK-1"))
+                .andExpect(jsonPath("$[0].premiumOnly").value(true));
     }
 
     @Test
@@ -392,6 +409,7 @@ class InternalLearningContentControllerTest {
     void lessonBlocksCarryOnlyTheirOwnFieldsAndAnswerSpecsAsJson() throws Exception {
         UUID lessonId = UUID.randomUUID();
         UUID kp = UUID.randomUUID();
+        UUID questionId = UUID.randomUUID();
         when(lessonContent.execute(lessonId, false)).thenReturn(new LessonContentResult(lessonId, UUID.randomUUID(), "L1",
                 "Câu chủ đề nằm ở đâu", null, 1, List.of(), List.of(
                 new LessonContentResult.Block(UUID.randomUUID(), BlockType.TEXT, null, 1, "Mẹo", null, null, null,
@@ -402,7 +420,8 @@ class InternalLearningContentControllerTest {
                 new LessonContentResult.Block(UUID.randomUUID(), BlockType.EXERCISE, LessonBlockKind.EXERCISE, 3, null, null, null, List.of(
                         new LessonContentResult.Question(UUID.randomUUID(), 1, "Complete ______.", null,
                                 "{\"type\":\"FILL\",\"accepted\":[\"critics\"]}", "Đoạn D.", "Đọc câu thứ hai của đoạn D.", List.of(),
-                                new LessonBlockKind.QuestionSpec("FILL", null, null, null, List.of()), null)), List.of(kp))),
+                                new LessonBlockKind.QuestionSpec("FILL", null, null, null, List.of()), null, questionId)),
+                        List.of(kp))),
                 Skill.READING));
 
         mockMvc.perform(get("/internal/learning-content/lessons/{id}", lessonId))
@@ -425,12 +444,14 @@ class InternalLearningContentControllerTest {
                 .andExpect(jsonPath("$.blocks[2].questions[0].options").value((Object) null))
                 .andExpect(jsonPath("$.blocks[2].questions[0].answerSpec.type").value("FILL"))
                 .andExpect(jsonPath("$.blocks[2].questions[0].answerSpec.accepted[0]").value("critics"))
-                .andExpect(jsonPath("$.blocks[2].questions[0].hint").value("Đọc câu thứ hai của đoạn D."));
+                .andExpect(jsonPath("$.blocks[2].questions[0].hint").value("Đọc câu thứ hai của đoạn D."))
+                .andExpect(jsonPath("$.blocks[2].questions[0].questionId").value(questionId.toString()));
     }
 
     @Test
     void packageVersionRulesAndOptionsAreJsonObjects() throws Exception {
         UUID versionId = UUID.randomUUID();
+        UUID questionId = UUID.randomUUID();
         when(packageVersion.execute(versionId)).thenReturn(new PackageVersionContentResult(versionId,
                 UUID.randomUUID(), PackageType.TOPIC_TEST, UUID.randomUUID(), "{}", List.of(
                 new PackageVersionContentResult.Section(UUID.randomUUID(), "Street trees", Skill.READING, null, 1,
@@ -438,7 +459,8 @@ class InternalLearningContentControllerTest {
                         "What is the passage mainly about?",
                         "[{\"optionKey\":\"A\",\"content\":\"x\",\"sortOrder\":1}]",
                         "{\"type\":\"CHOICE\",\"correct\":\"A\"}", "x", "Đọc câu đầu đoạn A.", 1.0,
-                        List.of(new PackageVersionContentResult.KnowledgePointMapping(UUID.randomUUID(), 1.0))))))));
+                        null, List.of(new PackageVersionContentResult.KnowledgePointMapping(UUID.randomUUID(), 1.0)),
+                        null, List.of(), questionId))))));
 
         mockMvc.perform(get("/internal/learning-content/package-versions/{id}", versionId))
                 .andExpect(status().isOk())
@@ -446,7 +468,8 @@ class InternalLearningContentControllerTest {
                 .andExpect(jsonPath("$.rules").isMap())
                 .andExpect(jsonPath("$.sections[0].items[0].options[0].optionKey").value("A"))
                 .andExpect(jsonPath("$.sections[0].items[0].answerSpec.correct").value("A"))
-                .andExpect(jsonPath("$.sections[0].items[0].knowledgePointMappings[0].weight").value(1.0));
+                .andExpect(jsonPath("$.sections[0].items[0].knowledgePointMappings[0].weight").value(1.0))
+                .andExpect(jsonPath("$.sections[0].items[0].questionId").value(questionId.toString()));
     }
 
     @Test

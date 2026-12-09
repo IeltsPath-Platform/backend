@@ -8,5 +8,6 @@ public enum ErrorCategory {
     TASK,
     READING_STRATEGY,
     LISTENING_STRATEGY,
-    SPELLING_NUMBER
+    SPELLING_NUMBER,
+    PRONUNCIATION
 }

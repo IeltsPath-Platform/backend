@@ -43,6 +43,7 @@ public class UserDeletionJobWorker {
             "course_outcomes",
             "course_study_activity",
             "learner_course_unlocks",
+            "mock_exam_starts",
             "kp_mastery_profiles",
             "assessment_result_versions",
             "remediation_flags",
@@ -59,6 +60,7 @@ public class UserDeletionJobWorker {
             "llm_daily_usage",
             "reward_grants",
             "ai_result_reports",
+            "writing_counted_prompts",
             "learner_weekly_snapshots",
             "learner_monthly_snapshots",
             "league_members",
@@ -72,7 +74,7 @@ public class UserDeletionJobWorker {
             "diagnostic_sessions", "review_sets", "review_theory_checks", "review_items",
             "practice_sessions", "practice_attempts", "human_review_requests", "speaking_human_review_requests",
             "human_review_outcomes",
-            "lesson_writing_submissions", "speaking_submissions", "study_sessions");
+            "lesson_writing_submissions", "speaking_examiner_outcomes", "speaking_submissions", "study_sessions");
 
     /** Tables without a user column whose event payload names the learner; cleared with the linked records. */
     static final List<String> PAYLOAD_TABLES = List.of("placement_speaking_outbox");

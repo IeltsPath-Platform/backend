@@ -20,5 +20,11 @@ public record PracticeSetSearchRequest(
         @Max(value = 10, message = "Số lượng phải từ 1 đến 10")
         Integer limit,
         UUID preferredLessonId,
-        String trapErrorCode
-) {}
+        String trapErrorCode,
+        Boolean shortWritingOnly
+) {
+    public PracticeSetSearchRequest(UUID knowledgePointId, List<UUID> excludePackageIds, Integer minQuestions,
+                                    Integer limit, UUID preferredLessonId, String trapErrorCode) {
+        this(knowledgePointId, excludePackageIds, minQuestions, limit, preferredLessonId, trapErrorCode, null);
+    }
+}

@@ -38,6 +38,7 @@ import java.sql.Array;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -138,6 +139,25 @@ public class JdbcLearningContentReader implements LearningContentReader {
 
     private static String eligiblePracticeSet(String knowledgePointExpression) {
         return ELIGIBLE_PRACTICE_SET.formatted(knowledgePointExpression, LESSON_OR_TEST_QUESTION_VERSIONS);
+    }
+
+    /**
+     * Review material for a Writing point is a free-standing set of exactly one short writing prompt, so the learner
+     * writes a new sentence instead of answering multiple choice.
+     */
+    private static final String SHORT_WRITING_ONLY = """
+            AND p.lesson_id IS NULL AND p.topic_id IS NULL AND p.course_id IS NULL
+            AND (SELECT count(*) FROM content_sections s JOIN section_questions sq ON sq.section_id = s.id
+                 WHERE s.package_version_id = p.current_published_version_id) = 1
+            AND EXISTS (SELECT 1 FROM content_sections s
+                        JOIN section_questions sq ON sq.section_id = s.id
+                        JOIN question_versions qv ON qv.id = sq.question_version_id
+                        WHERE s.package_version_id = p.current_published_version_id
+                          AND qv.answer_spec->>'type' = 'ESSAY' AND qv.answer_spec->>'task' = 'SHORT')
+            """;
+
+    private static String eligiblePracticeSet(String knowledgePointExpression, boolean shortWritingOnly) {
+        return eligiblePracticeSet(knowledgePointExpression) + (shortWritingOnly ? SHORT_WRITING_ONLY : "");
     }
 
     @Override
@@ -424,9 +444,11 @@ public class JdbcLearningContentReader implements LearningContentReader {
                             rs.getString("text_content"), rs.getInt("sort_order")));
         });
 
-        Map<UUID, List<LessonContentResult.Question>> questionsByBlock = new LinkedHashMap<>();
-        jdbc.query("""
-                SELECT bq.block_id, bq.sort_order, qv.id, qv.stem, qv.options::text AS options,
+        record QuestionRow(UUID blockId, int sortOrder, UUID id, UUID questionId, String stem, String options,
+                           String answerSpec, String explanation, String hint, String specType, String specTask,
+                           String specPassBand, String specChartFacts) {}
+        List<QuestionRow> questionRows = jdbc.query("""
+                SELECT bq.block_id, bq.sort_order, qv.id, qv.question_id, qv.stem, qv.options::text AS options,
                        qv.answer_spec::text AS answer_spec, qv.explanation, qv.hint,
                        qv.answer_spec->>'type' AS spec_type, qv.answer_spec->>'task' AS spec_task,
                        qv.answer_spec->>'passBand' AS spec_pass_band, qv.answer_spec->>'chartFacts' AS spec_chart_facts
@@ -435,18 +457,26 @@ public class JdbcLearningContentReader implements LearningContentReader {
                 JOIN question_versions qv ON qv.id = bq.question_version_id
                 WHERE b.lesson_id = :lessonId AND qv.status = 'PUBLISHED'
                 ORDER BY bq.block_id, bq.sort_order
-                """, byLesson, rs -> {
-            UUID versionId = uuid(rs, "id");
-            List<LessonContentResult.QuestionAsset> assets = questionAssets.getOrDefault(versionId, List.of());
-            questionsByBlock.computeIfAbsent(uuid(rs, "block_id"), ignored -> new ArrayList<>())
-                    .add(new LessonContentResult.Question(versionId, rs.getInt("sort_order"), rs.getString("stem"),
-                            rs.getString("options"), rs.getString("answer_spec"), rs.getString("explanation"),
-                            rs.getString("hint"), questionPoints.getOrDefault(versionId, List.of()),
-                            new LessonBlockKind.QuestionSpec(rs.getString("spec_type"), rs.getString("spec_task"),
-                                    rs.getString("spec_pass_band"), rs.getString("spec_chart_facts"),
+                """, byLesson, (rs, i) -> new QuestionRow(uuid(rs, "block_id"), rs.getInt("sort_order"), uuid(rs, "id"),
+                uuid(rs, "question_id"), rs.getString("stem"), rs.getString("options"), rs.getString("answer_spec"),
+                rs.getString("explanation"), rs.getString("hint"), rs.getString("spec_type"), rs.getString("spec_task"),
+                rs.getString("spec_pass_band"), rs.getString("spec_chart_facts")));
+        // One query for every short writing prompt of the lesson, and none when it has none.
+        Map<UUID, Map<String, UUID>> checklistPoints = shortChecklistPoints(questionRows.stream()
+                .filter(row -> "SHORT".equals(row.specTask())).map(QuestionRow::id).toList());
+        Map<UUID, List<LessonContentResult.Question>> questionsByBlock = new LinkedHashMap<>();
+        for (QuestionRow row : questionRows) {
+            List<LessonContentResult.QuestionAsset> assets = questionAssets.getOrDefault(row.id(), List.of());
+            questionsByBlock.computeIfAbsent(row.blockId(), ignored -> new ArrayList<>())
+                    .add(new LessonContentResult.Question(row.id(), row.sortOrder(), row.stem(), row.options(),
+                            ShortChecklistResolver.withKnowledgePointIds(row.answerSpec(),
+                                    checklistPoints.getOrDefault(row.id(), Map.of())),
+                            row.explanation(), row.hint(), questionPoints.getOrDefault(row.id(), List.of()),
+                            new LessonBlockKind.QuestionSpec(row.specType(), row.specTask(), row.specPassBand(),
+                                    row.specChartFacts(),
                                     assets.stream().map(LessonContentResult.QuestionAsset::assetType).toList()),
-                            assets));
-        });
+                            assets, row.questionId()));
+        }
 
         Map<UUID, List<UUID>> sensesByBlock = new LinkedHashMap<>();
         jdbc.query("""
@@ -614,6 +644,13 @@ public class JdbcLearningContentReader implements LearningContentReader {
     @Override
     public Map<UUID, Integer> countEligiblePracticeSets(Collection<UUID> knowledgePointIds,
                                                         Collection<UUID> excludePackageIds, int minQuestions) {
+        return countEligiblePracticeSets(knowledgePointIds, excludePackageIds, minQuestions, false);
+    }
+
+    @Override
+    public Map<UUID, Integer> countEligiblePracticeSets(Collection<UUID> knowledgePointIds,
+                                                        Collection<UUID> excludePackageIds, int minQuestions,
+                                                        boolean shortWritingOnly) {
         Map<UUID, Integer> counts = new LinkedHashMap<>();
         if (knowledgePointIds.isEmpty()) {
             return counts;
@@ -631,7 +668,7 @@ public class JdbcLearningContentReader implements LearningContentReader {
                 SELECT kp.id, (SELECT count(*) FROM content_packages p WHERE %s %s) AS available
                 FROM knowledge_points kp
                 WHERE kp.id IN (:knowledgePointIds)
-                """.formatted(eligiblePracticeSet("kp.id"), exclusion), params,
+                """.formatted(eligiblePracticeSet("kp.id", shortWritingOnly), exclusion), params,
                 rs -> {
                     counts.put(uuid(rs, "id"), rs.getInt("available"));
                 });
@@ -783,6 +820,19 @@ public class JdbcLearningContentReader implements LearningContentReader {
                 uuid(rs, "current_published_version_id"), rs.getString("code"), placementPool(rs)));
     }
 
+    @Override
+    public List<com.ieltspath.content.application.result.MockPackageResult> mockTestPackages() {
+        return jdbc.query("""
+                SELECT p.id, p.current_published_version_id, p.code, p.title, p.required_feature_key, p.exam_quarter
+                FROM content_packages p
+                JOIN content_package_versions v ON v.id = p.current_published_version_id AND v.package_id = p.id
+                WHERE p.package_type = 'MOCK_TEST' AND p.status = 'PUBLISHED' AND v.status = 'PUBLISHED'
+                ORDER BY p.code
+                """, Map.of(), (rs, i) -> new com.ieltspath.content.application.result.MockPackageResult(uuid(rs, "id"),
+                uuid(rs, "current_published_version_id"), rs.getString("code"), rs.getString("title"),
+                rs.getString("required_feature_key") != null, rs.getString("exam_quarter")));
+    }
+
     private static PlacementPool placementPool(ResultSet rs) throws SQLException {
         String pool = rs.getString("placement_pool");
         return pool == null ? null : PlacementPool.valueOf(pool);
@@ -813,6 +863,14 @@ public class JdbcLearningContentReader implements LearningContentReader {
     public List<PracticeSetResult> searchPracticeSets(UUID knowledgePointId, Collection<UUID> excludePackageIds,
                                                       int minQuestions, int limit, UUID preferredLessonId,
                                                       String trapErrorCode) {
+        return searchPracticeSets(knowledgePointId, excludePackageIds, minQuestions, limit, preferredLessonId,
+                trapErrorCode, false);
+    }
+
+    @Override
+    public List<PracticeSetResult> searchPracticeSets(UUID knowledgePointId, Collection<UUID> excludePackageIds,
+                                                      int minQuestions, int limit, UUID preferredLessonId,
+                                                      String trapErrorCode, boolean shortWritingOnly) {
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("knowledgePointId", knowledgePointId)
                 .addValue("minQuestions", minQuestions)
@@ -863,7 +921,8 @@ public class JdbcLearningContentReader implements LearningContentReader {
                               ELSE 0 END DESC,
                          %s ranked.matched_question_count DESC, ranked.id
                 LIMIT :limit
-                """.formatted(trapCount, eligiblePracticeSet(":knowledgePointId"), exclusion, preferred), params,
+                """.formatted(trapCount, eligiblePracticeSet(":knowledgePointId", shortWritingOnly), exclusion, preferred),
+                params,
                 (rs, i) -> new PracticeSetResult(uuid(rs, "id"), uuid(rs, "current_published_version_id"),
                         rs.getString("code"), rs.getInt("question_count"), rs.getInt("matched_question_count"),
                         rs.getBigDecimal("band"), rs.getString("required_feature_key"),
@@ -930,26 +989,37 @@ public class JdbcLearningContentReader implements LearningContentReader {
                             rs.getString("text_content")));
         });
 
-        Map<UUID, List<PackageVersionContentResult.Item>> itemsBySection = new LinkedHashMap<>();
-        jdbc.query("""
-                SELECT sq.section_id, sq.sort_order, sq.max_score, sq.group_id, qv.id, qv.stem, qv.options::text AS options,
+        record ItemRow(UUID sectionId, int sortOrder, double maxScore, UUID groupId, UUID id, UUID questionId, String stem,
+                       String options, String answerSpec, String explanation, String hint, String guide,
+                       String specTask) {}
+        List<ItemRow> itemRows = jdbc.query("""
+                SELECT sq.section_id, sq.sort_order, sq.max_score, sq.group_id, qv.id, qv.question_id, qv.stem,
+                       qv.options::text AS options,
                        qv.answer_spec::text AS answer_spec, qv.explanation, qv.hint,
-                       CASE WHEN qv.answer_spec ->> 'type' = 'ESSAY' THEN qv.guide END AS guide
+                       CASE WHEN qv.answer_spec ->> 'type' = 'ESSAY' THEN qv.guide END AS guide,
+                       qv.answer_spec->>'task' AS spec_task
                 FROM section_questions sq
                 JOIN content_sections s ON s.id = sq.section_id
                 JOIN question_versions qv ON qv.id = sq.question_version_id
                 WHERE s.package_version_id = :versionId
                 ORDER BY sq.section_id, sq.sort_order
-                """, byVersion, rs -> {
-            UUID versionId = uuid(rs, "id");
-            itemsBySection.computeIfAbsent(uuid(rs, "section_id"), ignored -> new ArrayList<>())
-                    .add(new PackageVersionContentResult.Item(versionId, rs.getInt("sort_order"),
-                            rs.getString("stem"), rs.getString("options"), rs.getString("answer_spec"),
-                            rs.getString("explanation"), rs.getString("hint"), rs.getDouble("max_score"),
-                            rs.getObject("group_id", UUID.class),
-                            mappings.getOrDefault(versionId, List.of()), rs.getString("guide"),
-                            imagesByQuestion.getOrDefault(versionId, List.of())));
-        });
+                """, byVersion, (rs, i) -> new ItemRow(uuid(rs, "section_id"), rs.getInt("sort_order"),
+                rs.getDouble("max_score"), rs.getObject("group_id", UUID.class), uuid(rs, "id"), uuid(rs, "question_id"),
+                rs.getString("stem"), rs.getString("options"), rs.getString("answer_spec"), rs.getString("explanation"),
+                rs.getString("hint"), rs.getString("guide"), rs.getString("spec_task")));
+        // One query for every short writing prompt of the package, and none when it has none.
+        Map<UUID, Map<String, UUID>> checklistPoints = shortChecklistPoints(itemRows.stream()
+                .filter(row -> "SHORT".equals(row.specTask())).map(ItemRow::id).distinct().toList());
+        Map<UUID, List<PackageVersionContentResult.Item>> itemsBySection = new LinkedHashMap<>();
+        for (ItemRow row : itemRows) {
+            itemsBySection.computeIfAbsent(row.sectionId(), ignored -> new ArrayList<>())
+                    .add(new PackageVersionContentResult.Item(row.id(), row.sortOrder(), row.stem(), row.options(),
+                            ShortChecklistResolver.withKnowledgePointIds(row.answerSpec(),
+                                    checklistPoints.getOrDefault(row.id(), Map.of())),
+                            row.explanation(), row.hint(), row.maxScore(), row.groupId(),
+                            mappings.getOrDefault(row.id(), List.of()), row.guide(),
+                            imagesByQuestion.getOrDefault(row.id(), List.of()), row.questionId()));
+        }
 
         Map<UUID, List<PackageVersionContentResult.QuestionGroup>> groupsBySection = new LinkedHashMap<>();
         jdbc.query("""
@@ -1143,6 +1213,26 @@ public class JdbcLearningContentReader implements LearningContentReader {
                     .add(uuid(rs, "knowledge_point_id"));
         });
         return result;
+    }
+
+    /**
+     * For each short writing prompt version, the knowledge points it is mapped to by code, so each checklist item can be
+     * given the id of its point. One query for all the given versions; the points are those of the version itself, so a
+     * checklist code can never resolve to a point the question does not measure.
+     */
+    private Map<UUID, Map<String, UUID>> shortChecklistPoints(List<UUID> questionVersionIds) {
+        if (questionVersionIds.isEmpty()) return Map.of();
+        Map<UUID, Map<String, UUID>> pointsByVersion = new HashMap<>();
+        jdbc.query("""
+                SELECT qkp.question_version_id, kp.id, kp.code
+                FROM question_knowledge_points qkp
+                JOIN knowledge_points kp ON kp.id = qkp.knowledge_point_id
+                WHERE qkp.question_version_id IN (:ids)
+                """, Map.of("ids", questionVersionIds), rs -> {
+            pointsByVersion.computeIfAbsent(uuid(rs, "question_version_id"), ignored -> new HashMap<>())
+                    .put(rs.getString("code"), uuid(rs, "id"));
+        });
+        return pointsByVersion;
     }
 
     private static UUID uuid(ResultSet rs, String column) throws SQLException {

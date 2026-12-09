@@ -158,8 +158,8 @@ src/main/java/com/ieltspath/<service>
   (`infra/api-gateway`) dựng đồ thị từ các biến đó và fail khi có vòng; nó không thấy lời gọi không khai báo ở config-repo
   và không tính event. Cần dữ liệu của service đang gọi mình thì nhận qua event hoặc để bên kia đẩy sang, đừng thêm cạnh ngược.
 - Bất đồng bộ qua transactional outbox + RabbitMQ; event có version trong tên và contract ở `docs/contracts/`. Consumer
-  phải idempotent và có retry/dead-letter (xem consumer của learning-service). Điểm thưởng của learning (streak, nhiệm vụ,
-  huy hiệu) đi qua bảng `reward_grants` (outbox) rồi exchange `learning.points` sang access, không gọi HTTP cộng điểm
+  phải idempotent và có retry/dead-letter (xem consumer của learning-service). Learning không thưởng point; point hoàn cho lượt chấm AI
+  đi qua bảng `reward_grants` (outbox) rồi exchange `learning.points` sang access, không gọi HTTP cộng điểm
   (contract C6 trong `plans/261017-1931-mastery-practice-and-progress/reports/work-split.md`, `gamification-v1.md`).
 - `shared/` chỉ chứa technical concern dùng chung; không chuyển entity hay use case nghiệp vụ vào đó. `common-events`
   chỉ chứa tên và hình dạng event dùng chung cùng helper AMQP, không có logic nghiệp vụ. Đổi tên exchange/routing key
@@ -172,9 +172,10 @@ src/main/java/com/ieltspath/<service>
   `notification.grading-{requested,completed,due-soon,overdue}.v1` (tên nằm trong các lớp
   `Grading{Requested,Completed,DueSoon,Overdue}Topology` của `common-events`). Ngoại lệ: bốn queue chấm bài được khai báo
   ở cả Assessment lẫn Notification từ cùng các lớp đó, và cả hai luôn dùng `AssessmentMessaging.EXCHANGE`, để thông báo
-  không mất khi Notification chưa từng khởi động. Hai queue của `assessment.grading-expiry.v1`
-  (`notification.grading-expiry.v1` ở Notification, `access.grading-expiry-refund.v1` ở Access; `GradingExpiry{,Refund}Topology`,
-  `docs/contracts/grading-expiry-v1.md`) cũng được Assessment khai báo cùng consumer để thông báo và lượt chấm hoàn lại không mất.
+  không mất khi Notification chưa từng khởi động. Ba queue của `assessment.grading-expiry.v1`
+  (`notification.grading-expiry.v1` ở Notification, `access.grading-expiry-refund.v1` ở Access, `learning.grading-expiry.v1` ở
+  Learning; `GradingExpiry{,Refund,Learning}Topology`, `docs/contracts/grading-expiry-v1.md`) cũng được Assessment khai báo cùng
+  consumer để thông báo, lượt chấm hoàn lại và việc thu hồi "đã xong" của block viết không mất.
   Consumer assessment của Learning và consumer Community của Notification
   vẫn giữ retry/topology riêng; không dùng hai helper này. Đổi tên queue hoặc payload của bốn queue chấm bài phải sửa
   `common-events` và contract tương ứng (`docs/contracts/grading-*-v1.md`) cùng lúc.
@@ -216,7 +217,7 @@ src/main/java/com/ieltspath/<service>
 - Nhóm cấu hình nghiệp vụ: `learning.mastery.*` (ngưỡng mastery, lịch ôn; Admin ghi đè ở `learning_rule_configs`),
   `learning.flags.*` (ngưỡng cờ bất thường), `content.ai.*` (bản nháp AI và hạn mức của khu author), `learning.work-items.*` (chu kỳ đồng bộ hàng việc), `learning.writing.*` (hạn mức chấm essay), `learning.free-practice.*`
   (số gói dự trữ cho bài ôn), `learning.gamification.*` (múi giờ mặc định, XP, tim, nhiệm vụ), `learning.rewards.*` (gửi
-  điểm thưởng sang access, relay chạy mỗi 5 giây), `learning.snapshots.*` (bản chụp tuần/tháng, giữ 12 tuần/36 tháng), `learning.league.*` (chốt
+  point hoàn sang access, relay chạy mỗi 5 giây), `learning.snapshots.*` (bản chụp tuần/tháng, giữ 12 tuần/36 tháng), `learning.league.*` (chốt
   tuần), `learning.user.base-url` (gọi user-service), `assessment.qa.*` (tỷ lệ lấy mẫu QA
   Mentor). Trọng số và ngưỡng điểm khóa nằm trong DB (`course_score_configs`), không trong yaml. Chính sách dùng AI:
   `docs/ai-policy.md`.
@@ -253,6 +254,10 @@ src/main/java/com/ieltspath/<service>
   learner report/tree only after evidence; exclude child KPs from parent-only rollups, availability, and progression.
 - Skill của lesson suy ra từ câu hỏi trong các block; lesson có thể chứa nhiều skill. Khóa lesson, review và Practice
   được áp theo từng skill; bài học hoàn thành theo các block bắt buộc, Practice phải đạt riêng cho từng skill có yêu cầu.
+  Block viết (essay, mọi task) cũng bắt buộc: xong khi block có bài chấm xong (đạt hay không) hoặc bài gửi thẳng giám khảo mà
+  yêu cầu giám khảo đã được lưu; review huỷ hoặc hết hạn mà không còn bài nào khác giữ block thì block và hoàn thành bài bị thu
+  hồi. Một luật duy nhất (`LessonCompletion`) dùng cho nộp trắc nghiệm, chấm essay, gửi giám khảo, thu hồi, mở bài và
+  `/complete`; Content đọc trước transaction (`lesson-writing-v1.md`).
 - Thứ tự topic theo user từ Content `topic-sequence`, không LLM/goal; mỗi course là một chuỗi chung mọi skill. Placement
   không bắt buộc: mọi course luôn mở; band chỉ gợi ý course và không đổi trạng thái topic. Đề placement chia theo ba
   kho (`BAND_0_3`, `BAND_3_5`, `BAND_5_9`, trần band 3.0/5.0/9.0) và học viên làm lại được: Learning cho tối đa 3
@@ -301,13 +306,23 @@ src/main/java/com/ieltspath/<service>
   nhờ Mentor chữa essay lesson/Practice đã chấm (`human-review-v1.md`): kết quả của giám khảo thay bằng chứng Writing do AI ghi
   (`lesson_writing`, `practice_set`) cho các KP tiêu chí giám khảo chấm, dựng lại hồ sơ mastery và đóng bài ôn tùy chọn
   `WRITING_CRITERION` của tiêu chí đạt; không đổi cổng bài học hay Practice đã đạt.
+- Luật đếm bài viết: mỗi đề viết (`questionId` của Content, mọi version của câu hỏi là một đề) chỉ lần chấm thành công đầu tiên
+  của học viên ghi bằng chứng, ở mọi đường (essay lesson, essay Practice, essay bài kiểm tra do AI chấm, giám khảo chấm essay lesson/Practice; essay của
+  bài MOCK/QUIZ chỉ có giám khảo chấm không ghi bằng chứng Writing và không chiếm đề); "đầu tiên" là bài chấm
+  xong trước và `FAILED` không bao giờ tính. Bài sửa, bài viết lại, làm lại Practice, thi lại và giám khảo chấm bài khác của cùng
+  đề vẫn được chấm và nhận xét nhưng không ghi bằng chứng; giám khảo chấm đúng bài đang được tính thì thay bằng chứng AI của bài
+  đó, còn khi đề chưa có bài nào được tính thì bài đó trở thành bài được tính. Bảng `writing_counted_prompts` (một dòng mỗi học
+  viên và đề) giữ bài được tính; báo cáo AI sai (lỗi `SCORE`) được chấp nhận trên bài đó thì bỏ bằng chứng và xoá dòng để bài sau
+  được tính. Bằng chứng bài viết mang `question_version_id`. Essay bài kiểm tra do Learning chấm nhận ra đề qua question version
+  của bài thi (Content không gửi `questionId` cho Learning ở đường này). Bài viết mới bắt buộc có `questionId` (thiếu thì
+  `503 ESSAY_PROMPT_UNIDENTIFIED`); bài cũ không có `questionId` không bao giờ được tính.
 - Bằng chứng essay (lesson và Practice): mỗi tiêu chí rubric (TA/TR, CC, LR, GRA) là một bằng chứng riêng cho KP tiêu
   chí được ánh xạ (`DEMO_WRITING_CRITERION_*`, bảng `writing_criterion_knowledge_points` ở Content), đúng khi band tiêu chí
   >= `passBand`. Khối `judgments` trong prompt chỉ chứa KP gắn với đề (`question_knowledge_points`, tối đa 4, theo thứ tự của
   đề; KP mà catalog không tra được thì bỏ khỏi prompt) và được đánh giá cùng band trong đúng một request LLM (`kpj3`, file
   `essay-kp-judgment-v3.txt`); đề không có KP thì không có khối `judgments` và `judgmentVersion` null. Không còn dùng KP con theo tiêu chí
   (`subKnowledgePoints`) khi dựng prompt; dữ liệu và API cũ giữ nguyên để đọc bài `kpj2`. Chỉ `PASS`/`FAIL` có excerpt
-  nguyên văn mới được nhận. KP của đề có judgment `PASS` ghi đúng, `FAIL` ghi sai; `NOT_ASSESSED`, hoặc KP không có trong
+  nguyên văn mới được nhận (trừ mục checklist viết ngắn `FAIL` vì thiếu hẳn nội dung: không có gì để trích, giữ `FAIL` khi có lý do). KP của đề có judgment `PASS` ghi đúng, `FAIL` ghi sai; `NOT_ASSESSED`, hoặc KP không có trong
   prompt (bị bỏ, hoặc vượt 4), nhận đạt/trượt của cả bài như trước. Correction có error type gắn đúng KP của đề có thể hạ
   `PASS` xuống `NOT_ASSESSED` hoặc nâng `NOT_ASSESSED` thành `FAIL`. KP tiêu chí thắng nếu cùng ID; judgment của KP đề thắng
   kết quả cả bài. KP của mã lỗi trong correction không tạo bằng chứng. Bài `kpj2` cũ đi theo luật cũ (KP con theo tiêu chí).
@@ -324,7 +339,22 @@ src/main/java/com/ieltspath/<service>
   Practice không được XP mốc. Essay lesson/Practice tính evidence có thể tạo bài ôn tùy chọn `WRITING_CRITERION` cho tiêu chí
   rớt (mặc định tối đa 2, `learning.writing.criterion-review-limit`): tiêu chí rớt quyết định có bài ôn, còn nội dung ôn là KP của mã lỗi
   gặp nhiều nhất thuộc tiêu chí đó (đếm từ corrections không phải `SUGGESTION`, hòa thì `severity` cao hơn rồi mã A→Z), dự phòng là KP tiêu
-  chí; `review_items.criterion_knowledge_point_id` giữ KP tiêu chí để Mentor nâng/đóng đúng bài ôn. Không tạo cho bài viết tự do, revision hay KP của đề.
+  chí; `review_items.criterion_knowledge_point_id` giữ KP tiêu chí để Mentor nâng/đóng đúng bài ôn. Không tạo cho bài viết tự do hay revision; KP của đề có judgment `FAIL` (checklist SHORT hoặc judgment KP, không có band) cũng là điểm yếu và tạo được bài ôn như tiêu chí rớt.
+  Bài ôn `WRITING_CRITERION` là **viết ngắn**, không phải trắc nghiệm: bộ luyện là gói `PRACTICE_SET` một câu `ESSAY` `task: SHORT`
+  (`PS-WR-*`); Learning gửi `minQuestions=1` + `shortWritingOnly=true` cho search/availability (Content cần hỗ trợ cờ này,
+  `learning-content-internal-v1.md`), chỉ chọn gói đúng một câu SHORT có `questionId`. Mở bài ôn là bước nhắc lại trước (stage
+  `THEORY`, câu sai thật của học viên trích từ bài chấm gần nhất nếu có, `WritingFailureQuote`), sau đó một đề mới và một lượt
+  luyện tập tự do (`PracticeAttempt` FREE) để viết qua `POST /practice-attempts/{id}/essays/...` (chỉ AI; FREE chỉ nhận essay khi
+  là set đang mở của bài ôn Writing, gắn lesson của bài ôn). `POST /reviews/{id}/submissions` (answers rỗng) quyết định theo
+  **bài đầu tiên được chấm** của đề: đạt → `DONE`; bài sửa không đổi kết quả. Trượt → quay lại nhắc lại; trượt đề thứ hai thì bài
+  ôn chặn thành tùy chọn (tùy chọn thì `SKIPPED`); hết đề chưa xem cũng vậy. Bằng chứng của bài đầu tiên ghi một lần qua luật đếm
+  (`practice_set`, event `REVIEW_SET`), không XP; evidence khóa theo essay (`LessonEvidenceReference.forWriting`) vì attempt của
+  bài ôn không bao giờ nộp như một set, nên báo lỗi AI `SCORE` được chấp nhận gỡ được evidence, dựng lại mastery và trả đề
+  (`AiResultEvidenceDrop`). Essay của bài ôn chỉ do AI chấm: gửi giám khảo bị từ chối `409 REVIEW_ESSAY_AI_ONLY` trước khi trừ
+  lượt. Bài ôn tùy chọn mà tiêu chí yếu lại ở bài được tính khác (AI hoặc giám khảo)
+  thì thành bắt buộc (`WritingCriterionReviews.promoteRepeated`, `promoteCriterionReviewsToBlocking`). Sai trắc nghiệm trên KP
+  Writing không tạo bài ôn thường (`WritingObjectiveFilter`); bài ôn bẫy lỗi `ERROR_PATTERN` giữ nguyên. Bài ôn mở từ giỏ cho
+  KP Writing chưa có bài ôn vẫn dùng bộ trắc nghiệm.
   Mỗi KP tiêu chí có 3 bộ luyện tự do demo (`PS-WCR-*`, V70;
   nội dung AI soạn, cần giám khảo IELTS duyệt). Kết quả chấm trả thêm `studyPoints` (KP tiêu chí yếu, KP của đề có judgment
   `FAIL`, đặt sau các gợi ý tiêu chí và trước `focus` của LLM, không có `criterionCode`/`band`; rồi `focus` của LLM), tính một
@@ -339,14 +369,14 @@ src/main/java/com/ieltspath/<service>
   công khai lấy streak từ learning qua community); streak và nhiệm vụ ngày chạy trong transaction của lần nộp qua listener `BEFORE_COMMIT` trên
   `QuestionEventsAppended` (mang các câu MỚI của lần ghi, nên nộp lặp không cộng thêm); XP tuần của league và huy hiệu
   được gọi từ nơi phát sinh sự kiện, cùng transaction, và cấp đúng một lần nhờ khóa duy nhất. Mọi thưởng
-  XP đi qua sổ `xp_ledger` có khóa duy nhất theo nguồn và tham chiếu; thưởng điểm đi qua `reward_grants`. Mua bằng điểm
+  XP đi qua sổ `xp_ledger` có khóa duy nhất theo nguồn và tham chiếu; không có thưởng point, `reward_grants` chỉ còn dùng để hoàn point. Mua bằng điểm
   (hồi tim, đóng băng streak) dùng `requestId` làm khóa idempotent của access; thiếu điểm trả `402 INSUFFICIENT_POINTS`,
   access lỗi trả `503 ACCESS_UNAVAILABLE`.
 - Báo cáo: `GET /api/learning/report` có khối `skills`, `focus`, `estimatedBand` (luôn là ước tính, band kỹ năng đạt khi
   ≥ 80% KP ở band đó `MAINTAIN`) và `target` (đọc từ user-service); bản chụp tuần/tháng do `SnapshotJob` ghi và
   `progress-snapshots-v1.md` mô tả. Cờ `INACTIVE` mở bằng job hằng ngày và tự đóng khi học viên trả lời lại.
 - Mọi lượt ghi của một học viên chạy trong một `@Transactional` mở đầu bằng `pg_advisory_xact_lock` theo user.
-- Bằng chứng bài học chỉ ghi ở lần nộp đầu của mỗi khối; bài ôn ghi mỗi set (nộp một lần); kết quả thi ghi theo
+- Bằng chứng bài học chỉ ghi ở lần nộp đầu của mỗi khối (bài viết: chỉ bài được tính của đề, theo luật đếm ở trên); bài ôn ghi mỗi set (nộp một lần); kết quả thi ghi theo
   `(attempt_id, result_version)`, chấm lại thì thay bằng chứng của version cũ.
 - Học viên không bao giờ nhận `answerSpec` hay `chartFacts` nguyên văn. Ngoại lệ có chủ đích: sau khi bài Task 1 được
   chấm, học viên nhận phát biểu đúng cho từng câu số liệu họ viết sai (`dataChecks[].expected`, một câu ngắn do model
@@ -366,6 +396,18 @@ src/main/java/com/ieltspath/<service>
   (`placement_speaking_outbox`). Mỗi báo cáo lưu hạn phản hồi `due_at` = lúc gửi + `response-hours` (72); quá hạn chỉ để
   nhắc, không tự quyết định. Notification gửi email tổng hợp mỗi giờ cho mọi giám khảo đang hoạt động (danh sách id từ
   user-service `/internal/users/examiner-ids`); chỉ còn báo cáo quá hạn thì nhắc tối đa một lần mỗi ngày.
+- Thi thử IELTS (`docs/contracts/mock-exam-v1.md`): một đề `MOCK_TEST` làm đủ Listening → Reading → Writing → Speaking, mỗi kỹ năng
+  một đồng hồ do Assessment giữ (hạn server, nộp một phần là nộp cả kỹ năng, không mở lại kỹ năng đã khóa, grace 10 giây, lịch
+  quét 15 giây). Learning điều phối: Free trả `learning.mock-exam.free-point-cost` (12) điểm trước khi vào thi, Premium không trả;
+  giới hạn lượt bắt đầu trong 24 giờ do Assessment giữ (Free 1, Premium 3), một học viên chỉ một lượt đang mở. Đề gắn
+  `required_feature_key` chỉ Premium làm được. Listening/Reading chấm khớp đáp án; Writing và Speaking do AI chấm khi nộp, essay chưa
+  kịp nộp thì chấm bản nháp đã lưu, và không ghi bằng chứng mastery. Kỹ năng đã nộp mà không chấm được thì kết quả `partial`
+  (không band tổng): Learning hoàn phí qua `AI_GRADING_REFUND` và lượt đó không còn tính vào giới hạn 24 giờ. Essay của thi
+  thử không tính vào hạn mức essay mỗi ngày. Sau khi có kết quả, học viên Premium nhờ examiner chấm lại Writing (1 credit mỗi
+  essay) hoặc Speaking (1 credit) trong 7 ngày, qua đúng hàng chờ chấm người (source `MOCK`); chấm xong ghi phiên bản kết quả
+  mới với band của examiner và tính lại band tổng. Examiner MOCK lưu intent/generation bền trước khi trừ credit (Assessment V43),
+  đối soát creation/refund qua service identity ngoài transaction; Access V23 terminal close chặn consume trễ sau hoàn.
+  Không báo đã hoàn credit khi `refundPending` còn true; không đổi hành vi key human review lesson/practice.
 - Consumer không gọi HTTP; ACK sau khi transaction commit; vi phạm contract hoặc hết lượt thử → DLQ.
 - Tác vụ LLM cho học viên phải có hạn mức theo ngày; Writing và Speaking áp dụng quota riêng cho Premium và không trừ điểm khi Premium được xác nhận. Essay bài thi do Learning chấm (`EssayGradingJob`) có hạn mức riêng kind `ASSESSMENT_ESSAY` (20 mỗi ngày, Premium 40, không trừ điểm), thử lại tối đa 4 lần với khoảng cách tăng gấp đôi từ 30 giây, và trả lại lượt khi lần chấm không ra điểm.
 ### 3.9 Pattern hệ thống: bắt buộc áp dụng

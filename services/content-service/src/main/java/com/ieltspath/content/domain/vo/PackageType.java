@@ -5,7 +5,6 @@ public enum PackageType {
     PLACEMENT_TEST,
     PRACTICE_SET,
     PRACTICE_TEST,
-    QUIZ,
     LESSON,
     /** A topic's final test; created only by seed, always attached to a topic. */
     TOPIC_TEST,
@@ -20,7 +19,6 @@ public enum PackageType {
             case PRACTICE_TEST -> "PT";
             case MOCK_TEST -> "MT";
             case PLACEMENT_TEST -> "PL";
-            case QUIZ -> "QZ";
             case LESSON -> "LS";
         };
     }

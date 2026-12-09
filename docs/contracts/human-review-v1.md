@@ -7,12 +7,14 @@ see [`human-review-completed-v1.md`](human-review-completed-v1.md).
 
 ## Learner-facing API (Learning)
 
+Mock exam examiner requests are owned by Assessment and use source `MOCK`; they do not use the Learning request routes below or emit mastery events. They retain the Premium credit price (one per eligible essay, one per Speaking), but use durable request generations and mock-specific terminal credit compensation in Access so a stale request cannot consume a refunded generation again. Recovery and the service-token protected `/internal/access/mock-examiner-credits/consume` and `/close` routes are specified in [mock-exam-v1.md](mock-exam-v1.md#durable-examiner-credit-recovery). Ordinary lesson/practice requests keep the consume/refund behavior described below.
+
 Role `CUSTOMER`, own essays only. Both calls forward the learner's bearer token.
 
 `POST /api/learning/writing-submissions/{id}/human-review` — body `{ "examinerId": "…" }` (required: the learner picks
 the examiner from `GET /api/users/examiners`, see [`user-internal-v1.md`](user-internal-v1.md)); `202`,
 `{ "reviewSubmissionId": "…", "status": "REQUESTED" }`.
-The essay (lesson block or Practice) must be `GRADED`. Learning asks Access to consume one human-grading credit for the
+The essay (lesson block or Practice) must be `GRADED`, or `AWAITING_EXAMINER` when it was sent straight to an examiner (no AI grade); any other status answers `409 NOT_REVIEWABLE`. Learning asks Access to consume one human-grading credit for the
 essay (idempotent by essay id), then asks Assessment for the review below. An active Premium subscription can use the
 credits granted by its package (4 for 30 days or 12 for 90 days); each accepted request spends one credit. A credit is given
 back only when this call spent it (`charged: true` in the Access
@@ -64,7 +66,13 @@ The AI path (`POST /api/learning/free-writing/submissions`,
 points) is unchanged; the learner picks one or the other, and which one is open is decided by active Premium status
 (examiner) or the points balance (AI).
 
+**A Writing review's essay is AI-only.** The essay written in the attempt of a Writing criterion review (a free attempt
+on the review's open set; see [lesson-writing-v1](lesson-writing-v1.md#optional-criterion-reviews)) cannot be sent to a Mentor:
+`POST /api/learning/writing-submissions/{id}/human-review` answers `409 REVIEW_ESSAY_AI_ONLY` before any credit is
+spent or any review is created, and the examiner-submission route of such an attempt is refused as well.
+
 Errors: `404 NOT_FOUND` (not the caller's), `404 NO_HUMAN_REVIEW` (nothing requested), `409 NOT_REVIEWABLE` (neither graded nor sent to an examiner),
+`409 REVIEW_ESSAY_AI_ONLY` (the essay belongs to a Writing review; no credit spent),
 `402 HUMAN_GRADING_CREDIT_REQUIRED`, `409 HUMAN_GRADING_CONFLICT`, `409 EXAMINER_UNAVAILABLE` (the chosen examiner is
 full, not accepting submissions or not an examiner), `422` (no `examinerId`), `503 HUMAN_REVIEW_UNAVAILABLE`. Learning stores
 `human_review_requests` (essay → review id) and, once the grade is applied, `human_review_outcomes` (the study points); the essay
@@ -104,7 +112,7 @@ Otherwise nothing is created and the answer is `409` with code `EXAMINER_UNAVAIL
 The review always belongs to the authenticated learner (the JWT subject). `learnerId` is optional and only checked: a
 value that differs from the JWT subject returns `403`.
 
-`source` is `LESSON` or `PRACTICE`; `task` is `TASK_1` or `TASK_2`. `requestId` is the idempotency key. Repeating it
+`source` is `LESSON` or `PRACTICE` (Assessment itself also creates reviews with source `MOCK` for a mock exam, see [mock-exam-v1](mock-exam-v1.md); this route does not accept it); `task` is `TASK_1`, `TASK_2` or `SHORT` (see [Short writing reviews](#short-writing-reviews)). `requestId` is the idempotency key. Repeating it
 with the same payload returns the same review ID. Reusing it with another payload, or requesting a second review for the
 same `sourceSubmissionId`, returns `409`. Assessment creates an independent submission and queues a `HUMAN` job with
 reason `HUMAN_CREDIT` for that examiner. The submission appears only in that examiner's queue, with its source and
@@ -197,7 +205,10 @@ Role `CUSTOMER`, own jobs only.
   HUMAN_GRADING_CONFLICT` (graded meanwhile), `503` when Access or Assessment cannot be reached. A cancelled review reads as
   `status` `CANCELLED` at `GET /api/learning/writing-submissions/{id}/human-review`, no longer blocks the same prompt
   (`EXAMINER_REVIEW_PENDING`), and asking the Mentor again for that same essay answers `409 REVIEW_CANCELLED`: the learner
-  sends the essay again as a new one, which spends a new credit.
+  sends the essay again as a new one, which spends a new credit. Learning also marks the request closed: an essay of a
+  lesson's writing block sent straight to an examiner no longer finishes its block, which is taken back (with the lesson's
+  completion it had made) unless another essay keeps it done ([`lesson-writing-v1`](lesson-writing-v1.md)). A review closed by
+  Assessment after 48 hours without a grader is treated the same ([`grading-expiry-v1`](grading-expiry-v1.md)).
 
 The flow of one job, from the moment the learner chooses the examiner:
 
@@ -331,6 +342,68 @@ These `/internal/assessments/...` endpoints require the gateway-signed internal 
 consumed a credit but Assessment cannot create the review, Learning calls the Access refund endpoint documented in
 [`admin-area-v1.md`](admin-area-v1.md).
 
+## Short writing reviews
+
+A short writing answer (`task` `SHORT`) is judged against the checklist of its prompt, not on a rubric and not with a band. The flow
+is the same as for any Writing review (credit, examiner chosen by the learner, one queue entry, blind to the learner).
+
+**Request.** `POST /internal/assessments/human-reviews` with `"task": "SHORT"` and **no** `rubric` (Content has no rubric for short
+writing). The checklist travels in the prompt snapshot, at least one item, each with a distinct non-blank `code` and a `criterion`:
+
+```json
+{
+  "requestId": "8a8ead2e-91cc-42a0-a981-4f7f475f0b2b",
+  "sourceSubmissionId": "9d272143-3d16-4ed8-ad24-f641eab4f906",
+  "source": "LESSON",
+  "task": "SHORT",
+  "promptSnapshot": {"stem": "Describe the main trend.",
+                     "checklist": [{"code": "OV_TREND", "criterion": "States the overall trend"},
+                                   {"code": "DATA_FIG", "criterion": "Quotes a figure"}]},
+  "essay": "The chart shows that sales rose sharply.",
+  "examinerId": "5b1f0c6e-3d0a-4a43-9c0e-0f1d9a7d2c11"
+}
+```
+
+A `SHORT` request without a usable checklist is `400`; any other task without a `rubric` is `400`. The checklist items carry no knowledge
+point: Learning keeps those with the essay and never sends them.
+
+**What the examiner reads.** `GET /api/assessments/grading-jobs/{jobId}/essay` answers `task` `SHORT`, no rubric and
+`checklist: [{code, criterion}]` in the order requested (the field is left out for every other task). The chart facts and the model answer
+of the prompt are not sent.
+
+**Completion.** `POST /api/assessments/grading-jobs/{jobId}/human-review` takes the checklist instead of the bands:
+
+```json
+{
+  "errorCodes": ["LINKER_MISUSE"],
+  "feedback": "Optional comment.",
+  "annotations": [],
+  "checklist": [{"code": "OV_TREND", "judgment": "PASS"}, {"code": "DATA_FIG", "judgment": "FAIL"}]
+}
+```
+
+- `checklist` is the only field that tells a short review from the others. `judgment` is `PASS` or `FAIL` (`400` otherwise). Every item of
+  the review must be judged **exactly once**: a missing, repeated or unknown `code` answers `422 CHECKLIST_INCOMPLETE` with
+  `details.expectedCodes` (the review's codes, comma separated). The order the examiner sends is free; Assessment stores them in the
+  order of the checklist.
+- `band` and `criteria` must not be sent (`400`); `feedback` is optional; `speakingDetail` is not allowed. `errorCodes` is required (it
+  may be `[]`) and `annotations` work as for any essay; the same catalogue checks apply.
+- A banded review (Task 1, Task 2, Speaking) that sends a `checklist` is `400`, and one without `band`, `criteria` and `feedback` is `400`.
+- Repeating the identical review is idempotent (`204`, nothing is announced twice); a different one after completion is `409`.
+
+**What the learner reads.** `GET /internal/assessments/human-reviews/{id}` for a `DONE` short review has `checklist: [{code, judgment}]`
+and no `band` and no `criteria` (both are left out, as for a pending review); `errorCodes`, `annotations` and `feedback` (when written) are
+as above. Learning passes `checklist` on in `GET /api/learning/writing-submissions/{id}/human-review`, next to the study points, and
+adds the wording of each item and whether it is required: `checklist: [{code, judgment, criterion, required}]`. `criterion` is read from the checklist of the prompt Learning
+kept with the essay (no call to Assessment or Content) and is `null` when that prompt has no item with the same `code`. The field is
+still left out for every other review.
+
+**Applied to mastery.** The completion announces `assessment.human-review-completed.v1` with the optional `checklist`
+([`human-review-completed-v1.md`](human-review-completed-v1.md)).
+
+**Not listed.** A short review has no band, so it is not part of the examiner's finished list
+(`GET /api/assessments/examiners/me/completed`) nor of the band history built from it.
+
 ## Speaking reviews
 
 A review can be for a Speaking practice answer. The flow is the same (credit, examiner chosen by the learner, one queue
@@ -373,13 +446,19 @@ For the examiner:
   signed download URL valid for `assessment.speaking.recording-url-ttl-seconds` (default 900). Only the examiner who holds the
   job gets it (`403` for any other, also before the job is claimed). The URL is neither stored nor logged.
 - `POST /api/assessments/grading-jobs/{jobId}/human-review` for a Speaking job takes exactly the four criteria `FC`, `LR`,
-  `GRA` and `PR`, each once (`400` otherwise), and no `annotations` (there is no text to mark). `errorCodes` may be empty.
+  `GRA` and `PR`, each once (`400` otherwise), and no `annotations` (there is no text to mark). `errorCodes` may be empty; every code
+  in it must start with `SPK_` (`400` otherwise) and be an active code of the catalogue (`422 UNKNOWN_ERROR_CODE`). A Writing
+  review in turn refuses any `SPK_` code, in `errorCodes` or in an annotation (`400`): the catalogue shares its categories between
+  the skills, and a Speaking code is evidence against a Speaking trap point.
   Repeating the identical grade is idempotent, as for Writing.
 
-A finished Speaking review announces `GradingCompleted` with skill `SPEAKING` to the learner; it does not send
-`HumanReviewCompleted.v1`, because a Speaking answer outside a lesson changes no mastery. The learner reads the result through
-`GET /internal/assessments/human-reviews/{id}` (same shape as for Writing, `annotations` null). Cancelling works as for
-Writing.
+A finished Speaking review announces `GradingCompleted` with skill `SPEAKING` to the learner, and also sends
+`HumanReviewCompleted.v1` (criteria `FC`, `LR`, `GRA`, `PR` with their bands, `errorCodes` the `SPK_` codes chosen, each counted
+once), like a Writing review. Learning
+counts it toward mastery only for an answer recorded inside a lesson's practice attempt (see
+[`human-review-completed-v1.md`](human-review-completed-v1.md)); for any other Speaking answer it records nothing. The learner reads
+the result through `GET /internal/assessments/human-reviews/{id}` (same shape as for Writing, `annotations` null). Cancelling works as
+for Writing.
 
 ### What a Speaking examiner adds to the bands (`speakingDetail`)
 

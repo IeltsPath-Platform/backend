@@ -12,6 +12,8 @@ import com.ieltspath.access.application.usecase.ActivateKeyUseCase;
 import com.ieltspath.access.application.usecase.GetPointHistoryUseCase;
 import com.ieltspath.access.application.usecase.GetUserPointWalletUseCase;
 import com.ieltspath.access.application.usecase.GetUserSubscriptionUseCase;
+import com.ieltspath.access.domain.vo.PointDirection;
+import com.ieltspath.access.domain.vo.PointTransactionType;
 import com.ieltspath.commonsecurity.currentuser.CurrentUserProvider;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -51,10 +53,12 @@ public class LearnerAccessController {
     @GetMapping("/points/history")
     public List<PointLedgerResponse> getMyPointHistory(
             @RequestParam(name = "offset", defaultValue = "0") int offset,
-            @RequestParam(name = "limit", defaultValue = "20") int limit
+            @RequestParam(name = "limit", defaultValue = "20") int limit,
+            @RequestParam(name = "type", required = false) PointTransactionType type,
+            @RequestParam(name = "direction", required = false) PointDirection direction
     ) {
         UUID userId = currentUserProvider.requireUserId();
-        return getPointHistoryUseCase.execute(userId, offset, limit).stream()
+        return getPointHistoryUseCase.execute(userId, type, direction, offset, limit).stream()
                 .map(PointLedgerResponse::from)
                 .toList();
     }

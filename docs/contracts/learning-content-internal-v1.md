@@ -194,6 +194,19 @@ Returns `{lessonId, topicId, code, title, summary, sortOrder, knowledgePointIds,
 
 Questions in an `ESSAY` block also carry `assets: [{assetId, assetType, mediaUrl, altText, sortOrder}]` (added 2026-10-01), the images attached to the question version in `sortOrder`; questions in `EXERCISE` blocks do not have the key. `mediaUrl` is resolved by Content from the stored media reference (for `IMAGE`: an `https://` URL or a `data:image/png|jpeg|svg+xml;base64,` URI, returned unchanged; any other value fails with `INVALID_MEDIA_REFERENCE`). `altText` is the asset's text. A `TASK_1` essay must have `chartFacts` and at least one `IMAGE`, otherwise the lesson fails with `INVALID_LESSON_BLOCK`.
 
+Every `Question` (and every item of `GET /package-versions/{id}`) also carries `questionId` (added 2026-12-07, UUID): the question that all of its versions share. Learning uses it to tell a rewritten version of a writing prompt from a different prompt, so that only a learner's first graded essay on a prompt counts toward mastery. Consumers must treat the field as optional when reading (a Content that does not send it yet); Learning refuses to store a new essay whose prompt has none (`503 ESSAY_PROMPT_UNIDENTIFIED`).
+
+A short writing prompt (added 2026-12-07) is an `ESSAY` question whose `answerSpec` has `"task":"SHORT"` and no `passBand`:
+`{"type":"ESSAY","task":"SHORT","format":"PARAGRAPH|REWRITE|CORRECT|OUTLINE|COMPLETE","minWords":20,"maxWords":80,"chartFacts":"<optional>","checklist":[{"code","knowledgePointCode","criterion","required"}]}`
+(stored form; the served form adds `knowledgePointId`, see below).
+`required` is an optional boolean; an item without it is required. Only required items decide whether an answer passes and what their
+knowledge point gets (all of them `PASS` is correct, any `FAIL` is wrong, anything else is no evidence); optional items are only
+commented on. Every point the checklist names needs at least one required item.
+Content publishes it only when the checklist is not empty, its item codes are unique, every `knowledgePointCode` is a knowledge point the question version is mapped to, the checklist names at most 4 different points, `1 ≤ minWords ≤ maxWords`
+and `format` is one of the listed values. Such a block is an `ESSAY` block with exactly one question like any other essay, and a practice set may hold it without a `passBand`. Topic tests (`TOPIC_TEST`), course tests (`COURSE_TEST`) and `PRACTICE_TEST` packages refuse it at publish (their essays are graded by Assessment's essay path, which has no checklist).
+When Content serves the spec (lesson `Question.answerSpec` and package `Item.answerSpec`) it adds `knowledgePointId` (UUID) to every checklist item whose `knowledgePointCode` is one of the question version's own knowledge points; an item whose code is not gets no id.
+The field is additive: Learning treats a missing id as "this item moves no mastery". A short prompt is never returned as a Writing task of a practice test.
+
 L1 example, using its Q12 fill block and roof passage:
 
 ```json
@@ -250,6 +263,18 @@ must tolerate `null` values.
 Practice search eligibility also excludes question versions used by `COURSE_TEST`, `MOCK_TEST` or `PLACEMENT_TEST` packages. The same exclusion applies to availability counts and `hasPracticeSet`. Reservation checks also include `COURSE_TEST` questions, so they cannot be reused as practice material.
 
 The request/response illustrates KP1 and its `PS-KP1-A` package. The V4 one-question package is ineligible with the default `minQuestions=3`.
+
+**Short writing sets.** The review of a Writing criterion is a one-question short writing prompt (`PS-WR-*`), so Learning
+sends `minQuestions: 1` together with an additive boolean `shortWritingOnly: true` on both `POST /practice-sets/search` and
+`POST /practice-sets/availability`. When `shortWritingOnly` is true Content returns (and counts) only PUBLISHED, free-standing
+`PRACTICE_SET` packages (`lessonId`, `topicId` and `courseId` all null) that have exactly one question, that question being an
+`ESSAY` whose answer spec has `task: "SHORT"`, mapped to the requested KP; the other rules (exclusions, question-reuse exclusion,
+order) are unchanged. Absent, null or false it changes nothing. `minQuestions: 1` is already accepted. Learning still opens a prompt
+only after reading its package version and checking it is a single short `ESSAY` with a question id, and treats a point with no
+such prompt as exhausted (a blocking review becomes optional, an optional one is skipped).
+
+The IELTS 6.0 Writing material seeds three such review sets for each Writing knowledge point (`PS-WR-<TAG>-1` to `-3`,
+27 in all, Content V168). They are AI-authored and need examiner review before release.
 
 ## `GET /lessons/{id}/practice-sets`
 
@@ -381,6 +406,13 @@ The original `PLACEMENT-4SKILLS` package is backfilled to `BAND_5_9`, preserving
 A placement pool is immutable after creation. Content reports the pool; Assessment applies its ceiling
 (3.0, 5.0 or 9.0).
 
+## `GET /mock-packages` (2026-12-07)
+
+Returns the published mock exams (package type `MOCK_TEST`, package and current version both `PUBLISHED`) as
+`[{packageId, packageVersionId, code, title, premiumOnly, examQuarter}]`. `premiumOnly, examQuarter` is true when the package has a
+`required_feature_key`. An empty catalogue returns `200 []`. Learning lists it to learners as `GET /api/learning/mock-exams`
+(`mock-exam-v1.md`); the path is served as `/internal/learning-content/mock-packages`.
+
 ## `GET /package-versions/{id}`
 
 Returns one PUBLISHED version with `{packageVersionId, packageId, packageType, topicId, rules, sections, placementPool, title}`. `title` (added 2026-11-29, additive) is the package's title; Learning keeps it on a Speaking submission when it opens one, so the learner's history can name the test. `placementPool` (added 2026-11-17) is the placement package's pool, or null for other types; it is retained when resolving media. `topicId` is required for `TOPIC_TEST` and nullable for other types. `rules` is the parsed version rules object; the V9 seed versions use `{}`. MVP final tests have no time limit: when `rules` has no time key, Assessment sets `expiresAt=null`. Defining a timed package rule is deferred beyond MVP. Sections have `{sectionId, title, skill, instructions, sortOrder, passage, audio?, items}`; `passage` is the full text of the attached `PASSAGE` asset or `null`. `audio` (added 2026-10-01, absent when the section has no `AUDIO` asset) is `{assetId, mediaUrl, durationSeconds, transcript}`, resolved like a lesson audio block; the transcript must not reach a learner before the result allows it. Items have `{questionVersionId, sortOrder, stem, options, answerSpec, explanation, maxScore, knowledgePointMappings}`. Each mapping has `{knowledgePointId, weight}`; weight does not affect grading or mastery.
@@ -407,7 +439,7 @@ Package publishing enforces one owner per `question_id` across its versions: any
 
 ## Error types (phase 3a)
 
-`GET /internal/learning-content/error-types` returns error types with both `status=ACTIVE` and `review_status=APPROVED` as a JSON array of `{"code","name","category","severity","fixHint","knowledgePointId","skills","fallback","modelDefinition","writingTasks","modelSelectable"}`, ordered by code. The optional query parameter `skill` (`READING`, `LISTENING`, `WRITING` or `SPEAKING`; any other value is `400 INVALID_SKILL`) keeps only the codes whose `skills` contain it; without it the list is every approved code. `skills` is an array of those names, empty when no skill applies. `fallback` is true for a catch-all code (`GRAMMAR_OTHER`, `VOCABULARY_OTHER`, `COHERENCE_OTHER`, `TASK_OTHER`), which has no knowledge point and never creates evidence or a review item. Essay graders ask for `skill=WRITING`. Two fields were added for them: `modelDefinition` is the English definition the grader model reads in place of `fixHint` (null when the code has none), and `writingTasks` is an array of `TASK_1`/`TASK_2`, empty when the code applies to both tasks; a grader for one task uses only the codes that apply to it. `modelSelectable` (added 2026-11-14, boolean) is false for a code that describes the whole essay and has no passage to quote (`T1_NO_OVERVIEW`, `NO_CLEAR_POSITION`, `T2_PARTIAL_ANSWER`): the Learning essay grader does not offer such a code to the model and drops a correction that names it, because the essay-level `taskChecks` report these problems. A client that does not receive the field treats the code as selectable. Assessment does not read it yet. `knowledgePointId` is nullable and identifies the knowledge point linked to the error type when one is configured. Assessment reads it to refuse any error analysis code that is not in the reviewed catalogue (`422`, `details.code = UNKNOWN_ERROR_CODE`). `category` is one of `GRAMMAR`, `VOCABULARY`, `COHERENCE`, `TASK`, `READING_STRATEGY`, `LISTENING_STRATEGY`, `SPELLING_NUMBER`. `severity` is 1 to 3. The public management endpoints are `GET`, `POST` and `PUT` under `/api/content/error-types`; the code cannot change after creation.
+`GET /internal/learning-content/error-types` returns error types with both `status=ACTIVE` and `review_status=APPROVED` as a JSON array of `{"code","name","category","severity","fixHint","knowledgePointId","skills","fallback","modelDefinition","writingTasks","modelSelectable"}`, ordered by code. The optional query parameter `skill` (`READING`, `LISTENING`, `WRITING` or `SPEAKING`; any other value is `400 INVALID_SKILL`) keeps only the codes whose `skills` contain it; without it the list is every approved code. `skills` is an array of those names, empty when no skill applies. `fallback` is true for a catch-all code (`GRAMMAR_OTHER`, `VOCABULARY_OTHER`, `COHERENCE_OTHER`, `TASK_OTHER`), which has no knowledge point and never creates evidence or a review item. Essay graders ask for `skill=WRITING`. Two fields were added for them: `modelDefinition` is the English definition the grader model reads in place of `fixHint` (null when the code has none), and `writingTasks` is an array of `TASK_1`/`TASK_2`, empty when the code applies to both tasks; a grader for one task uses only the codes that apply to it. `modelSelectable` (added 2026-11-14, boolean) is false for a code that describes the whole essay and has no passage to quote (`T1_NO_OVERVIEW`, `NO_CLEAR_POSITION`, `T2_PARTIAL_ANSWER`): the Learning essay grader does not offer such a code to the model and drops a correction that names it, because the essay-level `taskChecks` report these problems. A client that does not receive the field treats the code as selectable. Assessment does not read it yet. `knowledgePointId` is nullable and identifies the knowledge point linked to the error type when one is configured. Assessment reads it to refuse any error analysis code that is not in the reviewed catalogue (`422`, `details.code = UNKNOWN_ERROR_CODE`). `category` is one of `GRAMMAR`, `VOCABULARY`, `COHERENCE`, `TASK`, `READING_STRATEGY`, `LISTENING_STRATEGY`, `SPELLING_NUMBER`, `PRONUNCIATION`. `severity` is 1 to 3. The public management endpoints are `GET`, `POST` and `PUT` under `/api/content/error-types`; the code cannot change after creation.
 
 `GET /internal/learning-content/error-types/staff` returns every `ACTIVE` error type, whatever its review status, as a JSON array of `{"code","name","category","severity","fixHint","reviewStatus"}` (`reviewStatus` is `DRAFT` or `APPROVED`), ordered by code. A grader may record any of these codes; a learner is shown a code and its fix hint only when it is in the approved list above. Assessment uses it to check the codes of an independent human review.
 

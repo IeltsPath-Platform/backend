@@ -12,10 +12,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Manual point corrections, done by the sales manager. */
 @RestController
 @RequestMapping("/api/access/admin")
 @RequiredArgsConstructor
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasRole('STAFF_MANAGER')")
 public class AdminAccessController {
 
     private final AdjustPointsUseCase adjustPointsUseCase;

@@ -30,7 +30,8 @@ public class RegisterUseCase {
                 command.password(),
                 command.fullName(),
                 command.phoneNumber(),
-                Set.of(RoleName.CUSTOMER.name())
+                Set.of(RoleName.CUSTOMER.name()),
+                null
         ));
         emailVerificationUseCase.issue(user);
         return user;

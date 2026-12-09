@@ -1,6 +1,6 @@
 # Kiến trúc hệ thống IELTSPath (backend)
 
-- Cập nhật lần cuối: 2026-11-18 (thang bài ôn, chẩn đoán dò ngược, giỏ ôn và mastery); 2026-11-11 (common-llm); 2026-10-25; thêm KP con theo mã lỗi, bằng chứng `error_trap`, chọn bộ theo bẫy, phản hồi `fixHint` và `ERROR_PATTERN` cho Learning
+- Cập nhật lần cuối: 2026-12-08 (MOCK AI/examiner và credit recovery); 2026-11-18 (thang bài ôn, chẩn đoán dò ngược, giỏ ôn và mastery); 2026-11-11 (common-llm); 2026-10-25; thêm KP con theo mã lỗi, bằng chứng `error_trap`, chọn bộ theo bẫy, phản hồi `fixHint` và `ERROR_PATTERN` cho Learning
 - Đọc khi cần hiểu toàn hệ thống. Quy tắc bắt buộc nằm ở [`AGENTS.md`](../AGENTS.md); hướng dẫn chạy chi tiết ở
   [`local-development.md`](local-development.md); tổng quan và bảng pattern ở [`README.md`](../README.md).
   Code là nguồn đúng khi tài liệu này lệch.
@@ -199,8 +199,10 @@ Tracing dùng Micrometer Tracing với OpenTelemetry và gửi OTLP. Mặc đị
 - Hạ tầng nằm trong `docker-compose.observability.yml`, chạy cùng `docker-compose.yml` với profile `observability`. Cần `GRAFANA_ADMIN_PASSWORD` trong `.env`. Chỉ Grafana publish cổng, và chỉ trên `127.0.0.1:3000`; Loki, Tempo và Alloy không mở ra host.
 
 Các service Java mở `/actuator/prometheus` trong mạng nội bộ; Gateway không route actuator. Metric
-`dead_letter_messages{queue}` là gauge độ sâu DLQ hiện tại ở Notification, Access và Learning. Nếu broker không trả được
-số lượng, gauge trả `NaN` để biểu thị trạng thái chưa biết.
+`dead_letter_messages{queue}` là gauge độ sâu DLQ hiện tại ở mọi service có consumer RabbitMQ. Nếu broker
+không trả được số lượng, gauge trả `NaN` để biểu thị trạng thái chưa biết. `infra/prometheus/rules/dead-letters.yml` cảnh
+báo khi một DLQ còn tin hoặc không đọc được quá 10 phút; cảnh báo chỉ tồn tại khi chạy profile `observability` và repo
+chưa cấu hình nơi nhận (Alertmanager).
 
 ## 4. Mô hình bảo mật
 
@@ -217,6 +219,19 @@ Client --external JWT--> Gateway: kiểm issuer, subject UUID, role hợp lệ
 - Downstream không bao giờ tin header `X-User-*`; test MVC của user-service chứng minh token external và header giả bị từ chối.
 - Role chuẩn (`CanonicalRoles.ALL`): `ADMIN`, `CUSTOMER`, `CONTENT_AUTHOR`, `EXAMINER`, `SALES_STAFF`. Đăng ký công khai
   chỉ tạo `CUSTOMER`.
+- Trong quản lý user, ADMIN không ngang quyền nhau: chỉ quản trị viên gốc (`users.root_admin`, một tài khoản, chỉ đặt
+  bằng SQL; demo là `admin@ielts.demo`) được phân quyền, cấp ADMIN và khóa/đặt lại mật khẩu admin khác; không ai đổi
+  tài khoản gốc qua API. Đây là cờ trong DB, không phải role mới (`AdminManagementPolicy`, `docs/contracts/user-management-v1.md`).
+- Từ 2026-12-07, với tài khoản người khác ADMIN chỉ: xem, tạo tài khoản nhân sự, phân quyền (admin gốc), đặt lại mật khẩu,
+  khóa (bắt buộc lý do)/mở khóa và điều chỉnh point. ADMIN không sửa họ tên, SĐT, hồ sơ học tập và không có thao tác xóa
+  tài khoản (khác SRS v1 FT-08 và màn User Detail của FDS v1). Mỗi thao tác tạo, phân quyền, khóa, đặt lại mật khẩu ghi
+  `actorId` vào `auth_audit_events` (best-effort, giữ 365 ngày); lịch sử point nằm ở access-service.
+- Chạy lại dead-letter: `/api/{access,assessments,learning,notifications,content,community,games,library}/admin/dead-letters`,
+  mọi ADMIN; log ghi id người chạy, hàng đợi, `max`, số đã chuyển và còn lại. Mọi service có consumer đều đăng ký đủ DLQ
+  của mình, kể cả DLQ `user-deleted` của Content, Community, Game, Library (Gateway chuyển `/api/library/admin/**` tới
+  Library); test chặn DLQ mới mà thiếu route ở Notification và các service mới thêm. Listener
+  kiểm routing key thì chạy lại qua exchange nguồn, còn lại gửi thẳng về queue. `GET .../{queue}/messages` chỉ trả
+  metadata, không trả nội dung tin. Chạy lại dừng giữa chừng trả 503 kèm số đã chuyển (`shared/common-events/README.md`).
 - Hai secret tách biệt: `EXTERNAL_JWT_SECRET`, `GATEWAY_INTERNAL_JWT_SECRET` (Base64, ≥ 32 byte). Giá trị không ghi trong
   tài liệu. Game WebSocket xác thực bằng ticket ngắn hạn cấp qua REST (`/ws/games/**` là public ở Gateway).
 
@@ -346,11 +361,16 @@ transaction (`learning.remote_call.in_transaction`) và ném lỗi khi `learning
 Khi nộp `TOPIC_GATE`/`COURSE_GATE`, essay đã gửi qua `/api/assessments/submissions` được xếp thành grading job miễn phí.
 Scheduler claim job trong transaction ngắn, gọi Assessment LLM ngoài transaction rồi ghi band và hoàn tất result/outbox
 trong transaction mới. Thiếu cấu hình, lỗi LLM hoặc hết quota ngày chuyển essay sang hàng chờ EXAMINER; essay không nộp
-được tính 0 và không tạo job. `MOCK` tiếp tục do EXAMINER chấm.
+được tính 0 và không tạo job. `MOCK` có luồng riêng: AI chấm Writing/Speaking khi nộp, kể cả tự nộp; draft đã lưu được chấm,
+phần trống có band 0. Lỗi chấm tạo kết quả partial, Learning hoàn phí và Assessment trả lượt 24h. Sau AI, học viên Premium
+có thể nhờ examiner chấm lại từng kỹ năng bằng credit (một mỗi essay, một cho Speaking); kết quả tạo version mới và tính lại
+overall, không phát mastery Writing/Speaking. Xem [`contracts/mock-exam-v1.md`](contracts/mock-exam-v1.md).
 
 Examiner chấm xong một bài Writing gửi từ lesson/Practice/free writing: Assessment ghi `assessment.human-review-completed.v1`
-(band tiêu chí và mã lỗi, không có văn bản) cùng transaction với kết quả. Learning áp kết quả vào mastery như bài AI: evidence
-`human_review` thay evidence tiêu chí AI của cùng bài, mã lỗi đã duyệt thành evidence `error_trap`, và tạo tối đa 2 bài ôn không chặn.
+(band tiêu chí và mã lỗi, hoặc PASS/FAIL theo checklist với bài viết ngắn, không có văn bản) cùng transaction với kết quả.
+Learning áp kết quả vào mastery như bài AI, chỉ khi bài đó là bài được tính của đề (`questionId`): evidence `human_review`
+thay evidence AI của cùng bài, mã lỗi đã duyệt thành evidence `error_trap`, và tạo tối đa 2 bài ôn không chặn. Bài khác của
+cùng đề chỉ nhận nhận xét và điểm cần học.
 Bài free writing (kho luyện tập, không thuộc lesson) là ngoại lệ, giống khi AI chấm: không ghi evidence, không đổi mastery, không tạo
 bài ôn; học viên chỉ đọc "điểm cần học". Xem `docs/contracts/human-review-completed-v1.md`.
 
@@ -415,6 +435,8 @@ Bảng dưới liệt kê các job nền và cách mỗi job tránh xử lý tr�
 | assessment | `GradingDeadlineScheduler` | Store chọn các job bằng `FOR UPDATE SKIP LOCKED`; ghi thông báo/outbox trong transaction. Gồm nhắc giám khảo (36h), báo học viên quá hạn (48h) và tự hủy bài Mentor 48h sau thông báo quá hạn nếu học viên không làm gì; hoàn lượt do Access xử lý qua `assessment.grading-expiry.v1` (`grading-expiry-v1.md`) | Không |
 | assessment | `SpeakingRecordingRetentionScheduler` | Xóa theo ngưỡng thời gian; chạy lặp an toàn | Không |
 | assessment | `PlacementSpeakingTimeoutScheduler` | Quét hạn bằng `FOR UPDATE SKIP LOCKED`; kết quả quá 10 phút thành `FAILED` một lần | Không |
+| assessment | `MockExamDeadlineScheduler` | Khóa từng lượt quá hạn bằng `FOR UPDATE SKIP LOCKED`; khóa kỹ năng và tự nộp dựa trên mốc server đã lưu; chạy nhiều instance không nộp trùng | Chấm/gọi service sau transaction quét |
+| assessment | `MockExaminerCreditRecoveryScheduler` | Assessment V43 lưu intent duy nhất đang hoạt động theo lượt/kỹ năng, generation và work snapshot bất biến; cập nhật trạng thái có khóa ngắn. Nhiều instance có thể replay cùng key; Access V23 idempotent debit và terminal close chặn worker cũ trừ lại sau hoàn. Quét tối đa 100 intent mỗi `assessment.mock.examiner-recovery-ms` (30000 ms) | Access/User qua resilience ngoài transaction và khóa; `REFUND_PENDING` giữ lại đến khi close được xác nhận |
 | content | `ScheduledPublishJob` | Advisory lock tránh hai instance publish cùng đợt | Không |
 | content | `AiDraftScheduler` | Claim từng bản nháp bằng `FOR UPDATE SKIP LOCKED`, tăng `attempt_count` và gán `claim_token`; cập nhật kết quả có điều kiện theo token. Bản treo được đưa lại hàng chờ tối đa ba lần, sau đó thất bại và hoàn lượt trong cùng transaction | Generator/LLM ngoài transaction claim; claim cũ không thể ghi đè lượt mới |
 | learning | `LeagueCloseJob` | Advisory transaction lock quanh cập nhật tuần | Không |

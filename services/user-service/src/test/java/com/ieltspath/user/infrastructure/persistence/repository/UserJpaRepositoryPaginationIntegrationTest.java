@@ -46,14 +46,26 @@ class UserJpaRepositoryPaginationIntegrationTest {
         insertUser("cee@example.test", "Sample Cee", "ACTIVE", "CUSTOMER", 3);
         insertUser("other@example.test", "Other User", "LOCKED", "ADMIN", 4);
 
-        var firstPage = repository.findPageIds("ADMIN", "ACTIVE", "sample", org.springframework.data.domain.PageRequest.of(0, 1));
-        var secondPage = repository.findPageIds("ADMIN", "ACTIVE", "sample", org.springframework.data.domain.PageRequest.of(1, 1));
+        var firstPage = repository.findPageIds("ADMIN", "ACTIVE", "sample", null, org.springframework.data.domain.PageRequest.of(0, 1));
+        var secondPage = repository.findPageIds("ADMIN", "ACTIVE", "sample", null, org.springframework.data.domain.PageRequest.of(1, 1));
 
         assertThat(firstPage.getContent()).containsExactly(first);
         assertThat(secondPage.getContent()).containsExactly(second);
         assertThat(firstPage.getTotalElements()).isEqualTo(2);
         assertThat(secondPage.getTotalElements()).isEqualTo(2);
         assertThat(firstPage.getTotalPages()).isEqualTo(2);
+    }
+
+    @Test
+    void excludedAccountIsLeftOutOfRowsAndCount() {
+        UUID self = insertUser("ada@example.test", "Sample Ada", "ACTIVE", "ADMIN", 1);
+        UUID other = insertUser("bea@example.test", "Sample Bea", "ACTIVE", "ADMIN", 2);
+
+        var page = repository.findPageIds(null, null, null, self.toString(),
+                org.springframework.data.domain.PageRequest.of(0, 10));
+
+        assertThat(page.getContent()).containsExactly(other);
+        assertThat(page.getTotalElements()).isEqualTo(1);
     }
 
     private UUID insertUser(String email, String fullName, String status, String role, int minute) {

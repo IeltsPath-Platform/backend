@@ -53,7 +53,7 @@ public record LessonContentResponse(
 
     /**
      * {@code options} is null for a fill question; {@code answerSpec} follows answer spec v1. {@code assets} appears
-     * only on questions of an essay block.
+     * only on questions of an essay block. {@code questionId} is shared by every version of the question.
      */
     public record Question(
             UUID questionVersionId,
@@ -64,7 +64,8 @@ public record LessonContentResponse(
             String explanation,
             String hint,
             List<UUID> knowledgePointIds,
-            @JsonInclude(JsonInclude.Include.NON_NULL) List<QuestionAsset> assets
+            @JsonInclude(JsonInclude.Include.NON_NULL) List<QuestionAsset> assets,
+            UUID questionId
     ) {}
 
     public record QuestionAsset(UUID assetId, AssetType assetType, String mediaUrl, String altText, int sortOrder) {}
@@ -88,7 +89,7 @@ public record LessonContentResponse(
                                 q.assets() == null ? null : q.assets().stream()
                                         .map(a -> new QuestionAsset(a.assetId(), a.assetType(), a.mediaUrl(),
                                                 a.altText(), a.sortOrder()))
-                                        .toList()))
+                                        .toList(), q.questionId()))
                         .toList(),
                 block.knowledgePointIds());
     }

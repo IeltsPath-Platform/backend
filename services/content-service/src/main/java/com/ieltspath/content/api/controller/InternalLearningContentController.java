@@ -70,6 +70,7 @@ public class InternalLearningContentController {
     private final CountAvailablePracticeSetsUseCase countAvailablePracticeSets;
     private final GetCourseTestPackagesUseCase getCourseTestPackages;
     private final GetPlacementTestPackagesUseCase getPlacementTestPackages;
+    private final com.ieltspath.content.application.usecase.GetMockTestPackagesUseCase getMockTestPackages;
     private final ListErrorTypesUseCase listErrorTypes;
     private final GetActiveKnowledgePrerequisitesUseCase getActiveKnowledgePrerequisites;
     private final ResolvePracticeTestKeysUseCase resolvePracticeTestKeys;
@@ -90,6 +91,13 @@ public class InternalLearningContentController {
     @GetMapping("/placement-packages")
     public List<PlacementPackageResponse> placementPackages(@RequestParam(value = "pool", required = false) String pool) {
         return getPlacementTestPackages.execute(poolFilter(pool)).stream().map(PlacementPackageResponse::from).toList();
+    }
+
+    /** Published mock exams, each with its current published version and whether it is Premium-tagged. */
+    @GetMapping("/mock-packages")
+    public List<com.ieltspath.content.api.dto.internal.MockPackageResponse> mockPackages() {
+        return getMockTestPackages.execute().stream()
+                .map(com.ieltspath.content.api.dto.internal.MockPackageResponse::from).toList();
     }
 
     /** An unknown pool name throws {@link IllegalArgumentException}, which the exception handler maps to 400. */
@@ -189,7 +197,7 @@ public class InternalLearningContentController {
     public List<PracticeSetResponse> searchPracticeSets(@Valid @RequestBody PracticeSetSearchRequest request) {
         return searchPracticeSets.execute(new SearchPracticeSetsCommand(request.knowledgePointId(),
                         request.excludePackageIds(), request.minQuestions(), request.limit(),
-                        request.preferredLessonId(), request.trapErrorCode()))
+                        request.preferredLessonId(), request.trapErrorCode(), request.shortWritingOnly()))
                 .stream().map(PracticeSetResponse::from).toList();
     }
 
@@ -211,7 +219,8 @@ public class InternalLearningContentController {
     public PracticeSetAvailabilityResponse practiceSetAvailability(
             @Valid @RequestBody PracticeSetAvailabilityRequest request) {
         return new PracticeSetAvailabilityResponse(countAvailablePracticeSets.execute(new CountPracticeSetsCommand(
-                request.knowledgePointIds(), request.excludePackageIds(), request.minQuestions())));
+                request.knowledgePointIds(), request.excludePackageIds(), request.minQuestions(),
+                request.shortWritingOnly())));
     }
 
     /**

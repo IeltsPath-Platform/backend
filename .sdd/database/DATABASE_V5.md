@@ -614,7 +614,7 @@ Gắn một `PRACTICE_TEST` với course và vị trí topic để Learning chè
 
 ## 5.1 `content_packages`
 
-Đại diện cho một bộ nội dung hoàn chỉnh như mock test, placement test, practice set, quiz hoặc đề cuối topic. V5.1 thêm `TOPIC_TEST`. `LESSON` giữ cho gói đọc cũ; bài học dùng bảng riêng §5.13. `PRACTICE_SET` có ≥ 3 câu là đề Practice của một bài (`lesson_id`) và cũng là kho set ôn (§7.6); `TOPIC_TEST` và `COURSE_TEST` tạo qua API author (`POST /api/content/admin/packages`, gắn `topic_id`/`course_id`) hoặc seed; chúng cũng được tạo rỗng ở `DRAFT` khi duyệt bản nháp course và khi import Excel. V5.5: mỗi câu hỏi chỉ thuộc một nơi dùng (một bài, hoặc một gói `PRACTICE_SET`/`TOPIC_TEST`/`MOCK_TEST`/`PLACEMENT_TEST`); publish kiểm và trả `422 QUESTION_ALREADY_USED` (không áp cho `QUIZ`, `LESSON`). Content không sở hữu khái niệm plan `FREE/PREMIUM`; nếu package cần entitlement thì chỉ khai báo `required_feature_key`, còn quyết định user có quyền truy cập thuộc `access-service`.
+Đại diện cho một bộ nội dung hoàn chỉnh như mock test, placement test, practice set hoặc đề cuối topic. V5.1 thêm `TOPIC_TEST`. `LESSON` giữ cho gói đọc cũ; bài học dùng bảng riêng §5.13. `PRACTICE_SET` có ≥ 3 câu là đề Practice của một bài (`lesson_id`) và cũng là kho set ôn (§7.6); `TOPIC_TEST` và `COURSE_TEST` tạo qua API author (`POST /api/content/admin/packages`, gắn `topic_id`/`course_id`) hoặc seed; chúng cũng được tạo rỗng ở `DRAFT` khi duyệt bản nháp course và khi import Excel. V5.5: mỗi câu hỏi chỉ thuộc một nơi dùng (một bài, hoặc một gói `PRACTICE_SET`/`TOPIC_TEST`/`MOCK_TEST`/`PLACEMENT_TEST`); publish kiểm và trả `422 QUESTION_ALREADY_USED` (không áp cho `QUIZ`, `LESSON`). Content không sở hữu khái niệm plan `FREE/PREMIUM`; nếu package cần entitlement thì chỉ khai báo `required_feature_key`, còn quyết định user có quyền truy cập thuộc `access-service`.
 
 Thuộc tính chính:
 
@@ -623,7 +623,7 @@ Thuộc tính chính:
 | `id` | uuid | PK | Định danh duy nhất của bản ghi. |
 | `code` | — | — | Mã nghiệp vụ ổn định. |
 | `title` | — | — | Tiêu đề. |
-| `package_type` | varchar(50) | CHECK `MOCK_TEST`/`PLACEMENT_TEST`/`PRACTICE_SET`/`QUIZ`/`LESSON`/`TOPIC_TEST`/`COURSE_TEST`/`PRACTICE_TEST` | Loại package. `TOPIC_TEST` là mã đề cuối topic; `COURSE_TEST` là đề cuối course; `PRACTICE_TEST` là checkpoint Practice. |
+| `package_type` | varchar(50) | CHECK `MOCK_TEST`/`PLACEMENT_TEST`/`PRACTICE_SET`/`LESSON`/`TOPIC_TEST`/`COURSE_TEST`/`PRACTICE_TEST` | Loại package. `TOPIC_TEST` là mã đề cuối topic; `COURSE_TEST` là đề cuối course; `PRACTICE_TEST` là checkpoint Practice. |
 | `topic_id?` | uuid | FK → `topics`; CHECK bắt buộc khi `package_type = 'TOPIC_TEST'` | V5.2. Topic mà mã đề thuộc về. Một topic có nhiều mã đề; learning-service giao mã đề cho học viên (§7.7). |
 | `course_id?` | uuid | FK → `courses`; INDEX; bắt buộc với `COURSE_TEST` | Content V20. Course sở hữu course test. |
 | `source_code?` | varchar(40) | CHECK dạng mã in hoa; chỉ cho `PRACTICE_TEST`; INDEX partial | Content V28. Nguồn/nhóm đề Practice như `IELTS_SPACE_PRO`. |
@@ -1169,7 +1169,7 @@ trừ chung. Một câu lệnh duy nhất quyết định còn lượt hay khôn
 
 ## 6.1 `assessment_attempts`
 
-Một lần learner làm placement, mock, practice hoặc quiz. Placement test vẫn áp dụng quy tắc tính point cho phần Writing/Speaking vì hai kỹ năng này được AI chấm. Đây là record cha cho một lần learner làm placement, mock, practice hoặc quiz và giữ lifecycle của cả attempt.
+Một lần learner làm placement, mock hoặc practice. Placement test vẫn áp dụng quy tắc tính point cho phần Writing/Speaking vì hai kỹ năng này được AI chấm. Đây là record cha cho một lần learner làm placement, mock hoặc practice và giữ lifecycle của cả attempt.
 
 Thuộc tính chính:
 
@@ -1178,7 +1178,7 @@ Thuộc tính chính:
 | `id` | uuid | PK | Định danh duy nhất của bản ghi. |
 | `user_id` | uuid | Logical ref ↗ `Identity.users` | Định danh user liên quan. |
 | `package_version_id` | uuid | Logical ref ↗ `Content` | Định danh phiên bản package liên quan. |
-| `attempt_type` | — | — | V5.2: assessment suy từ loại gói (`TOPIC_TEST` → `TOPIC_GATE`, `MOCK_TEST` → `MOCK`, `PLACEMENT_TEST` → `PLACEMENT`, `QUIZ` → `QUIZ`); `PRACTICE_SET`, `LESSON` bị từ chối. Không nhận từ app. |
+| `attempt_type` | — | — | V5.2: assessment suy từ loại gói (`TOPIC_TEST` → `TOPIC_GATE`, `MOCK_TEST` → `MOCK`, `PLACEMENT_TEST` → `PLACEMENT`); `PRACTICE_SET`, `LESSON` bị từ chối. Không nhận từ app. |
 | `mode` | — | — | Thuộc tính nghiệp vụ của bảng. |
 | `channel` | — | — | Thuộc tính nghiệp vụ của bảng. |
 | `status` | — | — | Trạng thái hiện tại của bản ghi. |

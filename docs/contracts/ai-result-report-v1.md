@@ -7,7 +7,7 @@ dismisses the report. Learning owns reports. Google Play requires in-app reporti
 
 | `subjectType` | `subjectId` | AI grading | Points refunded on accept | Evidence dropped on accept |
 | --- | --- | --- | --- | --- |
-| `WRITING_SUBMISSION` | writing submission id (`lesson_writing_submissions.id`; lesson essay, revision, Practice essay, free writing) | Learning `EssayGrader` | `point_cost` when > 0 and `debit_ledger_entry_id` is set | lesson essay / revision: `lesson_writing` evidence of the submission; Practice essay: evidence of that question in the attempt (`practice_set`, `error_trap`); free writing: none |
+| `WRITING_SUBMISSION` | writing submission id (`lesson_writing_submissions.id`; lesson essay, revision, short writing answer (`task` `SHORT`), Practice essay, free writing) | Learning `EssayGrader` | `point_cost` when > 0 and `debit_ledger_entry_id` is set | lesson essay / revision / short answer: `lesson_writing` evidence of the submission; the prompt is also released (`writing_counted_prompts`) when this essay was the one that counted for it, so the next essay on the prompt counts. Practice essay: evidence of that question in the attempt (`practice_set`, `error_trap`), and the same prompt release; free writing: none. Practice essays are not used in the IELTS 6.0 Writing course |
 | `SPEAKING_SUBMISSION` | speaking submission id (`speaking_submissions.id`; free Speaking, Practice Speaking) | Learning `SpeakingGrader` | as above | Practice Speaking: evidence of that question in the attempt (`lesson_speaking`, `error_trap`); free Speaking: none |
 | `ASSESSMENT_ESSAY` | `attemptItemId` of an essay Learning graded for Assessment (`essay_grading_jobs`; placement, topic test, course test, official practice) | Learning `EssayGrader` | never (free) | `assessment` evidence of that essay item; placement has none |
 | `PLACEMENT_SPEAKING` | placement attempt id (`placement_speaking_jobs.attempt_id`; the Speaking part of a placement test, graded for Assessment) | Learning `SpeakingGrader` | never (free) | none: the placement test writes no learning evidence |
@@ -113,7 +113,10 @@ A work item of kind `AI_RESULT_REPORT` cannot be set to `DONE` through `PATCH /a
 the examiner decides the fault.
 
 Accept, in one transaction under the learner's advisory lock: for `SCORE` drop the evidence, rebuild the learner's mastery
-profiles and handle the reviews; for both faults, when points were charged, queue a refund in `reward_grants` (reason
+profiles and handle the reviews. Each kind of result takes back its own rows by the reference that wrote them: a lesson
+essay and the essay of a Writing criterion review by the essay and the knowledge point, a Practice answer by the
+attempt's submit request and question, an Assessment essay by the result version and item. The review essay's prompt
+claim is released too, so the learner's next essay on that prompt counts; for both faults, when points were charged, queue a refund in `reward_grants` (reason
 `AI_GRADING_REFUND`, grant id = UUIDv5 of the report id, `referenceId` = the debit ledger entry id). The refund reaches
 Access over `learning.points` like every other grant (`access-points-v1.md`).
 

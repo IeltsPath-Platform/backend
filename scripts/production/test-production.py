@@ -46,6 +46,7 @@ def configuration():
             config[key] = secrets.token_urlsafe(32)
         if key.endswith('_JWT_SECRET'):
             config[key] = base64.b64encode(secrets.token_bytes(32)).decode()
+    config['ACCESS_KEY_CODE_SECRET'] = base64.b64encode(secrets.token_bytes(32)).decode()
     return config
 
 
@@ -140,6 +141,24 @@ class ProductionEnvironmentTest(unittest.TestCase):
             self.assertEqual(learning['REDIS_PASSWORD'], config['REDIS_PASSWORD'])
             self.assertNotIn('REDIS_PASSWORD', keys('content-service'))
             self.assertNotIn('REDIS_PASSWORD', keys('assessment-service'))
+            self.assertNotIn('GOOGLE_CLIENT_IDS', user)
+            config['GOOGLE_CLIENT_IDS'] = 'web-client.apps.example.invalid'
+            renderer.render(config, root / 'env-google')
+            google = dict(line.split('=', 1) for line in (root / 'env-google' / 'user-service.env').read_text().splitlines())
+            self.assertEqual(google['GOOGLE_CLIENT_IDS'], 'web-client.apps.example.invalid')
+            self.assertNotIn('GOOGLE_CLIENT_IDS', dict(line.split('=', 1) for line in
+                                                      (root / 'env-google' / 'content-service.env').read_text().splitlines()))
+            config['GOOGLE_CLIENT_IDS'] = ''
+            access = keys('access-service')
+            self.assertEqual(access['ACCESS_KEY_CODE_SECRET'], config['ACCESS_KEY_CODE_SECRET'])
+            self.assertEqual(access['USER_SERVICE_URL'], 'http://user-service:8085')
+            for service in ('content-service', 'assessment-service'):
+                self.assertEqual(keys(service)['ACCESS_SERVICE_URL'], 'http://access-service:8084')
+            for service in ('api-gateway', 'user-service', 'content-service', 'learning-service', 'notification-service'):
+                self.assertNotIn('ACCESS_KEY_CODE_SECRET', keys(service))
+            for secret in ('', 'not-base64!', base64.b64encode(secrets.token_bytes(16)).decode()):
+                with self.assertRaises(ValueError):
+                    renderer.render(dict(config, ACCESS_KEY_CODE_SECRET=secret), root / ('env-bad-' + str(len(secret))))
             config['LEARNING_TOPIC_CACHE_ENABLED'] = 'false'
             renderer.render(config, root / 'env-disabled')
             disabled_learning = dict(line.split('=', 1) for line in

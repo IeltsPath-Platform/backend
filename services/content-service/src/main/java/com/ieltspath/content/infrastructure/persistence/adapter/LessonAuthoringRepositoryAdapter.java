@@ -1,5 +1,9 @@
 package com.ieltspath.content.infrastructure.persistence.adapter;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ieltspath.content.application.service.ShortWritingSpec;
 import com.ieltspath.content.domain.aggregate.Lesson;
 import com.ieltspath.content.domain.aggregate.LessonBlock;
 import com.ieltspath.content.domain.exception.DuplicateCodeException;
@@ -20,6 +24,8 @@ import java.util.*;
 
 @Repository
 public class LessonAuthoringRepositoryAdapter implements LessonAuthoringRepository {
+    private static final ObjectMapper SPEC_READER = new ObjectMapper();
+
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate namedJdbc;
 
@@ -184,11 +190,16 @@ public class LessonAuthoringRepositoryAdapter implements LessonAuthoringReposito
                 JOIN lesson_blocks b ON b.id = lbq.block_id
                 WHERE b.lesson_id = ?
                 """, assetHandler, lessonId);
+        Map<UUID, String> shortSpecs = new LinkedHashMap<>();
         org.springframework.jdbc.core.RowCallbackHandler questionHandler = rs -> {
             UUID blockId = rs.getObject("block_id", UUID.class);
             questionsByBlock.computeIfAbsent(blockId, ignored -> new ArrayList<>());
             UUID questionVersionId = uuidOrNull(rs.getObject("question_version_id"));
             if (questionVersionId == null) return;
+            if (LessonBlockKind.ESSAY_SPEC_TYPE.equals(rs.getString("answer_type"))
+                    && ShortWritingSpec.TASK.equals(rs.getString("task"))) {
+                shortSpecs.put(questionVersionId, rs.getString("spec_json"));
+            }
             questionsByBlock.get(blockId).add(new LessonBlockKind.QuestionSpec(
                     Objects.requireNonNullElse(rs.getString("answer_type"), ""), rs.getString("task"),
                     rs.getString("pass_band"), rs.getString("chart_facts"),
@@ -197,7 +208,7 @@ public class LessonAuthoringRepositoryAdapter implements LessonAuthoringReposito
         jdbc.query("""
                 SELECT b.id AS block_id, qv.id AS question_version_id, qv.answer_spec->>'type' AS answer_type,
                        qv.answer_spec->>'task' AS task, qv.answer_spec->>'passBand' AS pass_band,
-                       qv.answer_spec->>'chartFacts' AS chart_facts
+                       qv.answer_spec->>'chartFacts' AS chart_facts, qv.answer_spec::text AS spec_json
                 FROM lesson_blocks b
                 LEFT JOIN lesson_block_questions lbq ON lbq.block_id = b.id
                 LEFT JOIN question_versions qv ON qv.id = lbq.question_version_id
@@ -216,7 +227,29 @@ public class LessonAuthoringRepositoryAdapter implements LessonAuthoringReposito
                 invalid = true;
             }
         }
-        return invalid ? List.of("ESSAY_TASK_INVALID") : List.of();
+        List<String> issues = new ArrayList<>();
+        if (invalid) issues.add("ESSAY_TASK_INVALID");
+        // A short writing block is held to the same spec rules as publishing the question, not to a second copy of them.
+        for (Map.Entry<UUID, String> entry : shortSpecs.entrySet()) {
+            ShortWritingSpec.Problem problem = shortWritingProblem(entry.getKey(), entry.getValue());
+            if (problem != null && !issues.contains(problem.code())) issues.add(problem.code());
+        }
+        return issues;
+    }
+
+    private ShortWritingSpec.Problem shortWritingProblem(UUID questionVersionId, String specJson) {
+        JsonNode spec;
+        try {
+            spec = SPEC_READER.readTree(specJson);
+        } catch (JsonProcessingException | IllegalArgumentException unreadable) {
+            return ShortWritingSpec.Problem.SHAPE;
+        }
+        Set<String> codes = new HashSet<>(jdbc.queryForList("""
+                SELECT kp.code FROM question_knowledge_points qkp
+                JOIN knowledge_points kp ON kp.id = qkp.knowledge_point_id
+                WHERE qkp.question_version_id = ?
+                """, String.class, questionVersionId));
+        return ShortWritingSpec.problem(spec, codes);
     }
 
     private int count(String sql, UUID lessonId) {

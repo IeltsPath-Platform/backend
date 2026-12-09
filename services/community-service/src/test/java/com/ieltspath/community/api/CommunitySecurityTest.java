@@ -7,7 +7,6 @@ import com.ieltspath.community.api.controller.CommunityController;
 import com.ieltspath.community.api.controller.RetiredCommunityController;
 import com.ieltspath.community.application.CommunityActor;
 import com.ieltspath.community.application.command.AddReactionCommand;
-import com.ieltspath.community.application.command.ModeratePostCommand;
 import com.ieltspath.community.application.command.ShareAchievementCommand;
 import com.ieltspath.community.application.result.CursorResult;
 import com.ieltspath.community.application.result.PostResult;
@@ -15,8 +14,6 @@ import com.ieltspath.community.application.usecase.*;
 import com.ieltspath.community.domain.aggregate.Post;
 import com.ieltspath.community.domain.exception.CommunityForbiddenException;
 import com.ieltspath.community.domain.exception.CommunityUnavailableException;
-import com.ieltspath.community.domain.vo.ContentStatus;
-import com.ieltspath.community.domain.vo.PostCategory;
 import com.ieltspath.community.domain.vo.ReactionType;
 import com.ieltspath.community.domain.vo.ShareCard;
 import org.junit.jupiter.api.Test;
@@ -58,7 +55,6 @@ class CommunitySecurityTest {
     @MockitoBean ShareAchievementUseCase shareAchievementUseCase;
     @MockitoBean GetPostUseCase getPostUseCase;
     @MockitoBean DeletePostUseCase deletePostUseCase;
-    @MockitoBean ModeratePostUseCase moderatePostUseCase;
     @MockitoBean AddReactionUseCase addReactionUseCase;
     @MockitoBean RemoveReactionUseCase removeReactionUseCase;
     @MockitoBean CommunityQueriesUseCase queries;
@@ -204,25 +200,11 @@ class CommunitySecurityTest {
     }
 
     @Test
-    void mapsVerifiedAdminRoleToAdministratorCapability() throws Exception {
-        UUID adminId = UUID.randomUUID();
-        UUID postId = UUID.randomUUID();
-        Instant now = Instant.now();
-        var result = new PostResult(postId, UUID.randomUUID(), PostCategory.GENERAL, null, "", ContentStatus.HIDDEN,
-                Map.of(), now, now);
-        when(currentUserProvider.requireCurrentUser()).thenReturn(new CurrentUser(adminId, Set.of(CanonicalRoles.ADMIN)));
-        when(moderatePostUseCase.execute(eq(new CommunityActor(adminId, true)), any(ModeratePostCommand.class)))
-                .thenReturn(result);
-
-        mvc.perform(put("/api/community/posts/{id}/status", postId)
-                        .with(jwt().jwt(token -> token.subject(adminId.toString()).claim("roles", List.of("ADMIN"))))
-                        .contentType("application/json")
-                        .content("{\"status\":\"HIDDEN\"}"))
-                .andExpect(status().isOk());
-
-        verify(moderatePostUseCase).execute(eq(new CommunityActor(adminId, true)), any(ModeratePostCommand.class));
+    void thereIsNoModerationRouteForPosts() throws Exception {
+        mvc.perform(put("/api/community/posts/{id}/status", UUID.randomUUID()).with(learner(UUID.randomUUID()))
+                        .contentType("application/json").content("{\"status\":\"HIDDEN\"}"))
+                .andExpect(status().isNotFound());
     }
-
     @Test
     void retiredRoutesAnswerGoneWithAVietnameseMessage() throws Exception {
         UUID id = signedInLearner();

@@ -4,22 +4,23 @@ import com.ieltspath.user.domain.exception.UserManagementRuleViolationException;
 import com.ieltspath.user.domain.vo.RoleName;
 
 import java.util.Set;
+import java.util.stream.Collectors;
 
+/**
+ * An account holds exactly one role. Every area of the product (learner, content, grading, sales, administration) belongs
+ * to one role, so an account never gets the combined permissions of two of them.
+ */
 public final class RoleAssignmentPolicy {
     private RoleAssignmentPolicy() {
     }
 
     public static void validate(Set<RoleName> roles) {
-        if (!roles.contains(RoleName.ADMIN)) {
-            return;
-        }
-        for (RoleName restrictedRole : Set.of(RoleName.CONTENT_AUTHOR, RoleName.EXAMINER)) {
-            if (roles.contains(restrictedRole)) {
-                throw new UserManagementRuleViolationException(
-                        "ROLE_CONFLICT",
-                        "ADMIN cannot be combined with " + restrictedRole.name()
-                );
-            }
+        if (roles == null || roles.size() != 1) {
+            String given = roles == null ? "[]" : roles.stream().map(RoleName::name).sorted().collect(Collectors.joining(", ", "[", "]"));
+            throw new UserManagementRuleViolationException(
+                    "ROLE_CONFLICT",
+                    "Mỗi tài khoản chỉ được giữ đúng một vai trò. Hãy chọn một vai trò."
+            );
         }
     }
 }

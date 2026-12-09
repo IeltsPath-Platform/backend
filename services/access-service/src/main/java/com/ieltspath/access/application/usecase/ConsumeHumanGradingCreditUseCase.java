@@ -47,6 +47,9 @@ public class ConsumeHumanGradingCreditUseCase {
 
     private Consumption consumeOnce(ConsumeHumanGradingCreditCommand command) {
         consumptionRepository.lockSubmission(command.submissionId());
+        if (consumptionRepository.closedMockKeyOwner(command.submissionId()).isPresent()) {
+            throw new DuplicateIdempotencyException("Yêu cầu chấm thi thử này đã đóng. Vui lòng gửi yêu cầu mới.");
+        }
         var existing = consumptionRepository.findBySubmissionId(command.submissionId());
         if (existing.isPresent()) {
             var consumption = existing.get();
@@ -69,6 +72,26 @@ public class ConsumeHumanGradingCreditUseCase {
                 subscription.getId(), remaining, null, debit.creditSpent()));
         recordConsumed(subscription, command, remaining);
         return new Consumption(remaining, debit.creditSpent());
+    }
+
+    /** Only the assessment service calls this with the immutable key of a persisted mock request. */
+    public Consumption consumeMock(ConsumeHumanGradingCreditCommand command) {
+        registerMock(command.userId(), command.submissionId());
+        return consumeOnce(command);
+    }
+
+    /** Closing before a delayed debit arrives is valid: the tombstone prevents that debit forever. */
+    public int closeMock(RefundHumanGradingCreditCommand command) {
+        registerMock(command.userId(), command.submissionId());
+        consumptionRepository.closeMockKey(command.submissionId());
+        if (consumptionRepository.findBySubmissionId(command.submissionId()).isEmpty()) return 0;
+        return refund(command);
+    }
+
+    private void registerMock(java.util.UUID userId, java.util.UUID key) {
+        consumptionRepository.lockSubmission(key);
+        consumptionRepository.registerMockKey(key, userId);
+        requireSameUser(userId, consumptionRepository.mockKeyOwner(key).orElseThrow());
     }
 
     private Debit debit(java.util.UUID userId) {

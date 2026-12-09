@@ -42,12 +42,29 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(UnknownDeadLetterQueueException.class)
     public ResponseEntity<ErrorResponse> handleUnknownDeadLetterQueue(UnknownDeadLetterQueueException ex, HttpServletRequest request) {
-        return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI(), null);
+        return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI(),
+                java.util.Map.of("code", "UNKNOWN_DEAD_LETTER_QUEUE"));
+    }
+
+    @ExceptionHandler(com.ieltspath.events.messaging.DeadLetterReplayStoppedException.class)
+    public ResponseEntity<ErrorResponse> handleReplayStopped(com.ieltspath.events.messaging.DeadLetterReplayStoppedException e,
+                                                             HttpServletRequest request) {
+        log.error("Dead-letter replay stopped part way", e);
+        java.util.Map<String, String> details = new java.util.LinkedHashMap<>();
+        details.put("code", "DEAD_LETTER_REPLAY_STOPPED");
+        details.put("moved", String.valueOf(e.moved()));
+        if (e.remaining() != null) {
+            details.put("remaining", String.valueOf(e.remaining()));
+        }
+        return buildResponse(HttpStatus.SERVICE_UNAVAILABLE,
+                "Chạy lại bị dừng giữa chừng: đã gửi lại " + e.moved() + " tin. Hãy kiểm tra RabbitMQ rồi chạy lại phần còn lại.",
+                request.getRequestURI(), details);
     }
 
     @ExceptionHandler(InvalidDeadLetterBatchException.class)
     public ResponseEntity<ErrorResponse> handleInvalidDeadLetterBatch(InvalidDeadLetterBatchException ex, HttpServletRequest request) {
-        return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI(), null);
+        return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI(),
+                java.util.Map.of("code", "INVALID_DEAD_LETTER_BATCH"));
     }
     @ExceptionHandler({
         PlanNotFoundException.class,
@@ -101,6 +118,7 @@ public class GlobalExceptionHandler {
         KeyExpiredException.class,
         KeyRevokedException.class,
         InvalidKeyOperationException.class,
+        PointBalanceLimitException.class,
         IllegalArgumentException.class
     })
     public ResponseEntity<ErrorResponse> handleBadRequest(RuntimeException ex, HttpServletRequest request) {
@@ -108,11 +126,12 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI(), null, keyErrorCode(ex));
     }
 
-    /** A stable code for the reasons a learner's key is refused; other bad requests carry none. */
+    /** A stable code for a refused key and for the wallet limit; other bad requests carry none. */
     private static String keyErrorCode(RuntimeException ex) {
         if (ex instanceof KeyAlreadyRedeemedException) return "KEY_ALREADY_REDEEMED";
         if (ex instanceof KeyExpiredException) return "KEY_EXPIRED";
         if (ex instanceof KeyRevokedException) return "KEY_REVOKED";
+        if (ex instanceof PointBalanceLimitException) return "POINT_BALANCE_LIMIT";
         return null;
     }
 

@@ -1,7 +1,7 @@
 ---
 phase: 4
 title: "Learning evidence model and rule"
-status: pending
+status: completed
 priority: P1
 dependencies: []
 ---

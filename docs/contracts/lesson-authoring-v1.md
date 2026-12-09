@@ -88,6 +88,20 @@ block KP must be active, and each vocabulary sense must exist in Library. Invali
 `details.code = LESSON_NOT_PUBLISHABLE` and an `issues` array of safe reason codes. An unavailable Library Service
 returns `503`.
 
+An exercise block holds either auto-graded questions or exactly one essay question. An essay block is valid when its
+question is a Task 1 or Task 2 prompt (a `passBand` from 4.0 to 9.0 in half-band steps; Task 1 also needs `chartFacts`
+and a chart image), or a short writing prompt (`answerSpec.task = "SHORT"`, added 2026-12-07), which has no `passBand`.
+The `issues` array names what is wrong with an essay block:
+
+| Issue | Meaning |
+| --- | --- |
+| `ESSAY_TASK_INVALID` | The block mixes questions, has none, or its Task 1 / Task 2 prompt lacks a valid band, chart facts or chart image. |
+| `ESSAY_SHORT_INVALID` | A short writing prompt has an unknown `format`, a `minWords` / `maxWords` pair that is not `1 ≤ min ≤ max`, or `chartFacts` over 2,000 characters. |
+| `ESSAY_CHECKLIST_INVALID` | The checklist of a short writing prompt is empty, repeats an item `code`, has an item without a `criterion` or `knowledgePointCode`, names a knowledge point the question is not mapped to, or names more than 4 different knowledge points. |
+
+A short writing block is checked with the same rules as publishing the question version (see
+[question-publication-v1](question-publication-v1.md)), against the knowledge points the question is mapped to.
+
 `POST /api/content/admin/lessons/{lessonId}/questions/publish-drafts` publishes every valid DRAFT question version in
 the lesson's exercise blocks atomically and returns `{ "publishedCount": N }`. If any question cannot be published,
 none are published.

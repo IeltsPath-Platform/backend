@@ -990,5 +990,501 @@
    "public transport",
    "welfare"
   ]
+ },
+ {
+  "code": "S6-4",
+  "title": "Part 1: giới thiệu bản thân và quê hương",
+  "skill": "SPEAKING",
+  "points": [
+   "Trả lời thẳng câu hỏi trước.",
+   "Thêm một chi tiết cụ thể (nơi, ngành, lý do).",
+   "Dùng \"because\" để nối lý do."
+  ],
+  "example": "I'm a second-year student, majoring in marketing at a university in Hanoi.",
+  "why": "Trả lời thẳng rồi thêm chi tiết cụ thể.",
+  "mistake": "Chỉ nói \"Student.\" hoặc \"Yes.\" rồi dừng.",
+  "tasks": [
+   [
+    "The examiner asks: \"Do you work or are you a student?\" Which answer is best?",
+    "I'm a second-year student, majoring in marketing at a university in Hanoi."
+   ],
+   [
+    "Which sentence describes a hometown most naturally?",
+    "I'm from Da Nang, a coastal city in central Vietnam."
+   ]
+  ],
+  "words": [
+   "community",
+   "nearby",
+   "urban",
+   "lifestyle",
+   "atmosphere",
+   "accommodation"
+  ]
+ },
+ {
+  "code": "S6-5",
+  "title": "Part 1: thói quen và sở thích",
+  "skill": "SPEAKING",
+  "points": [
+   "Trạng từ tần suất đứng trước động từ chính.",
+   "Dùng \"I'm into / keen on\" thay cho \"I like\" lặp lại.",
+   "Thêm lý do và một ví dụ ngắn."
+  ],
+  "example": "I usually go jogging before breakfast, about three times a week, because it wakes me up.",
+  "why": "Có tần suất, lý do và ví dụ.",
+  "mistake": "Đặt trạng từ tần suất sai chỗ hoặc lặp \"I like\" nhiều lần.",
+  "tasks": [
+   [
+    "Which sentence describes a regular habit most clearly?",
+    "I usually go jogging before breakfast, about three times a week."
+   ],
+   [
+    "Which phrase means you really enjoy something?",
+    "I'm really into it."
+   ]
+  ],
+  "words": [
+   "entertainment",
+   "festival",
+   "lifestyle",
+   "balanced",
+   "wellbeing",
+   "volunteer"
+  ]
+ },
+ {
+  "code": "S6-6",
+  "title": "Part 1: quá khứ, hiện tại và kế hoạch",
+  "skill": "SPEAKING",
+  "points": [
+   "Câu hỏi ở thì nào thì trả lời cùng thì đó.",
+   "Mốc thời gian xác định (last weekend) đi với quá khứ đơn.",
+   "Kế hoạch dùng \"be going to\" hoặc \"be planning to\"."
+  ],
+  "example": "I'm planning to take the IELTS test in June, so I'm going to practise speaking every day.",
+  "why": "Thì của câu trả lời khớp thì của câu hỏi.",
+  "mistake": "Dùng hiện tại đơn cho việc đã xảy ra, hoặc dùng hiện tại hoàn thành với mốc thời gian xác định.",
+  "tasks": [
+   [
+    "The examiner asks: \"Did you enjoy school?\" Which answer matches the tense?",
+    "Yes, I did. I especially loved my literature classes."
+   ],
+   [
+    "Which sentence talks about a plan for the future correctly?",
+    "I'm going to start a part-time course next month."
+   ]
+  ],
+  "words": [
+   "journey",
+   "destination",
+   "deadline",
+   "application",
+   "passport",
+   "tuition"
+  ]
+ },
+ {
+  "code": "S6-7",
+  "title": "Part 1: câu hỏi bất ngờ và kéo dài thời gian",
+  "skill": "SPEAKING",
+  "points": [
+   "Dùng một cụm kéo dài thời gian ngắn rồi trả lời.",
+   "Nếu ít gặp chuyện đó, hãy nói thật và thêm một chi tiết.",
+   "Không lặp một cụm cho mọi câu hỏi."
+  ],
+  "example": "That's an interesting question. Let me think... Actually, I do like looking at clouds on my way home.",
+  "why": "Cụm kéo dài thời gian ngắn rồi vào câu trả lời.",
+  "mistake": "Im lặng lâu hoặc lặp \"um\" liên tục.",
+  "tasks": [
+   [
+    "The examiner asks: \"Do you like looking at clouds?\" What is the best first reaction?",
+    "That's a question I haven't been asked before. Let me think... Yes, actually, I do."
+   ],
+   [
+    "Which phrase buys thinking time without sounding unnatural?",
+    "Well, let me think for a moment."
+   ]
+  ],
+  "words": [
+   "approximately",
+   "estimate",
+   "overall",
+   "essential",
+   "nevertheless",
+   "moreover"
+  ]
+ },
+ {
+  "code": "S6-8",
+  "title": "Part 2: đọc cue card và chọn câu chuyện",
+  "skill": "SPEAKING",
+  "points": [
+   "Chọn câu chuyện bạn nhớ rõ chi tiết.",
+   "Ghi từ khóa, không viết câu hoàn chỉnh.",
+   "\"Explain\" là chỗ nói lý do và cảm xúc."
+  ],
+  "example": "Notes for a trip: where – Sapa; who – cousin; what – trekking; feeling – proud.",
+  "why": "Chọn chuyện nhớ rõ chi tiết và ghi từ khóa.",
+  "mistake": "Chọn câu chuyện \"ấn tượng\" nhưng không nhớ chi tiết.",
+  "tasks": [
+   [
+    "Cue card: \"Describe a book you enjoyed reading.\" Which story is best to choose?",
+    "A novel I finished last month, because I remember the characters and the ending."
+   ],
+   [
+    "What is the last bullet \"and explain why...\" asking you to do?",
+    "Give reasons and feelings."
+   ]
+  ],
+  "words": [
+   "attraction",
+   "landmark",
+   "heritage",
+   "festival",
+   "atmosphere",
+   "cuisine"
+  ]
+ },
+ {
+  "code": "S6-9",
+  "title": "Part 2: mở bài và triển khai theo từng ý",
+  "skill": "SPEAKING",
+  "points": [
+   "Câu mở nêu rõ chủ đề.",
+   "Đi theo thứ tự các gạch đầu dòng.",
+   "Dùng từ dẫn khi chuyển ý."
+  ],
+  "example": "I'd like to talk about my English teacher in secondary school, Mrs Lan, who changed how I see learning.",
+  "why": "Câu mở nêu chủ đề, từ dẫn báo hiệu chuyển ý.",
+  "mistake": "Bắt đầu ngập ngừng, không nói rõ chủ đề.",
+  "tasks": [
+   [
+    "Which opening is clearest for \"Describe a teacher who influenced you\"?",
+    "I'd like to talk about my English teacher in secondary school, Mrs Lan, who changed how I see learning."
+   ],
+   [
+    "Which phrase moves smoothly to the next bullet point?",
+    "Moving on to what she taught me,"
+   ]
+  ],
+  "words": [
+   "moreover",
+   "nevertheless",
+   "consequently",
+   "whereas",
+   "likewise",
+   "therefore"
+  ]
+ },
+ {
+  "code": "S6-10",
+  "title": "Part 2: kể chuyện bằng thì quá khứ và từ nối thời gian",
+  "skill": "SPEAKING",
+  "points": [
+   "Quá khứ đơn cho sự kiện chính.",
+   "Quá khứ tiếp diễn cho bối cảnh.",
+   "Quá khứ hoàn thành cho việc xảy ra trước."
+  ],
+  "example": "It was raining and we were waiting for the bus when we saw an old friend.",
+  "why": "Quá khứ tiếp diễn dựng bối cảnh, quá khứ đơn kể sự kiện.",
+  "mistake": "Trộn lẫn hiện tại và quá khứ khi kể chuyện.",
+  "tasks": [
+   [
+    "Which sentence sets the scene correctly?",
+    "It was raining and we were waiting for the bus when we saw an old friend."
+   ],
+   [
+    "Which linker shows a later event?",
+    "Eventually,"
+   ]
+  ],
+  "words": [
+   "gradually",
+   "steadily",
+   "sharply",
+   "recover",
+   "evolve",
+   "consequence"
+  ]
+ },
+ {
+  "code": "S6-11",
+  "title": "Part 2: kết bài và trả lời câu hỏi phụ",
+  "skill": "SPEAKING",
+  "points": [
+   "Kết bằng cảm nhận hoặc điều rút ra.",
+   "Câu hỏi phụ trả lời ngắn nhưng có lý do.",
+   "Dừng khi giám khảo nói \"Thank you\"."
+  ],
+  "example": "Looking back, it was the trip that taught me to be more independent, and I'd love to go again.",
+  "why": "Kết bằng điều rút ra, trả lời câu hỏi phụ ngắn gọn.",
+  "mistake": "Dừng đột ngột hoặc nói thêm hai phút cho câu hỏi phụ.",
+  "tasks": [
+   [
+    "Which is the best ending for a Part 2 talk about a trip?",
+    "Looking back, it was the trip that taught me to be more independent, and I'd love to go again."
+   ],
+   [
+    "The examiner asks: \"Would you recommend this place to others?\" Which answer is best?",
+    "Definitely, especially for people who enjoy quiet nature, because the scenery is stunning and prices are reasonable."
+   ]
+  ],
+  "words": [
+   "overall",
+   "conclude",
+   "consequence",
+   "benefit",
+   "advantage",
+   "drawback"
+  ]
+ },
+ {
+  "code": "S6-12",
+  "title": "Part 3: nêu ý kiến và giải thích",
+  "skill": "SPEAKING",
+  "points": [
+   "Nêu ý kiến của chính bạn.",
+   "Giải thích bằng lý do.",
+   "Đưa ví dụ cụ thể."
+  ],
+  "example": "I think cities need more parks, mainly because people have little space to exercise. For instance, many people jog on the pavement.",
+  "why": "Ý kiến, lý do rồi ví dụ.",
+  "mistake": "Chỉ nói \"Some people say...\" mà không nêu ý kiến riêng.",
+  "tasks": [
+   [
+    "Which answer follows the structure opinion + reason + example?",
+    "I think cities need more parks, mainly because people have little space to exercise. For instance, in my city many people jog on the pavement."
+   ],
+   [
+    "Which phrase introduces an opinion naturally?",
+    "From my point of view,"
+   ]
+  ],
+  "words": [
+   "argue",
+   "claim",
+   "assert",
+   "evidence",
+   "policy",
+   "citizen"
+  ]
+ },
+ {
+  "code": "S6-13",
+  "title": "Part 3: so sánh xưa và nay",
+  "skill": "SPEAKING",
+  "points": [
+   "\"Used to + động từ\" cho thói quen trong quá khứ.",
+   "\"Whereas / while\" để đối chiếu hai vế.",
+   "\"Far / much / slightly\" nhấn mức độ so sánh."
+  ],
+  "example": "In the past people used to write letters, whereas nowadays they mostly send messages.",
+  "why": "\"Used to\" cho xưa, hiện tại đơn cho nay, \"whereas\" để đối chiếu.",
+  "mistake": "Viết \"use to\" hoặc dùng sai thì khi so sánh.",
+  "tasks": [
+   [
+    "Which sentence compares past and present correctly?",
+    "In the past people used to write letters, whereas nowadays they mostly send messages."
+   ],
+   [
+    "Which word shows contrast?",
+    "Whereas"
+   ]
+  ],
+  "words": [
+   "trend",
+   "increase",
+   "decline",
+   "contrast",
+   "evolve",
+   "gradually"
+  ]
+ },
+ {
+  "code": "S6-14",
+  "title": "Part 3: dự đoán tương lai và đề xuất giải pháp",
+  "skill": "SPEAKING",
+  "points": [
+   "Dự đoán thận trọng: likely to, probably, might.",
+   "Giải pháp: \"One way to tackle this would be to...\".",
+   "Điều kiện loại 2 cho tình huống giả định."
+  ],
+  "example": "If the government banned cars in the centre, the air would be cleaner and the streets safer.",
+  "why": "Dự đoán thận trọng và giải pháp cụ thể.",
+  "mistake": "Khẳng định tuyệt đối về tương lai.",
+  "tasks": [
+   [
+    "Which sentence makes a cautious prediction?",
+    "Public transport is likely to become more popular."
+   ],
+   [
+    "Which sentence offers a solution?",
+    "One way to tackle this problem would be to improve bus services."
+   ]
+  ],
+  "words": [
+   "tackle",
+   "renewable",
+   "infrastructure",
+   "public transport",
+   "pollution",
+   "upgrade"
+  ]
+ },
+ {
+  "code": "S6-15",
+  "title": "Part 3: đồng ý, phản biện và nhượng bộ lịch sự",
+  "skill": "SPEAKING",
+  "points": [
+   "Thừa nhận phần đúng trước khi phản biện.",
+   "Dùng cụm lịch sự: \"I'm not sure I entirely agree\".",
+   "Trình bày hai mặt rồi đưa kết luận."
+  ],
+  "example": "On the one hand, phones help children contact parents; on the other hand, they can distract them. Overall, clear rules are the best solution.",
+  "why": "Thừa nhận phần đúng rồi nêu quan điểm.",
+  "mistake": "Phản đối thẳng thừng bằng \"You are wrong\".",
+  "tasks": [
+   [
+    "The examiner says: \"Some people think children should not use phones.\" Which response shows balanced disagreement?",
+    "I see the point, but I think with parental limits phones can actually help children learn."
+   ],
+   [
+    "Which phrase concedes a point before disagreeing?",
+    "That's true to some extent, but..."
+   ]
+  ],
+  "words": [
+   "although",
+   "imply",
+   "drawback",
+   "disadvantage",
+   "compulsory",
+   "welfare"
+  ]
+ },
+ {
+  "code": "S6-16",
+  "title": "Từ vựng theo chủ đề và collocation",
+  "skill": "SPEAKING",
+  "points": [
+   "Học theo cụm (collocation), không học từ lẻ.",
+   "Chọn đúng động từ: make, do, take.",
+   "Ưu tiên từ bạn dùng chắc chắn."
+  ],
+  "example": "I always take a break after an hour of studying, because it helps me concentrate.",
+  "why": "Dùng từ theo cụm tự nhiên.",
+  "mistake": "Ghép sai động từ với danh từ, như \"make research\".",
+  "tasks": [
+   [
+    "Which collocation is correct?",
+    "heavy traffic"
+   ],
+   [
+    "Complete: \"I always ____ a break after an hour of studying.\"",
+    "take"
+   ]
+  ],
+  "words": [
+   "pedestrian",
+   "pollution",
+   "public transport",
+   "infrastructure",
+   "urban",
+   "population"
+  ]
+ },
+ {
+  "code": "S6-17",
+  "title": "Diễn đạt lại khi quên từ",
+  "skill": "SPEAKING",
+  "points": [
+   "Mô tả công dụng, nơi chốn hoặc đặc điểm.",
+   "Dùng \"a kind of\", \"something you use to\".",
+   "Không im lặng và không đổi sang tiếng Việt."
+  ],
+  "example": "It's the shop where you buy medicine.",
+  "why": "Mô tả công dụng khi quên từ.",
+  "mistake": "Im lặng hoặc chuyển sang tiếng Việt.",
+  "tasks": [
+   [
+    "You forget the word \"pharmacy\". What is the best way to continue?",
+    "Say \"the shop where you buy medicine\"."
+   ],
+   [
+    "Which phrase introduces a description of a word you forgot?",
+    "It's a kind of thing that you use to..."
+   ]
+  ],
+  "words": [
+   "imply",
+   "approximately",
+   "essential",
+   "significant",
+   "slightly",
+   "accurate"
+  ]
+ },
+ {
+  "code": "S6-18",
+  "title": "Trọng âm từ và trọng âm câu",
+  "skill": "SPEAKING",
+  "points": [
+   "Mỗi từ nhiều âm tiết có một âm tiết nhấn.",
+   "Từ đổi loại có thể đổi trọng âm (REcord / reCORD).",
+   "Trong câu, nhấn từ mang nghĩa."
+  ],
+  "example": "I WANT to TRAvel to a QUIet BEACH next SUMmer.",
+  "why": "Nhấn đúng âm tiết và từ mang nghĩa.",
+  "mistake": "Đọc mọi âm tiết với lực như nhau.",
+  "tasks": [
+   [
+    "Which syllable is stressed in \"photography\"?",
+    "The second: phoTOgraphy"
+   ],
+   [
+    "In a sentence, which words usually carry the stress?",
+    "Content words such as nouns, main verbs and adjectives"
+   ]
+  ],
+  "words": [
+   "atmosphere",
+   "population",
+   "infrastructure",
+   "biodiversity",
+   "ecosystem",
+   "urbanisation"
+  ]
+ },
+ {
+  "code": "S6-19",
+  "title": "Nối âm, ngắt nghỉ và ngữ điệu",
+  "skill": "SPEAKING",
+  "points": [
+   "Nối phụ âm cuối với nguyên âm đầu.",
+   "Ngắt nghỉ sau mỗi nhóm ý.",
+   "Xuống giọng ở cuối câu khẳng định; lên giọng khi liệt kê."
+  ],
+  "example": "I like tea ↗, coffee ↗ and juice ↘.",
+  "why": "Nối âm, ngắt nghỉ và lên xuống giọng đúng chỗ.",
+  "mistake": "Đọc từng từ rời rạc với giọng đều đều.",
+  "tasks": [
+   [
+    "Which description shows linking between a consonant and a vowel?",
+    "\"Pick it up\" sounds like \"pi-ki-tup\"."
+   ],
+   [
+    "Where is the best place to pause in: \"When I was young, I lived near the sea\"?",
+    "After \"young\""
+   ]
+  ],
+  "words": [
+   "community",
+   "entertainment",
+   "volunteer",
+   "charity",
+   "colleague",
+   "festival"
+  ]
  }
 ]

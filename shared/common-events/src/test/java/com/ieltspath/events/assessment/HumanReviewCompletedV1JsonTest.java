@@ -12,6 +12,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class HumanReviewCompletedV1JsonTest {
     private static final ObjectMapper JSON = new ObjectMapper().registerModule(new JavaTimeModule())
@@ -37,6 +38,49 @@ class HumanReviewCompletedV1JsonTest {
                  "errorCodes":[{"code":"LINKER_MISUSE","count":2}]}
                 """), JSON.readTree(body));
         assertEquals(event, JSON.readValue(body, HumanReviewCompletedV1.class));
+    }
+
+    @Test
+    void aShortWritingReviewCarriesItsChecklistAndNoBands() throws Exception {
+        var event = new HumanReviewCompletedV1(id(1), HumanReviewCompletedV1.EVENT_TYPE,
+                Instant.parse("2026-11-05T10:00:00Z"), id(2), id(3), id(4), List.of(),
+                List.of(new HumanReviewCompletedV1.ErrorCodeCount("LINKER_MISUSE", 1)),
+                List.of(new HumanReviewCompletedV1.ChecklistItem("OV_TREND", "PASS"),
+                        new HumanReviewCompletedV1.ChecklistItem("DATA_FIG", "FAIL")));
+
+        byte[] body = JSON.writeValueAsBytes(event);
+
+        assertEquals(JSON.readTree("""
+                {"eventId":"30000000-0000-4000-8000-000000000001",
+                 "eventType":"assessment.human-review-completed.v1",
+                 "occurredAt":"2026-11-05T10:00:00Z",
+                 "learnerId":"30000000-0000-4000-8000-000000000002",
+                 "reviewSubmissionId":"30000000-0000-4000-8000-000000000003",
+                 "sourceSubmissionId":"30000000-0000-4000-8000-000000000004",
+                 "criteria":[],
+                 "errorCodes":[{"code":"LINKER_MISUSE","count":1}],
+                 "checklist":[{"code":"OV_TREND","judgment":"PASS"},{"code":"DATA_FIG","judgment":"FAIL"}]}
+                """), JSON.readTree(body));
+        assertEquals(event, JSON.readValue(body, HumanReviewCompletedV1.class));
+    }
+
+    @Test
+    void aReviewWithoutAChecklistLeavesTheFieldOutAndAnOldPayloadStillReads() throws Exception {
+        var event = new HumanReviewCompletedV1(id(1), HumanReviewCompletedV1.EVENT_TYPE, Instant.now(), id(2), id(3),
+                id(4), List.of(), List.of());
+
+        assertFalse(JSON.readTree(JSON.writeValueAsBytes(event)).has("checklist"));
+
+        HumanReviewCompletedV1 old = JSON.readValue("""
+                {"eventId":"30000000-0000-4000-8000-000000000001",
+                 "eventType":"assessment.human-review-completed.v1",
+                 "occurredAt":"2026-11-05T10:00:00Z",
+                 "learnerId":"30000000-0000-4000-8000-000000000002",
+                 "reviewSubmissionId":"30000000-0000-4000-8000-000000000003",
+                 "sourceSubmissionId":"30000000-0000-4000-8000-000000000004",
+                 "criteria":[],"errorCodes":[]}
+                """, HumanReviewCompletedV1.class);
+        assertNull(old.checklist());
     }
 
     @Test

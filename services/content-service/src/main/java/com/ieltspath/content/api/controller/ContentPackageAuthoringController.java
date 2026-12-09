@@ -81,12 +81,15 @@ public class ContentPackageAuthoringController {
             @RequestParam(value = "excludeType", required = false) List<PackageType> excludeTypes,
             @RequestParam(value = "accessLevel", required = false) AccessLevel accessLevel,
             @RequestParam(value = "skill", required = false) String skill,
+            @RequestParam(value = "knowledgePointId", required = false) UUID knowledgePointId,
+            @RequestParam(value = "standalone", required = false) Boolean standalone,
             @RequestParam(value = "page", defaultValue = "0") int page,
             @RequestParam(value = "size", defaultValue = "25") int size) {
         return AuthorPackagePageResponse.from(listPackages.execute(
                 new AuthorPackageReader.Filter(type, status, lessonId, topicId, courseId, q, placementPool,
                         AccessLevelCompatibility.toFeatureRequiredFilter(accessLevel),
-                        skill == null || skill.isBlank() ? null : skill.strip().toUpperCase(), excludeTypes), page, size));
+                        skill == null || skill.isBlank() ? null : skill.strip().toUpperCase(), excludeTypes,
+                        knowledgePointId, standalone), page, size));
     }
 
     @PostMapping

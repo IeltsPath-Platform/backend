@@ -19,7 +19,7 @@ public class GetAuthAuditEventsUseCase {
     private static final Set<String> EVENT_TYPES = Set.of("PASSWORD_CHANGED", "PASSWORD_RESET", "PASSWORD_SET",
             "GOOGLE_LINKED", "GOOGLE_UNLINKED", "GOOGLE_PASSWORD_CLEARED", "SESSION_REVOKED",
             "SESSIONS_REVOKED_ALL", "REFRESH_REUSE_DETECTED", "REAUTH_SUCCEEDED", "REAUTH_FAILED",
-            "ACCOUNT_STATUS_CHANGED", "ROLE_CHANGED");
+            "ACCOUNT_STATUS_CHANGED", "ROLE_CHANGED", "ADMIN_USER_CREATED");
     private final AuthAuditEventRepository repository;
 
     @Transactional(readOnly = true)

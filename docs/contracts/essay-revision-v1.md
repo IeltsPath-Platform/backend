@@ -53,4 +53,6 @@ Errors: `404 NOT_FOUND` (not the caller's), `409 NOT_REVISABLE` (not graded, or 
 An essay entry in the `evidence` block of `GET /api/learning/report` (`source = lesson_writing`) also carries `revisionNo`
 (1 for the first essay) and `revisionDelta` (its overall band minus the band of the version it revised, absent for a first
 essay). Other evidence entries do not have these fields. Both are derived from the revision chain, so the question event
-log has no `revision_no` column. The grading is automatic: a delta includes grader noise.
+log has no `revision_no` column. The grading is automatic: a delta includes grader noise. A revision writes evidence only
+when no other essay counts for its prompt (see [lesson-writing-v1](lesson-writing-v1.md)); otherwise it is graded and
+commented on, and its entries do not appear in the evidence block.

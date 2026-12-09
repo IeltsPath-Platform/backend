@@ -19,6 +19,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 
@@ -29,7 +30,15 @@ class LearningContentUseCasesTest {
     void practiceSetSearchAppliesDefaults() {
         UUID kp = UUID.randomUUID();
         new SearchPracticeSetsUseCase(reader).execute(new SearchPracticeSetsCommand(kp, null, null, null, null));
-        verify(reader).searchPracticeSets(kp, List.of(), 3, 1, null, null);
+        verify(reader).searchPracticeSets(kp, List.of(), 3, 1, null, null, false);
+    }
+
+    @Test
+    void practiceSetSearchPassesTheShortWritingFlag() {
+        UUID kp = UUID.randomUUID();
+        new SearchPracticeSetsUseCase(reader).execute(
+                new SearchPracticeSetsCommand(kp, null, 1, null, null, null, true));
+        verify(reader).searchPracticeSets(kp, List.of(), 1, 1, null, null, true);
     }
 
     @Test
@@ -38,7 +47,7 @@ class LearningContentUseCasesTest {
         List<UUID> exclude = List.of(UUID.randomUUID());
         UUID lesson = UUID.randomUUID();
         new SearchPracticeSetsUseCase(reader).execute(new SearchPracticeSetsCommand(kp, exclude, 4, 10, lesson));
-        verify(reader).searchPracticeSets(kp, exclude, 4, 10, lesson, null);
+        verify(reader).searchPracticeSets(kp, exclude, 4, 10, lesson, null, false);
     }
 
     @Test
@@ -46,7 +55,7 @@ class LearningContentUseCasesTest {
         UUID kp = UUID.randomUUID();
         new SearchPracticeSetsUseCase(reader).execute(
                 new SearchPracticeSetsCommand(kp, List.of(), 3, 5, null, "TFNG_NG_AS_FALSE"));
-        verify(reader).searchPracticeSets(kp, List.of(), 3, 5, null, "TFNG_NG_AS_FALSE");
+        verify(reader).searchPracticeSets(kp, List.of(), 3, 5, null, "TFNG_NG_AS_FALSE", false);
     }
 
     @Test
@@ -59,7 +68,7 @@ class LearningContentUseCasesTest {
                 () -> useCase.execute(new SearchPracticeSetsCommand(kp, null, null, 11, null)));
         assertThrows(IllegalArgumentException.class,
                 () -> useCase.execute(new SearchPracticeSetsCommand(kp, null, 0, null, null)));
-        verify(reader, never()).searchPracticeSets(any(), any(), anyInt(), anyInt(), any(), any());
+        verify(reader, never()).searchPracticeSets(any(), any(), anyInt(), anyInt(), any(), any(), anyBoolean());
     }
 
     @Test
@@ -116,14 +125,17 @@ class LearningContentUseCasesTest {
         UUID kp = UUID.randomUUID();
 
         useCase.execute(new CountPracticeSetsCommand(List.of(kp, kp), null, null));
-        verify(reader).countEligiblePracticeSets(List.of(kp), List.of(), 3);
+        verify(reader).countEligiblePracticeSets(List.of(kp), List.of(), 3, false);
+
+        useCase.execute(new CountPracticeSetsCommand(List.of(kp), null, 1, true));
+        verify(reader).countEligiblePracticeSets(List.of(kp), List.of(), 1, true);
 
         List<UUID> tooMany = java.util.stream.Stream.generate(UUID::randomUUID).limit(51).toList();
         assertThrows(IllegalArgumentException.class,
                 () -> useCase.execute(new CountPracticeSetsCommand(tooMany, null, null)));
         assertThrows(IllegalArgumentException.class, () -> useCase.execute(new CountPracticeSetsCommand(List.of(), null, null)));
         assertThrows(IllegalArgumentException.class, () -> useCase.execute(new CountPracticeSetsCommand(List.of(kp), null, 0)));
-        verify(reader, times(1)).countEligiblePracticeSets(any(), any(), anyInt());
+        verify(reader, times(2)).countEligiblePracticeSets(any(), any(), anyInt(), anyBoolean());
     }
 
     @Test
@@ -137,7 +149,7 @@ class LearningContentUseCasesTest {
 
         when(reader.lessonExists(lesson)).thenReturn(true);
         assertThrows(InvalidPackageLessonException.class, () -> useCase.execute(
-                new CreateContentPackageCommand("Q-NEW", "Quiz", PackageType.QUIZ, null, lesson)));
+                new CreateContentPackageCommand("MT-NEW", "Mock", PackageType.MOCK_TEST, null, lesson)));
         verify(packages, never()).save(any());
 
         when(packages.save(any())).thenAnswer(call -> call.getArgument(0));

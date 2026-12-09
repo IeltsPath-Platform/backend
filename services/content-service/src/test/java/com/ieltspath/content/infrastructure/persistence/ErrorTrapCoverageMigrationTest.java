@@ -30,6 +30,10 @@ class ErrorTrapCoverageMigrationTest {
         jdbc = new JdbcTemplate(source);
     }
 
+    /**
+     * Practice sets test an error with a wrong multiple-choice option. A Speaking error is a mistake in speech, marked in a
+     * recording, so no option can stand for it: SPK_ codes are outside this threshold, like the Writing codes listed below.
+     */
     @Test
     void everyInScopeErrorHasTwoPracticeSetsWithAtLeastTwoMatchingTraps() {
         var scope = jdbc.queryForList("""
@@ -39,6 +43,7 @@ class ErrorTrapCoverageMigrationTest {
                 JOIN knowledge_points parent ON parent.id = et.knowledge_point_id AND parent.status = 'ACTIVE'
                 WHERE et.status = 'ACTIVE'
                   AND et.code NOT IN ('WORD_LIMIT_EXCEEDED', 'NUMBER_FORMAT', 'PLURAL_FORM', 'SPELLING')
+                  AND et.code NOT LIKE 'SPK\\_%'
                   AND EXISTS (
                       SELECT 1 FROM question_knowledge_points qkp
                       JOIN question_versions qv ON qv.id = qkp.question_version_id AND qv.status = 'PUBLISHED'
@@ -55,6 +60,7 @@ class ErrorTrapCoverageMigrationTest {
                     JOIN knowledge_points parent ON parent.id = et.knowledge_point_id AND parent.status = 'ACTIVE'
                     WHERE et.status = 'ACTIVE'
                       AND et.code NOT IN ('WORD_LIMIT_EXCEEDED', 'NUMBER_FORMAT', 'PLURAL_FORM', 'SPELLING')
+                      AND et.code NOT LIKE 'SPK\\_%'
                       AND EXISTS (
                           SELECT 1 FROM question_knowledge_points qkp
                           JOIN question_versions qv ON qv.id = qkp.question_version_id AND qv.status = 'PUBLISHED'
@@ -133,8 +139,8 @@ class ErrorTrapCoverageMigrationTest {
                 "SELECT count(*) FROM content_packages WHERE code LIKE 'PS-TRAP-%'", Integer.class);
 
         org.junit.jupiter.api.Assertions.assertEquals(0, prefixed);
-        // The grammar error codes add eight sets to the existing 79 trap sets.
-        org.junit.jupiter.api.Assertions.assertEquals(87, sets);
+        // The grammar error codes add eight sets to the existing 79 trap sets, and the Writing top-up adds eight more.
+        org.junit.jupiter.api.Assertions.assertEquals(95, sets);
     }
 
     @Test

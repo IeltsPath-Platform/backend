@@ -1,6 +1,7 @@
 package com.ieltspath.assessment.api.exception;
 
 import com.ieltspath.commonsecurity.error.VietnameseErrorMessages;
+import com.ieltspath.assessment.application.exception.ChecklistIncompleteException;
 import com.ieltspath.assessment.application.exception.EntitlementUnavailableException;
 import com.ieltspath.assessment.application.exception.PremiumRequiredException;
 import com.ieltspath.assessment.application.exception.ContentUnavailableException;
@@ -64,6 +65,33 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> uploadTooLarge(MaxUploadSizeExceededException e, HttpServletRequest r) {
         return build(HttpStatus.PAYLOAD_TOO_LARGE, "Tệp ghi âm vượt quá dung lượng cho phép.",
                 r.getRequestURI(), null, "UPLOAD_TOO_LARGE");
+    }
+
+    @ExceptionHandler(com.ieltspath.events.messaging.UnknownDeadLetterQueueException.class)
+    public ResponseEntity<ErrorResponse> unknownDeadLetterQueue(Exception e, HttpServletRequest r) {
+        return build(HttpStatus.NOT_FOUND, "Không tìm thấy hàng đợi lỗi này.", r.getRequestURI(),
+                Map.of("code", "UNKNOWN_DEAD_LETTER_QUEUE"), "UNKNOWN_DEAD_LETTER_QUEUE");
+    }
+
+    @ExceptionHandler(com.ieltspath.events.messaging.InvalidDeadLetterBatchException.class)
+    public ResponseEntity<ErrorResponse> invalidDeadLetterBatch(Exception e, HttpServletRequest r) {
+        return build(HttpStatus.BAD_REQUEST, "Số tin mỗi lượt phải từ 1 đến 500.", r.getRequestURI(),
+                Map.of("code", "INVALID_DEAD_LETTER_BATCH"), "INVALID_DEAD_LETTER_BATCH");
+    }
+
+    @ExceptionHandler(com.ieltspath.events.messaging.DeadLetterReplayStoppedException.class)
+    public ResponseEntity<ErrorResponse> deadLetterReplayStopped(com.ieltspath.events.messaging.DeadLetterReplayStoppedException e,
+                                                                 HttpServletRequest r) {
+        log.error("Dead-letter replay stopped part way", e);
+        java.util.Map<String, String> details = new java.util.LinkedHashMap<>();
+        details.put("code", "DEAD_LETTER_REPLAY_STOPPED");
+        details.put("moved", String.valueOf(e.moved()));
+        if (e.remaining() != null) {
+            details.put("remaining", String.valueOf(e.remaining()));
+        }
+        return build(HttpStatus.SERVICE_UNAVAILABLE,
+                "Chạy lại bị dừng giữa chừng: đã gửi lại " + e.moved() + " tin. Hãy kiểm tra RabbitMQ rồi chạy lại phần còn lại.",
+                r.getRequestURI(), details, "DEAD_LETTER_REPLAY_STOPPED");
     }
 
     @ExceptionHandler(JobAlreadyClaimedException.class)
@@ -133,6 +161,12 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.TOO_MANY_REQUESTS, e.getMessage(), r.getRequestURI(), null, "PLACEMENT_LIMIT_REACHED");
     }
 
+    @ExceptionHandler(com.ieltspath.assessment.domain.exception.MockLimitReachedException.class)
+    public ResponseEntity<ErrorResponse> mockLimitReached(com.ieltspath.assessment.domain.exception.MockLimitReachedException e,
+                                                          HttpServletRequest r) {
+        return build(HttpStatus.TOO_MANY_REQUESTS, e.getMessage(), r.getRequestURI(), null, "MOCK_LIMIT_REACHED");
+    }
+
     @ExceptionHandler(PackageNotAttemptableException.class)
     public ResponseEntity<ErrorResponse> notAttemptable(PackageNotAttemptableException e, HttpServletRequest r) {
         return build(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage(), r.getRequestURI(), null,
@@ -142,6 +176,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(UnknownErrorCodeException.class)
     public ResponseEntity<ErrorResponse> unknownErrorCode(UnknownErrorCodeException e, HttpServletRequest r) {
         return build(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage(), r.getRequestURI(), null, "UNKNOWN_ERROR_CODE");
+    }
+
+    @ExceptionHandler(ChecklistIncompleteException.class)
+    public ResponseEntity<ErrorResponse> checklistIncomplete(ChecklistIncompleteException e, HttpServletRequest r) {
+        return build(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage(), r.getRequestURI(),
+                Map.of("expectedCodes", String.join(",", e.getExpectedCodes())), "CHECKLIST_INCOMPLETE");
     }
 
     @ExceptionHandler(ContentUnavailableException.class)

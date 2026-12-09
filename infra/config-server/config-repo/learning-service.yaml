@@ -25,6 +25,9 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+    # A migration that reaches a branch after a higher number was already applied to a developer database (an
+    # unmerged branch with its own migration) still has to run, so it is applied out of order.
+    out-of-order: true
     # db/callback/afterMigrate__demo_data.sql gives the test learners badges unless DEMO_DATA_ENABLED=false;
     # production sets it to false.
     locations: classpath:db/migration,classpath:db/callback
@@ -116,6 +119,9 @@ learning:
     model: ${LEARNING_LLM_MODEL:}
     reasoning-effort: ${LEARNING_LLM_REASONING_EFFORT:}
     max-tokens: ${LEARNING_LLM_MAX_TOKENS:8192}
+  mock-exam:
+    # Points a Free learner pays to start a mock exam; Premium pays nothing. Taken before the exam opens.
+    free-point-cost: ${LEARNING_MOCK_EXAM_FREE_POINT_COST:12}
   writing:
     point-cost: ${LEARNING_WRITING_POINT_COST:3}
     # LLM gradings per learner and calendar day in quota-timezone.
@@ -221,7 +227,7 @@ learning:
     min-total-words: 30
     too-short-band-cap: 5.0
     off-topic-band-cap: 4.0
-    not-english-band-cap: 3.0
+    not-english-band-cap: 2.0
   error-trap:
     review-limit: 1
   # Older name of mastery.priority-below; it is the default for that key.
@@ -289,10 +295,9 @@ learning:
       # Points for a full refill.
       refill-cost: 5
     quests:
-      # Daily quests: answers needed and the reward of each. Points are paid through the reward queue.
+      # Daily quests: answers needed and the reward of each. A quest pays XP only.
       practice-required: 5
       practice-xp: 20
-      practice-points: 5
       weakness-required: 3
       weakness-xp: 30
       # The longer practice quest that replaces the weakness quest when no point suits.
@@ -300,7 +305,7 @@ learning:
       plus-xp: 30
       streak-xp: 10
   rewards:
-    # Points owed to learners (streak, quests, badges) go to Access over RabbitMQ. A grant with no answer after resend-after
+    # Points owed back to learners (AI grading refunds) go to Access over RabbitMQ. A grant with no answer after resend-after
     # is sent again; after max-sends sends it is given up and kept as failed.
     relay-enabled: true
     # How often waiting grants are sent; a refund of AI grading points should reach the learner within seconds.
@@ -309,10 +314,6 @@ learning:
     batch: 100
     resend-after: PT5M
     max-sends: 10
-    # Points for the first time a knowledge point reaches this mastery through practice.
-    kp-mastered:
-      threshold: 0.9
-      points: 5
   messaging:
     # AssessmentCompleted.v2 consumer: delay before a failed event is retried, and attempts before the DLQ.
     retry-delay-ms: ${LEARNING_RETRY_DELAY_MS:30000}

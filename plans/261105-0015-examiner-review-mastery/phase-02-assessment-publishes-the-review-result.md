@@ -1,7 +1,7 @@
 ---
 phase: 2
 title: "Assessment publishes the review result"
-status: pending
+status: completed
 priority: P2
 dependencies: [1]
 ---

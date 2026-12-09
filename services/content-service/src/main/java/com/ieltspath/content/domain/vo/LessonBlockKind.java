@@ -16,6 +16,7 @@ public enum LessonBlockKind {
     public static final String ESSAY_SPEC_TYPE = "ESSAY";
     private static final String TASK_1 = "TASK_1";
     private static final String TASK_2 = "TASK_2";
+    private static final String SHORT = "SHORT";
     private static final int MAX_CHART_FACTS = 2000;
     private static final BigDecimal MIN_PASS_BAND = new BigDecimal("4.0");
     private static final BigDecimal MAX_PASS_BAND = new BigDecimal("9.0");
@@ -41,11 +42,15 @@ public enum LessonBlockKind {
             throw new InvalidLessonBlockException("Khối bài viết phải có đúng một câu hỏi");
         }
         QuestionSpec essay = questions.get(0);
+        // A short writing prompt is judged against a checklist, so it has no pass band; its spec is checked at publish.
+        if (SHORT.equals(essay.task())) {
+            return ESSAY;
+        }
         requireValidPassBand(essay.passBand());
         if (TASK_1.equals(essay.task())) {
             requireTask1Chart(essay);
         } else if (!TASK_2.equals(essay.task())) {
-            throw new InvalidLessonBlockException("Đề bài viết phải là TASK_1 hoặc TASK_2");
+            throw new InvalidLessonBlockException("Đề bài viết phải là TASK_1, TASK_2 hoặc SHORT");
         }
         return ESSAY;
     }

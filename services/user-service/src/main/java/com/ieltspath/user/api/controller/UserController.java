@@ -89,7 +89,8 @@ public class UserController {
                 user.getCreatedAt(),
                 user.getUpdatedAt(),
                 user.getPasswordHash() != null,
-                user.isEmailVerified()
+                user.isEmailVerified(),
+                user.isRootAdmin()
         );
     }
 

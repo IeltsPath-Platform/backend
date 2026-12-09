@@ -365,6 +365,13 @@ public class GlobalExceptionHandler {
                 Map.of("code", "QUESTION_VERSION_NOT_PUBLISHABLE"));
     }
 
+    @ExceptionHandler(ShortWritingInvalidException.class)
+    public ResponseEntity<ErrorResponse> handleShortWritingInvalid(ShortWritingInvalidException ex,
+                                                                   HttpServletRequest request) {
+        return buildResponse(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), request.getRequestURI(),
+                Map.of("code", ex.getCode()));
+    }
+
     @ExceptionHandler(QuestionVersionStateException.class)
     public ResponseEntity<ErrorResponse> handleQuestionVersionState(QuestionVersionStateException ex,
                                                                      HttpServletRequest request) {
@@ -551,6 +558,29 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
     public ResponseEntity<ErrorResponse> noResource(Exception ex, HttpServletRequest request) {
         return buildResponse(HttpStatus.NOT_FOUND, "Không tìm thấy dữ liệu được yêu cầu.", request.getRequestURI(), null);
+    }
+
+    @ExceptionHandler(com.ieltspath.events.messaging.UnknownDeadLetterQueueException.class)
+    public ResponseEntity<ErrorResponse> unknownDeadLetterQueue(Exception e, HttpServletRequest request) {
+        return buildResponse(HttpStatus.NOT_FOUND, "Không tìm thấy hàng đợi lỗi này.", request.getRequestURI(), java.util.Map.of("code", "UNKNOWN_DEAD_LETTER_QUEUE"));
+    }
+
+    @ExceptionHandler(com.ieltspath.events.messaging.InvalidDeadLetterBatchException.class)
+    public ResponseEntity<ErrorResponse> invalidDeadLetterBatch(Exception e, HttpServletRequest request) {
+        return buildResponse(HttpStatus.BAD_REQUEST, "Số tin mỗi lượt phải từ 1 đến 500.", request.getRequestURI(), java.util.Map.of("code", "INVALID_DEAD_LETTER_BATCH"));
+    }
+
+    @ExceptionHandler(com.ieltspath.events.messaging.DeadLetterReplayStoppedException.class)
+    public ResponseEntity<ErrorResponse> deadLetterReplayStopped(
+            com.ieltspath.events.messaging.DeadLetterReplayStoppedException e, HttpServletRequest request) {
+        org.slf4j.LoggerFactory.getLogger(GlobalExceptionHandler.class).error("Dead-letter replay stopped part way", e);
+        java.util.Map<String, Object> details = new java.util.LinkedHashMap<>();
+        details.put("code", "DEAD_LETTER_REPLAY_STOPPED");
+        details.put("moved", String.valueOf(e.moved()));
+        if (e.remaining() != null) {
+            details.put("remaining", String.valueOf(e.remaining()));
+        }
+        return buildResponse(HttpStatus.SERVICE_UNAVAILABLE, "Chạy lại bị dừng giữa chừng: đã gửi lại " + e.moved() + " tin. Hãy kiểm tra RabbitMQ rồi chạy lại phần còn lại.", request.getRequestURI(), details);
     }
 
     @ExceptionHandler(Exception.class)

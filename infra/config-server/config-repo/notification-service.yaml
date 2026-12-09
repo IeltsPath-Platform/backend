@@ -128,4 +128,9 @@ management:
     health:
       probes:
         enabled: true
+  health:
+    # The mail check signs in to the SMTP server on every call (about 3 s with a real provider), longer than the
+    # Gateway waits, so the service showed as DOWN. A mail server problem does not stop the service from working.
+    mail:
+      enabled: false
 

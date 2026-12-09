@@ -15,6 +15,7 @@ import com.ieltspath.user.domain.exception.ResourceNotFoundException;
 import com.ieltspath.user.domain.exception.SessionNotFoundException;
 import com.ieltspath.user.domain.exception.UserNotFoundException;
 import com.ieltspath.user.domain.exception.UserManagementRuleViolationException;
+import com.ieltspath.user.domain.service.AdminManagementPolicy;
 import com.ieltspath.user.domain.exception.PasswordChangeException;
 import com.ieltspath.user.domain.exception.PasswordNotConfiguredException;
 import com.ieltspath.user.domain.exception.WeakPasswordException;
@@ -141,9 +142,14 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(UserManagementRuleViolationException.class)
     ResponseEntity<ErrorResponse> handleUserManagementRule(UserManagementRuleViolationException exception,
                                                            HttpServletRequest request) {
-        HttpStatus status = "ROLE_CONFLICT".equals(exception.getCode())
-                ? HttpStatus.UNPROCESSABLE_ENTITY
-                : HttpStatus.CONFLICT;
+        HttpStatus status = switch (exception.getCode()) {
+            case "ROLE_CONFLICT" -> HttpStatus.UNPROCESSABLE_ENTITY;
+            // The actor may not act on this account at all, whatever its state.
+            case AdminManagementPolicy.ROLE_CHANGE_ROOT_ONLY, AdminManagementPolicy.ADMIN_GRANT_ROOT_ONLY,
+                 AdminManagementPolicy.PEER_ADMIN_PROTECTED, AdminManagementPolicy.ROOT_ADMIN_PROTECTED ->
+                    HttpStatus.FORBIDDEN;
+            default -> HttpStatus.CONFLICT;
+        };
         return error(status, exception.getMessage(), request, Map.of("code", exception.getCode()));
     }
 
@@ -261,12 +267,8 @@ public class GlobalExceptionHandler {
             org.springframework.web.multipart.support.MissingServletRequestPartException.class,
             MethodArgumentTypeMismatchException.class})
     ResponseEntity<ErrorResponse> handleMalformedRequest(Exception exception, HttpServletRequest request) {
-        return request.getRequestURI().equals("/api/users/me/avatar")
-                || request.getRequestURI().startsWith("/api/users/me/statistics/")
-                || request.getRequestURI().equals("/internal/users/public-profiles")
-                || request.getRequestURI().matches("/api/users/[^/]+/public-profile")
-                ? error(HttpStatus.BAD_REQUEST, "Dữ liệu không hợp lệ", request, null)
-                : error(HttpStatus.INTERNAL_SERVER_ERROR, "Lỗi hệ thống không xác định", request, null);
+        // A request that cannot be read is the sender's mistake, whatever the path.
+        return error(HttpStatus.BAD_REQUEST, "Dữ liệu không hợp lệ", request, null);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)

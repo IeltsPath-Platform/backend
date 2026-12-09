@@ -50,7 +50,8 @@ class DemoLessonMaterialMigrationTest {
                 WHERE c.code = 'IELTS_6_0' AND t.status = 'ACTIVE' AND l.status = 'PUBLISHED'
                 """);
 
-        assertThat(lessons).hasSize(32);
+        // 48 lessons, plus the three Writing lessons "Viết cả bài" (one per Writing chặng).
+        assertThat(lessons).hasSize(51);
         assertThat(lessons).extracting(row -> row.get("skill"))
                 .contains("READING", "LISTENING", "WRITING", "SPEAKING");
         assertThat(lessons).allSatisfy(row -> {
@@ -60,7 +61,12 @@ class DemoLessonMaterialMigrationTest {
             assertThat(number(row, "documents")).as(code).isGreaterThanOrEqualTo(2);
             assertThat(number(row, "words")).as(code).isGreaterThanOrEqualTo(6);
             assertThat(number(row, "exercises")).as(code).isPositive();
-            assertThat(number(row, "practice_sets")).as(code).isPositive();
+            if ("WRITING".equals(row.get("skill"))) {
+                // Writing lessons end with a short or full writing exercise instead of a Practice.
+                assertThat(number(row, "practice_sets")).as(code).isZero();
+            } else {
+                assertThat(number(row, "practice_sets")).as(code).isPositive();
+            }
         });
         assertThat(count("SELECT count(*) FROM lesson_resources WHERE url LIKE 'https://example.com/%' AND lesson_id IN "
                 + "(SELECT l.id FROM lessons l JOIN topics t ON t.id = l.topic_id JOIN courses c ON c.id = t.course_id "

@@ -1,5 +1,6 @@
 package com.ieltspath.learning.infrastructure.messaging;
 
+import com.ieltspath.events.assessment.GradingExpiryLearningTopology;
 import com.ieltspath.events.assessment.HumanReviewCompletedTopology;
 import com.ieltspath.events.messaging.DeadLetterReplayer;
 import com.ieltspath.events.messaging.DeadLetterRoute;
@@ -22,8 +23,11 @@ public class DeadLetterReplayConfig {
         return new DeadLetterReplayer(connectionFactory, amqpAdmin, List.of(
                 DeadLetterRoute.toQueue(RewardGrantMessagingConfig.SETTLED_DLQ, RewardGrantMessagingConfig.SETTLED_QUEUE),
                 DeadLetterRoute.toQueue(AssessmentMessagingConfig.DEAD_LETTER_QUEUE, AssessmentMessagingConfig.QUEUE),
-                DeadLetterRoute.toQueue(HumanReviewCompletedTopology.DLQ, HumanReviewCompletedMessagingConfig.QUEUE)));
-    }
+                DeadLetterRoute.toQueue(HumanReviewCompletedTopology.DLQ, HumanReviewCompletedMessagingConfig.QUEUE),
+                DeadLetterRoute.toQueue(GradingExpiryLearningTopology.DLQ, GradingExpiryMessagingConfig.QUEUE),
+                DeadLetterRoute.toQueue(EssayGradingRequestedMessagingConfig.DLQ, EssayGradingRequestedMessagingConfig.QUEUE),
+                DeadLetterRoute.toQueue(PlacementSpeakingRequestedMessagingConfig.DLQ, PlacementSpeakingRequestedMessagingConfig.QUEUE),
+                DeadLetterRoute.toQueue(UserDeletionMessagingConfig.DEAD_LETTER_QUEUE, UserDeletionMessagingConfig.QUEUE)));    }
 
     @Bean
     MeterBinder learningDeadLetterMetrics(DeadLetterReplayer replayer) {

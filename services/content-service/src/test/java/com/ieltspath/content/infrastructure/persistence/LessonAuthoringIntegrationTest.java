@@ -199,7 +199,7 @@ class LessonAuthoringIntegrationTest {
         useCase.addBlock(lesson.id(), BlockType.EXERCISE, 0, null, null, List.of(), List.of(questionId), List.of());
         useCase.knowledgePoints(lesson.id(), List.of(pointId));
         UUID packageId = UUID.randomUUID(), versionId = UUID.randomUUID(), sectionId = UUID.randomUUID();
-        jdbc.update("INSERT INTO content_packages(id,code,title,package_type,status) VALUES(?,?,?,'QUIZ','PUBLISHED')", packageId, fixturePrefix + "_PKG", "Package");
+        jdbc.update("INSERT INTO content_packages(id,code,title,package_type,status) VALUES(?,?,?,'MOCK_TEST','PUBLISHED')", packageId, fixturePrefix + "_PKG", "Package");
         jdbc.update("INSERT INTO content_package_versions(id,package_id,version_number,status) VALUES(?,?,1,'PUBLISHED')", versionId, packageId);
         jdbc.update("INSERT INTO content_sections(id,package_version_id,title,skill,sort_order) VALUES(?,?,?,'READING',0)", sectionId, versionId, "Section");
         jdbc.update("INSERT INTO section_questions(section_id,question_version_id,sort_order) VALUES(?,?,0)", sectionId, questionId);
@@ -209,6 +209,54 @@ class LessonAuthoringIntegrationTest {
     @Test void rejectsEssaysWithMissingTaskOrTaskOneChartRequirements() {
         rejectEssay("ESSAY_NO_TASK", "{\"type\":\"ESSAY\",\"passBand\":5.5}");
         rejectEssay("ESSAY_NO_FACTS", "{\"type\":\"ESSAY\",\"task\":\"TASK_1\",\"passBand\":5.5}");
+    }
+
+    @Test void publishesALessonWhoseExerciseIsACompleteShortWritingPrompt() {
+        var lesson = createLesson("SHORT_VALID");
+        UUID versionId = shortQuestion(shortSpec("PARAGRAPH", 20, 80, checklist("OV", fixturePrefix + "_KP")));
+        useCase.addBlock(lesson.id(), BlockType.EXERCISE, 0, null, null, List.of(), List.of(versionId), List.of());
+        useCase.knowledgePoints(lesson.id(), List.of(pointId));
+
+        useCase.publish(lesson.id());
+
+        assertThat(jdbc.queryForObject("SELECT status FROM lessons WHERE id=?", String.class, lesson.id())).isEqualTo("PUBLISHED");
+    }
+
+    @Test void refusesAShortWritingBlockWithItsOwnIssueCodes() {
+        assertThat(shortWritingIssues("SHORT_NO_CHECKLIST", shortSpec("PARAGRAPH", 20, 80, "[]")))
+                .containsExactly("ESSAY_CHECKLIST_INVALID");
+        assertThat(shortWritingIssues("SHORT_FOREIGN_KP", shortSpec("PARAGRAPH", 20, 80, checklist("OV", "OTHER_POINT"))))
+                .containsExactly("ESSAY_CHECKLIST_INVALID");
+        assertThat(shortWritingIssues("SHORT_BAD_WORDS", shortSpec("PARAGRAPH", 90, 80, checklist("OV", fixturePrefix + "_KP"))))
+                .containsExactly("ESSAY_SHORT_INVALID");
+        assertThat(shortWritingIssues("SHORT_BAD_FORMAT", shortSpec("LETTER", 20, 80, checklist("OV", fixturePrefix + "_KP"))))
+                .containsExactly("ESSAY_SHORT_INVALID");
+    }
+
+    private List<String> shortWritingIssues(String code, String answerSpec) {
+        var lesson = createLesson(code);
+        UUID versionId = shortQuestion(answerSpec);
+        useCase.addBlock(lesson.id(), BlockType.EXERCISE, 0, null, null, List.of(), List.of(versionId), List.of());
+        useCase.knowledgePoints(lesson.id(), List.of(pointId));
+        return repository.publicationViolations(lesson.id());
+    }
+
+    private static String shortSpec(String format, int minWords, int maxWords, String checklist) {
+        return "{\"type\":\"ESSAY\",\"task\":\"SHORT\",\"format\":\"" + format + "\",\"minWords\":" + minWords
+                + ",\"maxWords\":" + maxWords + ",\"checklist\":" + checklist + "}";
+    }
+
+    private static String checklist(String itemCode, String knowledgePointCode) {
+        return "[{\"code\":\"" + itemCode + "\",\"knowledgePointCode\":\"" + knowledgePointCode
+                + "\",\"criterion\":\"Câu trả lời có ý chính\"}]";
+    }
+
+    /** A published learning essay question mapped to the fixture knowledge point. */
+    private UUID shortQuestion(String answerSpec) {
+        UUID versionId = question("ESSAY", "LEARNING", "PUBLISHED", answerSpec);
+        jdbc.update("INSERT INTO question_knowledge_points(question_version_id,knowledge_point_id,weight) VALUES(?,?,1.0)",
+                versionId, pointId);
+        return versionId;
     }
 
     private void rejectEssay(String code, String answerSpec) {

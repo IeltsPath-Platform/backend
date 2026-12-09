@@ -6,6 +6,7 @@ import com.ieltspath.user.application.port.AccessTokenRevocationStore;
 import com.ieltspath.user.application.port.AuthMetrics;
 import com.ieltspath.user.application.port.UserLock;
 import com.ieltspath.user.domain.aggregate.User;
+import com.ieltspath.user.domain.service.AdminManagementPolicy;
 import com.ieltspath.user.domain.exception.UserManagementRuleViolationException;
 import com.ieltspath.user.domain.exception.UserNotFoundException;
 import com.ieltspath.user.domain.repository.AccountActionTokenRepository;
@@ -62,6 +63,9 @@ public class AdminResetPasswordUseCase {
         User user = users.findById(userId)
                 .filter(found -> found.getStatus() != UserStatus.DELETED)
                 .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng"));
+        // Setting another administrator's password would let the actor sign in as them.
+        boolean actorIsRoot = users.findById(command.adminId()).map(User::isRootAdmin).orElse(false);
+        AdminManagementPolicy.requireCanManageAccount(actorIsRoot, user);
         if (user.getPasswordHash() == null || user.getPasswordHash().isBlank()) {
             throw new UserManagementRuleViolationException("PASSWORD_NOT_CONFIGURED",
                     "Tài khoản này chưa có mật khẩu. Người dùng đăng nhập bằng Google.");

@@ -96,6 +96,8 @@ public record LessonContentResult(
     /**
      * {@code spec} holds the answer-spec facts used to classify the block. {@code assets} are the images attached to
      * the question version; {@code mediaUrl} is set once the use case has checked the stored reference.
+     * {@code questionId} is the question every one of its versions shares, so a consumer can tell a rewritten version
+     * from a different prompt.
      */
     public record Question(
             UUID questionVersionId,
@@ -107,11 +109,19 @@ public record LessonContentResult(
             String hint,
             List<UUID> knowledgePointIds,
             LessonBlockKind.QuestionSpec spec,
-            List<QuestionAsset> assets
+            List<QuestionAsset> assets,
+            UUID questionId
     ) {
+        public Question(UUID questionVersionId, int sortOrder, String stem, String optionsJson, String answerSpecJson,
+                        String explanation, String hint, List<UUID> knowledgePointIds,
+                        LessonBlockKind.QuestionSpec spec, List<QuestionAsset> assets) {
+            this(questionVersionId, sortOrder, stem, optionsJson, answerSpecJson, explanation, hint, knowledgePointIds,
+                    spec, assets, null);
+        }
+
         public Question withAssets(List<QuestionAsset> newAssets) {
             return new Question(questionVersionId, sortOrder, stem, optionsJson, answerSpecJson, explanation, hint,
-                    knowledgePointIds, spec, newAssets);
+                    knowledgePointIds, spec, newAssets, questionId);
         }
     }
 

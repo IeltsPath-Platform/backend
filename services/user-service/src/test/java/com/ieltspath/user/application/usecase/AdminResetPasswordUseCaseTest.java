@@ -9,7 +9,10 @@ import com.ieltspath.user.application.port.AuthAuditRecorder;
 import com.ieltspath.user.application.port.AuthMetrics;
 import com.ieltspath.user.application.port.UserLock;
 import com.ieltspath.user.domain.aggregate.AuthAuditEvent;
+import com.ieltspath.user.domain.aggregate.Role;
 import com.ieltspath.user.domain.aggregate.User;
+import com.ieltspath.user.domain.vo.RoleName;
+import java.util.Set;
 import com.ieltspath.user.domain.exception.UserManagementRuleViolationException;
 import com.ieltspath.user.domain.exception.UserNotFoundException;
 import com.ieltspath.user.domain.exception.WeakPasswordException;
@@ -106,6 +109,18 @@ class AdminResetPasswordUseCaseTest {
                 .isInstanceOf(UserManagementRuleViolationException.class)
                 .extracting("code").isEqualTo("SELF_PASSWORD_RESET");
         verifyNoInteractions(users, refreshTokens, accessTokens, notices);
+    }
+
+    @Test
+    void anOrdinaryAdministratorCannotSetAnotherAdministratorsPassword() {
+        Role admin = Role.builder().id(UUID.randomUUID()).name(RoleName.ADMIN).build();
+        when(users.findById(userId)).thenReturn(Optional.of(account().status(UserStatus.ACTIVE).roles(Set.of(admin)).build()));
+
+        assertThatThrownBy(() -> useCase.execute(new AdminResetPasswordCommand(adminId, userId, NEW_PASSWORD)))
+                .isInstanceOf(UserManagementRuleViolationException.class)
+                .extracting("code").isEqualTo("PEER_ADMIN_PROTECTED");
+        verify(users, never()).save(any());
+        verifyNoInteractions(refreshTokens, accessTokens, notices);
     }
 
     @Test

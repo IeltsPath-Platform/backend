@@ -71,7 +71,7 @@ public class VocabularyController {
     }
 
     @GetMapping("/search")
-    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER', 'EXAMINER')")
+    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER')")
     public List<VocabularyItemResponse> search(@RequestParam(value = "query", defaultValue = "") String query) {
         return searchVocabularyUseCase.execute(query).stream()
                 .map(VocabularyItemResponse::from)
@@ -79,7 +79,7 @@ public class VocabularyController {
     }
 
     @GetMapping("/senses")
-    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER', 'EXAMINER')")
+    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER')")
     public List<VocabularySenseCardResponse> getSenses(@RequestParam("ids") String ids) {
         return getVocabularySensesUseCase.execute(parseSenseIds(ids)).stream()
                 .map(VocabularySenseCardResponse::from)

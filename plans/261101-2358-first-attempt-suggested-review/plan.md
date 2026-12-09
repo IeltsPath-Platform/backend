@@ -1,7 +1,7 @@
 ---
 title: "First-attempt suggested review"
 description: "A first counted Practice failure suggests a review instead of blocking; it blocks only when the same knowledge point is weak again"
-status: pending
+status: completed
 priority: P2
 branch: "main"
 tags: [learning-service, review, practice, frontend, tdd]
@@ -50,12 +50,12 @@ Decisions fixed for implementation (in addition to the logs below):
 
 | Phase | Name | Depends on | Status |
 |-------|------|------------|--------|
-| 1 | [Weak KP rule with minimum evidence](./phase-01-weak-kp-rule-with-minimum-evidence.md) | - | Pending |
-| 2 | [Suggested review model](./phase-02-suggested-review-model.md) | 1 | Pending |
-| 3 | [Submit flow: suggest and promote](./phase-03-submit-flow-suggest-and-promote.md) | 1, 2 | Pending |
-| 4 | [Practice clearance (derived, no migration)](./phase-04-practice-clearance-and-migration.md) | 2 | Pending |
-| 5 | [Frontend suggestion UX](./phase-05-frontend-suggestion-ux.md) | 3, 4 | Pending |
-| 6 | [Verification and docs](./phase-06-verification-and-docs.md) | 1-5 | Pending |
+| 1 | [Weak KP rule with minimum evidence](./phase-01-weak-kp-rule-with-minimum-evidence.md) | - | Completed |
+| 2 | [Suggested review model](./phase-02-suggested-review-model.md) | 1 | Completed |
+| 3 | [Submit flow: suggest and promote](./phase-03-submit-flow-suggest-and-promote.md) | 1, 2 | Completed |
+| 4 | [Practice clearance (derived, no migration)](./phase-04-practice-clearance-and-migration.md) | 2 | Completed |
+| 5 | [Frontend suggestion UX](./phase-05-frontend-suggestion-ux.md) | 3, 4 | Completed |
+| 6 | [Verification and docs](./phase-06-verification-and-docs.md) | 1-5 | Completed |
 
 Phases 3 and 4 ship together: after phase 3 alone a failed first attempt leaves Practice REQUIRED with only a suggestion pending, so the learner would be stuck on the lesson list.
 

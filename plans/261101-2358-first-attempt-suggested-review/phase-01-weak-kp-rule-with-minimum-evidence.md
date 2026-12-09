@@ -1,7 +1,7 @@
 ---
 phase: 1
 title: "Weak KP rule with minimum evidence"
-status: pending
+status: completed
 priority: P1
 effort: "1h"
 dependencies: []

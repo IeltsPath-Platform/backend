@@ -3,14 +3,18 @@ package com.ieltspath.learning.application.assessment.usecase;
 import com.ieltspath.learning.application.assessment.command.AssessmentResult.ItemResult;
 import com.ieltspath.learning.application.assessment.command.AssessmentResult.KnowledgePointJudgment;
 import com.ieltspath.learning.application.assessment.command.AssessmentResult;
+import com.ieltspath.learning.application.mockexam.usecase.RefundMockExamFeeUseCase;
 import com.ieltspath.learning.application.assessment.port.AssessmentResultLog;
 import com.ieltspath.learning.application.assessment.service.CourseOutcomeService;
 import com.ieltspath.learning.application.assessment.service.PlacementAssignmentCompleter;
 import com.ieltspath.learning.application.mastery.service.LessonEvidenceReference;
 import com.ieltspath.learning.application.mastery.service.MasteryProfileUpdater;
 import com.ieltspath.learning.application.mastery.service.QuestionEvents;
+import com.ieltspath.learning.application.mastery.service.WritingObjectiveFilter;
 import com.ieltspath.learning.application.review.service.ReviewReevaluation;
 import com.ieltspath.learning.application.shared.port.LearnerLock;
+import com.ieltspath.learning.application.writing.port.AssessmentEssayLookup;
+import com.ieltspath.learning.application.writing.service.WritingMasteryCounting;
 import com.ieltspath.learning.domain.assessment.aggregate.CourseTestAssignment;
 import com.ieltspath.learning.domain.assessment.aggregate.LearnerPlacement;
 import com.ieltspath.learning.domain.assessment.aggregate.PracticeTestAssignment;
@@ -26,6 +30,7 @@ import com.ieltspath.learning.domain.mastery.vo.KnowledgeEvidence;
 import com.ieltspath.learning.domain.mastery.vo.QuestionAttemptEvent;
 import com.ieltspath.learning.domain.mastery.vo.QuestionEventSource;
 import com.ieltspath.learning.domain.shared.vo.BandLevel;
+import com.ieltspath.learning.domain.writing.vo.CountedPrompt;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -49,7 +54,7 @@ import java.util.UUID;
 @Service
 public class ApplyAssessmentResultUseCase {
     private static final Logger log = LoggerFactory.getLogger(ApplyAssessmentResultUseCase.class);
-    private static final Set<String> REVIEWED_TYPES = Set.of("TOPIC_GATE", "COURSE_GATE", "MOCK", "QUIZ");
+    private static final Set<String> REVIEWED_TYPES = Set.of("TOPIC_GATE", "COURSE_GATE", "MOCK");
 
     private final LearnerLock lock;
     private final KnowledgeEvidenceRepository evidence;
@@ -65,6 +70,10 @@ public class ApplyAssessmentResultUseCase {
     private final QuestionEvents questionEvents;
     private final MasteryProfileUpdater masteryProfiles;
     private final CourseOutcomeService outcomes;
+    private final AssessmentEssayLookup essays;
+    private final WritingMasteryCounting counting;
+    private final WritingObjectiveFilter writingFilter;
+    private final RefundMockExamFeeUseCase mockFeeRefund;
     private final Clock clock = Clock.systemUTC();
     private com.ieltspath.learning.domain.shared.repository.DeletedUserRepository deletedUsers;
 
@@ -81,7 +90,13 @@ public class ApplyAssessmentResultUseCase {
                                         com.ieltspath.learning.domain.assessment.repository.PracticeTestAssignmentRepository practiceAssignments,
                                         PlacementAssignmentCompleter assignmentCompleter,
                                         QuestionEvents questionEvents, MasteryProfileUpdater masteryProfiles,
-                                        CourseOutcomeService outcomes) {
+                                        CourseOutcomeService outcomes, AssessmentEssayLookup essays,
+                                        WritingMasteryCounting counting, WritingObjectiveFilter writingFilter,
+                                        RefundMockExamFeeUseCase mockFeeRefund) {
+        this.writingFilter = writingFilter;
+        this.essays = essays;
+        this.counting = counting;
+        this.mockFeeRefund = mockFeeRefund;
         this.practiceAssignments = practiceAssignments;
         this.assignmentCompleter = assignmentCompleter;
         this.outcomes = outcomes;
@@ -127,6 +142,8 @@ public class ApplyAssessmentResultUseCase {
                     QuestionEventSource.ASSESSMENT, item.itemResultId(), result.attemptId(), true, null));
         }
         questionEvents.record(items);
+        // A mock exam that could not be fully graded costs the learner nothing; what was graded still counts below.
+        if ("MOCK".equals(result.assessmentType()) && result.partial()) mockFeeRefund.execute(result.attemptId());
         if ("PLACEMENT".equals(result.assessmentType())) {
             applyPlacement(result);
             return;
@@ -145,17 +162,37 @@ public class ApplyAssessmentResultUseCase {
         List<KnowledgeEvidence> judged = new ArrayList<>();
         Set<UUID> considered = new LinkedHashSet<>();
         Set<UUID> wrong = new HashSet<>();
+        Set<UUID> essayQuestions = essays.essayQuestionVersions(userId, result.attemptId());
+        // Multiple-choice and fill-in items on a Writing point are practice only: no evidence and no review. The catalog
+        // is read once for the whole result.
+        var objectiveScope = writingFilter.scope(result.items().stream()
+                .filter(item -> !essayQuestions.contains(item.questionVersionId()))
+                .flatMap(item -> item.knowledgePoints().stream()).map(KnowledgePointJudgment::knowledgePointId).toList());
         for (ItemResult item : result.items()) {
+            boolean essay = essayQuestions.contains(item.questionVersionId());
+            List<KnowledgeEvidence> itemEvidence = new ArrayList<>();
+            Set<UUID> itemWrong = new HashSet<>();
             for (KnowledgePointJudgment judgment : item.knowledgePoints()) {
                 UUID kpId = judgment.knowledgePointId();
-                considered.add(kpId);
+                if (!essay && objectiveScope.dropsEvidenceOf(kpId)) continue;
                 Boolean correct = item.correctnessFor(judgment);
                 if (correct == null) continue;
-                if (!correct) wrong.add(kpId);
-                judged.add(KnowledgeEvidence.assessment(kpId, correct, LessonEvidenceReference.forAssessment(
+                if (!correct) itemWrong.add(kpId);
+                KnowledgeEvidence entry = KnowledgeEvidence.assessment(kpId, correct, LessonEvidenceReference.forAssessment(
                         result.resultId(), result.resultVersion(), item.itemResultId(), kpId),
-                        result.attemptId(), result.resultVersion()));
+                        result.attemptId(), result.resultVersion());
+                itemEvidence.add(essay ? entry.forQuestion(item.questionVersionId()) : entry);
             }
+            // An essay counts once per prompt: a retaken test, or a prompt another essay already counts for, is graded
+            // but writes no evidence. An essay the grader could not judge claims nothing.
+            if (essay && !itemEvidence.isEmpty() && !countsForPrompt(result, item)) continue;
+            for (KnowledgePointJudgment judgment : item.knowledgePoints()) {
+                if (essay || !objectiveScope.dropsEvidenceOf(judgment.knowledgePointId())) {
+                    considered.add(judgment.knowledgePointId());
+                }
+            }
+            wrong.addAll(itemWrong);
+            judged.addAll(itemEvidence);
         }
         evidence.append(userId, judged);
         if (applied.isPresent()) {
@@ -177,6 +214,16 @@ public class ApplyAssessmentResultUseCase {
         if ("COURSE_GATE".equals(result.assessmentType())) followUp = applyCourseGate(result, wrong);
         if (REVIEWED_TYPES.contains(result.assessmentType())) reviews.execute(userId, considered, wrong);
         followUp.run();
+    }
+
+    /**
+     * True when the essay of this test item is the one that counts for its prompt. Content does not name the question of
+     * a test essay to Learning, so the prompt is told by the question version the test served; the claim is held under a
+     * reference of the attempt and the question, which stays the same when the result is regraded.
+     */
+    private boolean countsForPrompt(AssessmentResult result, ItemResult item) {
+        return counting.claim(result.userId(), item.questionVersionId(), CountedPrompt.Source.ASSESSMENT,
+                WritingMasteryCounting.assessmentRef(result.attemptId(), item.questionVersionId()));
     }
 
     /** The course milestone this result counts for; empty for a free practice test. */

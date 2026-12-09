@@ -39,7 +39,7 @@ public class LearningVideoController {
     private final PublishLearningVideoUseCase publishLearningVideoUseCase;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER', 'EXAMINER')")
+    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER')")
     public List<LearningVideoResponse> listVideos(
             @RequestParam(value = "accessLevel", required = false) AccessLevel accessLevel,
             @RequestParam(value = "status", required = false) PublicationStatus status
@@ -52,7 +52,7 @@ public class LearningVideoController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER', 'EXAMINER')")
+    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER')")
     public VideoDetailResponse getVideoDetail(@PathVariable("id") UUID id) {
         VideoDetailResult result = getLearningVideoDetailUseCase.execute(id);
         return VideoDetailResponse.from(result);
