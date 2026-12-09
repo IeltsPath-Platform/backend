@@ -305,8 +305,12 @@ src/main/java/com/ieltspath/<service>
   (`work_items`, `WorkItemSync` đồng bộ khi mở danh sách và mỗi 3 giờ qua `WorkItemSyncJob`, khóa advisory để chỉ một instance chạy; không còn hàng việc của content author, thống kê câu hay chất lượng cây; `learning-staff-area-v1.md`).
 - Essay: sửa và nộp lại essay lesson tối đa 3 lần, chỉ từ bản mới nhất (`essay-revision-v1.md`); học viên có tín dụng
   nhờ Mentor chữa essay lesson/Practice đã chấm (`human-review-v1.md`): kết quả của giám khảo thay bằng chứng Writing do AI ghi
-  (`lesson_writing`, `practice_set`) cho các KP tiêu chí giám khảo chấm, dựng lại hồ sơ mastery và đóng bài ôn tùy chọn
-  `WRITING_CRITERION` của tiêu chí đạt; không đổi cổng bài học hay Practice đã đạt.
+  (`lesson_writing`, `practice_set`) cho KP tiêu chí và KP của đề, dựng lại hồ sơ mastery và đóng bài ôn tùy chọn
+  `WRITING_CRITERION` của KP đạt; không đổi cổng bài học hay Practice đã đạt. Writing dài gửi tối đa 4 KP hợp lệ theo thứ tự
+  đề qua `promptSnapshot.taskPoints`; giáo viên đánh đủ PASS/FAIL, band tiêu chí thắng khi trùng KP. KP còn lại dùng đạt/trượt
+  cả bài khi có `passBand`. KP trượt được đánh rõ (cả checklist SHORT) tạo bài ôn viết ngắn theo availability và luật nâng/đóng
+  đang có. Kết quả mới ghi mọi KP ngay khi giáo viên chấm; `human_review_outcomes.question_points_applied` ngăn nộp bộ luyện
+  ghi lại evidence. Kết quả đã áp từ trước giữ hành vi cũ; viết tự do và bài không được tính không ghi tiến độ hay tạo bài ôn.
 - Luật đếm bài viết: mỗi đề viết (`questionId` của Content, mọi version của câu hỏi là một đề) chỉ lần chấm thành công đầu tiên
   của học viên ghi bằng chứng, ở mọi đường (essay lesson, essay Practice, essay bài kiểm tra do AI chấm, giám khảo chấm essay lesson/Practice; essay của
   bài MOCK/QUIZ chỉ có giám khảo chấm không ghi bằng chứng Writing và không chiếm đề); "đầu tiên" là bài chấm

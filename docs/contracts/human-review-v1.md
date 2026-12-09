@@ -103,6 +103,24 @@ learner and is already `GRADED`. Access credit consumption remains a separate ca
 examiner reads the essay against the same chart. Learning sends it only when the prompt has images; an entry without a `url`
 is ignored. Reviews created before this field existed have no images.
 
+For `WRITING` `TASK_1`/`TASK_2` from `LESSON` or `PRACTICE`, Learning may also send
+`promptSnapshot.taskPoints: [{"code":"<knowledge-point UUID>","criterion":"Name and description"}]`.
+These are the first four distinct valid points in the stored prompt's order, selected by `EssayKnowledgeJudge.taskPoints`;
+points missing from the catalog are omitted. The field is omitted when no point can be described. Assessment rejects
+empty, duplicate, malformed or more than four entries, and rejects this field for SHORT, Speaking and test/mock reviews.
+The snapshot's wording is frozen for the examiner and the learner's result.
+
+The examiner's `GET /api/assessments/grading-jobs/{id}/essay` includes the same optional `taskPoints`.
+`POST /api/assessments/grading-jobs/{id}/human-review` must then include
+`taskPoints: [{"code":"<knowledge-point UUID>","judgment":"PASS|FAIL"}]`, exactly once for each snapshot code.
+Missing, extra, repeated or invalid judgments return 400 with a Vietnamese message. Reviews without snapshot points
+reject a non-null `taskPoints` field and retain their existing completion shape. Bands and rubric criteria remain required.
+Draft payloads may contain incomplete task judgments. Completion stores judgments in snapshot order so a retry with
+the same judgments in another order is idempotent; changing a completed judgment conflicts.
+Learner review responses from Assessment and Learning include optional
+`taskPoints: [{"code":"<knowledge-point UUID>","judgment":"PASS|FAIL","criterion":"Frozen wording"}]` once DONE.
+This is separate from the SHORT `checklist`; task point judgments do not determine the displayed overall band.
+
 Exactly one of `examinerId` and `systemReason` is required. `examinerId` is the examiner the learner chose. For these paid requests, Assessment asks User Service whether that user is an active
 examiner who accepts submissions and checks that the examiner has not yet received `dailyLimit` submissions today.
 Otherwise nothing is created and the answer is `409` with code `EXAMINER_UNAVAILABLE` and `details.reason`
