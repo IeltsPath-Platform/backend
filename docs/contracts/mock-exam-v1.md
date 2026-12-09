@@ -112,6 +112,16 @@ Both return the existing credit response shape `{submissionId, remainingCredits,
 | `GET /internal/assessments/mock-attempts/eligibility?packageVersionId=` | Assessment | Refuses what a start would refuse; otherwise `{openAttemptId}`. |
 | `GET /internal/learning-content/mock-packages` | Content | Published mock exams: `[{packageId, packageVersionId, code, title, premiumOnly}]`. |
 
+## Result grading source
+
+Since 2026-12-09, `GET /api/assessments/attempts/{attemptId}/mock-result` adds `gradedBy`
+to each `sections[].essays[]` item and to `speakingFeedback` when present, with the same semantics as
+[placement results](placement-retake-v1.md): `AI`, `EXAMINER`, or null for unscored/not-submitted work.
+`EXAMINER` includes both free system fallback reviews and Premium credit-funded regrading; a cancelled
+review retaining the automatic score remains `AI`. Source is per task, including mixed Writing results.
+All existing fields remain unchanged. The reference note appears once only on automatic results and never
+on examiner results; `speakingFeedback` remains null when no feedback is available.
+
 ## Configuration
 
 | Key | Default | Service |
