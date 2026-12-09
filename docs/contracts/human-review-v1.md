@@ -1,5 +1,35 @@
 # Independent human review contract (v1)
 
+## Free examiner fallback (approved 2026-12-09)
+
+Learner endpoints: `POST /api/learning/writing-submissions/{id}/examiner-fallback` (no body), and
+`POST /api/learning/speaking-practice/submissions/{id}/examiner-fallback` with `{"consent":true}`.
+Both return `{submissionId,status:"AWAITING_EXAMINER",remainingToday}`. They charge no points or credits.
+The shared daily limit is 2 submissions, or 4 for confirmed Premium, in `learning.writing.quota-timezone`.
+An unavailable Premium check uses the Free limit; reads never check Premium. Gateway uses the existing `ai` tier.
+
+Writing must be `FAILED` with `LLM_UNAVAILABLE`, `AI_BUSY`, `INVALID_GRADE`, `INVALID_PROMPT`, `RUBRIC_UNAVAILABLE`,
+`PROMPT_VERSION_UNAVAILABLE` or `GRADING_ABANDONED`. Review-set essays remain excluded (`409 REVIEW_ESSAY_AI_ONLY`).
+Speaking must be `NEEDS_EXAMINER`, have every recording uploaded, and have `TRANSCRIPT_TOO_LONG`, `RUBRIC_UNUSABLE`,
+`INVALID_GRADE`, `SPEECH_RESULT_INVALID` or `MAX_ATTEMPTS_REACHED`. Missing consent answers `422 CONSENT_REQUIRED`.
+Other ineligible submissions answer `409 EXAMINER_FALLBACK_NOT_ALLOWED`; an exhausted daily limit answers
+`429 EXAMINER_FALLBACK_LIMIT`. All messages are Vietnamese.
+
+Learning reserves one place under the learner lock, changes to `AWAITING_EXAMINER` with zero point cost (Speaking also
+changes to `EXAMINER`), then calls Assessment outside the transaction with `systemReason:"LLM_FAILED"`, no examinerId,
+and the same stable requestId as the paid review flow. `RUBRIC_UNAVAILABLE` alone permits a placeholder rubric
+`{code:"IELTS_<task>",version:1,criteria:[]}`. Checklists and taskPoints use the normal review builder.
+Definite rejection restores the original state and point cost and releases the place. Timeout or uncertain delivery
+keeps the reservation; calling the same endpoint finishes it without a second place or duplicate review. Sending
+fails with `503 EXAMINER_FALLBACK_UNAVAILABLE`. Early completion events may attach to the reserved submission.
+A lesson writing block completes only after dispatch succeeds. A practice set cannot grade the same answer again or
+be submitted while waiting for its teacher. Pending system Speaking recordings are retained.
+
+Every Writing/Speaking submission read and lesson/practice `latest` now includes `examinerFallbackAvailable:boolean`.
+It is true only when eligible, or when a reserved send has no local review yet. It is independent of remaining quota.
+The frontend displays retry and free-send actions only from this flag; Speaking requires explicit listening consent.
+Paid examiner requests keep their existing credit and choice behavior.
+
 This is the Learning-to-Assessment contract for Mentor feedback on graded lesson and Practice essays. The standalone
 submission is stored separately from assessment attempts and results. It does not create an attempt or an assessment
 result. When the examiner finishes, Learning applies the grade to the learner's mastery and may create optional reviews:

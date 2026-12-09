@@ -1,5 +1,10 @@
 # Speaking practice grading contract v1
 
+**Addition 2026-12-09:** submission reads and practice `latest` include `examinerFallbackAvailable:boolean`.
+Eligible `NEEDS_EXAMINER` answers with every recording uploaded may be sent without credits through
+[free examiner fallback](human-review-v1.md#free-examiner-fallback-approved-2026-12-09), with explicit listening consent.
+`NEEDS_EXAMINER` means grading could not finish; only a successfully dispatched `AWAITING_EXAMINER` is waiting for a teacher.
+
 Learning owns Speaking submissions and grades. `POST /api/learning/speaking-practice/submissions` requires consent and
 an active grading feature. `/terms` includes `enabled`; clients must not offer submission when it is false. V44 stores
 the question text and active rubric snapshot with the submission before the background job starts, so retries use the

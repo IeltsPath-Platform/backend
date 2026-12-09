@@ -421,7 +421,7 @@ src/main/java/com/ieltspath/<service>
   đối soát creation/refund qua service identity ngoài transaction; Access V23 terminal close chặn consume trễ sau hoàn.
   Không báo đã hoàn credit khi `refundPending` còn true; không đổi hành vi key human review lesson/practice.
 - Consumer không gọi HTTP; ACK sau khi transaction commit; vi phạm contract hoặc hết lượt thử → DLQ.
-- Tác vụ LLM cho học viên phải có hạn mức theo ngày; Writing và Speaking áp dụng quota riêng cho Premium và không trừ điểm khi Premium được xác nhận. Essay bài thi do Learning chấm (`EssayGradingJob`) có hạn mức riêng kind `ASSESSMENT_ESSAY` (20 mỗi ngày, Premium 40, không trừ điểm), thử lại tối đa 4 lần với khoảng cách tăng gấp đôi từ 30 giây, và trả lại lượt khi lần chấm không ra điểm.
+- Tác vụ LLM cho học viên phải có hạn mức theo ngày; Writing và Speaking áp dụng quota riêng cho Premium và không trừ điểm khi Premium được xác nhận. Writing bài luyện trả lượt đã lấy đúng một lần khi không lưu được điểm, kể cả điểm không hợp lệ hoặc claim bị bỏ dở. Gửi giáo viên miễn phí sau lỗi hệ thống dùng hạn mức chung Writing/Speaking: 2 bài/ngày, Premium 4, theo múi giờ hạn mức Writing; không trừ point hay credit. Essay bài thi do Learning chấm (`EssayGradingJob`) có hạn mức riêng kind `ASSESSMENT_ESSAY` (20 mỗi ngày, Premium 40, không trừ điểm), thử lại tối đa 4 lần với khoảng cách tăng gấp đôi từ 30 giây, và trả lại lượt khi lần chấm không ra điểm.
 ### 3.9 Pattern hệ thống: bắt buộc áp dụng
 
 Mỗi thay đổi thuộc các tình huống dưới đây PHẢI dùng pattern đã có và đúng thư viện dùng chung; không tự dựng cơ chế

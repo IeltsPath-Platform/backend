@@ -1,5 +1,13 @@
 # Lesson writing API v1
 
+**Addition 2026-12-09:** submission responses and `latestSubmission` (also practice essay/recorded `latest`) include
+`examinerFallbackAvailable:boolean`; see [free examiner fallback](human-review-v1.md#free-examiner-fallback-approved-2026-12-09).
+An unconfigured grader saves `FAILED/LLM_UNAVAILABLE` before answering `503 GRADING_UNAVAILABLE`, including the saved
+id in both the existing `submissionId` and additive `details.submissionId` (`details.code` is also present).
+This applies to lesson, practice-set and free-writing submissions. No point debit or daily grading quota is consumed.
+A grading attempt that does not persist a grade returns its consumed daily quota once, including invalid grades and
+claims abandoned while grading. Retrying preserves the stored essay; the client keeps the draft after failure.
+
 **Status: approved 2026-10-01.** Owner: Learning Service (`/api/learning`). Extends
 [`lesson-learning-v1.md`](lesson-learning-v1.md) with Writing essay blocks: Task 2 and Task 1 Academic (added 2026-10-01).
 

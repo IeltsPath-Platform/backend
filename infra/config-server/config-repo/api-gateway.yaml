@@ -309,7 +309,7 @@ spring:
                 connect-timeout: 2000
                 response-timeout: 60000
               predicates:
-                - Path=/api/learning/free-writing/submissions,/api/learning/lessons/*/essays/*/submissions,/api/learning/practice-attempts/*/essays/*/submissions,/api/learning/writing-submissions/*/revisions
+                - Path=/api/learning/free-writing/submissions,/api/learning/lessons/*/essays/*/submissions,/api/learning/practice-attempts/*/essays/*/submissions,/api/learning/writing-submissions/*/revisions,/api/learning/writing-submissions/*/examiner-fallback,/api/learning/speaking-practice/submissions/*/examiner-fallback
               filters:
                 - name: ClientRateLimit
                   args:
