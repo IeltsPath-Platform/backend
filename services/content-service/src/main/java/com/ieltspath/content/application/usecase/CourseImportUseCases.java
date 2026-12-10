@@ -149,7 +149,7 @@ public class CourseImportUseCases {
             return reader.read(new ByteArrayInputStream(content));
         } catch (IOException unreadable) {
             return new CourseWorkbookReader.ReadResult(null, List.of(new Issue("", 0, "", "UNREADABLE_FILE",
-                    "The file could not be read as an Excel workbook.")));
+                    "Không đọc được tệp Excel. Vui lòng kiểm tra tệp và thử lại.")));
         }
     }
 
@@ -319,7 +319,7 @@ public class CourseImportUseCases {
         if (suggestion != null && suggestion.applied() && !suggestion.editable() && !supplied.isBlank()
                 && !supplied.equals(suggestion.code())) {
             issues.add(new Issue(sheet, row, column, "CODE_CONFLICT",
-                    "The code does not match the next value from the locked code setting."));
+                    "Mã không khớp mã được tạo tự động. Vui lòng dùng mã được đề xuất."));
         }
     }
     private ImportCatalogFacts catalogFacts(CourseImportModel model) {
@@ -382,7 +382,7 @@ public class CourseImportUseCases {
         List<Issue> warnings = new ArrayList<>();
         for (CourseDraftAnalysis.Issue issue : checked.analysis().warnings()) {
             warnings.add(new Issue(CourseImportModel.LESSONS, 0, "", issue.code(),
-                    "An expected knowledge point is taught by no lesson."));
+                    "Có điểm kiến thức dự kiến chưa được dạy trong bài học nào."));
         }
         gaps(plan, checked.facts(), model, codeById).forEach(warnings::add);
         return new Report(errors, warnings, rows.summary(), errors.isEmpty() ? plan : null);
@@ -427,7 +427,7 @@ public class CourseImportUseCases {
 
     private Issue gap(String reason, UUID point, CourseImportModel model, Map<UUID, String> codeById) {
         return new Issue(CourseImportModel.LESSONS, rowWithPoint(model, codeById.get(point)), "knowledgePointCodes",
-                reason, "A knowledge point has too little practice material.");
+                reason, "Có điểm kiến thức chưa đủ tài liệu luyện tập. Vui lòng bổ sung bài tập hoặc bộ luyện tập.");
     }
 
     /** Puts an analysis error where the author can find it in the workbook. */
@@ -441,23 +441,23 @@ public class CourseImportUseCases {
                     default -> CourseImportModel.TESTS;
                 };
                 return new Issue(sheet, rowWithValue(model, sheet, "code", issue.subject()), "code", "CODE_CONFLICT",
-                        "This code is already used.");
+                        "Mã đã được sử dụng. Vui lòng chọn mã khác.");
             }
             case CourseDraftAnalysis.Issue.BAND_TAKEN -> {
                 return new Issue(CourseImportModel.COURSE, firstRow(model, CourseImportModel.COURSE), "bandLevel",
-                        "CODE_CONFLICT", "Another course already has this band.");
+                        "CODE_CONFLICT", "Đã có khóa học khác ở band này. Vui lòng chọn band khác.");
             }
             case CourseDraftAnalysis.Issue.TOPIC_SORT_ORDER_TAKEN -> {
                 return new Issue(CourseImportModel.TOPICS, rowWithValue(model, CourseImportModel.TOPICS, "code",
-                        issue.subject()), "sortOrder", "CODE_CONFLICT", "Another top-level topic has this sort order.");
+                        issue.subject()), "sortOrder", "CODE_CONFLICT", "Đã có chủ đề cấp cao nhất khác ở thứ tự này. Vui lòng chọn thứ tự khác.");
             }
             case "PREREQUISITE_ORDER" -> {
                 String code = codeById.get(UUID.fromString(issue.subject()));
                 return new Issue(CourseImportModel.LESSONS, rowWithPoint(model, code), "knowledgePointCodes",
-                        "PREREQUISITE_ORDER", "A knowledge point is taught before its prerequisite.");
+                        "PREREQUISITE_ORDER", "Có điểm kiến thức được dạy trước kiến thức tiên quyết. Vui lòng sắp xếp lại bài học.");
             }
             default -> {
-                return new Issue(CourseImportModel.LESSONS, 0, "", issue.code(), "The course plan has a problem.");
+                return new Issue(CourseImportModel.LESSONS, 0, "", issue.code(), "Cấu trúc khóa học chưa hợp lệ. Vui lòng kiểm tra các bài học và điểm kiến thức.");
             }
         }
     }

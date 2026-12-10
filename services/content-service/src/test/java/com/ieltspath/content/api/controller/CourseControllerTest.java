@@ -26,6 +26,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class CourseControllerTest {
     private final CourseRepository repository = mock(CourseRepository.class);
+    private final com.ieltspath.commonsecurity.currentuser.CurrentUserProvider currentUser =
+            mock(com.ieltspath.commonsecurity.currentuser.CurrentUserProvider.class);
     private final CodeSettingsStore codeStore = mock(CodeSettingsStore.class);
     private final CodeSettingsUseCases codeSettings = new CodeSettingsUseCases(codeStore, new CodePattern(), repository,
             new CreateCourseUseCase(repository));
@@ -33,11 +35,12 @@ class CourseControllerTest {
 
     @BeforeEach
     void setup() {
+        when(currentUser.requireRoles()).thenReturn(java.util.Set.of("CONTENT_AUTHOR"));
         when(codeStore.find("COURSE")).thenReturn(Optional.of(new CodeSetting("COURSE", false, "COURSE_{SEQ:3}", 1, true)));
         mvc = MockMvcBuilders.standaloneSetup(new CourseController(codeSettings,
                         new UpdateCourseUseCase(repository), new DeleteCourseUseCase(repository),
                         new ListCoursesUseCase(repository),
-                        new MediaReferencePolicy("https://media.example.test/storage/v1/object/public/media")))
+                        new MediaReferencePolicy("https://media.example.test/storage/v1/object/public/media"), currentUser))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 

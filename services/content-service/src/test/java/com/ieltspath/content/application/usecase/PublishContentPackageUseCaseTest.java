@@ -86,6 +86,9 @@ class PublishContentPackageUseCaseTest {
     @Test
     @DisplayName("Should publish content package version successfully")
     void shouldPublishPackageVersionSuccessfully() {
+        when(lessons.packageQuestionSpecs(versionId)).thenReturn(List.of(new PackageQuestionSpec(
+                UUID.randomUUID(), QuestionType.MULTIPLE_CHOICE, com.ieltspath.content.domain.vo.Skill.READING,
+                "{\"type\":\"CHOICE\",\"correct\":\"A\"}")));
         when(contentPackageRepository.findById(contentPackage.getId())).thenReturn(Optional.of(contentPackage));
         when(contentPackageRepository.save(any(ContentPackage.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -131,7 +134,9 @@ class PublishContentPackageUseCaseTest {
         assertThatThrownBy(() -> publishContentPackageUseCase.execute(
                 new PublishContentPackageCommand(contentPackage.getId(), versionId, userId)))
                 .isInstanceOf(QuestionAlreadyUsedException.class)
-                .hasMessageContaining(questionId.toString()).hasMessageContaining("LESSON L1");
+                .hasMessageContaining("Có câu hỏi đã được dùng ở bài học hoặc gói khác")
+                .satisfies(error -> assertThat(((QuestionAlreadyUsedException) error).getConflicts())
+                        .containsExactly(new QuestionUsageConflict(questionId, QuestionUsageConflict.OwnerType.LESSON, "L1")));
         verify(contentPackageRepository, never()).save(any());
         assertThat(contentPackage.getStatus()).isEqualTo(PublicationStatus.DRAFT);
         assertThat(version.getStatus()).isEqualTo(PublicationStatus.DRAFT);
@@ -447,8 +452,8 @@ class PublishContentPackageUseCaseTest {
                 new PublishContentPackageCommand(contentPackage.getId(), versionId, userId)))
                 .isInstanceOf(QuestionAlreadyUsedException.class)
                 .satisfies(error -> {
-                    assertThat(error.getMessage().split("\\(LESSON ", -1)).hasSize(11);
-                    assertThat(error.getMessage()).contains("LESSON L10)").doesNotContain("LESSON L11)");
+                    assertThat(((QuestionAlreadyUsedException) error).getConflicts()).containsExactlyElementsOf(eleven.subList(0, 10));
+                    assertThat(error.getMessage()).doesNotContain("LESSON", eleven.getFirst().questionId().toString());
                 });
     }
 
@@ -576,6 +581,9 @@ class PublishContentPackageUseCaseTest {
         contentPackage.publishVersion(versionId);
         ContentPackageVersion second = ContentPackageVersion.create(contentPackage.getId(), 2, "{}");
         contentPackage.addVersion(second);
+        when(lessons.packageQuestionSpecs(second.getId())).thenReturn(List.of(new PackageQuestionSpec(
+                UUID.randomUUID(), QuestionType.MULTIPLE_CHOICE, com.ieltspath.content.domain.vo.Skill.READING,
+                "{\"type\":\"CHOICE\",\"correct\":\"A\"}")));
         when(contentPackageRepository.findById(contentPackage.getId())).thenReturn(Optional.of(contentPackage));
         when(contentPackageRepository.save(any(ContentPackage.class))).thenAnswer(inv -> inv.getArgument(0));
 
