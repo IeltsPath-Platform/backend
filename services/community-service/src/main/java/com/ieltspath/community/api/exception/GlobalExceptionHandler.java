@@ -40,7 +40,8 @@ public class GlobalExceptionHandler {
     }
     @ExceptionHandler({CommunityNotFoundException.class, NoResourceFoundException.class, NoHandlerFoundException.class})
     ResponseEntity<ErrorResponse> notFound(Exception e, HttpServletRequest r) {
-        String message = e.getMessage() != null && !e.getMessage().isBlank() ? e.getMessage() : "Resource not found";
+        String message = e.getMessage() != null && !e.getMessage().isBlank()
+                ? e.getMessage() : "Không tìm thấy nội dung được yêu cầu.";
         return error(HttpStatus.NOT_FOUND, message, r, null);
     }
 
@@ -51,7 +52,7 @@ public class GlobalExceptionHandler {
                     HttpStatus.FORBIDDEN.value(), cfe.getMessage());
             return error(HttpStatus.FORBIDDEN, message, r, Map.of("code", cfe.getCode()));
         }
-        return error(HttpStatus.FORBIDDEN, "Forbidden", r, null);
+        return error(HttpStatus.FORBIDDEN, "Bạn không được phép thực hiện thao tác này.", r, null);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -64,12 +65,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     ResponseEntity<ErrorResponse> typeMismatch(MethodArgumentTypeMismatchException e, HttpServletRequest r) {
         String name = e.getName() != null && !e.getName().isBlank() ? e.getName() : "parameter";
-        return error(HttpStatus.BAD_REQUEST, "Invalid value for " + name, r, null);
+        return error(HttpStatus.BAD_REQUEST, "Giá trị gửi lên không hợp lệ. Vui lòng kiểm tra lại.",
+                r, Map.of("parameter", name));
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
     ResponseEntity<ErrorResponse> constraintViolation(ConstraintViolationException e, HttpServletRequest r) {
-        return error(HttpStatus.BAD_REQUEST, "Constraint violation", r, null);
+        return error(HttpStatus.BAD_REQUEST, "Dữ liệu gửi lên chưa đáp ứng điều kiện. Vui lòng kiểm tra lại.", r, null);
     }
 
     @ExceptionHandler(com.ieltspath.commonstorage.UploadRejectedException.class)
@@ -84,7 +86,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
     ResponseEntity<ErrorResponse> maxUploadSize(org.springframework.web.multipart.MaxUploadSizeExceededException e, HttpServletRequest r) {
-        return error(HttpStatus.PAYLOAD_TOO_LARGE, "File size exceeds configured limit", r, null);
+        return error(HttpStatus.PAYLOAD_TOO_LARGE, "Kích thước tệp vượt quá giới hạn cho phép.", r, null);
     }
 
     @ExceptionHandler(CommunityRateLimitExceededException.class)
@@ -95,10 +97,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(com.ieltspath.commonstorage.StorageException.class)
     ResponseEntity<ErrorResponse> storage(com.ieltspath.commonstorage.StorageException e, HttpServletRequest r) {
         if (e.reason() == com.ieltspath.commonstorage.StorageException.Reason.UNAVAILABLE) {
-            return error(HttpStatus.SERVICE_UNAVAILABLE, "Storage service is currently unavailable", r, null);
+            return error(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Dịch vụ lưu trữ tạm thời không khả dụng. Vui lòng thử lại sau.", r, null);
         }
         LOG.error("Storage operation failed operation={} reason={} ref={}", e.operation(), e.reason(), e.ref());
-        return error(HttpStatus.INTERNAL_SERVER_ERROR, "Storage operation failed", r, null);
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, "Thao tác lưu trữ thất bại. Vui lòng thử lại sau.", r, null);
     }
 
     @ExceptionHandler({CommunityException.class, IllegalArgumentException.class})
@@ -113,17 +116,19 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<ErrorResponse> unreadableRequest(HttpMessageNotReadableException e, HttpServletRequest r) {
-        return error(HttpStatus.BAD_REQUEST, "Request body contains an invalid or unreadable value", r, null);
+        return error(HttpStatus.BAD_REQUEST,
+                "Nội dung gửi lên có giá trị không hợp lệ hoặc không đọc được. Vui lòng kiểm tra lại.", r, null);
     }
 
     @ExceptionHandler({ObjectOptimisticLockingFailureException.class, DataIntegrityViolationException.class})
     ResponseEntity<ErrorResponse> conflict(Exception e, HttpServletRequest r) {
-        return error(HttpStatus.CONFLICT, "The resource changed concurrently; retry with fresh data", r, null);
+        return error(HttpStatus.CONFLICT, "Nội dung đã được cập nhật. Vui lòng tải lại và thử lại.", r, null);
     }
 
     @ExceptionHandler(org.springframework.web.bind.MissingServletRequestParameterException.class)
     ResponseEntity<ErrorResponse> missingParam(org.springframework.web.bind.MissingServletRequestParameterException e, HttpServletRequest r) {
-        return error(HttpStatus.BAD_REQUEST, "Required parameter is missing: " + e.getParameterName(), r, null);
+        return error(HttpStatus.BAD_REQUEST, "Thiếu thông tin bắt buộc trong yêu cầu. Vui lòng kiểm tra lại.",
+                r, Map.of("parameter", e.getParameterName()));
     }
 
     @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
@@ -172,7 +177,7 @@ public class GlobalExceptionHandler {
                 r.getRequestURI(),
                 e
         );
-        return error(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected system error", r, null);
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, "Hệ thống gặp lỗi không xác định. Vui lòng thử lại sau.", r, null);
     }
 
     private ResponseEntity<ErrorResponse> error(
