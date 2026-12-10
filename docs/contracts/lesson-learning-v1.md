@@ -448,7 +448,7 @@ for hearts, so a learner with no hearts can still clear a blocking review.
 
 ## Error body and review rule
 
-New learning-gate errors use `{ "detail": string, "code": string, "reviews"?: array, "lessonIds"?: array }`. `reviews` is present only for `REVIEW_REQUIRED`, with each entry `{reviewId, lessonId, knowledgePointId, skill?}`; a legacy null skill is omitted. `lessonIds` is present for `PRACTICE_REQUIRED`. Do not return an answer, prompt, or token in an error. Ordinary malformed requests use HTTP 422; dependency errors retain HTTP 502/503. Examples for each new code:
+Learning-gate errors use `{ "message": string, "detail": string, "code": string, "reviews"?: array, "lessonIds"?: array }`. `message` and `detail` contain identical Vietnamese text; `detail` remains for existing clients. `reviews` is present only for `REVIEW_REQUIRED`, with each entry `{reviewId, lessonId, knowledgePointId, skill?}`; a legacy null skill is omitted. `lessonIds` is present for `PRACTICE_REQUIRED`. Do not return an answer, prompt, or token in an error. Ordinary malformed requests use HTTP 422, including a missing `scope` on submission history; dependency errors retain HTTP 502/503. The abbreviated examples below describe the error conditions; live responses include both Vietnamese text fields.
 
 | HTTP | Code | JSON example |
 | --- | --- | --- |
