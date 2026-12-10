@@ -302,11 +302,18 @@ reviews send `minQuestions = 1` and `shortWritingOnly = true` (see
   of error traps are unchanged.
 - A review a learner starts from the review basket for a Writing point that has no review yet still uses multiple-choice
   sets; only reviews raised by an essay (`WRITING_CRITERION`) are written.
-- **Multiple choice on a Writing point writes no mastery.** An objective answer on a point of skill `WRITING` (lesson
-  exercise, Practice, review set, free practice, diagnostic probe, topic or course test) writes no `kp_evidence` row and
-  changes no mastery profile; its answer is still logged as a question event. An error-trap child point is exempt, so its
-  evidence and `ERROR_PATTERN` reviews work as before. Writing mastery comes only from written essays
-  ([lesson-writing-v1](lesson-writing-v1.md)).
+- **Objective Writing evidence depends on its source (2026-12-10).** Correct and incorrect multiple-choice and fill-in
+  answers on a `WRITING` point write `kp_evidence` and update mastery in free practice, Practice, review sets (including
+  the basket), diagnostic probes and assessment results that already qualify for mastery. Placement and free
+  `OFFICIAL_PRACTICE` results without a course milestone keep their existing exclusions. Only objective answers in
+  **lesson exercise blocks** (`lesson_exercise`) still write no evidence for parent Writing points; they remain graded
+  and logged. An error-trap child point is exempt, so its evidence and `ERROR_PATTERN` reviews work as before.
+  Wrong objective Writing answers do not create ordinary reviews. Diagnostic opening and traversal are unchanged.
+  Essays, first-successful-prompt counting and short Writing criterion reviews keep their existing rules
+  ([lesson-writing-v1](lesson-writing-v1.md)). No old evidence is backfilled and no bulk rebuild is triggered.
+  Under MP-1.0 the configured weights are 1.0 for assessment/review/probe and 0.6 for practice; the cap of three practice
+  answers in a window of eight does not apply to assessment, review or probe evidence. Writing `estimatedBand` may rise
+  from objective evidence; no separate Writing cap is added.
 
 ### `GET /review-basket/summary`
 
