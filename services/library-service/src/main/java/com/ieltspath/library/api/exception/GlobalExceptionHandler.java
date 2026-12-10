@@ -44,10 +44,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(com.ieltspath.library.application.exception.StudyRequestException.class)
     public ResponseEntity<ErrorResponse> handleStudyRequest(com.ieltspath.library.application.exception.StudyRequestException ex,
-                                                           HttpServletRequest request) {
+                                                            HttpServletRequest request) {
         HttpStatus status = statusOf(ex.kind());
+        String userFacing = userFacingMessage(status, ex.getMessage(), request.getRequestURI());
         return ResponseEntity.status(status).body(new ErrorResponse(LocalDateTime.now(), status.value(),
-                status.getReasonPhrase(), ex.getMessage(), request.getRequestURI(), ex.details(), ex.code()));
+                status.getReasonPhrase(), userFacing, request.getRequestURI(), ex.details(), ex.code()));
     }
 
     private static HttpStatus statusOf(com.ieltspath.library.application.exception.StudyRequestException.Kind kind) {
@@ -118,8 +119,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleIllegalArgumentException(IllegalArgumentException ex,
                                                                           HttpServletRequest request) {
-        return buildResponse(HttpStatus.BAD_REQUEST,
-                messageForPath(request, "Dữ liệu không hợp lệ", ex.getMessage()), request.getRequestURI(), null);
+        String message = ex.getMessage() != null && !ex.getMessage().isBlank() ? ex.getMessage() : "Dữ liệu không hợp lệ";
+        return buildResponse(HttpStatus.BAD_REQUEST, message, request.getRequestURI(), null);
     }
 
     @ExceptionHandler(UploadRejectedException.class)
@@ -155,30 +156,26 @@ public class GlobalExceptionHandler {
         for (FieldError error : ex.getBindingResult().getFieldErrors()) {
             details.put(error.getField(), error.getDefaultMessage());
         }
-        return buildResponse(HttpStatus.BAD_REQUEST,
-                messageForPath(request, "Dữ liệu không hợp lệ", "Validation failed"), request.getRequestURI(), details);
+        return buildResponse(HttpStatus.BAD_REQUEST, "Dữ liệu không hợp lệ", request.getRequestURI(), details);
     }
 
     @ExceptionHandler({ConstraintViolationException.class, HandlerMethodValidationException.class})
     public ResponseEntity<ErrorResponse> handleMethodValidation(Exception ex, HttpServletRequest request) {
-        return buildResponse(HttpStatus.BAD_REQUEST,
-                messageForPath(request, "Dữ liệu không hợp lệ", "Validation failed"), request.getRequestURI(), null);
+        return buildResponse(HttpStatus.BAD_REQUEST, "Dữ liệu không hợp lệ", request.getRequestURI(), null);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleUnreadableRequest(HttpMessageNotReadableException ex,
                                                                    HttpServletRequest request) {
         log.warn("Malformed request body: {}", ex.getMessage());
-        return buildResponse(HttpStatus.BAD_REQUEST,
-                messageForPath(request, "Dữ liệu không hợp lệ", "Malformed request body"),
+        return buildResponse(HttpStatus.BAD_REQUEST, "Dữ liệu không hợp lệ",
                 request.getRequestURI(), null);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDeniedException(AccessDeniedException ex, HttpServletRequest request) {
         log.warn("Access denied: {}", ex.getMessage());
-        return buildResponse(HttpStatus.FORBIDDEN,
-                messageForPath(request, "Forbidden", "Access denied"), request.getRequestURI(), null);
+        return buildResponse(HttpStatus.FORBIDDEN, "Bạn không có quyền thực hiện thao tác này", request.getRequestURI(), null);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
@@ -213,22 +210,26 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGenericException(Exception ex, HttpServletRequest request) {
         log.error("Unhandled exception processing request: {}", request.getRequestURI(), ex);
-        return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR,
-                messageForPath(request, "Lỗi hệ thống không xác định", "An unexpected internal error occurred"),
+        return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Hệ thống gặp lỗi, vui lòng thử lại sau",
                 request.getRequestURI(), null);
     }
 
-    private String messageForPath(HttpServletRequest request, String personalLibraryMessage, String catalogMessage) {
-        return request.getRequestURI().startsWith("/api/learning-support/")
-                ? personalLibraryMessage : catalogMessage;
+    private String userFacingMessage(HttpStatus status, String message, String path) {
+        String userFacing = com.ieltspath.commonsecurity.error.VietnameseErrorMessages.userFacing(status.value(), message);
+        if (!userFacing.equals(message)) {
+            log.info("Replaced a non-Vietnamese error message status={} path={} original={}",
+                    status.value(), path, message);
+        }
+        return userFacing;
     }
 
     private ResponseEntity<ErrorResponse> buildResponse(HttpStatus status, String message, String path, Map<String, String> details) {
+        String userFacing = userFacingMessage(status, message, path);
         ErrorResponse response = new ErrorResponse(
                 LocalDateTime.now(),
                 status.value(),
                 status.getReasonPhrase(),
-                message,
+                userFacing,
                 path,
                 details
         );

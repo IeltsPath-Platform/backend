@@ -32,7 +32,7 @@ public class VocabularyLookupController {
     public List<WordLookupResponse> lookup(@RequestParam("forms") String forms) {
         List<String> names = Arrays.stream(forms.split(",", -1)).map(String::trim).filter(name -> !name.isEmpty()).toList();
         if (names.isEmpty() || names.size() > MAX_FORMS || names.stream().anyMatch(name -> name.length() > MAX_FORM_LENGTH)) {
-            throw new IllegalArgumentException("forms must contain between 1 and " + MAX_FORMS + " words");
+            throw new IllegalArgumentException("Danh sách từ tra cứu phải có từ 1 đến " + MAX_FORMS + " từ và mỗi từ không quá " + MAX_FORM_LENGTH + " ký tự");
         }
         return lookup.execute(names).stream().map(WordLookupResponse::from).toList();
     }

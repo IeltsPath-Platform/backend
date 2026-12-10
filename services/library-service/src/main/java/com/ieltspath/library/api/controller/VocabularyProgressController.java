@@ -44,7 +44,7 @@ public class VocabularyProgressController {
         CefrLevel current = null;
         if (currentCefr != null) {
             try { current = CefrLevel.valueOf(currentCefr.toUpperCase()); }
-            catch (IllegalArgumentException exception) { throw new InvalidDataException("currentCefr must be A1..C2"); }
+            catch (IllegalArgumentException exception) { throw new InvalidDataException("Trình độ CEFR không hợp lệ (chọn từ A1 đến C2)"); }
         }
         return progress.vocabularyMap(currentUser.requireUserId(), current);
     }
@@ -72,10 +72,10 @@ public class VocabularyProgressController {
 
     private ZoneId zone(String value) {
         try {
-            if (!ZoneId.getAvailableZoneIds().contains(value)) throw new InvalidDataException("timezone must be an IANA timezone");
+            if (!ZoneId.getAvailableZoneIds().contains(value)) throw new InvalidDataException("Múi giờ không hợp lệ");
             return ZoneId.of(value);
         } catch (DateTimeException exception) {
-            throw new InvalidDataException("timezone must be an IANA timezone");
+            throw new InvalidDataException("Múi giờ không hợp lệ");
         }
     }
 }

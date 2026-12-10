@@ -16,4 +16,6 @@ public interface LearningVideoRepository {
 
     List<LearningVideo> findAll(Boolean featureRequired, PublicationStatus status);
     boolean existsByYoutubeVideoId(String youtubeVideoId);
+
+    boolean existsSegmentInVideo(UUID videoId, UUID segmentId);
 }

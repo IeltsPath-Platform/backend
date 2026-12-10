@@ -55,4 +55,9 @@ public class LearningVideoRepositoryAdapter implements LearningVideoRepository {
     public boolean existsByYoutubeVideoId(String youtubeVideoId) {
         return learningVideoJpaRepository.existsByYoutubeVideoId(youtubeVideoId);
     }
+
+    @Override
+    public boolean existsSegmentInVideo(UUID videoId, UUID segmentId) {
+        return learningVideoJpaRepository.existsByIdAndSegments_Id(videoId, segmentId);
+    }
 }

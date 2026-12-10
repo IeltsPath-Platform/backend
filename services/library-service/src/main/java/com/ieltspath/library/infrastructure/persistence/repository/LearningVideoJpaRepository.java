@@ -30,4 +30,6 @@ public interface LearningVideoJpaRepository extends JpaRepository<LearningVideoJ
                                                  @Param("status") PublicationStatus status);
 
     boolean existsByYoutubeVideoId(String youtubeVideoId);
+
+    boolean existsByIdAndSegments_Id(UUID id, UUID segmentId);
 }

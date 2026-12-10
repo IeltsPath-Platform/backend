@@ -13,7 +13,7 @@ public record CreateNoteRequest(
         NoteSourceType sourceType,
         UUID sourceReferenceId
 ) {
-    @AssertTrue(message = "sourceType and sourceReferenceId must both be present or absent")
+    @AssertTrue(message = "Loại nguồn và mã tham chiếu phải đi kèm nhau hoặc cùng để trống")
     public boolean isSourcePairValid() {
         return (sourceType == null) == (sourceReferenceId == null);
     }
