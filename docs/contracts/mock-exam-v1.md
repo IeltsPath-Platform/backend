@@ -54,11 +54,11 @@ The exam uses the ordinary attempt routes: `GET /api/assessments/attempts/{id}`,
 
 ### `GET /api/assessments/mock-exams/allowance`
 
-What the learner has left of the 24-hour limit: `{limit, used, left, nextAt}`. `limit` is Free 1 or Premium 3; `used` counts the mock attempts started in the last 24 hours, not counting cancelled ones or ones with a partial result; `nextAt` is when the oldest counted attempt leaves the window (its start plus 24 hours), `null` while a slot is free. The web shows it above the exam list.
+What the learner has left of the 24-hour limit: `{limit, used, left, nextAt}`. `limit` is Free 1 or Premium 3; `used` counts the mock attempts started in the last 24 hours, not counting cancelled ones or ones with a refundable result. A partial result waiting for an examiner still counts. `nextAt` is when the oldest counted attempt leaves the window (its start plus 24 hours), `null` while a slot is free. The web shows it above the exam list.
 
 ### `GET /api/assessments/attempts/{attemptId}/mock-result`
 
-The owner's graded exam, in the shape of the placement result (`overallBand`, `completedAt`, `skills[{skill, band}]`, `sections`, `speakingFeedback`, `partial`). `404` until grading completes; a skill without a band is left out of `skills`.
+The owner's graded exam, in the shape of the placement result (`overallBand`, `completedAt`, `skills[{skill, band}]`, `sections`, `speakingFeedback`, `partial`, `pendingExaminerSkills`) plus `refundable`. `404` until automatic grading completes; a skill without a band is left out of `skills`. `pendingExaminerSkills` lists skills with open examiner work. Teacher essay bands, criteria and comments replace automatic feedback in `sections`; teacher Speaking feedback takes precedence in `speakingFeedback`.
 
 ## Grading
 
@@ -67,7 +67,10 @@ The owner's graded exam, in the shape of the placement result (`overallBand`, `c
 - Speaking: each recorded take is sent to the Speaking grader; with no recordings the band is 0. The web uploads each take as soon as it is recorded so only submissions are left at the deadline. Speaking is waited for at most `assessment.mock.speaking-timeout-seconds` (600).
 - The essays and recordings are never judged right or wrong, so they add no mastery evidence.
 - A part that was handed in but could not be graded leaves its skill without a band. The result then has no `overallBand` and `partial: true`.
-- **Partial result:** Learning gives the fee back (the same refund grant as above) and the attempt no longer counts toward the 24-hour limit. `AssessmentCompleted.v2` carries the optional `partial` flag for this.
+- **System reviews:** each nonblank failed essay and a failed Speaking section (except `RECORDING_UNAVAILABLE` and `NO_SPEECH`) is sent to the examiner pool, with source `MOCK`. The request key is a stable UUID derived from `mock-fallback:{attemptId}:{itemId}` (or `speaking`); the source submission is the actual learner submission. No credit intent, debit or credit refund is created.
+- **Refund:** `partial` means a skill has no band; `refundable` means at least one missing skill cannot be sent to an examiner. Only `refundable` returns the fee and the 24-hour slot. Thus a lost recording refunds even if Writing is waiting for an examiner. `AssessmentCompleted.v2` keeps its existing Learning semantics: its optional `partial` flag is true only when `refundable` is true. Later examiner versions preserve `refundable` and publish no new Learning event.
+- **Silence:** `NO_SPEECH` earns Speaking band 0, with no review or refund. A missing recording stays ungraded and refundable.
+- Assessment V46 preserves existing refunds by copying old `partial` values to `refundable`; new rows default to false. System review links have a null `credit_key` and are excluded from credit compensation.
 
 ## Asking an examiner (Assessment, role `CUSTOMER`)
 
@@ -75,13 +78,14 @@ After the result is out, the learner may have an examiner grade Writing or Speak
 
 | Route | Behavior |
 |---|---|
-| `GET /api/assessments/attempts/{attemptId}/mock-examiner` | `{premium, requestableUntil, skills:[{skill, status: NONE\|PENDING\|DONE\|CANCELLED, credits, blocked: NOT_GRADED\|EXPIRED\|TOO_SHORT\|null, cancellable, refundPending, reviews:[{jobId, task, status, band, feedback, examinerId, overdue}]}]}` |
+| `GET /api/assessments/attempts/{attemptId}/mock-examiner` | `{premium, requestableUntil, skills:[{skill, status: NONE\|PENDING\|DONE\|CANCELLED, credits, blocked: NOT_GRADED\|EXPIRED\|TOO_SHORT\|null, cancellable, refundPending, systemSent, reviews:[{jobId, task, status, band, feedback, examinerId, overdue}]}]}` |
 | `POST …/mock-examiner/{WRITING\|SPEAKING}` `{examinerId}` | `202` with the same body. Spends the credits and opens one review per essay long enough, or one for all recordings. Repeating it spends nothing. Refused when the skill is blocked, with `402` without credit, and as any review is when the examiner takes no new work. |
 | `POST …/mock-examiner/{skill}/cancel` | Gives up the reviews that are late and have no examiner change left, and refunds their credits. |
 
 - A skill can be asked for once per attempt, within `assessment.mock.examiner-window-days` (7) after submission, only where the AI graded actual work. An essay under `assessment.mock.examiner-min-words` (50) words is not sent.
 - The examiner grades in the ordinary queue; Speaking recordings are the exam's own.
-- When no review of the skill is open any more and at least one was graded, the next result version is written: the skill takes the examiner's band, higher or lower than the AI's, with `grading_source = HUMAN`, and the overall band is worked out again. Writing weighs Task 2 twice; an essay whose review was cancelled keeps its AI band. The report's per-essay feedback stays the AI's, and the examiner's band and comment are read from the route above.
+- A system review returns `systemSent: true`, `credits: 0`, `cancellable: false`; it cannot be changed or cancelled by the learner. A request for a skill with an open system review returns `409`: "Phần này đang chờ giáo viên chấm, bạn không cần gửi thêm." The web shows its free status and hides paid send, cancel and late-examiner controls. Paid requests keep the existing rules below.
+- When no review of the skill is open any more and at least one was graded, the next result version is written: the skill takes the examiner's band, higher or lower than the AI's, with `grading_source = HUMAN`, and the overall band is worked out again. Writing weighs Task 2 twice; an essay whose review was cancelled keeps its AI band. The report and the examiner overview both show teacher bands and comments.
 - A late review follows the usual rules (keep waiting, change examiner twice, cancel, automatic closing with refund); `GET /api/assessments/grading-jobs/mine` lists it.
 - No `HumanReviewCompleted` event goes to Learning and nothing writes mastery.
 
@@ -107,6 +111,16 @@ Both return the existing credit response shape `{submissionId, remainingCredits,
 | `POST /internal/assessments/mock-attempts` | Assessment | Learning opens the exam once the fee is taken: `{requestId, packageVersionId}` returns `{outcome: CREATED \| REPLAYED \| ALREADY_OPEN, attempt}`. Idempotent by `requestId`. |
 | `GET /internal/assessments/mock-attempts/eligibility?packageVersionId=` | Assessment | Refuses what a start would refuse; otherwise `{openAttemptId}`. |
 | `GET /internal/learning-content/mock-packages` | Content | Published mock exams: `[{packageId, packageVersionId, code, title, premiumOnly}]`. |
+
+## Result grading source
+
+Since 2026-12-09, `GET /api/assessments/attempts/{attemptId}/mock-result` adds `gradedBy`
+to each `sections[].essays[]` item and to `speakingFeedback` when present, with the same semantics as
+[placement results](placement-retake-v1.md): `AI`, `EXAMINER`, or null for unscored/not-submitted work.
+`EXAMINER` includes both free system fallback reviews and Premium credit-funded regrading; a cancelled
+review retaining the automatic score remains `AI`. Source is per task, including mixed Writing results.
+All existing fields remain unchanged. The reference note appears once only on automatic results and never
+on examiner results; `speakingFeedback` remains null when no feedback is available.
 
 ## Configuration
 

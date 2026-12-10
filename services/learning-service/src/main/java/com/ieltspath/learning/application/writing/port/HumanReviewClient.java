@@ -59,10 +59,24 @@ public interface HumanReviewClient {
      */
     record CreateReview(UUID requestId, UUID learnerId, UUID sourceSubmissionId, String source, String task,
                         String promptStem, List<PromptImage> images, String essay, String rubricCode, Integer rubricVersion,
-                        UUID examinerId, List<ChecklistItem> checklist) {
+                        UUID examinerId, List<ChecklistItem> checklist, List<ChecklistItem> taskPoints, String systemReason) {
+        public CreateReview(UUID requestId, UUID learnerId, UUID sourceSubmissionId, String source, String task,
+                            String promptStem, List<PromptImage> images, String essay, String rubricCode,
+                            Integer rubricVersion, UUID examinerId, List<ChecklistItem> checklist, List<ChecklistItem> taskPoints) {
+            this(requestId, learnerId, sourceSubmissionId, source, task, promptStem, images, essay, rubricCode,
+                    rubricVersion, examinerId, checklist, taskPoints, null);
+        }
         public CreateReview {
             images = images == null ? List.of() : List.copyOf(images);
             checklist = checklist == null ? List.of() : List.copyOf(checklist);
+            taskPoints = taskPoints == null ? List.of() : List.copyOf(taskPoints);
+        }
+
+        public CreateReview(UUID requestId, UUID learnerId, UUID sourceSubmissionId, String source, String task,
+                            String promptStem, List<PromptImage> images, String essay, String rubricCode,
+                            Integer rubricVersion, UUID examinerId, List<ChecklistItem> checklist) {
+            this(requestId, learnerId, sourceSubmissionId, source, task, promptStem, images, essay, rubricCode,
+                    rubricVersion, examinerId, checklist, List.of());
         }
 
         /** A review graded on a rubric: no checklist. */
@@ -83,6 +97,8 @@ public interface HumanReviewClient {
     /** The examiner's judgment of one checklist item: {@code PASS} or {@code FAIL}. */
     record ChecklistMark(String code, String judgment) {}
 
+    record TaskPointMark(String code, String judgment, String criterion) {}
+
     /**
      * {@code promptStem} names the test and the parts; {@code recordings} are in the order the answers were given.
      * {@code source} is {@code LESSON} for an answer of a lesson's practice attempt and {@code PRACTICE} for free speaking
@@ -90,7 +106,11 @@ public interface HumanReviewClient {
      */
     record CreateSpeakingReview(UUID requestId, UUID learnerId, UUID sourceSubmissionId, String source, String promptStem,
                                 List<SpeakingRecording> recordings, String rubricCode, Integer rubricVersion,
-                                UUID examinerId) {
+                                UUID examinerId, String systemReason) {
+        public CreateSpeakingReview(UUID requestId, UUID learnerId, UUID sourceSubmissionId, String source, String promptStem,
+                                    List<SpeakingRecording> recordings, String rubricCode, Integer rubricVersion, UUID examinerId) {
+            this(requestId, learnerId, sourceSubmissionId, source, promptStem, recordings, rubricCode, rubricVersion, examinerId, null);
+        }
         public CreateSpeakingReview {
             recordings = recordings == null ? List.of() : List.copyOf(recordings);
         }
@@ -110,7 +130,20 @@ public interface HumanReviewClient {
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     record Review(UUID reviewSubmissionId, String status, BigDecimal band, List<Criterion> criteria,
                   List<String> errorCodes, String feedback, List<Annotation> annotations, UUID examinerId,
-                  com.fasterxml.jackson.databind.JsonNode speakingDetail, List<ChecklistMark> checklist) {
+                  com.fasterxml.jackson.databind.JsonNode speakingDetail, List<ChecklistMark> checklist, boolean systemSent,
+                  List<TaskPointMark> taskPoints) {
+        public Review(UUID reviewSubmissionId, String status, BigDecimal band, List<Criterion> criteria,
+                      List<String> errorCodes, String feedback, List<Annotation> annotations, UUID examinerId,
+                      com.fasterxml.jackson.databind.JsonNode speakingDetail, List<ChecklistMark> checklist, boolean systemSent) {
+            this(reviewSubmissionId, status, band, criteria, errorCodes, feedback, annotations, examinerId,
+                    speakingDetail, checklist, systemSent, null);
+        }
+        public Review(UUID reviewSubmissionId, String status, BigDecimal band, List<Criterion> criteria,
+                      List<String> errorCodes, String feedback, List<Annotation> annotations, UUID examinerId,
+                      com.fasterxml.jackson.databind.JsonNode speakingDetail, List<ChecklistMark> checklist) {
+            this(reviewSubmissionId, status, band, criteria, errorCodes, feedback, annotations, examinerId,
+                    speakingDetail, checklist, false);
+        }
         public Review(UUID reviewSubmissionId, String status, BigDecimal band, List<Criterion> criteria,
                       List<String> errorCodes, String feedback, List<Annotation> annotations, UUID examinerId,
                       com.fasterxml.jackson.databind.JsonNode speakingDetail) {

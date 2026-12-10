@@ -1,5 +1,36 @@
 # Speaking practice grading contract v1
 
+**Addition 2026-12-09:** submission reads and practice `latest` include `examinerFallbackAvailable:boolean`.
+Eligible `NEEDS_EXAMINER` answers with every recording uploaded may be sent, for the points an AI grading would have cost and no credit, through
+[examiner fallback](human-review-v1.md#examiner-fallback-after-an-ai-failure-approved-2026-12-09-fee-changed-2026-12-10), with explicit listening consent.
+`NEEDS_EXAMINER` means grading could not finish; only a successfully dispatched `AWAITING_EXAMINER` is waiting for a teacher.
+
+**Addition 2026-12-10:** an unfinished LESSON/PRACTICE fallback review expires after configurable 96 hours or can be
+cancelled earlier at `POST /api/learning/examiner-reviews/{reviewSubmissionId}/cancel`. Learning refunds its points once,
+keeps the daily send counted, removes the review mapping, and restores `NEEDS_EXAMINER` with the original cost/failure code.
+Each resend has a new generation, debit and request id. A finished review never refunds. Sending alone never completed
+lesson Speaking practice, so closure needs no lesson-completion revocation. Chosen-examiner, TEST and MOCK rules stay unchanged.
+
+## Recording retention after fallback closure
+
+Pending, uncompleted fallback recordings stay available while awaiting an examiner. After each accepted send closes,
+retention ends at `GREATEST(created_at + learning.speaking.retention-days, latest closed_at +
+learning.speaking.fallback-closed-retention-hours)`, defaults **90 days** and **96 hours**. The latter is configurable
+with `LEARNING_SPEAKING_FALLBACK_CLOSED_RETENTION_HOURS`. A closure of a later generation restarts its grace; a
+10-day-old submission still keeps the normal 90-day window. Definite dispatch refusals do not extend the window.
+
+Cleanup rechecks eligibility under the learner advisory lock and `FOR UPDATE SKIP LOCKED` before writing a durable
+`speaking_recording_purges` row and deleting the expired submission together with its recordings, analyses and context.
+Completed fallback reviews use the normal 90-day window; accepted closures also keep their configurable 96-hour grace.
+A deleted submission returns 404 on read or resend, and the learner must create a new submission to record again.
+No update clears the result of a `GRADED` submission. Nonfallback submissions keep their existing deletion/30-day examiner-grace behavior.
+File-deletion workers claim the durable rows with `FOR UPDATE SKIP LOCKED` and a 10-minute lease, delete through
+`ObjectStorage` outside transactions, and remove the intent only after success. Failure/crash leaves the intent to retry;
+repeating deletion of an already-removed object is safe. A failed preparation logs only submission id and exception type,
+then continues with the other rows; a run stops when no rows can be prepared. No audio or transcript is logged.
+
+## AI grading
+
 Learning owns Speaking submissions and grades. `POST /api/learning/speaking-practice/submissions` requires consent and
 an active grading feature. `/terms` includes `enabled`; clients must not offer submission when it is false. V44 stores
 the question text and active rubric snapshot with the submission before the background job starts, so retries use the

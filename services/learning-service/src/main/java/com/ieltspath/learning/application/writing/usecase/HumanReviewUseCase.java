@@ -3,6 +3,9 @@ package com.ieltspath.learning.application.writing.usecase;
 import java.util.stream.Collectors;
 import java.util.Set;
 import com.ieltspath.learning.application.shared.port.GradingContent;
+import com.ieltspath.learning.application.shared.port.TopicCatalog;
+import com.ieltspath.learning.application.shared.port.LearningContentClient;
+import com.ieltspath.learning.application.writing.service.EssayKnowledgeJudge;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -17,6 +20,7 @@ import com.ieltspath.learning.domain.writing.repository.HumanReviewOutcomeReposi
 import com.ieltspath.learning.domain.writing.repository.HumanReviewRequestRepository;
 import com.ieltspath.learning.domain.writing.repository.WritingSubmissionRepository;
 import com.ieltspath.learning.domain.writing.vo.WritingSubmissionStatus;
+import com.ieltspath.learning.domain.shared.repository.ExaminerFallbackRepository;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
@@ -38,6 +42,11 @@ import java.util.function.Supplier;
  */
 @Service
 public class HumanReviewUseCase {
+    private final ExaminerFallbackRepository fallbackSends;
+    private CloseExaminerFallbackUseCase fallbackClosure;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setFallbackClosure(CloseExaminerFallbackUseCase fallbackClosure) { this.fallbackClosure = fallbackClosure; }
     private final WritingSubmissionRepository essays;
     private final HumanReviewRequestRepository requests;
     private final HumanReviewClient client;
@@ -46,11 +55,15 @@ public class HumanReviewUseCase {
     private final ObjectMapper json;
     private final RevokeExaminerReviewUseCase revocation;
     private final PracticeAttemptRepository attempts;
+    private final TopicCatalog topicCatalog;
 
     public HumanReviewUseCase(WritingSubmissionRepository essays, HumanReviewRequestRepository requests,
                               HumanReviewClient client, GradingContent content,
                               HumanReviewOutcomeRepository outcomes, ObjectMapper json,
-                              RevokeExaminerReviewUseCase revocation, PracticeAttemptRepository attempts) {
+                              RevokeExaminerReviewUseCase revocation, PracticeAttemptRepository attempts,
+                              TopicCatalog topicCatalog, ExaminerFallbackRepository fallbackSends) {
+        this.fallbackSends = fallbackSends;
+        this.topicCatalog = topicCatalog;
         this.attempts = attempts;
         this.revocation = revocation;
         this.essays = essays;
@@ -122,31 +135,12 @@ public class HumanReviewUseCase {
             throw new LearningRequestException(409, "NOT_REVIEWABLE",
                     "Chỉ bài viết đã chấm hoặc đang chờ giám khảo mới có thể gửi chấm bởi giám khảo.");
         }
-        EssayPrompt prompt = essay.prompt();
-        // A short answer is judged against its checklist: it has no rubric, so Content is not asked for one.
-        String rubricCode = null;
-        Integer rubricVersion = null;
-        List<HumanReviewClient.ChecklistItem> checklist = List.of();
-        if (prompt.shortPrompt()) {
-            if (prompt.checklist().isEmpty()) {
-                throw new LearningRequestException(409, "NOT_REVIEWABLE",
-                        "Bài viết ngắn này không có danh sách kiểm tra để giám khảo chấm.");
-            }
-            checklist = prompt.checklist().stream()
-                    .map(item -> new HumanReviewClient.ChecklistItem(item.code(), item.criterion())).toList();
-        } else {
-            var rubric = content.getActiveRubric(prompt.task());
-            rubricCode = rubric.code();
-            rubricVersion = rubric.version();
-        }
+        CreateReview request = prepare(essay, examinerId, false);
 
         boolean charged = client.consumeCredit(submissionId).charged();
         UUID reviewId;
         try {
-            reviewId = createReview(new CreateReview(requestId(submissionId), userId, submissionId,
-                    essay.blockId() != null ? "LESSON" : "PRACTICE", prompt.task(), prompt.stem(),
-                    prompt.images().stream().map(image -> new HumanReviewClient.PromptImage(image.mediaUrl(), image.altText())).toList(),
-                    essay.essayText(), rubricCode, rubricVersion, examinerId, checklist));
+            reviewId = createReview(request);
         } catch (LearningRequestException failure) {
             if (charged && refused(failure)) refund(submissionId);
             throw failure;
@@ -156,6 +150,66 @@ public class HumanReviewUseCase {
             return requests.findReviewId(submissionId).orElse(reviewId);
         }
         return reviewId;
+    }
+
+    public CreateReview prepare(WritingSubmission essay, UUID examinerId, boolean fallback) {
+        return prepare(essay, examinerId, fallback, 1);
+    }
+
+    public CreateReview prepare(WritingSubmission essay, UUID examinerId, boolean fallback, int generation) {
+        EssayPrompt prompt = essay.prompt();
+        // A short answer is judged against its checklist: it has no rubric, so Content is not asked for one.
+        String rubricCode = null;
+        Integer rubricVersion = null;
+        List<HumanReviewClient.ChecklistItem> checklist = List.of();
+        List<HumanReviewClient.ChecklistItem> taskPoints = List.of();
+        if (prompt.shortPrompt()) {
+            if (prompt.checklist().isEmpty()) {
+                throw new LearningRequestException(409, "NOT_REVIEWABLE",
+                        "Bài viết ngắn này không có danh sách kiểm tra để giám khảo chấm.");
+            }
+            checklist = prompt.checklist().stream()
+                    .map(item -> new HumanReviewClient.ChecklistItem(item.code(), item.criterion())).toList();
+        } else {
+            LearningContentClient.Rubric rubric;
+            try { rubric = content.getActiveRubric(prompt.task()); }
+            catch (LearningRequestException failure) {
+                if (!fallback || !"RUBRIC_UNAVAILABLE".equals(failure.getCode())) throw failure;
+                rubric = new LearningContentClient.Rubric("IELTS_" + prompt.task(), prompt.task(), 1, null, List.of(), List.of());
+            }
+            rubricCode = rubric.code();
+            rubricVersion = rubric.version();
+            taskPoints = essay.isFree() ? List.of() : EssayKnowledgeJudge.taskPoints(prompt, this::knowledgePointCatalog).stream()
+                    .map(point -> new HumanReviewClient.ChecklistItem(point.id().toString(), point.name()
+                            + (point.description() == null || point.description().isBlank() ? "" : ": " + point.description())))
+                    .toList();
+        }
+
+        UUID reviewRequestId = requestId(essay.id(), generation);
+        if (!fallback && examinerId != null && fallbackSends.find(essay.id())
+                .filter(send -> send.closedAt() != null).isPresent()) {
+            reviewRequestId = UUID.nameUUIDFromBytes(("human-review-chosen:" + essay.id()).getBytes(StandardCharsets.UTF_8));
+        }
+        return new CreateReview(reviewRequestId, essay.userId(), essay.id(),
+                essay.blockId() != null ? "LESSON" : "PRACTICE", prompt.task(), prompt.stem(),
+                prompt.images().stream().map(image -> new HumanReviewClient.PromptImage(image.mediaUrl(), image.altText())).toList(),
+                essay.essayText(), rubricCode, rubricVersion, examinerId, checklist, taskPoints,
+                fallback ? "LLM_FAILED" : null);
+    }
+
+    private Map<UUID, LearningContentClient.KnowledgePoint> knowledgePointCatalog() {
+        try {
+            Map<UUID, LearningContentClient.KnowledgePoint> found = new LinkedHashMap<>();
+            for (var topic : topicCatalog.topics(false)) {
+                if (topic.knowledgePoints() == null) continue;
+                for (var point : topic.knowledgePoints()) {
+                    if (point != null && point.id() != null) found.putIfAbsent(point.id(), point);
+                }
+            }
+            return found;
+        } catch (LearningRequestException unavailable) {
+            return Map.of();
+        }
     }
 
     /** The Mentor's review of the essay, or PENDING while no Examiner has finished it. */
@@ -173,6 +227,14 @@ public class HumanReviewUseCase {
      * other essay keeps it done ({@link RevokeExaminerReviewUseCase}), after the credit has gone back and with no call open.
      */
     public HumanReviewClient.Review cancel(UUID userId, UUID reviewSubmissionId) {
+        var fallback = fallbackClosure == null ? java.util.Optional.<com.ieltspath.learning.domain.shared.repository.ExaminerFallbackRepository.Send>empty()
+                : fallbackClosure.findReview(userId, reviewSubmissionId, "WRITING");
+        if (fallback.isPresent()) {
+            var cancelled = fallback.get().open() ? client.cancelReview(reviewSubmissionId)
+                    : new HumanReviewClient.Review(reviewSubmissionId, "CANCELLED", null, null, null, null, null, null, null, null, true);
+            fallbackClosure.cancel(userId, fallback.get(), reviewSubmissionId);
+            return cancelled;
+        }
         UUID submissionId = requests.findSubmissionId(reviewSubmissionId, userId).orElseThrow(() -> new LearningRequestException(404,
                 "NO_HUMAN_REVIEW", "Bài viết này chưa có yêu cầu chấm bởi giám khảo."));
         HumanReviewClient.Review cancelled = client.cancelReview(reviewSubmissionId);
@@ -230,6 +292,10 @@ public class HumanReviewUseCase {
 
     /** The same essay always makes the same request, so Assessment creates its review once. */
     public static UUID requestId(UUID submissionId) {
-        return UUID.nameUUIDFromBytes(("human-review:" + submissionId).getBytes(StandardCharsets.UTF_8));
+        return requestId(submissionId, 1);
+    }
+
+    public static UUID requestId(UUID submissionId, int generation) {
+        return com.ieltspath.learning.application.shared.service.ExaminerFallbackIdentity.requestId(submissionId, generation);
     }
 }

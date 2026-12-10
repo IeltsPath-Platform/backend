@@ -37,8 +37,12 @@ relay as the other assessment events (at-least-once). The AMQP `message-id` is t
   one entry per checklist item, in the order of the prompt's checklist. For every other review the field is left out (not `null`), so
   an event of a rubric review is exactly as it was before the field existed, and a consumer that ignores unknown fields reads both.
   Learning must be deployed before Assessment starts sending it.
-- **No essay text, comment, feedback, excerpt, suggestion, examiner identity, checklist criterion text, knowledge point or source/task
-  field** is in the event. The items' knowledge points come from the prompt Learning stored with the essay, never from the event.
+- `taskPoints` is optional for long Writing lesson/practice/free reviews: one to four `{code: "<knowledge-point UUID>",
+  judgment: "PASS|FAIL"}` entries, in snapshot order. It is absent for reviews created without task points, SHORT, Speaking,
+  TEST and MOCK. Its codes must belong to the prompt frozen with the learner's essay. Empty, duplicate, unknown codes,
+  invalid judgments or a message containing both `checklist` and `taskPoints` are refused without writes.
+- **No essay text, comment, feedback, excerpt, suggestion, examiner identity, criterion wording or source/task field** is in
+  the event. Task point UUIDs are validated against the stored prompt; short checklist KP mappings still come only from it.
 
 ## When it is sent
 
@@ -92,14 +96,17 @@ In one transaction under the learner's lock:
    evidence is written, no AI evidence is removed, no mastery is rebuilt and no review is made.
 2. **Criteria.** Each criterion band reaching the prompt's pass band is correct for its knowledge point; a lower band is wrong and
    is a failed criterion. Two criteria on one point must both pass.
+   **Question points.** Explicit `taskPoints` PASS/FAIL overrides the essay's overall pass for those points. Other prompt
+   points (including beyond four and legacy requests) use the overall pass when `passBand` is present. A rubric criterion
+   wins if it maps to the same KP. All these points are applied at review completion, even before a practice set is submitted.
 3. **Counting.** The result is evidence only when this essay counts for its prompt (`questionId`, the rule in
    [lesson-writing-v1](lesson-writing-v1.md)): either this essay already holds the prompt, or no essay does and this one takes it.
-   When it already holds the prompt, the AI's criterion evidence for this essay (lesson or practice) is removed first, so the
+   When it already holds the prompt, the AI's criterion and question evidence for this essay (lesson or practice) is removed first, so the
    examiner's result replaces it, and only that source is touched; evidence of other sources stays. When another essay holds the
    prompt (a revision, a later essay, a retaken Practice set or test), steps 2 to 6 are skipped: the result is feedback only, with
    study points (step 7) and the pass result, and no evidence, no AI evidence removed, no mastery rebuild and no review.
 4. **Evidence (`source = human_review`, weight 0.75 by default, `learning.mastery.mp1.source-weights.human-review`).** One answer per
-   criterion point, correct or not as above.
+   criterion or question point, correct or not as above.
 5. **Marked errors (`source = error_trap`, weight 0.3).** Each approved code with a trap point is one wrong answer on that trap point,
    once per review. An unapproved code is neither counted nor shown.
 6. **Optional reviews, at most `learning.human-review.review-limit` (default 2) in total.** A new review is never blocking. The marked errors come first
@@ -117,6 +124,15 @@ In one transaction under the learner's lock:
    that review becomes `DONE` with `done_at` set. A blocking review is not closed, and a review of another trigger is untouched.
 7. **Study points** are stored for the learner (see `GET …/human-review` in [`human-review-v1.md`](human-review-v1.md)).
 
+Explicit failed question points also enter the Writing review selection and promotion/closure rules above. They use
+`KNOWLEDGE_POINT` study points without a criterion band; a knowledge point is listed only once. Overall-fail fallback
+points still provide evidence but do not independently request a short-writing review. Free writing and non-counted
+essays remain feedback only.
+
+New outcomes record `human_review_outcomes.question_points_applied=true` in the same transaction. Submitting the practice
+set afterwards adds no essay KP evidence already handled by that outcome, including when an earlier AI grade is present.
+Existing outcomes default to false and retain their old submission behavior; they are not replayed or backfilled.
+
 ### A short writing review
 
 A short writing answer has no rubric and no band, so Content is not asked for a rubric and steps 2 to 3 and 6 change as follows; steps
@@ -129,14 +145,19 @@ A short writing answer has no rubric and no band, so Content is not asked for a 
   prompt, the AI's evidence for **every point of the question** (lesson or practice-set references) is removed and the examiner's evidence
   takes its place. When another essay holds the prompt, the result is feedback only: study points and the pass result, no evidence. When
   nothing holds the prompt, this essay takes it, and gives it up again if it wrote no evidence at all.
-- **Reviews.** No criterion is weak or passed, so no `WRITING_CRITERION` review is made, promoted or closed; the marked errors still
-  plan their `ERROR_PATTERN` reviews.
+- **Reviews.** Failed checklist KPs enter `WRITING_CRITERION` selection using short-writing availability. No suitable unseen
+  short prompt means no new review. A repeated failure on another counted essay promotes the optional review to blocking;
+  passed points close only optional reviews. The marked errors still plan their `ERROR_PATTERN` reviews first, within the
+  same limit. Study points are deduplicated.
 - **Study points.** Each point with a failed item is `{kind: "KNOWLEDGE_POINT", knowledgePointId, code?, name?, practiceKnowledgePointId?,
   reviewItemId?}`, after the marked errors. The overall band of the stored result is `null`; `passed` is true when every item is `PASS`.
 - A practice set that counts a short essay an examiner graded adds no evidence of its own: the checklist already judged its points.
 
 Mastery is rebuilt from the evidence of the affected points; no milestone is emitted. A review that was already `DONE` before this event
 existed is not applied afterwards (no backfill).
+
+Deploy the consumer in Learning before Assessment emits task points, then update the examiner web in the same rollout.
+Assessment requires the new judgments for snapshots that contain them, so old examiner web cannot finish those jobs.
 
 ## Replay
 

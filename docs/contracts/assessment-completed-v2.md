@@ -23,7 +23,9 @@ POST /api/assessments/grading/results/{resultId}/finalize       FinalizeAssessme
 OutboxRelay                                                     committed row -> RabbitMQ (publisher confirm + mandatory routing)
 ```
 
-- Finalization requires every attempt item to have an item result with `score` and `max_score`.
+- Finalization requires every graded item to have an item result with `score` and `max_score`.
+  A partial TOPIC_GATE or OFFICIAL_PRACTICE version may omit essays waiting for an examiner, including all items
+  when the test contains only essays. A later complete version includes those items.
   A MOCK result can nevertheless have `partial: true` when AI could not produce a skill band; this is a terminal grading
   outcome, not an event emitted while jobs are still waiting. Learning refunds the mock start fee for that outcome.
 - A COMPLETED version is immutable. A regrade opens and finalizes the next `result_version` for the
@@ -36,18 +38,16 @@ OutboxRelay                                                     committed row ->
 
 ### Course essay grading policy
 
-COURSE_GATE attempts containing essays require a human examiner to finalize the
-result. Submitted essays queue both an LLM job (comparison and provisional text
-feedback only) and a HUMAN job with reason COURSE_GATE_POLICY. LLM completion never
-finalizes this result or emits this event. The assigned examiner saves item scores,
-judgments and band through the grading API, then finalizes; comparison data, human
-job completion, result completion and outbox insertion commit atomically. Missing
-LLM grades do not prevent human finalization. Objective-only course tests retain
-deterministic auto grading. Topic, practice and placement LLM policies are unchanged.
+COURSE_GATE essays with content receive standalone source `TEST` reviews with reason `COURSE_GATE_POLICY`.
+AI grades remain comparison previews. Once all reviews finish, Assessment derives each essay's correctness from
+teacher band ? frozen `passBand` and completes the result and outbox atomically. Blank essays score zero without
+examiner work. Topic and official practice tests may first publish a partial version without pending essays; all
+reviews finishing produces one complete version with the original `completed_at` (PostgreSQL microsecond precision).
+No intermediate review completion emits another partial version. Comparison and QA writes remain in the same
+transaction; no `assessment.human-review-completed.v1` event goes to Learning for source `TEST`.
 
-The event schema and consumer behavior do not change. Provisional feedback and
-LLM/examiner comparison fields are not added to AssessmentCompleted.v2. See
-[assessment-grading-v1](assessment-grading-v1.md) and [AI policy](../ai-policy.md).
+Provisional feedback and comparison fields stay outside this event. See
+[assessment-grading-v1](assessment-grading-v1.md) and [essay-grading-v1](essay-grading-v1.md).
 
 ## Envelope
 
@@ -71,10 +71,10 @@ LLM/examiner comparison fields are not added to AssessmentCompleted.v2. See
 | `result_version` | integer >= 1 | Monotonic per attempt. |
 | `assessment_type` | string | `PLACEMENT`, `OFFICIAL_PRACTICE`, `MOCK`, `TOPIC_GATE`, `COURSE_GATE` |
 | `status` | string | Always `COMPLETED`. |
-| `completed_at` | ISO-8601 instant | |
+| `completed_at` | ISO-8601 instant | Later examiner results retain the first version's timestamp so delayed grading does not make an older attempt newer. |
 | `overall_band` | number or null | The grader's band for this version (0.0–9.0, half-band steps); `null` when none was recorded. Optional on older events. Placement no longer writes mastery or tests out KPs; the field remains for compatibility. |
-| `partial` | boolean, absent unless true | Added with the mock exam (2026-12-07). Present and `true` only when a skill that was handed in could not be graded, so the result has no overall band. For a `MOCK` attempt Learning then gives the start fee back and the attempt no longer counts toward the 24-hour limit (`mock-exam-v1.md`). Consumers that predate it ignore the key. |
-| `item_results[]` | array | One entry per attempt item. |
+| `partial` | boolean, absent unless true | For TOPIC_GATE and OFFICIAL_PRACTICE, some essays await an examiner; completed items are available immediately. Missing means false. Existing MOCK behavior is unchanged: Learning refunds the start fee for its terminal partial outcome (`mock-exam-v1.md`). |
+| `item_results[]` | array | One entry per graded item; may be empty for a partial topic or milestone test containing only pending essays. |
 
 Each `item_results[]` entry:
 
@@ -151,6 +151,17 @@ Consumer delivery rules:
 
 ## Consumer idempotency and regrades
 
+- A partial topic result consumes its assignment, records first-test completion and opens the next topic even with no
+  items. It does not mark the topic PASSED or create a mid-course flag. The assignment retains `awaiting_examiner` and
+  whether this attempt counted as the first test. Milestone assignments similarly retain their pending status.
+- A later version of that pending attempt updates its assignment percent in place. Only the first topic attempt updates
+  the mid-course percent. Once complete, the consumer evaluates topic passing, mid-course flags and the course outcome
+  in the same transaction. Versions received out of order obey the usual latest-version rule.
+- Before replacing earlier question events, the consumer remembers their question ids. For a pending attempt's later
+  version, only newly graded questions can create reviews; a completed review for an earlier question is not recreated.
+- History and milestone responses hide interim percentages. Course score keeps calculable components with
+  `awaitingExaminer`; course decisions wait for counted first topic tests and milestone tests to finish.
+
 - Processing identity is `(user_id, attempt_id, result_version)`.
   `assessment_result_versions` has primary key `(user_id, attempt_id)` and stores the
   latest applied version. Read and advance it in the same transaction as all other
@@ -170,7 +181,8 @@ Consumer delivery rules:
   review evaluation. Topic `PASSED` is one-way; a regrade does not revoke it or
   consume another assignment.
 - `PLACEMENT` records only the processed result version. It writes no mastery evidence.
-- A non-null `overall_band` on the latest `PLACEMENT` result is stored by Learning for course recommendation only. It does not
+- A non-null `overall_band` on the latest `PLACEMENT` attempt is stored by Learning for course recommendation only.
+  A delayed version of an older attempt cannot replace a newer attempt's band. It does not
   change topic status, select a course for the learner, or gate a course. Assessment computes it for placement attempts
   (mean of the four skill bands, rounded to 0.5). Learning treats the first stored placement as the learner's gate
   to the learning routes.

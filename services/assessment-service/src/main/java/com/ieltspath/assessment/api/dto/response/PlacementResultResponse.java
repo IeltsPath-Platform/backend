@@ -13,7 +13,21 @@ import com.ieltspath.assessment.domain.vo.PlacementPool;
  */
 public record PlacementResultResponse(UUID attemptId, Double overallBand, Instant completedAt, List<SkillBand> skills,
                                       List<Section> sections, PlacementPool pool, Double ceiling,
-                                      boolean reachedCeiling, boolean partial, SpeakingFeedback speakingFeedback) {
+                                      boolean reachedCeiling, boolean partial, SpeakingFeedback speakingFeedback,
+                                      List<String> pendingExaminerSkills,
+                                      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                                      Boolean refundable) {
+    public PlacementResultResponse(UUID attemptId, Double overallBand, Instant completedAt, List<SkillBand> skills,
+                                   List<Section> sections, PlacementPool pool, Double ceiling, boolean reachedCeiling,
+                                   boolean partial, SpeakingFeedback speakingFeedback, List<String> pendingExaminerSkills) {
+        this(attemptId,overallBand,completedAt,skills,sections,pool,ceiling,reachedCeiling,partial,speakingFeedback,
+                pendingExaminerSkills,null);
+    }
+    public PlacementResultResponse(UUID attemptId, Double overallBand, Instant completedAt, List<SkillBand> skills,
+                                   List<Section> sections, PlacementPool pool, Double ceiling, boolean reachedCeiling,
+                                   boolean partial, SpeakingFeedback speakingFeedback) {
+        this(attemptId,overallBand,completedAt,skills,sections,pool,ceiling,reachedCeiling,partial,speakingFeedback,List.of());
+    }
     public record SkillBand(String skill, double band, boolean atCeiling) {}
 
     public record Section(String skill, String title, List<Question> questions, List<Essay> essays) {}
@@ -21,11 +35,11 @@ public record PlacementResultResponse(UUID attemptId, Double overallBand, Instan
     public record Question(int number, String prompt, String learnerAnswer, String correctAnswer, boolean correct,
                            String explanation) {}
 
-    public record Essay(String task, Double band, boolean submitted, Feedback feedback) {}
+    public record Essay(String task, Double band, boolean submitted, Feedback feedback, String gradedBy) {}
 
     public record Feedback(String summary, List<Criterion> criteria, List<String> focus) {}
 
-    public record SpeakingFeedback(String summary, List<Criterion> criteria) {}
+    public record SpeakingFeedback(String summary, List<Criterion> criteria, String gradedBy) {}
 
     public PlacementResultResponse(UUID attemptId, Double overallBand, Instant completedAt, List<SkillBand> skills,
                                     List<Section> sections, PlacementPool pool, Double ceiling,
@@ -41,14 +55,15 @@ public record PlacementResultResponse(UUID attemptId, Double overallBand, Instan
                 r.sections().stream().map(PlacementResultResponse::section).toList(), r.pool(), r.ceiling(),
                 r.reachedCeiling(), r.partial(), r.speakingFeedback() == null ? null : new SpeakingFeedback(
                         r.speakingFeedback().summary(), r.speakingFeedback().criteria().stream()
-                        .map(c -> new Criterion(c.code(), c.band(), c.comment())).toList()));
+                        .map(c -> new Criterion(c.code(), c.band(), c.comment())).toList(), r.speakingFeedback().gradedBy()),
+                r.pendingExaminerSkills().stream().map(Enum::name).toList(), r.refundable());
     }
 
     private static Section section(PlacementResult.Section s) {
         return new Section(s.skill().name(), s.title(),
                 s.questions().stream().map(q -> new Question(q.number(), q.prompt(), q.learnerAnswer(),
                         q.correctAnswer(), q.correct(), q.explanation())).toList(),
-                s.essays().stream().map(e -> new Essay(e.task(), e.band(), e.submitted(), feedback(e.feedback())))
+                s.essays().stream().map(e -> new Essay(e.task(), e.band(), e.submitted(), feedback(e.feedback()), e.gradedBy()))
                         .toList());
     }
 

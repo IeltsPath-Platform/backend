@@ -1,5 +1,88 @@
 # Independent human review contract (v1)
 
+## Examiner fallback after an AI failure (approved 2026-12-09, fee changed 2026-12-10)
+
+Learner endpoints: `POST /api/learning/writing-submissions/{id}/examiner-fallback` (no body), and
+`POST /api/learning/speaking-practice/submissions/{id}/examiner-fallback` with `{"consent":true}`.
+Both return `{submissionId,status:"AWAITING_EXAMINER",remainingToday}`.
+**Fee (2026-12-10):** the learner pays the points the failed AI grading would have cost (`originalPointCost` of the
+submission; Premium paid nothing, so nothing is taken). No human-grading credit is used. Learning debits Access outside
+any transaction or lock with reference type `EXAMINER_FALLBACK`, reference id the submission id and idempotency key
+`examiner-fallback:{submissionId}` for the first send (later generations append `:{generation}`), so retrying the same send reuses its debit. Not enough points answers
+`402 INSUFFICIENT_POINTS`: the submission returns to its failed state and the place is freed. An unreachable Access
+answers `503 PAYMENT_UNAVAILABLE` and keeps the reservation; the same call finishes it. If Assessment definitely
+refuses the review, the debit is given back with an `AI_GRADING_REFUND` grant keyed by submission and generation, referencing
+the debit's ledger entry. A finished review is never refunded. An unfinished pool review is refunded when Assessment
+closes it after 96 hours, or when the learner cancels it earlier; see [grading expiry](grading-expiry-v1.md).
+The shared daily limit is 2 sends, or 4 for confirmed Premium, in `learning.writing.quota-timezone`. Every accepted
+generation counts on its send day, including cancelled/expired sends. Only a definitive dispatch/payment refusal releases quota.
+An unavailable Premium check uses the Free limit; reads never check Premium. Gateway uses the existing `ai` tier.
+
+Writing must be `FAILED` with `LLM_UNAVAILABLE`, `AI_BUSY`, `INVALID_GRADE`, `INVALID_PROMPT`, `RUBRIC_UNAVAILABLE`,
+`PROMPT_VERSION_UNAVAILABLE` or `GRADING_ABANDONED`. Review-set essays remain excluded (`409 REVIEW_ESSAY_AI_ONLY`).
+Speaking must be `NEEDS_EXAMINER`, have every recording uploaded, and have `TRANSCRIPT_TOO_LONG`, `RUBRIC_UNUSABLE`,
+`INVALID_GRADE`, `SPEECH_RESULT_INVALID` or `MAX_ATTEMPTS_REACHED`. Missing consent answers `422 CONSENT_REQUIRED`.
+Other ineligible submissions answer `409 EXAMINER_FALLBACK_NOT_ALLOWED`; an exhausted daily limit answers
+`429 EXAMINER_FALLBACK_LIMIT`. All messages are Vietnamese.
+
+Learning reserves one place under the learner lock, changes to `AWAITING_EXAMINER` with zero point cost (Speaking also
+changes to `EXAMINER`), takes the fee, then calls Assessment outside the transaction with `systemReason:"LLM_FAILED"`, no examinerId,
+and a stable requestId per generation. `RUBRIC_UNAVAILABLE` alone permits a placeholder rubric
+`{code:"IELTS_<task>",version:1,criteria:[]}`. Checklists use the normal review builder. Long free-writing submissions
+omit `promptSnapshot.taskPoints` entirely (never an empty array); lesson/course/practice-set essays keep their task points.
+Definite rejection restores the original state and point cost and releases the place. Timeout or uncertain delivery
+keeps the reservation; calling the same endpoint finishes it without a second place or duplicate review. Sending
+fails with `503 EXAMINER_FALLBACK_UNAVAILABLE`. Early completion events may attach to the reserved submission.
+A lesson writing block completes only after dispatch succeeds. A practice set cannot grade the same answer again or
+be submitted while waiting for its teacher. Pending system Speaking recordings are retained.
+
+Every Writing/Speaking submission read and lesson/practice `latest` now includes `examinerFallbackAvailable:boolean`.
+It is true only when eligible, or when a reserved send has no local review yet. It is independent of remaining quota.
+The frontend displays retry and send actions only from this flag; Speaking requires explicit listening consent.
+Paid examiner requests keep their existing credit and choice behavior.
+
+### Closing and resending (2026-12-10)
+
+Only system pool reviews of source `LESSON` or `PRACTICE` use this policy. Source `TEST`/`MOCK` can also have a
+`human_review_submission_id`, but never enter this closure/refund path. A claimed draft does not extend the deadline.
+Assessment closes the job and removes its draft atomically. Automatic closure emits `GradingExpiryV1` with null
+`examinerId`; learner cancellation emits no expiry event and therefore no incorrect automatic-expiry notification.
+
+`POST /api/learning/examiner-reviews/{reviewSubmissionId}/cancel` works for both fallback skills at any time while
+ungraded. Learning calls Assessment outside its transaction, then under the learner lock queues the point refund,
+sets `closed_at`, removes the current request mapping, and restores `FAILED` (Writing) or `NEEDS_EXAMINER` (Speaking),
+including the original point cost and failure code. Repeating cancellation, even after a newer send, does not refund
+again or change the new send. Lesson Writing completion is revoked after commit if no other essay keeps the block done;
+Speaking needs no revocation because merely sending it did not complete its practice. The frontend offers **Hủy chờ**,
+confirms the refund, shows backend errors in a toast, and reloads the original submission after success.
+
+Learning V85 keeps one `examiner_fallback_sends` row per `(submission_id, generation)`, with debit ledger, review id,
+closure/completion timestamps and `released` for definite refusals. A refusal keeps its generation history so a refunded
+debit is never reused. `find` returns the newest generation; cancellation/expiry never removes a daily counted send.
+Debit ledger is recorded immediately after payment and before dispatch. Refund grants use UUID-v5 of the existing
+refund namespace and `{submissionId}` for generation 1, `{submissionId}:{generation}` afterwards.
+Request ids use `UUID.nameUUIDFromBytes` of UTF-8 `human-review:{submissionId}` for generation 1, with `:{generation}`
+for later sends. Assessment V49 permits another review only when all previous reviews of the source are closed fallbacks; it preserves
+the uniqueness rule for chosen-examiner, TEST and MOCK reviews. New eligible fallback request, review and job ids are equal,
+allowing expiry correlation from the existing event's `gradingJobId` without HTTP or an event shape change. Migrated first
+sends retain their stored random review id; only the first accepted send permits the legacy unrelated job id. During a
+rolling upgrade it may follow refused generations, which cannot have emitted expiry events. No earlier accepted send
+is allowed for this legacy exception, so an old expiry cannot close a later accepted send. Completion arriving before
+the create response may attach an unrelated legacy review id under the same first-accepted-send guard; a completion
+from an earlier accepted generation cannot attach to the next reservation.
+Completion and closure check the current generation under the learner lock. Late events from earlier generations are ignored;
+completed sends never refund. Positive-cost closure without a recorded ledger warns with submission/generation ids only.
+
+After a closed Writing fallback is graded by AI, a learner choosing a teacher uses a separate stable request id:
+`UUID.nameUUIDFromBytes` of UTF-8 `human-review-chosen:{submissionId}`. Ordinary chosen-teacher requests keep their existing id.
+The new chosen review's result is accepted through its saved mapping; a result arriving before that mapping is retried.
+Closed fallback results remain ignored and cannot replace the chosen review's result.
+
+After closure, free-writing and Practice AI retry use their existing failed-submission paths. Resending to an examiner
+creates generation n+1 with new debit/refund/request keys and consumes another daily send. Speaking can resend only while
+all recordings are retained; see [recording retention](speaking-practice-grading-v1.md#recording-retention-after-fallback-closure).
+Deploy Learning's consumer and generation support before enabling Assessment pool expiry.
+
 This is the Learning-to-Assessment contract for Mentor feedback on graded lesson and Practice essays. The standalone
 submission is stored separately from assessment attempts and results. It does not create an attempt or an assessment
 result. When the examiner finishes, Learning applies the grade to the learner's mastery and may create optional reviews:
@@ -103,7 +186,27 @@ learner and is already `GRADED`. Access credit consumption remains a separate ca
 examiner reads the essay against the same chart. Learning sends it only when the prompt has images; an entry without a `url`
 is ignored. Reviews created before this field existed have no images.
 
-`examinerId` is required: the examiner the learner chose. Assessment asks User Service whether that user is an active
+For `WRITING` `TASK_1`/`TASK_2` from `LESSON` or `PRACTICE`, Learning may also send
+`promptSnapshot.taskPoints: [{"code":"<knowledge-point UUID>","criterion":"Name and description"}]`.
+These are the first four distinct valid points in the stored prompt's order, selected by `EssayKnowledgeJudge.taskPoints`;
+points missing from the catalog are omitted. Free writing is excluded even when its prompt has a question id and attached
+knowledge points: it sends only the rubric, receives band criteria and feedback, and records no mastery. Missing task
+points do not render a task-point block. The field is omitted when no point can be described. Assessment rejects
+empty, duplicate, malformed or more than four entries, and rejects this field for SHORT, Speaking and test/mock reviews.
+The snapshot's wording is frozen for the examiner and the learner's result.
+
+The examiner's `GET /api/assessments/grading-jobs/{id}/essay` includes the same optional `taskPoints`.
+`POST /api/assessments/grading-jobs/{id}/human-review` must then include
+`taskPoints: [{"code":"<knowledge-point UUID>","judgment":"PASS|FAIL"}]`, exactly once for each snapshot code.
+Missing, extra, repeated or invalid judgments return 400 with a Vietnamese message. Reviews without snapshot points
+reject a non-null `taskPoints` field and retain their existing completion shape. Bands and rubric criteria remain required.
+Draft payloads may contain incomplete task judgments. Completion stores judgments in snapshot order so a retry with
+the same judgments in another order is idempotent; changing a completed judgment conflicts.
+Learner review responses from Assessment and Learning include optional
+`taskPoints: [{"code":"<knowledge-point UUID>","judgment":"PASS|FAIL","criterion":"Frozen wording"}]` once DONE.
+This is separate from the SHORT `checklist`; task point judgments do not determine the displayed overall band.
+
+Exactly one of `examinerId` and `systemReason` is required. `examinerId` is the examiner the learner chose. For these paid requests, Assessment asks User Service whether that user is an active
 examiner who accepts submissions and checks that the examiner has not yet received `dailyLimit` submissions today.
 Otherwise nothing is created and the answer is `409` with code `EXAMINER_UNAVAILABLE` and `details.reason`
 `NOT_ACCEPTING`, `FULL` or `OVERDUE_BACKLOG` (the examiner has 5 or more open jobs already late, see below);
@@ -112,11 +215,18 @@ Otherwise nothing is created and the answer is `409` with code `EXAMINER_UNAVAIL
 The review always belongs to the authenticated learner (the JWT subject). `learnerId` is optional and only checked: a
 value that differs from the JWT subject returns `403`.
 
-`source` is `LESSON` or `PRACTICE` (Assessment itself also creates reviews with source `MOCK` for a mock exam, see [mock-exam-v1](mock-exam-v1.md); this route does not accept it); `task` is `TASK_1`, `TASK_2` or `SHORT` (see [Short writing reviews](#short-writing-reviews)). `requestId` is the idempotency key. Repeating it
+`source` is `LESSON`, `PRACTICE` or `TEST` (Assessment itself also creates reviews with source `MOCK` for a mock exam, see [mock-exam-v1](mock-exam-v1.md); this route does not accept `MOCK`); `task` is `TASK_1`, `TASK_2` or `SHORT` (see [Short writing reviews](#short-writing-reviews)). `requestId` is the idempotency key. Repeating it
 with the same payload returns the same review ID. Reusing it with another payload, or requesting a second review for the
 same `sourceSubmissionId`, returns `409`. Assessment creates an independent submission and queues a `HUMAN` job with
 reason `HUMAN_CREDIT` for that examiner. The submission appears only in that examiner's queue, with its source and
 rubric; it has no attempt or result ID.
+
+When `systemReason` is supplied, it must be `LLM_FAILED`, `LLM_QUOTA` or `LLM_NOT_CONFIGURED`.
+Assessment's local services also accept `COURSE_GATE_POLICY`; that reason is not accepted over this internal HTTP route.
+These requests create a standalone HUMAN review in the shared pool, with the given reason and null
+`requested_examiner_id` / `requested_at`. They do not check examiner availability, consume credits, or emit a
+notification addressed to a chosen examiner. A retry with a changed reason conflicts. Source `TEST` Speaking reviews
+validate recording keys against the learner's `speaking/{learnerId}/` folder, as mock exam reviews do.
 
 ```json
 {
@@ -158,7 +268,9 @@ Only the authenticated learner can read their review; another learner's review a
 
 Pending response uses `status: "PENDING"` with grade fields omitted; a cancelled one uses `status: "CANCELLED"`, also with
 no grade. A `DONE` response contains the examiner's overall
-band, criteria, error codes, and feedback. `examinerId` is the examiner the learner chose; the learner reads that
+band, criteria, error codes, and feedback. `systemSent` distinguishes a system pool review from a credit request and is
+passed through Learning to the learner. `examinerId` is the examiner the learner chose, or the actual assignee of a
+completed system review (null while that review is pending); the learner reads that
 examiner's name, photo, band and certificates from User Service. The examiner does not see the learner (below).
 
 `studyPoints` is added to the `DONE` response (`[]` before the grade is applied): each point is either
@@ -169,8 +281,23 @@ is available. Only approved error codes appear. The review gates nothing: Practi
 
 ## Choosing and replacing the examiner
 
-There is no shared queue: every human-graded submission waits for one named examiner, and no other examiner sees it.
-A submission can wait without an examiner only for jobs created before this rule; the learner then chooses.
+Credit requests wait for one named examiner, and no other examiner sees them. Legacy attempt jobs without a chosen
+examiner still require learner choice. System reviews use the shared queue described below.
+
+A system pool job has `grading_mode='HUMAN'`, a non-null `human_review_submission_id`, null `requested_examiner_id`,
+and reason `LLM_FAILED`, `LLM_QUOTA`, `LLM_NOT_CONFIGURED` or `COURSE_GATE_POLICY`. Old jobs attached directly to an
+attempt are not pool jobs. Open pool jobs appear as `IN_POOL` to the learner, with `canChoose=false`, `deadline=null`.
+Eligible `LESSON`/`PRACTICE` pool jobs have `canCancel=true` and `cancelAt=createdAt + assessment.grading-pool.expiry-hours`
+(default 96). TEST/MOCK pool jobs keep `canCancel=false` and `cancelAt=null`. Choosing/replacing the examiner or keeping
+waiting returns 400 for any pool job; cancelling still returns 400 for TEST/MOCK pool jobs:
+"Bài này do hệ thống gửi cho giáo viên, bạn không cần chọn giáo viên."
+
+Any examiner may see and claim an unassigned pool job. A current holder retains access; another examiner can take over
+only when the unfinished claim is older than 48 hours. A takeover clears the old draft, and the previous holder loses
+read, draft and completion access. Only LESSON/PRACTICE pool jobs expire automatically after 96 hours or may be cancelled
+early; all pool jobs remain excluded from chosen-examiner reminder, overdue and credit-refund processing.
+Deleting the holder releases unfinished work to the pool.
+The holder's dashboard includes these jobs, but they do not consume the chosen-examiner daily capacity.
 
 Role `CUSTOMER`, own jobs only.
 
@@ -180,9 +307,11 @@ Role `CUSTOMER`, own jobs only.
   `cancelAt` is when an open Mentor review is closed if nobody grades it (`null` once the learner chose to keep waiting),
   `autoCancelled` is true when the system closed it and `keptWaiting` is true once the learner chose to keep waiting for a late
   examiner (see [`grading-expiry-v1.md`](grading-expiry-v1.md)).
-  `state` is `AWAITING_CHOICE` (no examiner yet), `WAITING`, `OVERDUE` (no result 48 hours after `requestedAt`),
+  `systemSent` identifies a system pool review even after it is claimed or closed. `claimedAt` is the actual claim time,
+  distinct from `requestedAt` (choosing a teacher is not a claim).
+  `state` is `AWAITING_CHOICE` (no examiner yet), `IN_POOL` (system review), `WAITING`, `OVERDUE` (no result 48 hours after `requestedAt`),
   `COMPLETED`, `CANCELLED` (the learner gave the job up, see below) or `CLOSED`. `deadline` is `requestedAt` + 48 hours;
-  `changesLeft` starts at 2; `canCancel` is true for an `OVERDUE` job with `changesLeft` 0.
+  `changesLeft` starts at 2; `canCancel` is true for an `OVERDUE` chosen job with `changesLeft` 0, or an open eligible pool job.
 - `POST /api/assessments/grading-jobs/{id}/keep-waiting` — no body; returns the updated job with `keptWaiting: true` and no
   `cancelAt`. The learner, told the examiner is late, keeps waiting for them; the review is then not closed for lack of an
   answer. Allowed while the job is open, has an examiner and is `OVERDUE`; repeating it changes nothing. Replacing the examiner
@@ -193,12 +322,13 @@ Role `CUSTOMER`, own jobs only.
   caller's job), `409 EXAMINER_UNAVAILABLE` (full or not accepting), `409 EXAMINER_CHANGE_NOT_ALLOWED` with
   `details.reason` `NOT_OVERDUE`, `LIMIT_REACHED` or `SAME_EXAMINER`, `409` when grading already finished.
 - `POST /internal/assessments/human-reviews/{reviewSubmissionId}/cancel` — the learner gives up a late review whose examiner
-  can no longer be changed (called by Learning with the learner's token). The job becomes `CANCELLED`: nobody can claim,
+  can no longer be changed, or an open LESSON/PRACTICE fallback pool review at any time (called by Learning with the learner's token). The job becomes `CANCELLED`: nobody can claim,
   draft or complete it afterwards (a completion attempt answers `409`), and an unfinished draft is dropped. Answers the review
   with `status` `CANCELLED`; repeating it answers the same. Errors: `404` (not the learner's), `409
   GRADING_CANCEL_NOT_ALLOWED` with `details.reason` `NOT_OVERDUE` or `CHANGES_LEFT`, `409` when the examiner already graded
-  it (the grade stays and nothing is cancelled). Giving the credit back is Learning's step, below.
-- `POST /api/learning/examiner-reviews/{reviewSubmissionId}/cancel` — role `CUSTOMER`. Learning finds the learner's essay of
+  it (the grade stays and nothing is cancelled). Giving points or credit back is Learning's step, below.
+- `POST /api/learning/examiner-reviews/{reviewSubmissionId}/cancel` — role `CUSTOMER`. Fallback reviews follow the point-refund
+  and failed-state path above. For a chosen-examiner review, Learning finds the learner's essay of
   that review, asks Assessment to cancel, then calls Access to refund the credit of that essay (both are idempotent, so after a
   failure the learner repeats the call and what already happened is not repeated). Answers the review with status
   `CANCELLED`. Errors: `404 NO_HUMAN_REVIEW`, `409 REVIEW_CANCEL_NOT_ALLOWED` (not late yet, or a change is left), `409
@@ -236,13 +366,17 @@ The flow of one job, from the moment the learner chooses the examiner:
 (`GET /api/learning/writing-submissions/{id}/human-review`), so the learner's essay page finds its job; it is `null` for
 jobs of an exam attempt.
 
+Speaking recordings referenced by any open human review are excluded from the 90-day retention purge. Once the review
+finishes, normal age-based cleanup applies. Account deletion still removes the learner's recordings.
+
 ## Examiner completion
 
-`GET /api/assessments/grading-jobs` returns the caller's own queue: the open jobs whose chosen examiner is the caller
+`GET /api/assessments/grading-jobs` returns the caller's queue: the open jobs whose chosen examiner is the caller,
+plus eligible pool jobs (unassigned, held by the caller, or with an unfinished claim older than 48 hours)
 (administrators are not granted this endpoint). It does not include the learner's identity. `POST
 /api/assessments/grading-jobs/{jobId}/claim` starts the job, and only the chosen examiner may claim it
 (`409 JOB_ALREADY_CLAIMED` for anyone else, also for a job nobody was chosen for); `GET /api/assessments/grading-jobs/{jobId}/essay` returns its prompt, `images` (the prompt's chart, empty when it has none), essay, task, source, and rubric without
-learner identity. Only the examiner who claimed it can submit the grade. Sampled quality-check jobs (reason
+learner identity. The chosen-examiner restriction does not apply to pool jobs. Only the examiner who claimed it can submit the grade. Sampled quality-check jobs (reason
 `QA_SAMPLE`) have no chosen examiner and keep their separate rule: any examiner may claim one after it has waited 24 hours.
 
 An examiner takes at most `dailyLimit` new submissions a day (default 30, between 1 and 50, set by an administrator).

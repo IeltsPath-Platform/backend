@@ -20,13 +20,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** Every human grading job belongs to the examiner the learner chose. This is where that choice is made and checked. */
+/** Learners manage chosen examiners; system reviews stay in the shared pool. */
 @Service
 public class ExaminerAssignmentService {
     private final ExaminerAssignmentStore store;
     private final ExaminerDirectory directory;
     private final ZoneId dayZone;
     private final GradingRequestAnnouncer announcer;
+    @Value("${assessment.grading-pool.expiry-hours:96}")
+    private int poolExpiryHours = 96;
 
     public ExaminerAssignmentService(ExaminerAssignmentStore store, ExaminerDirectory directory, GradingRequestAnnouncer announcer,
                                      @Value("${assessment.examiner.day-timezone:Asia/Ho_Chi_Minh}") String dayTimezone) {
@@ -105,9 +107,15 @@ public class ExaminerAssignmentService {
         ExaminerAssignmentStore.JobRef job = store.lockJob(jobId)
                 .filter(found -> found.learnerId().equals(learnerId))
                 .orElseThrow(() -> new AssessmentNotFoundException("Không tìm thấy yêu cầu chấm bài."));
+        boolean fallback = job.systemSent() && learnerSource(job.source());
+        if (!fallback) requireLearnerChoice(job);
         if ("CANCELLED".equals(job.status())) return;
         if (!ExaminerAssignmentPolicy.isOpen(job.status())) {
             throw new RevisionConflictException("Bài nộp này đã được chấm xong.");
+        }
+        if (fallback) {
+            store.cancel(job.id());
+            return;
         }
         if (job.requestedExaminerId() == null || !ExaminerAssignmentPolicy.isOverdue(job.requestedAt(), Instant.now())) {
             throw new GradingCancelNotAllowedException(GradingCancelNotAllowedException.Reason.NOT_OVERDUE);
@@ -127,6 +135,7 @@ public class ExaminerAssignmentService {
         ExaminerAssignmentStore.JobRef job = store.lockJob(jobId)
                 .filter(found -> found.learnerId().equals(learnerId))
                 .orElseThrow(() -> new AssessmentNotFoundException("Không tìm thấy yêu cầu chấm bài."));
+        requireLearnerChoice(job);
         if (!ExaminerAssignmentPolicy.isOpen(job.status())) {
             throw new RevisionConflictException("Bài nộp này đã được chấm xong.");
         }
@@ -154,15 +163,19 @@ public class ExaminerAssignmentService {
     public List<MyJobView> mine(UUID learnerId) {
         Instant now = Instant.now();
         return store.listMine(learnerId).stream().map(job -> {
-            var state = ExaminerAssignmentPolicy.stateOf(job.status(), job.requestedExaminerId() != null,
+            var state = job.systemSent() && ExaminerAssignmentPolicy.isOpen(job.status())
+                    ? ExaminerAssignmentPolicy.State.IN_POOL
+                    : ExaminerAssignmentPolicy.stateOf(job.status(), job.requestedExaminerId() != null,
                     job.requestedAt(), now);
             return new MyJobView(job.id(), job.reviewSubmissionId(), job.skill(), job.source(), state, job.requestedExaminerId(),
                     job.requestedAt(), job.requestedAt() == null ? null
                             : job.requestedAt().plus(ExaminerAssignmentPolicy.DEADLINE),
                     ExaminerAssignmentPolicy.canChoose(state, job.examinerChanges()),
                     Math.max(0, ExaminerAssignmentPolicy.MAX_CHANGES - job.examinerChanges()), job.createdAt(),
-                    job.band(), job.completedAt(), ExaminerAssignmentPolicy.canCancel(state, job.examinerChanges()),
-                    cancelAt(job, state), job.autoCancelledAt() != null, job.keptWaiting());
+                    job.band(), job.completedAt(), (job.systemSent() && learnerSource(job.source())
+                            && ExaminerAssignmentPolicy.isOpen(job.status()))
+                            || ExaminerAssignmentPolicy.canCancel(state, job.examinerChanges()),
+                    cancelAt(job, state), job.autoCancelledAt() != null, job.keptWaiting(), job.systemSent(), job.claimedAt());
         }).toList();
     }
 
@@ -175,6 +188,7 @@ public class ExaminerAssignmentService {
         ExaminerAssignmentStore.JobRef job = store.lockJob(jobId)
                 .filter(found -> found.learnerId().equals(learnerId))
                 .orElseThrow(() -> new AssessmentNotFoundException("Không tìm thấy yêu cầu chấm bài."));
+        requireLearnerChoice(job);
         if ("CANCELLED".equals(job.status())) throw new RevisionConflictException("Yêu cầu chấm bài này đã bị hủy.");
         if (!ExaminerAssignmentPolicy.isOpen(job.status())) throw new RevisionConflictException("Bài nộp này đã được chấm xong.");
         if (job.requestedExaminerId() == null || !ExaminerAssignmentPolicy.isOverdue(job.requestedAt(), Instant.now())) {
@@ -184,17 +198,31 @@ public class ExaminerAssignmentService {
         return mine(learnerId).stream().filter(view -> view.id().equals(jobId)).findFirst().orElseThrow();
     }
 
+    private static void requireLearnerChoice(ExaminerAssignmentStore.JobRef job) {
+        if (job.systemSent()) {
+            throw new com.ieltspath.assessment.domain.exception.InvalidAssessmentStateException(
+                    "Bài này do hệ thống gửi cho giáo viên, bạn không cần chọn giáo viên.");
+        }
+    }
+
     /**
      * When an open Mentor review nobody grades is closed by the system: 48 hours after the learner was told it is late (before
      * that notice, 48 hours after it is due to be sent). Exam attempts are never closed that way, and neither is a review the
      * learner chose to keep waiting for.
      */
-    private static Instant cancelAt(ExaminerAssignmentStore.MyJob job, ExaminerAssignmentPolicy.State state) {
+    private Instant cancelAt(ExaminerAssignmentStore.MyJob job, ExaminerAssignmentPolicy.State state) {
+        if (state == ExaminerAssignmentPolicy.State.IN_POOL && learnerSource(job.source())) {
+            return job.createdAt().plus(java.time.Duration.ofHours(Math.max(1, poolExpiryHours)));
+        }
         boolean open = state == ExaminerAssignmentPolicy.State.WAITING || state == ExaminerAssignmentPolicy.State.OVERDUE;
         if (!open || job.reviewSubmissionId() == null || job.keptWaiting()) return null;
         Instant noticeAt = job.overdueNotifiedAt() != null ? job.overdueNotifiedAt()
                 : job.requestedAt().plus(ExaminerAssignmentPolicy.DEADLINE);
         return noticeAt.plus(ExaminerAssignmentPolicy.EXPIRES_AFTER_NOTICE);
+    }
+
+    private static boolean learnerSource(String source) {
+        return "LESSON".equals(source) || "PRACTICE".equals(source);
     }
 
     /**
@@ -209,5 +237,5 @@ public class ExaminerAssignmentService {
                             ExaminerAssignmentPolicy.State state, UUID examinerId, Instant requestedAt, Instant deadline,
                             boolean canChoose, int changesLeft, Instant createdAt, java.math.BigDecimal band,
                             Instant completedAt, boolean canCancel, Instant cancelAt, boolean autoCancelled,
-                            boolean keptWaiting) {}
+                            boolean keptWaiting, boolean systemSent, Instant claimedAt) {}
 }

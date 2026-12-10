@@ -3,6 +3,8 @@ package com.ieltspath.assessment.application.usecase;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ieltspath.assessment.application.port.GateEssayJobStore;
+import com.ieltspath.assessment.application.port.TestExaminerReviewStore;
+import com.ieltspath.assessment.application.port.MockExaminerStore;
 import com.ieltspath.assessment.application.result.PlacementResult;
 import com.ieltspath.assessment.domain.entity.AttemptItem;
 import com.ieltspath.assessment.domain.entity.AttemptResponse;
@@ -38,6 +40,14 @@ class PlacementReportAssembler {
     private final ItemResultRepository itemResults;
     private final GateEssayJobStore jobs;
     private final ObjectMapper json;
+    private TestExaminerReviewStore examinerReviews;
+    private MockExaminerStore mockReviews;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setExaminerReviews(TestExaminerReviewStore examinerReviews, MockExaminerStore mockReviews) {
+        this.examinerReviews=examinerReviews;
+        this.mockReviews=mockReviews;
+    }
 
     PlacementReportAssembler(AttemptSectionRepository sections, AttemptItemRepository attemptItems,
                              AttemptResponseRepository responses, ItemResultRepository itemResults,
@@ -62,6 +72,9 @@ class PlacementReportAssembler {
         Map<UUID, GateEssayJobStore.JobState> jobByItem = jobs.aiJobs(attemptId).stream()
                 .collect(Collectors.toMap(GateEssayJobStore.JobState::attemptItemId, Function.identity(),
                         (first, second) -> second));
+        Map<UUID, TeacherReview> teacherByItem = reviews(attemptId).stream()
+                .filter(r -> r.done() && r.band() != null && r.itemId() != null)
+                .collect(Collectors.toMap(TeacherReview::itemId, Function.identity()));
 
         List<PlacementResult.Section> report = new ArrayList<>();
         for (AttemptSection section : sections.findByAttemptId(attemptId).stream()
@@ -77,7 +90,7 @@ class PlacementReportAssembler {
                 sectionItems.forEach(item -> questions.add(question(item, responseByItem.get(item.id()),
                         resultByItem.get(item.id()))));
             } else if (skill == Skill.WRITING) {
-                sectionItems.forEach(item -> essays.add(essay(item, jobByItem.get(item.id()))));
+                sectionItems.forEach(item -> essays.add(essay(item, jobByItem.get(item.id()), teacherByItem.get(item.id()))));
             }
             report.add(new PlacementResult.Section(skill, snapshot.path("title").asText(null), questions, essays));
         }
@@ -113,17 +126,19 @@ class PlacementReportAssembler {
         return key;
     }
 
-    private PlacementResult.Essay essay(AttemptItem item, GateEssayJobStore.JobState job) {
+    private PlacementResult.Essay essay(AttemptItem item, GateEssayJobStore.JobState job, TeacherReview teacher) {
         String task = AnswerSnapshot.parse(json, item.answerSnapshot())
                 .map(AnswerSnapshot::answerSpec).map(spec -> spec.get("task"))
                 .map(String::valueOf).orElse(null);
-        if (job == null) return new PlacementResult.Essay(task, 0.0, false, null);
+        if (teacher != null) return new PlacementResult.Essay(task,teacher.band().doubleValue(),true,
+                new PlacementResult.Feedback(teacher.feedback(),teacherCriteria(teacher.criteria()),List.of()), "EXAMINER");
+        if (job == null || !job.hasContent()) return new PlacementResult.Essay(task, 0.0, false, null, null);
         // No band while the essay is being graded, and none either when grading completed without one: the result's
         // `partial` tells the two apart, and showing a default band would report a grade nobody gave.
         if (!GradingJobStatus.COMPLETED.name().equals(job.status()) || job.band() == null) {
-            return new PlacementResult.Essay(task, null, true, null);
+            return new PlacementResult.Essay(task, null, true, null, null);
         }
-        return new PlacementResult.Essay(task, job.band().doubleValue(), true, feedback(job.feedback()));
+        return new PlacementResult.Essay(task, job.band().doubleValue(), true, feedback(job.feedback()), "AI");
     }
 
     private PlacementResult.Feedback feedback(String raw) {
@@ -139,6 +154,35 @@ class PlacementReportAssembler {
         node.path("focus").forEach(item -> { if (item.isTextual()) focus.add(item.textValue()); });
         return new PlacementResult.Feedback(node.path("summary").asText(null),
                 criteria.stream().filter(criterion -> Objects.nonNull(criterion.code())).toList(), focus);
+    }
+
+    List<Skill> pendingExaminerSkills(UUID attemptId) {
+        return reviews(attemptId).stream().filter(TeacherReview::pending).map(r -> Skill.valueOf(r.skill())).distinct().sorted().toList();
+    }
+
+    PlacementResult.SpeakingFeedback examinerSpeaking(UUID attemptId) {
+        return reviews(attemptId).stream().filter(r -> r.done() && "SPEAKING".equals(r.skill()))
+                .map(r -> new PlacementResult.SpeakingFeedback(r.feedback(),teacherCriteria(r.criteria()),
+                        r.band() == null ? null : "EXAMINER")).findFirst().orElse(null);
+    }
+
+    private record TeacherReview(UUID itemId, String skill, boolean done, boolean pending, java.math.BigDecimal band,
+                                 String feedback, JsonNode criteria) {}
+
+    private List<TeacherReview> reviews(UUID attemptId) {
+        List<TeacherReview> all = new ArrayList<>();
+        if (examinerReviews != null) examinerReviews.forAttempt(attemptId).forEach(r -> all.add(new TeacherReview(
+                r.itemId(),r.skill(),r.done(),!r.done(),r.band(),r.feedback(),r.criteria())));
+        if (mockReviews != null) mockReviews.reviews(attemptId).forEach(r -> all.add(new TeacherReview(
+                r.attemptItemId(),r.skill(),"COMPLETED".equals(r.jobStatus()),r.open(),r.band(),r.feedback(),read(r.criteria()))));
+        return all;
+    }
+
+    private static List<PlacementResult.Criterion> teacherCriteria(JsonNode rows) {
+        List<PlacementResult.Criterion> criteria = new ArrayList<>();
+        if (rows != null) rows.forEach(row -> criteria.add(new PlacementResult.Criterion(row.path("criterion").asText(),
+                row.path("band").isNumber() ? row.path("band").doubleValue() : null,row.path("comment").asText(null))));
+        return criteria;
     }
 
     private static Skill skillOf(JsonNode snapshot) {

@@ -80,6 +80,12 @@ public class ApplySpeakingExaminerResultUseCase {
     private final TransactionTemplate transaction;
     private final SpeakingEvidenceRule rule = new SpeakingEvidenceRule();
     private final int limit;
+    private com.ieltspath.learning.domain.shared.repository.ExaminerFallbackRepository fallbackSends;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setFallbackSends(com.ieltspath.learning.domain.shared.repository.ExaminerFallbackRepository sends) {
+        this.fallbackSends = sends;
+    }
     private com.ieltspath.learning.domain.shared.repository.DeletedUserRepository deletedUsers;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -128,6 +134,23 @@ public class ApplySpeakingExaminerResultUseCase {
      */
     public boolean execute(HumanReviewResult result) {
         UUID learnerId = result.learnerId();
+        if (deletedUsers != null && deletedUsers.isDeleted(learnerId)) return true;
+        if (fallbackSends != null && fallbackSends.find(result.sourceSubmissionId())
+                .filter(send -> send.userId().equals(learnerId) && "SPEAKING".equals(send.skill())).isPresent()) {
+            boolean accepted = Boolean.TRUE.equals(transaction.execute(status -> {
+                lock.lock(learnerId);
+                var send = fallbackSends.find(result.sourceSubmissionId()).orElseThrow();
+                if (!send.open() || !com.ieltspath.learning.application.shared.service.ExaminerFallbackIdentity.matches(send, result.reviewSubmissionId(), fallbackSends)) return false;
+                fallbackSends.recordReview(result.sourceSubmissionId(), send.generation(), result.reviewSubmissionId());
+                fallbackSends.complete(result.sourceSubmissionId(), send.generation(), java.time.Instant.now());
+                if (requests.findReviewId(result.sourceSubmissionId()).isEmpty()
+                        && fallbackSends.find(result.sourceSubmissionId()).isPresent()) {
+                    requests.insert(result.sourceSubmissionId(), learnerId, result.reviewSubmissionId());
+                }
+                return true;
+            }));
+            if (!accepted) return true;
+        }
         Optional<UUID> asked = requests.findSubmissionId(result.reviewSubmissionId(), learnerId);
         if (asked.isEmpty()) return false;
         if (!asked.get().equals(result.sourceSubmissionId())) {
