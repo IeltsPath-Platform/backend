@@ -1,7 +1,7 @@
 ---
 title: "AI chấm lỗi thì giáo viên chấm"
 description: "Mọi chỗ AI chấm: khi lỗi kỹ thuật thì giáo viên chấm miễn phí qua hàng chờ chung; gỡ bài thi đang kẹt."
-status: complete
+status: completed
 priority: P1
 branch: "feat/examiner-grading-fallback"
 tags: [grading, examiner, assessment, learning, notification, frontend]
@@ -15,6 +15,10 @@ source: skill
 # AI chấm lỗi thì giáo viên chấm
 
 ## Overview
+
+**Cập nhật 2026-12-10:** mô tả "miễn phí" ban đầu và luật "không tự hủy" được giữ làm lịch sử; riêng bài luyện nguồn
+LESSON/PRACTICE áp dụng [phase 9](./phase-09-phi-diem-va-het-han-hang-chung.md): phí point, thế hệ gửi, tự hủy/hết hạn 96 giờ,
+hoàn point và trả bài về lỗi. Bài thi/thi thử và bài tự chọn giáo viên giữ hành vi đã có.
 
 Khi AI hoặc Azure lỗi, học viên vẫn được chấm: giáo viên chấm thay. Thiết kế:
 [brainstorm report](../reports/brainstorm-261208-2349-ai-grading-examiner-fallback-report.md). Đã hoàn tất cả tám phase và
@@ -61,8 +65,8 @@ Người dùng đã chốt, không đổi nếu chưa hỏi lại.
 | Phạm vi | Mọi chỗ AI chấm, trừ bài ôn viết ngắn (giữ chỉ AI chấm, chỉ có "Thử lại") |
 | Ai chấm bài hệ thống gửi | Hàng chờ chung, giáo viên nào cũng nhận được. Yêu cầu trả bằng credit giữ nguyên |
 | Bài thi (đầu vào, chủ đề, đề luyện, thi thử) AI lỗi kỹ thuật | Tự chuyển giáo viên, không giới hạn |
-| Bài luyện (bài học, bộ luyện, viết tự do, Speaking luyện) AI lỗi | Nút "Thử lại" và "Gửi giáo viên chấm"; miễn phí 2 bài mỗi ngày, Premium 4, tính chung Writing và Speaking |
-| Point, credit | Không trừ khi gửi do lỗi hệ thống |
+| Bài luyện (bài học, bộ luyện, viết tự do, Speaking luyện) AI lỗi | Nút "Thử lại" và "Gửi giáo viên chấm"; tối đa 2 bài mỗi ngày, Premium 4, tính chung Writing và Speaking. **Từ 2026-12-10 gửi giáo viên mất point, xem [phase 9](./phase-09-phi-diem-va-het-han-hang-chung.md)** |
+| Point, credit | Bài thi tự chuyển giáo viên: không trừ. Bài luyện gửi giáo viên sau lỗi AI: **mất point bằng một lần AI chấm (Premium 0), không trừ credit**; hoàn point nếu 96 giờ không ai chấm hoặc học viên hủy (phase 9) |
 | AI không ra điểm vì lỗi hệ thống | Trả lại lượt chấm AI trong ngày, mọi chỗ; không thêm giới hạn "Thử lại" |
 | Thi đầu vào trong lúc chờ | Hiện ngay phần đã chấm; band và khóa gợi ý cập nhật sau |
 | Thi cuối khóa | Writing vẫn do giáo viên chấm; kết quả chờ chấm xong; gỡ bài đang kẹt |
@@ -73,7 +77,7 @@ Người dùng đã chốt, không đổi nếu chưa hỏi lại.
 | Thi thử bị lỗi AI | Đã gửi giáo viên thì **không** hoàn point, lượt 24 giờ vẫn tính. Chỉ hoàn khi phần đó không gửi giáo viên được |
 | Báo cáo kết quả AI sai | Luật hoàn point hiện có giữ nguyên |
 | Giáo viên nhận rồi bỏ quá 48 giờ | Giáo viên khác được nhận lại |
-| Chưa ai nhận quá 48 giờ | Đánh dấu quá hạn, nhắc giáo viên, không tự hủy |
+| Chưa ai nhận quá 48 giờ | Đánh dấu quá hạn, nhắc giáo viên. Riêng bài hàng chung nguồn LESSON/PRACTICE: tự đóng sau 96 giờ và hoàn point (phase 9); TEST/MOCK không đổi |
 | Báo giáo viên | Email gộp mỗi giờ khi có bài mới |
 | Ghi âm đang chờ chấm | Không dọn theo hạn 90 ngày |
 | KP của đề ở Writing dài | Giáo viên đánh Đạt/Chưa đạt **từng** KP (tối đa 4), thay đánh giá KP của AI |
@@ -112,8 +116,13 @@ Người dùng đã được báo; làm theo, trừ khi người dùng đổi.
 | 6 | [Bài luyện: hai nút và giới hạn](./phase-06-bai-luyen-hai-nut-va-gioi-han.md) | Complete |
 | 7 | [Báo giáo viên: bài mới và quá hạn](./phase-07-nhac-qua-han.md) | Complete |
 | 8 | [KP khi giáo viên chấm](./phase-08-kp-khi-giao-vien-cham.md) | Complete |
+| 9 | [Phí point, hết hạn 4 ngày, tự hủy, trả bài về lỗi, viết tự do không KP](./phase-09-phi-diem-va-het-han-hang-chung.md) | Complete — [báo cáo kiểm chứng](./reports/pool-expiry-verification.md) |
 
 ## Dependencies
+
+Mốc bổ sung 2026-12-10: [phí point, đóng/hủy và gửi lại hàng chung](./reports/pool-expiry-verification.md).
+Full Assessment 721 xanh, Learning 2.692 xanh/2 skip Azure, Notification 240 xanh; 0 failure/error ở lượt cuối.
+ArchitectureTest riêng cả ba service xanh; shared có 3 skip Supabase. Frontend chỉ typecheck/eslint, không chạy test/build.
 
 Mốc cuối sau phase 6–7 (2026-12-09): [bài luyện](./reports/phase-06-review.md),
 [email hàng chung](./reports/phase-07-review.md), [nghiệm thu cuối](./reports/acceptance-final.md).
@@ -133,6 +142,8 @@ Full Assessment/Learning/shared: 3545 pass, 0 fail/error, 5 skip (live Azure/Sup
 - Thứ tự triển khai: **Learning trước Assessment** (Assessment mới phát kết quả tạm mà Learning cũ xử lý sai); web có trạng
   thái `IN_POOL` trước khi Assessment mới chạy. Triển khai gộp một lần: Learning → web → Assessment → Notification.
   Phase 8 có thứ tự riêng ghi trong phase.
+  Bổ sung cho phase 9: Learning và Notification phải hỗ trợ event pool trước khi Assessment bật tự đóng 96 giờ;
+  xem [contract triển khai](../../docs/contracts/grading-expiry-v1.md#queue-infrastructure).
 - Plan cũ cùng vùng, chỉ tham khảo: `261022-0835-examiner-grading-db`, `261022-1150-examiner-selection-and-queue`,
   `261126-2151-speaking-examiner-grading`, `261207-1730-mock-exam-simulation`.
 

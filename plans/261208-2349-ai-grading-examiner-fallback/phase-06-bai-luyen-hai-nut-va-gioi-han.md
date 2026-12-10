@@ -10,6 +10,9 @@ dependencies: [1, 8]
 
 ## Overview
 
+**Lịch sử:** các mô tả miễn phí trong file này được thay bởi [phase 9](./phase-09-phi-diem-va-het-han-hang-chung.md)
+từ 2026-12-10: bài luyện gửi giáo viên mất point, được hoàn khi đóng/hủy trước khi chấm; hạn mức ngày vẫn tính.
+
 Writing bài học, bộ luyện, viết tự do và Speaking luyện: AI lỗi thì có "Thử lại" và "Gửi giáo viên chấm" (miễn phí, mỗi
 ngày 2 bài, Premium 4, tính chung Writing và Speaking).
 

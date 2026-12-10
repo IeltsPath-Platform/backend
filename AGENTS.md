@@ -1,6 +1,8 @@
 # AGENTS.md - Quy tắc bắt buộc cho AI Agent
 
 - Phiên bản: 2.3
+- Cập nhật bổ sung: 2026-12-10 — phí point, thế hệ gửi giáo viên, tự hủy/hết hạn hàng chung LESSON/PRACTICE và giữ ghi âm sau đóng bài (§3.8).
+- Cập nhật bổ sung: 2026-12-10 — trắc nghiệm KP Writing ghi mastery ngoài khối bài tập lesson; không sinh bài ôn thường từ câu sai, không backfill (§3.8).
 - Cập nhật lần cuối: 2026-12-05 (learning không giữ transaction hay khóa khi gọi service khác: `RemoteReads`, `RemoteCallGuard` ở mặc định FAIL của compose local); 2026-12-02 (báo cáo kết quả AI ở §3.8; sửa mô tả Mentor chữa essay: có thay bằng chứng Writing); 2026-11-27 (thêm `shared/common-test`: đóng Spring context sau mỗi lớp test; CI chia 4 job song song); 2026-11-26 (Learning topic catalog Redis cache; job dọn outbox chỉ xóa dòng đã phát quá `retention-days`, giữ pending và lỗi); 2026-11-18 (luật thang bài ôn, chẩn đoán dò ngược, giỏ ôn và nguồn điểm `ReviewReevaluation`; placement chia ba kho đề và cho làm lại, bỏ luật "chỉ làm một lần" ở §3.8); 2026-11-14 (bài ôn tiêu chí Writing ôn KP của mã lỗi gặp nhiều nhất); 2026-11-13 (khối `judgments` khi chấm Writing chỉ dùng KP của đề, `kpj3`); 2026-11-12 (ngoại lệ `chartFacts`: học viên nhận phát biểu đúng cho câu số liệu viết sai); 2026-11-11 (ghi chú gamification học từ vựng mobile ở §3.8; thêm common-llm); 2026-11-02 (thêm §3.9 và nhóm điều cấm "Pattern hệ thống" ở §5: resilience, outbox, idempotency, scheduler, storage; bổ sung Redis, Resilience4j, Micrometer/OpenTelemetry, Supabase vào stack và hai module shared mới); 2026-10-30 (Content gọi Library một chiều, Library không gọi Content; Notification đã có DB, listener và API; mặc định DB của config-repo là `localhost:5440`); 2026-10-26 (bốn queue thông báo chấm bài của Notification dùng helper trong `common-events`; 2026-10-19 bổ sung `common-events`); dữ kiện khác giữ mốc kiểm 2026-10-07 sau course path, placement recommendation và course gate
 - Dự án: `IELTSPath` (Maven coordinates: `com.ieltspath:code-base:1.0-SNAPSHOT`)
 - Kiến trúc chi tiết (sơ đồ, flow, data ownership, quyết định): [`docs/system-architecture.md`](docs/system-architecture.md)
@@ -358,7 +360,11 @@ src/main/java/com/ieltspath/<service>
   (`AiResultEvidenceDrop`). Essay của bài ôn chỉ do AI chấm: gửi giám khảo bị từ chối `409 REVIEW_ESSAY_AI_ONLY` trước khi trừ
   lượt. Bài ôn tùy chọn mà tiêu chí yếu lại ở bài được tính khác (AI hoặc giám khảo)
   thì thành bắt buộc (`WritingCriterionReviews.promoteRepeated`, `promoteCriterionReviewsToBlocking`). Sai trắc nghiệm trên KP
-  Writing không tạo bài ôn thường (`WritingObjectiveFilter`); bài ôn bẫy lỗi `ERROR_PATTERN` giữ nguyên. Bài ôn mở từ giỏ cho
+  Writing không tạo bài ôn thường (`WritingObjectiveFilter`), nhưng câu đúng và sai đều ghi bằng chứng mastery ở luyện tự do,
+  Practice, bài ôn (kể cả giỏ ôn), probe chẩn đoán và kết quả thi thuộc phạm vi vốn ghi mastery. Chỉ khối bài tập trong lesson
+  (`lesson_exercise`) vẫn lọc bằng chứng trắc nghiệm KP Writing không phải bẫy lỗi. Không backfill hay rebuild hàng loạt;
+  bằng chứng cũ giữ nguyên. Trọng số MP-1.0: thi/bài ôn/probe 1,0, luyện tập 0,6; chỉ luyện tập bị giới hạn 3 câu trong cửa sổ 8.
+  Bài viết, luật đếm đề và bài ôn bẫy lỗi `ERROR_PATTERN` giữ nguyên. Bài ôn mở từ giỏ cho
   KP Writing chưa có bài ôn vẫn dùng bộ trắc nghiệm.
   Mỗi KP tiêu chí có 3 bộ luyện tự do demo (`PS-WCR-*`, V70;
   nội dung AI soạn, cần giám khảo IELTS duyệt). Kết quả chấm trả thêm `studyPoints` (KP tiêu chí yếu, KP của đề có judgment
@@ -421,7 +427,7 @@ src/main/java/com/ieltspath/<service>
   đối soát creation/refund qua service identity ngoài transaction; Access V23 terminal close chặn consume trễ sau hoàn.
   Không báo đã hoàn credit khi `refundPending` còn true; không đổi hành vi key human review lesson/practice.
 - Consumer không gọi HTTP; ACK sau khi transaction commit; vi phạm contract hoặc hết lượt thử → DLQ.
-- Tác vụ LLM cho học viên phải có hạn mức theo ngày; Writing và Speaking áp dụng quota riêng cho Premium và không trừ điểm khi Premium được xác nhận. Writing bài luyện trả lượt đã lấy đúng một lần khi không lưu được điểm, kể cả điểm không hợp lệ hoặc claim bị bỏ dở. Gửi giáo viên miễn phí sau lỗi hệ thống dùng hạn mức chung Writing/Speaking: 2 bài/ngày, Premium 4, theo múi giờ hạn mức Writing; không trừ point hay credit. Essay bài thi do Learning chấm (`EssayGradingJob`) có hạn mức riêng kind `ASSESSMENT_ESSAY` (20 mỗi ngày, Premium 40, không trừ điểm), thử lại tối đa 4 lần với khoảng cách tăng gấp đôi từ 30 giây, và trả lại lượt khi lần chấm không ra điểm.
+- Tác vụ LLM cho học viên phải có hạn mức theo ngày; Writing và Speaking áp dụng quota riêng cho Premium và không trừ điểm khi Premium được xác nhận. Writing bài luyện trả lượt đã lấy đúng một lần khi không lưu được điểm, kể cả điểm không hợp lệ hoặc claim bị bỏ dở. Gửi giáo viên sau lỗi hệ thống dùng hạn mức chung Writing/Speaking: 2 bài/ngày, Premium 4, theo múi giờ hạn mức Writing; mất point bằng một lần AI chấm (Premium không mất), không trừ credit. Hàng chung nguồn LESSON/PRACTICE hoàn point khi hết hạn 96 giờ hoặc học viên hủy mà chưa ai chấm; hạn mức ngày vẫn tính, bài về lỗi và gửi lại bằng thế hệ mới với khóa trừ/hoàn point riêng. TEST/MOCK, bài tự chọn giáo viên giữ luật cũ. Ghi âm Speaking sau mỗi lần đóng giữ tới mốc muộn hơn giữa tạo bài + 90 ngày và đóng bài + 96 giờ (cấu hình được). Viết tự do dài gửi giáo viên bỏ taskPoints, bài lesson/course/bộ luyện giữ KP. Essay bài thi do Learning chấm (`EssayGradingJob`) có hạn mức riêng kind `ASSESSMENT_ESSAY` (20 mỗi ngày, Premium 40, không trừ điểm), thử lại tối đa 4 lần với khoảng cách tăng gấp đôi từ 30 giây, và trả lại lượt khi lần chấm không ra điểm.
 ### 3.9 Pattern hệ thống: bắt buộc áp dụng
 
 Mỗi thay đổi thuộc các tình huống dưới đây PHẢI dùng pattern đã có và đúng thư viện dùng chung; không tự dựng cơ chế

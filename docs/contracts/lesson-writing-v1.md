@@ -1,12 +1,18 @@
 # Lesson writing API v1
 
 **Addition 2026-12-09:** submission responses and `latestSubmission` (also practice essay/recorded `latest`) include
-`examinerFallbackAvailable:boolean`; see [free examiner fallback](human-review-v1.md#free-examiner-fallback-approved-2026-12-09).
+`examinerFallbackAvailable:boolean`; see [examiner fallback](human-review-v1.md#examiner-fallback-after-an-ai-failure-approved-2026-12-09-fee-changed-2026-12-10).
 An unconfigured grader saves `FAILED/LLM_UNAVAILABLE` before answering `503 GRADING_UNAVAILABLE`, including the saved
 id in both the existing `submissionId` and additive `details.submissionId` (`details.code` is also present).
-This applies to lesson, practice-set and free-writing submissions. No point debit or daily grading quota is consumed.
+This applies to lesson, practice-set and free-writing submissions. The failed grading itself debits no point and consumes no daily grading quota; sending the essay to an examiner afterwards costs the points the AI grading would have.
 A grading attempt that does not persist a grade returns its consumed daily quota once, including invalid grades and
 claims abandoned while grading. Retrying preserves the stored essay; the client keeps the draft after failure.
+
+**Addition 2026-12-10:** an unfinished LESSON/PRACTICE fallback send closes after configurable 96 hours or when its owner
+cancels waiting. Learning refunds that send's points once, keeps the daily send counted, restores `FAILED` with its original
+failure code and point cost, and removes its review mapping. AI retry (including Practice and free writing) then uses the
+existing failed-submission path; another examiner send uses a new generation and fee. A finished review never refunds.
+Long free-writing examiner requests omit `promptSnapshot.taskPoints`; lesson/course/practice-set requests keep them.
 
 **Status: approved 2026-10-01.** Owner: Learning Service (`/api/learning`). Extends
 [`lesson-learning-v1.md`](lesson-learning-v1.md) with Writing essay blocks: Task 2 and Task 1 Academic (added 2026-10-01).
@@ -300,7 +306,8 @@ block, or that is not an essay waiting for an examiner → `409 REQUEST_CONFLICT
 
 A review the learner cancels (`POST /api/learning/examiner-reviews/{reviewSubmissionId}/cancel`) or that Assessment closes
 because nobody graded it ([`grading-expiry-v1`](grading-expiry-v1.md); Learning consumes the event from
-`learning.grading-expiry.v1`, and only for `skill = WRITING`) is marked closed on its request. The essay then no longer
+`learning.grading-expiry.v1`) is marked closed on its chosen-examiner request. For a fallback send, the request mapping is
+removed instead, the send generation is closed/refunded, and the essay returns to `FAILED`. The essay then no longer
 finishes its block. When no other essay keeps the block done (a `GRADED` essay, or another open request), the block is taken
 back from the progress; if it had finished the lesson, the lesson is no longer completed and a topic that had been passed
 only through its lessons (a topic without a topic test) is no longer passed. The learner writes again with the AI or sends

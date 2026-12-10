@@ -10,6 +10,9 @@ dependencies: [1]
 
 ## Overview
 
+**Lịch sử:** luật "không tự hủy" dưới đây được [phase 9](./phase-09-phi-diem-va-het-han-hang-chung.md) thay thế từ
+2026-12-10 cho hàng chung nguồn LESSON/PRACTICE: tự đóng sau 96 giờ. TEST/MOCK vẫn không tự đóng theo luật mới.
+
 Mọi giáo viên đang hoạt động được email khi hàng chung có bài mới (gộp, tối đa một lần mỗi giờ) và được nhắc khi còn bài quá
 48 giờ. Không tự hủy bài.
 
