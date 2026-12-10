@@ -4,7 +4,7 @@ A course draft is a plan for a whole course: its topics, lessons, the practice s
 them, and the final tests. Nothing in it is real content. An author checks it against the knowledge tree and, when it is
 good, approves it. Approval creates ordinary content that learners cannot see yet.
 
-Authors write a draft by hand through the routes below, or import it from Excel ([course-import-v1](course-import-v1.md)).
+Authors write a draft by hand through the routes below.
 The model does not write course drafts. A draft is stored as an [AI draft](ai-drafts-v1.md) with `kind = COURSE`, so
 listing, reading and rejecting use the routes of that contract (`?kind=COURSE`). It is created already `READY`, with
 `model` and `promptVersion` null; it does not use the author's AI allowance. Drafts the model made before it stopped

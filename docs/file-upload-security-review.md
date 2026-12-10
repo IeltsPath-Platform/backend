@@ -43,7 +43,6 @@ Không thấy lỗ hổng cho phép thực thi mã, path traversal, ghi đè fil
 | `POST /api/content/admin/media/image` | `CONTENT_AUTHOR` | 2 MB | png, jpeg, webp | `media` | không | `upload` |
 | `POST /api/content/admin/media/document` | `CONTENT_AUTHOR` | 20 MB | pdf | `media-premium` (riêng tư) | không | `upload` |
 | `POST /api/content/admin/vocabulary/{covers,sense-images,pronunciation}` | `CONTENT_AUTHOR` | 2 MB | ảnh; audio | `flashcards`, `media` | không | mặc định (xem F-04) |
-| `POST /api/content/admin/course-import[/validate]` | `CONTENT_AUTHOR` | 5 MB | xlsx | không lưu file | không | mặc định (xem F-04) |
 
 Controller của avatar, ảnh cộng đồng và ảnh flashcard không có `@PreAuthorize` theo vai trò: bất kỳ tài khoản đăng nhập nào
 cũng upload được. Tạo tài khoản mới là điều kiện duy nhất để tấn công các đường này.
@@ -69,12 +68,9 @@ Các điểm dưới đây đã được xác nhận trong code, không phải s
    - Avatar chỉ đổi qua endpoint upload; trường `avatarReference` trong request cập nhật hồ sơ bị bỏ qua.
 7. **File riêng tư phát bằng URL ký.** Ghi âm và PDF trả phí ở bucket riêng tư. URL ký tối đa 15 phút
    (`SupabaseObjectStorage.java:35`), chỉ cấp cho chủ sở hữu hoặc giám khảo được giao (`GetSpeakingRecordingUrlUseCase`).
-8. **Import Excel có chặn zip bomb.** `PoiCourseWorkbookReader.java:42-44` đặt tỉ lệ giải nén, kích thước entry và kích
-   thước text tối đa; từ chối macro; tối đa 2000 dòng và 20.000 ký tự mỗi ô; kích thước được kiểm trước khi đọc bytes
-   (`CourseImportController`); `MAX_FILE_BYTES` là 5 MB.
-9. **`signedUploadUrl` không được dùng.** Đường này cho client tự `PUT` và bỏ qua kiểm tra nội dung; không service nào gọi.
+8. **`signedUploadUrl` không được dùng.** Đường này cho client tự `PUT` và bỏ qua kiểm tra nội dung; không service nào gọi.
    Nên giữ như vậy.
-10. **Ghi âm Speaking ở PR #148 kiểm sâu hơn cả mức chung.** Ngoài `UploadPolicy`, `WavFormat.isPcm16kMono` đọc chunk `fmt`
+9. **Ghi âm Speaking ở PR #148 kiểm sâu hơn cả mức chung.** Ngoài `UploadPolicy`, `WavFormat.isPcm16kMono` đọc chunk `fmt`
     và `data`. Bài viết này không tính lại các lỗi của PR đó; chúng đã được xử lý trên nhánh của PR.
 
 ## 4. Phát hiện
@@ -135,12 +131,10 @@ Hệ quả:
 
 Bằng chứng: trong `api-gateway.yaml` các route avatar (dòng 89), flashcard (148), content media (172), ghi âm
 assessment (189) và ảnh cộng đồng (248) có `tier: upload`. Không có route cho
-`/api/content/admin/vocabulary/{covers,sense-images,pronunciation}` và `/api/content/admin/course-import`; chúng rơi vào tier
-mặc định (20 yêu cầu/giây, burst 40).
+`/api/content/admin/vocabulary/{covers,sense-images,pronunciation}`; chúng rơi vào tier mặc định (20 yêu cầu/giây, burst 40).
 
 Hệ quả thấp vì chỉ `CONTENT_AUTHOR` gọi được, nhưng một tài khoản author bị chiếm sẽ upload nhanh hơn tier
-`upload` cho phép, và import Excel (tốn CPU khi phân tích) cũng nằm ngoài hạn mức nghiêm. Khai báo thêm route với `tier:
-upload` (hoặc `ai` cho import nếu coi là nặng) theo `AGENTS.md` §3.9.
+`upload` cho phép. Khai báo thêm route với `tier: upload` theo `AGENTS.md` §3.9.
 
 ### F-05. Kiểm định dạng audio lỏng (Thấp)
 
