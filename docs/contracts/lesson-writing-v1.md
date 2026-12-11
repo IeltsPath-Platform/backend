@@ -337,6 +337,10 @@ count against their trap points (see
 
 ## Idempotency and payment
 
+- For free Writing AI submissions, reusing a `requestId` with a different essay text, question version or learner returns
+  `409 REQUEST_CONFLICT`, including `FAILED`, `GRADING`, `PAYMENT_PENDING` and `GRADED` submissions. The request is checked
+  again under the learner lock before restarting or creating grading. A changed draft needs a new request ID; an identical
+  retry retains the behavior below. Examiner-selected submissions keep their existing retry contract.
 - `requestId` identifies one grading. Resending the same `requestId`: `GRADED` → the stored response; `PAYMENT_PENDING`
   → retry the debit only (the LLM is not called again); `FAILED` → queued again on the same submission; `GRADING` → the
   submission as it is. A new `requestId` for a block whose essay is `GRADING` → 409 `GRADING_IN_PROGRESS`, unless that
@@ -421,7 +425,7 @@ existing pending review for that tier.
 
 ## Errors
 
-Body `{detail, code}`, as in `lesson-learning-v1`.
+Body `{message, detail, code}`, as in `lesson-learning-v1`. Both text fields contain the same Vietnamese message.
 
 | HTTP | `code` | When |
 | --- | --- | --- |
@@ -433,7 +437,7 @@ Body `{detail, code}`, as in `lesson-learning-v1`.
 | 409 | `EXAMINER_UNAVAILABLE`, `HUMAN_GRADING_CONFLICT`, `HUMAN_REVIEW_REJECTED` | `…/examiner-submissions`: Assessment refused the review |
 | 402 | `HUMAN_GRADING_CREDIT_REQUIRED` | `…/examiner-submissions` without a human-grading credit |
 | 400 | `EXAMINER_REQUIRED` | `…/examiner-submissions` without `examinerId` |
-| 409 | `REQUEST_CONFLICT` | `requestId` already used for another learner, lesson or block, or a resend whose essay is not waiting for an examiner |
+| 409 | `REQUEST_CONFLICT` | `requestId` already used for another learner, lesson or block; a free Writing AI retry changes the question or essay text; or an examiner resend whose essay is not waiting for an examiner |
 | 409 | `GRADING_IN_PROGRESS` | The block already has a recent `GRADING` submission |
 | 409 | `ESSAY_PAYMENT_PENDING` | The block has a graded essay still `PAYMENT_PENDING`; the body names it in `submissionId`. Reading that essay retries the debit |
 | 409 | `NOT_REVIEWABLE` | `…/human-review` request for an essay that is neither graded nor waiting for an examiner, or a short answer whose prompt has no checklist (before any credit is spent) |

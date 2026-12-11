@@ -13,6 +13,8 @@ public interface CourseJpaRepository extends JpaRepository<CourseJpaEntity, UUID
     boolean existsByCode(String code);
     Optional<CourseJpaEntity> findByBandLevel(BigDecimal bandLevel);
     List<CourseJpaEntity> findAllByOrderByBandLevelAsc();
+    @Query("SELECT c FROM CourseJpaEntity c WHERE c.status = com.ieltspath.content.domain.vo.ContentStatus.ACTIVE ORDER BY c.bandLevel")
+    List<CourseJpaEntity> findActiveOrderByBandLevel();
 
     @Query(value = """
             SELECT EXISTS (SELECT 1 FROM topics WHERE course_id = :id)

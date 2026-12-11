@@ -1,5 +1,6 @@
 package com.ieltspath.content.api.controller;
 
+import com.ieltspath.commonsecurity.currentuser.CurrentUserProvider;
 import com.ieltspath.content.domain.vo.BandRange;
 import com.ieltspath.content.api.dto.request.CreateTopicRequest;
 import com.ieltspath.content.api.dto.request.ReorderTopicsRequest;
@@ -40,11 +41,14 @@ public class TopicController {
     private final CodeSettingsUseCases codeSettings;
     private final UpdateTopicUseCase updateTopicUseCase;
     private final ReorderTopicsUseCase reorderTopicsUseCase;
+    private final CurrentUserProvider currentUser;
 
     @GetMapping
     @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER')")
     public List<TopicTreeResponse> getTopicTree() {
-        return getTopicTreeUseCase.execute().stream()
+        var topics = currentUser.requireRoles().contains("CONTENT_AUTHOR")
+                ? getTopicTreeUseCase.execute() : getTopicTreeUseCase.executeForLearner();
+        return topics.stream()
                 .map(TopicTreeResponse::from)
                 .toList();
     }
@@ -52,7 +56,8 @@ public class TopicController {
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER')")
     public TopicResponse getTopic(@PathVariable("id") UUID id) {
-        return TopicResponse.from(getTopicUseCase.execute(id));
+        return TopicResponse.from(currentUser.requireRoles().contains("CONTENT_AUTHOR")
+                ? getTopicUseCase.execute(id) : getTopicUseCase.executeForLearner(id));
     }
 
     @PostMapping

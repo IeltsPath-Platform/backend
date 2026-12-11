@@ -90,6 +90,18 @@ class GlobalExceptionHandlerTest {
         assertThat(unavailable.getStatusCode().value()).isEqualTo(503);
         assertThat(unavailable.getBody().message()).contains("Đăng nhập tạm thời");
         assertThat(unavailable.getBody().code()).isEqualTo("LOGIN_TEMPORARILY_UNAVAILABLE");
+        assertThat(unavailable.getBody().details()).containsEntry("code", "LOGIN_TEMPORARILY_UNAVAILABLE");
+        assertThat(unavailable.getBody().message()).contains("Vui lòng thử lại sau.");
+    }
+
+    @Test
+    void untranslatedExceptionsUseVietnameseWithoutChangingTheirStatusOrReasonPhrase() {
+        when(request.getRequestURI()).thenReturn("/api/users/me");
+        var response = handler.handleBadRequest(new IllegalArgumentException("Invalid input"), request);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertThat(response.getBody().error()).isEqualTo("Yêu cầu không hợp lệ");
+        assertThat(response.getBody().message()).isEqualTo("Dữ liệu gửi lên không hợp lệ.");
     }
 
     @Test

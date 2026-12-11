@@ -35,7 +35,7 @@ All use q,size(1–50; default20),cursor,includeTotal,sort and CursorPage. Queue
 - Gateway requires configured shared Redis; monitoring snapshot TTL is fixed60 seconds.
 - Assessment uses existing assessment.user.base-url and AssessmentServiceTokenProvider for POST /internal/users/staff-directory/v1/lookup.
 - assessment.staff-directory.reconcile-enabled defaults true; reconcile-delay-ms and reconcile-initial-delay-ms default30000. Existing assessment.messaging consumer/retry properties apply to the durable directory queue and its replay registration. Context fixtures without a database can disable the scheduler.
-- New migrations only: Assessment V85__admin_search_and_staff_directory.sql; Learning V86__work_item_cursor_search.sql. No applied migration or Assessment V84-or-earlier was edited.
+- New migrations only: Assessment V85__admin_search_and_staff_directory.sql; Learning V87__work_item_cursor_search.sql. No applied migration or Assessment V84-or-earlier was edited.
 
 ## Integration and remaining verification
 
@@ -90,7 +90,7 @@ The appended inventory distinguishes worker additions from existing files it tou
 - `services/learning-service/src/main/java/com/ieltspath/learning/application/staff/usecase/SearchWorkItemsUseCase.java`
 - `services/learning-service/src/main/java/com/ieltspath/learning/infrastructure/config/SearchConfig.java`
 - `services/learning-service/src/main/java/com/ieltspath/learning/infrastructure/persistence/JdbcWorkItemSearch.java`
-- `services/learning-service/src/main/resources/db/migration/V86__work_item_cursor_search.sql`
+- `services/learning-service/src/main/resources/db/migration/V87__work_item_cursor_search.sql`
 - `services/learning-service/src/test/java/com/ieltspath/learning/api/staff/controller/WorkItemSearchControllerTest.java`
 - `services/learning-service/src/test/java/com/ieltspath/learning/infrastructure/persistence/WorkItemCursorSearchIntegrationTest.java`
 
