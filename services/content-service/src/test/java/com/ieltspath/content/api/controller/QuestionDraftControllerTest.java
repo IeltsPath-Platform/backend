@@ -7,6 +7,7 @@ import com.ieltspath.content.application.command.QuestionDraftItemPatch;
 import com.ieltspath.content.application.exception.SectionDraftException;
 import com.ieltspath.content.application.usecase.ApproveQuestionDraftUseCase;
 import com.ieltspath.content.application.usecase.EditDraftItemUseCase;
+import com.ieltspath.content.application.usecase.LessonQuestionDraftDetailUseCase;
 import com.ieltspath.content.application.usecase.RequestQuestionDraftUseCase;
 import com.ieltspath.content.domain.aggregate.AiDraft;
 import com.ieltspath.content.domain.exception.DraftItemNotFoundException;
@@ -32,6 +33,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.ArgumentCaptor.forClass;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -43,6 +45,7 @@ class QuestionDraftControllerTest {
     private final RequestQuestionDraftUseCase request = mock(RequestQuestionDraftUseCase.class);
     private final ApproveQuestionDraftUseCase approve = mock(ApproveQuestionDraftUseCase.class);
     private final EditDraftItemUseCase edit = mock(EditDraftItemUseCase.class);
+    private final LessonQuestionDraftDetailUseCase detail = mock(LessonQuestionDraftDetailUseCase.class);
     private final CurrentUserProvider currentUser = mock(CurrentUserProvider.class);
     private final UUID author = UUID.randomUUID();
     private final UUID id = UUID.randomUUID();
@@ -53,13 +56,36 @@ class QuestionDraftControllerTest {
     @BeforeEach
     void setUp() {
         when(currentUser.requireUserId()).thenReturn(author);
-        mockMvc = MockMvcBuilders.standaloneSetup(new QuestionDraftController(request, approve, edit, currentUser,
-                new ObjectMapper())).setControllerAdvice(new GlobalExceptionHandler()).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(new QuestionDraftController(request, approve, edit, detail,
+                currentUser, new ObjectMapper().findAndRegisterModules())).setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 
     private AiDraft ready() {
         return AiDraft.manual(DraftKind.QUESTIONS, author, "{\"items\":[{\"stem\":\"Q\"}],\"rejected\":[]}",
                 Instant.parse("2026-10-23T00:00:00Z"));
+    }
+
+    @Test
+    void aLessonDraftComesWithTheStateOfItsLessonAndSource() throws Exception {
+        when(detail.execute(author, id)).thenReturn(new LessonQuestionDraftDetailUseCase.Detail(ready(), false, "MISSING"));
+
+        mockMvc.perform(get("/api/content/admin/ai-drafts/questions/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.kind").value("QUESTIONS"))
+                .andExpect(jsonPath("$.sectionState").value("MISSING"))
+                .andExpect(jsonPath("$.sourceChanged").value(false))
+                .andExpect(jsonPath("$.result.items[0].stem").value("Q"));
+    }
+
+    @Test
+    void theOpenDraftRouteIsNeverTakenForADraftId() throws Exception {
+        UUID lessonId = UUID.randomUUID();
+        when(request.findOpen(author, lessonId)).thenReturn(ready());
+
+        mockMvc.perform(get("/api/content/admin/ai-drafts/questions/open?lessonId={lesson}", lessonId))
+                .andExpect(status().isOk());
+
+        verifyNoInteractions(detail);
     }
 
     @Test

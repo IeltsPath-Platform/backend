@@ -12,6 +12,7 @@ import com.ieltspath.content.application.port.ContentGenerationPort;
 import com.ieltspath.content.application.port.QuestionStemReader;
 import com.ieltspath.content.application.result.GenerationOutcome;
 import com.ieltspath.content.application.result.GenerationReply;
+import com.ieltspath.content.application.result.SectionQuestionRules;
 import com.ieltspath.content.domain.aggregate.ErrorType;
 import com.ieltspath.content.domain.aggregate.KnowledgePoint;
 import com.ieltspath.content.domain.repository.ErrorTypeRepository;
@@ -39,6 +40,8 @@ import java.util.stream.Collectors;
 public class QuestionDraftGenerator implements AiDraftGenerator {
 
     private static final Logger log = LoggerFactory.getLogger(QuestionDraftGenerator.class);
+    /** Questions of the knowledge point shown to the model so that it does not repeat them. */
+    private static final int MAX_SHOWN_STEMS = 30;
 
     private final ContentGenerationPort model;
     private final KnowledgePointRepository knowledgePoints;
@@ -46,16 +49,18 @@ public class QuestionDraftGenerator implements AiDraftGenerator {
     private final QuestionStemReader stems;
     private final ObjectMapper json;
     private final QuestionDraftLimits limits;
+    private final SourceQuestionWriter sourceWriter;
 
     public QuestionDraftGenerator(ContentGenerationPort model, KnowledgePointRepository knowledgePoints,
                                   ErrorTypeRepository errorTypes, QuestionStemReader stems, ObjectMapper json,
-                                  QuestionDraftLimits limits) {
+                                  QuestionDraftLimits limits, SectionQuestionRules sourceRules) {
         this.model = model;
         this.knowledgePoints = knowledgePoints;
         this.errorTypes = errorTypes;
         this.stems = stems;
         this.json = json;
         this.limits = limits;
+        this.sourceWriter = new SourceQuestionWriter(json, sourceRules);
     }
 
     @Override
@@ -70,6 +75,10 @@ public class QuestionDraftGenerator implements AiDraftGenerator {
                 .filter(found -> found.getStatus() == ContentStatus.ACTIVE)
                 .orElseThrow(() -> new ContentGenerationException(ContentGenerationException.FAILED,
                         "Điểm kiến thức không còn khả dụng"));
+
+        if (request.source() != null) {
+            return generateFromSource(request, point, stems.stemsOf(point.getId()), draft);
+        }
 
         List<ErrorType> codes = errorTypes.findApprovedActive();
         Set<String> activeCodes = codes.stream().map(ErrorType::getCode).collect(Collectors.toSet());
@@ -116,6 +125,38 @@ public class QuestionDraftGenerator implements AiDraftGenerator {
         result.set("items", accepted);
         result.set("rejected", rejected);
         return new GenerationOutcome(write(result), reply.model(), QuestionDraftPromptBuilder.VERSION);
+    }
+
+    /**
+     * Questions written from a passage or transcript of the lesson: the source and the knowledge point to practise reach
+     * the model, and every question is held to the rules of a question written from a source.
+     */
+    private GenerationOutcome generateFromSource(QuestionDraftRequest request, KnowledgePoint point,
+                                                 List<String> existingStems, AiDraft draft) {
+        var source = request.source();
+        com.fasterxml.jackson.databind.node.ArrayNode shown = json.createArrayNode();
+        existingStems.stream().limit(MAX_SHOWN_STEMS).forEach(stem -> shown.addObject().put("stem", stem));
+        String description = point.getDescription() == null ? "" : point.getDescription().strip();
+        String focus = point.getName() + (description.isEmpty() ? "" : ": " + description);
+        int count = Math.min(request.count(), limits.maxItemsPerRequest());
+        GenerationReply reply = model.generate(SourceQuestionPromptBuilder.build(json,
+                new SourceQuestionPromptBuilder.Request(source.type(), source.text(), null, request.instructions(),
+                        point.getSkill(), request.questionType(), count, focus, null), shown));
+        SourceQuestionWriter.Written written = sourceWriter.write(reply.text(), new SourceQuestionWriter.Context(
+                request.questionType(), point.getSkill(), source.text(),
+                existingStems.stream().map(stem -> new KnownQuestion(stem, List.of())).toList(), count));
+        // Only ids, counts and reason codes are logged: the source and the reply may carry what the author did not mean to share.
+        log.info("Lesson question draft {}: {} received, {} kept, rejected by reason {}", draft.getId(),
+                written.received(), written.accepted().size(), written.reasons());
+        if (written.accepted().isEmpty()) {
+            throw new ContentGenerationException("NO_USABLE_ITEMS", "Phản hồi của AI không có câu hỏi dùng được");
+        }
+        ObjectNode result = json.createObjectNode();
+        result.put("requested", request.count());
+        result.put("revision", 0);
+        result.set("items", written.accepted());
+        result.set("rejected", written.rejected());
+        return new GenerationOutcome(write(result), reply.model(), SourceQuestionPromptBuilder.VERSION);
     }
 
     /** Accepts a bare array or an object with "items", and tolerates code fences or prose around the JSON. */

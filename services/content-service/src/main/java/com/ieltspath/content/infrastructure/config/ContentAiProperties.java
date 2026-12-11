@@ -18,6 +18,7 @@ public class ContentAiProperties implements com.ieltspath.content.application.po
 
     public static class Ai {
         private final SectionQuestions sectionQuestions = new SectionQuestions();
+        private final LessonSources lessonSources = new LessonSources();
         /** Drafts claimed per scheduler run. Small, so generation does not starve the request threads. */
         private int batchSize = 2;
         /** A draft still generating after this long goes back to the queue. */
@@ -32,6 +33,7 @@ public class ContentAiProperties implements com.ieltspath.content.application.po
         private String quotaZone = "Asia/Ho_Chi_Minh";
 
         public SectionQuestions getSectionQuestions() { return sectionQuestions; }
+        public LessonSources getLessonSources() { return lessonSources; }
 
         public int getBatchSize() { return batchSize; }
         public void setBatchSize(int batchSize) { this.batchSize = batchSize; }
@@ -53,7 +55,7 @@ public class ContentAiProperties implements com.ieltspath.content.application.po
         private int maxCount = 10;
         private double duplicateThreshold = 0.8;
         private double sameAnswerThreshold = 0.5;
-        private int maxAnswerWords = 4;
+        private int maxAnswerWords = 3;
         private int maxCopiedWords = 12;
         private int maxStemChars = 400;
         private Duration readyTtl = Duration.ofDays(14);
@@ -76,6 +78,26 @@ public class ContentAiProperties implements com.ieltspath.content.application.po
         public void setMaxStemChars(int value) { maxStemChars = value; }
         public Duration getReadyTtl() { return readyTtl; }
         public void setReadyTtl(Duration value) { readyTtl = value; }
+    }
+
+    /** Questions written from a passage or transcript of a lesson: shorter sources are allowed, for fewer questions. */
+    public static class LessonSources {
+        private int minSourceWords = 40;
+        private int shortSourceWords = 80;
+        private int shortSourceMaxCount = 3;
+        private int maxCount = 10;
+        private int maxSourceChars = 20000;
+
+        public int getMinSourceWords() { return minSourceWords; }
+        public void setMinSourceWords(int value) { minSourceWords = value; }
+        public int getShortSourceWords() { return shortSourceWords; }
+        public void setShortSourceWords(int value) { shortSourceWords = value; }
+        public int getShortSourceMaxCount() { return shortSourceMaxCount; }
+        public void setShortSourceMaxCount(int value) { shortSourceMaxCount = value; }
+        public int getMaxCount() { return maxCount; }
+        public void setMaxCount(int value) { maxCount = value; }
+        public int getMaxSourceChars() { return maxSourceChars; }
+        public void setMaxSourceChars(int value) { maxSourceChars = value; }
     }
 
     public static class Llm {

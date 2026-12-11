@@ -74,7 +74,7 @@ import static org.mockito.Mockito.doThrow;
         CourseDraftCodec.class, CourseDraftAnalysisService.class, JdbcCourseCatalogReader.class,
         CreateCourseUseCase.class, UpdateCourseUseCase.class, CourseRepositoryAdapter.class,
         CoursePersistenceMapperImpl.class, CreateTopicUseCase.class, UpdateTopicUseCase.class,
-        TopicRepositoryAdapter.class, TopicPersistenceMapper.class, LessonAuthoringUseCase.class,
+        TopicRepositoryAdapter.class, TopicPersistenceMapper.class, LessonAuthoringUseCase.class, com.ieltspath.content.infrastructure.persistence.adapter.JdbcLessonSourceStore.class,
         LessonAuthoringRepositoryAdapter.class, ContentPackageRepositoryAdapter.class,
         ContentPackagePersistenceMapper.class, CreateContentPackageUseCase.class,
         CreateDraftPackageVersionUseCase.class, JdbcLearningContentReader.class,

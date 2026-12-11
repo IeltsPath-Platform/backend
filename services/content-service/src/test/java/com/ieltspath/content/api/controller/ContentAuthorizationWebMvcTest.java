@@ -187,6 +187,7 @@ class ContentAuthorizationWebMvcTest {
     @MockitoBean PublishQuestionVersionUseCase publishQuestionVersion;
     @MockitoBean ArchiveQuestionVersionUseCase archiveQuestionVersion;
     @MockitoBean LessonAuthoringUseCase lessonAuthoring;
+    @MockitoBean com.ieltspath.content.application.usecase.LessonQuestionSourcesUseCase lessonQuestionSources;
     @MockitoBean ListContentPackagesUseCase listPackages;
     @MockitoBean GetContentPackageDetailUseCase getPackageDetail;
     @MockitoBean CreateContentPackageUseCase createPackage;

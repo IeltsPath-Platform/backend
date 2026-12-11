@@ -53,6 +53,15 @@ be `ACTIVE`; an invalid set returns `422` with `details.code = LESSON_BLOCK_INVA
 `id`. `DELETE` at that path returns `204`. `PUT /api/content/admin/lessons/{lessonId}/blocks/order` accepts
 `{ "blockIds": ["<id>", "<id>"] }`, must include each block exactly once, and returns `204`.
 
+`POST /api/content/admin/lessons/{lessonId}/passages` with `{ "text": "<passage>" }` stores the text as a passage asset and adds
+it to the end of the lesson as an `ASSET` block in one step; it returns the lesson like `POST /blocks` (`201`). The text is 1 to
+50,000 characters, otherwise `400`; if the block cannot be added no asset is kept. It works on a published lesson too, as a text block does.
+
+`GET /api/content/admin/lessons/{lessonId}/question-sources` returns what an author needs to ask the AI for questions:
+`sources` (`assetId`, `blockId`, `sortOrder`, `type` `PASSAGE` or `TRANSCRIPT`, `words`, `excerpt` of 160 characters) for the
+passages with text and the audio with a transcript, in lesson order, and `points` (`knowledgePointId`, `sourceType`: `PASSAGE`,
+`TRANSCRIPT` or `null` when the point is not written from a text) for each knowledge point of the lesson.
+
 Block request fields are selected by `blockType`:
 
 ```json

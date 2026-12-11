@@ -113,11 +113,7 @@ public class PublishContentPackageUseCase {
                 if (!conflicts.isEmpty()) {
                     throw new QuestionAlreadyUsedException(conflicts);
                 }
-                QuestionPurpose requiredPurpose = switch (pkg.getPackageType()) {
-                    case MOCK_TEST, PRACTICE_TEST -> QuestionPurpose.EXAM;
-                    case PLACEMENT_TEST -> QuestionPurpose.PLACEMENT;
-                    default -> QuestionPurpose.LEARNING;
-                };
+                QuestionPurpose requiredPurpose = pkg.getPackageType().questionPurpose();
                 List<UUID> wrongPurpose = lessons.questionsWithWrongPurpose(targetVersion.getId(), requiredPurpose);
                 if (!wrongPurpose.isEmpty()) {
                     throw new QuestionPurposeMismatchException(requiredPurpose, wrongPurpose);

@@ -25,11 +25,17 @@ public final class QuestionDraftRequests {
             QuestionDifficulty difficulty,
             @Size(max = 500, message = "Hướng dẫn thêm không được dài quá 500 ký tự") String instructions,
             UUID lessonId,
-            UUID blockId
+            UUID blockId,
+            UUID sourceAssetId
     ) {
         public Request(UUID knowledgePointId, QuestionType questionType, int count, QuestionDifficulty difficulty,
                        String instructions) {
-            this(knowledgePointId, questionType, count, difficulty, instructions, null, null);
+            this(knowledgePointId, questionType, count, difficulty, instructions, null, null, null);
+        }
+
+        public Request(UUID knowledgePointId, QuestionType questionType, int count, QuestionDifficulty difficulty,
+                       String instructions, UUID lessonId, UUID blockId) {
+            this(knowledgePointId, questionType, count, difficulty, instructions, lessonId, blockId, null);
         }
     }
 

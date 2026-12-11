@@ -10,7 +10,10 @@ import com.ieltspath.content.application.command.QuestionDraftItemPatch;
 import com.ieltspath.content.application.command.QuestionDraftRequest;
 import com.ieltspath.content.application.port.QuestionStemReader;
 import com.ieltspath.content.application.exception.SectionDraftException;
+import com.ieltspath.content.application.result.SectionQuestionRules;
+import com.ieltspath.content.application.service.KnownQuestion;
 import com.ieltspath.content.application.service.QuestionDraftItems;
+import com.ieltspath.content.application.service.SectionQuestionChecks;
 import com.ieltspath.content.application.service.QuestionDraftValidator;
 import com.ieltspath.content.domain.aggregate.AiDraft;
 import com.ieltspath.content.domain.aggregate.ErrorType;
@@ -24,7 +27,9 @@ import com.ieltspath.content.domain.vo.DraftKind;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.nio.charset.StandardCharsets;
@@ -43,13 +48,15 @@ public class EditDraftItemUseCase {
     private final ErrorTypeRepository errorTypes;
     private final QuestionStemReader stems;
     private final ObjectMapper json;
+    private final SectionQuestionRules sourceRules;
 
     public EditDraftItemUseCase(AiDraftRepository drafts, ErrorTypeRepository errorTypes, QuestionStemReader stems,
-                                ObjectMapper json) {
+                                ObjectMapper json, SectionQuestionRules sourceRules) {
         this.drafts = drafts;
         this.errorTypes = errorTypes;
         this.stems = stems;
         this.json = json;
+        this.sourceRules = sourceRules;
     }
 
     public AiDraft edit(UUID author, UUID draftId, int index, QuestionDraftItemPatch patch) {
@@ -105,11 +112,8 @@ public class EditDraftItemUseCase {
         QuestionDraftRequest request = request(draft);
         ObjectNode candidate = QuestionDraftItems.toCandidate(current);
         apply(candidate, patch);
-        Set<String> known = stems.stemsOf(request.knowledgePointId()).stream().map(QuestionDraftItems::normalize)
-                .collect(Collectors.toCollection(HashSet::new));
-        for (int other = 0; other < items.size(); other++) if (other != index) known.add(QuestionDraftItems.normalize(items.get(other).path("stem").asText()));
-        Set<String> codes = errorTypes.findApprovedActive().stream().map(ErrorType::getCode).collect(Collectors.toSet());
-        String reason = QuestionDraftValidator.rejectionReason(candidate, request.questionType(), codes, known);
+        String reason = request.source() != null ? reasonFromSource(request, candidate, items, index)
+                : reasonFromKnowledgePoint(request, candidate, items, index);
         if (reason != null) throw new InvalidDraftItemException(reason);
         ObjectNode replacement = QuestionDraftItems.toItem(candidate, request.questionType(), request.difficulty());
         replacement.put("itemId", current.path("itemId").asText());
@@ -117,6 +121,29 @@ public class EditDraftItemUseCase {
         result.put("revision", result.path("revision").asInt() + 1);
         draft.replaceResult(write(result));
         return drafts.save(draft);
+    }
+
+    /** A question of the knowledge point alone: its shape and its stem against the stems the point and the draft hold. */
+    private String reasonFromKnowledgePoint(QuestionDraftRequest request, ObjectNode candidate, ArrayNode items, int index) {
+        Set<String> known = stems.stemsOf(request.knowledgePointId()).stream().map(QuestionDraftItems::normalize)
+                .collect(Collectors.toCollection(HashSet::new));
+        for (int other = 0; other < items.size(); other++) if (other != index) known.add(QuestionDraftItems.normalize(items.get(other).path("stem").asText()));
+        Set<String> codes = errorTypes.findApprovedActive().stream().map(ErrorType::getCode).collect(Collectors.toSet());
+        return QuestionDraftValidator.rejectionReason(candidate, request.questionType(), codes, known);
+    }
+
+    /** A question written from a source is held to the rules of a question of a section, against the text it was written from. */
+    private String reasonFromSource(QuestionDraftRequest request, ObjectNode candidate, ArrayNode items, int index) {
+        List<KnownQuestion> known = stems.stemsOf(request.knowledgePointId()).stream()
+                .map(stem -> new KnownQuestion(stem, List.of())).collect(Collectors.toCollection(ArrayList::new));
+        List<KnownQuestion> others = new ArrayList<>();
+        for (int other = 0; other < items.size(); other++) {
+            if (other != index) others.add(KnownQuestion.ofCandidate(QuestionDraftItems.toCandidate(items.get(other))));
+        }
+        String reason = SectionQuestionChecks.reason(candidate, request.questionType(), request.source().text(), known,
+                others, sourceRules.duplicateThreshold(), sourceRules.sameAnswerThreshold(), sourceRules.maxAnswerWords(),
+                sourceRules.maxCopiedWords(), sourceRules.maxStemChars());
+        return reason == null || !reason.contains(":") ? reason : reason.substring(0, reason.indexOf(':'));
     }
 
     private void ensureMetadata(AiDraft draft, ObjectNode result, ArrayNode items) {
