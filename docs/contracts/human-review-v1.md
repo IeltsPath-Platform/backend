@@ -246,7 +246,12 @@ validate recording keys against the learner's `speaking/{learnerId}/` folder, as
   "examinerId": "5b1f0c6e-3d0a-4a43-9c0e-0f1d9a7d2c11",
   "status": "DONE",
   "band": 6.5,
-  "criteria": [{"criterion": "coherence", "band": 6.0, "comment": "Progression is clear."}],
+  "criteria": [
+    {"criterion": "taskResponse", "band": 6.5, "comment": "The position is clear."},
+    {"criterion": "coherence", "band": 6.0, "comment": "Progression is clear."},
+    {"criterion": "lexical", "band": 6.5, "comment": "Vocabulary is appropriate."},
+    {"criterion": "grammar", "band": 7.0, "comment": "Sentences are accurate."}
+  ],
   "errorCodes": ["LINKER_MISUSE"],
   "feedback": "Develop the main position further.",
   "annotations": [
@@ -423,10 +428,22 @@ the dashboard tells the examiner why and that grading some late jobs opens it ag
 
 Role: `EXAMINER`. Overall and criterion bands are IELTS half-bands from 0 through 9.
 
+Writing Task 1/Task 2 completion requires exactly four distinct `criteria[].criterion` names:
+`taskResponse`, `coherence`, `lexical`, `grammar`. These are the names Learning maps to its rubric knowledge points
+(`TA`/`TR`, `CC`, `LR`, `GRA`); the rubric codes themselves are not accepted as HTTP criterion names.
+Unknown, duplicate, missing or null criteria return 400 with a Vietnamese message before the grade or any completion
+event is written. SHORT retains its checklist and Speaking retains `FC`, `LR`, `GRA`, `PR`.
+Saved drafts may remain incomplete; existing completed grades are not rewritten.
+
 ```json
 {
   "band": 6.5,
-  "criteria": [{"criterion": "coherence", "band": 6.0, "comment": "Progression is clear."}],
+  "criteria": [
+    {"criterion": "taskResponse", "band": 6.5, "comment": "The position is clear."},
+    {"criterion": "coherence", "band": 6.0, "comment": "Progression is clear."},
+    {"criterion": "lexical", "band": 6.5, "comment": "Vocabulary is appropriate."},
+    {"criterion": "grammar", "band": 7.0, "comment": "Sentences are accurate."}
+  ],
   "errorCodes": ["LINKER_MISUSE", "TENSE"],
   "feedback": "Develop the main position further.",
   "annotations": [

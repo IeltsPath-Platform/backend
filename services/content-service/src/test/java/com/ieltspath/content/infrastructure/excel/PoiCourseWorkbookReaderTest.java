@@ -80,7 +80,7 @@ class PoiCourseWorkbookReaderTest {
     void aMissingSheetIsReported() throws Exception {
         ReadResult result = read(TestWorkbooks.workbook().omitSheet("Tests").build());
 
-        assertEquals(List.of(new Issue("Tests", 0, "", "SHEET_MISSING", "The sheet Tests is missing.")),
+        assertEquals(List.of(new Issue("Tests", 0, "", "SHEET_MISSING", "Thiếu trang Tests. Vui lòng dùng đúng mẫu nhập.")),
                 result.issues());
     }
 
@@ -108,7 +108,7 @@ class PoiCourseWorkbookReaderTest {
 
         ReadResult result = read(file);
 
-        assertEquals(List.of(new Issue("Topics", 3, "name", "FORMULA_NOT_ALLOWED", "A cell holds a formula.")),
+        assertEquals(List.of(new Issue("Topics", 3, "name", "FORMULA_NOT_ALLOWED", "Ô chứa công thức. Vui lòng thay công thức bằng giá trị.")),
                 result.issues());
         assertEquals("", result.model().rows("Topics").get(0).get("name"));
     }

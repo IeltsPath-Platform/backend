@@ -3,6 +3,8 @@ package com.ieltspath.apigateway.security;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ieltspath.apigateway.error.GatewayErrorResponse;
+import com.ieltspath.apigateway.error.GatewayErrorMessages;
+import com.ieltspath.commonsecurity.header.SecurityHeaders;
 import com.ieltspath.commonsecurity.jwt.InternalJwtAuthorities;
 import com.ieltspath.commonsecurity.jwt.InternalJwtClaims;
 import com.ieltspath.commonsecurity.role.CanonicalRoles;
@@ -52,6 +54,8 @@ import java.util.Set;
 @Configuration
 @EnableConfigurationProperties({PublicEndpointProperties.class, AuthProperties.class, RevocationProperties.class})
 public class SecurityConfig {
+    private static final List<String> CORS_EXPOSED_HEADERS = List.of(
+            HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, HttpHeaders.DATE, SecurityHeaders.CORRELATION_ID);
 
     private static final List<HttpMethod> CORS_METHODS = List.of(
             HttpMethod.GET,
@@ -73,7 +77,8 @@ public class SecurityConfig {
         // Mot entry point cho moi 401: thieu token, token sai, token het han. Neu de oauth2ResourceServer dung entry
         // point mac dinh thi 401 do token het han khong co header CORS, browser giau response va web khong tu refresh token.
         ServerAuthenticationEntryPoint unauthorized = (exchange, exception) ->
-                writeError(exchange, objectMapper, authProperties, HttpStatus.UNAUTHORIZED, "Unauthorized");
+                writeError(exchange, objectMapper, authProperties, HttpStatus.UNAUTHORIZED,
+                        "Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.");
 
         return http
                 // Tat CSRF vi gateway dung stateless JWT, khong dung session/cookie form.
@@ -94,7 +99,8 @@ public class SecurityConfig {
                         .authenticationEntryPoint(unauthorized)
                         // Token hop le nhung khong du quyen -> 403.
                         .accessDeniedHandler((exchange, exception) ->
-                                writeError(exchange, objectMapper, authProperties, HttpStatus.FORBIDDEN, "Forbidden")))
+                                writeError(exchange, objectMapper, authProperties, HttpStatus.FORBIDDEN,
+                                        "Bạn không được phép truy cập trang này.")))
 
                 // Khong luu SecurityContext vao session; moi request tu xac thuc bang JWT.
                 .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
@@ -184,7 +190,7 @@ public class SecurityConfig {
         config.setAllowedOriginPatterns(allowedOriginPatterns(authProperties));
         config.setAllowedMethods(CORS_METHODS.stream().map(HttpMethod::name).toList());
         config.setAllowedHeaders(List.of("*"));
-        config.setExposedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, HttpHeaders.DATE));
+        config.setExposedHeaders(CORS_EXPOSED_HEADERS);
         config.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
@@ -247,7 +253,7 @@ public class SecurityConfig {
         GatewayErrorResponse body = new GatewayErrorResponse(
                 LocalDateTime.now(),
                 status.value(),
-                status.getReasonPhrase(),
+                GatewayErrorMessages.reasonPhrase(status),
                 message,
                 exchange.getRequest().getPath().value(),
                 null,
@@ -274,7 +280,7 @@ public class SecurityConfig {
         headers.setAccessControlAllowCredentials(true);
         headers.setAccessControlAllowMethods(CORS_METHODS);
         headers.setAccessControlAllowHeaders(List.of("*"));
-        headers.setAccessControlExposeHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE));
+        headers.setAccessControlExposeHeaders(CORS_EXPOSED_HEADERS);
         headers.setAccessControlMaxAge(3600L);
         headers.setVary(List.of(
                 HttpHeaders.ORIGIN,

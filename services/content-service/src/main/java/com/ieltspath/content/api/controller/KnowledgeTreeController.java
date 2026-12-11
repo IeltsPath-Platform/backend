@@ -23,13 +23,13 @@ public class KnowledgeTreeController {
     private final GetKnowledgeTreeHealthUseCase getKnowledgeTreeHealthUseCase;
 
     @GetMapping("/health")
-    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'EXAMINER')")
+    @PreAuthorize("hasRole('CONTENT_AUTHOR')")
     public KnowledgeTreeHealthResponse getKnowledgeTreeHealth() {
         return KnowledgeTreeHealthResponse.from(getKnowledgeTreeHealthUseCase.execute());
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'EXAMINER')")
+    @PreAuthorize("hasRole('CONTENT_AUTHOR')")
     public KnowledgeTreeResponse getKnowledgeTree(
             @RequestParam(value = "courseId", required = false) UUID courseId,
             @RequestParam(value = "skill", required = false) Skill skill,

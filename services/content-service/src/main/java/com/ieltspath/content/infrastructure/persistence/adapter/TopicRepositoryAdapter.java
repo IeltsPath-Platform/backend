@@ -46,6 +46,16 @@ public class TopicRepositoryAdapter implements TopicRepository {
     }
 
     @Override
+    public List<Topic> findAllVisibleToLearners() {
+        return topicJpaRepository.findAllVisibleToLearners().stream().map(mapper::toDomain).toList();
+    }
+
+    @Override
+    public Optional<Topic> findVisibleToLearnersById(UUID id) {
+        return topicJpaRepository.findVisibleToLearnersById(id).map(mapper::toDomain);
+    }
+
+    @Override
     public List<Topic> findAllByIds(Collection<UUID> ids) {
         return topicJpaRepository.findAllById(ids).stream().map(mapper::toDomain).toList();
     }
