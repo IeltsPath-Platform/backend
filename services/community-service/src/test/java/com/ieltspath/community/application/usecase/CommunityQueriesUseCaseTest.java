@@ -211,6 +211,82 @@ class CommunityQueriesUseCaseTest {
         verifyNoInteractions(profiles);
     }
 
+    @Test
+    void feedFallsBackToAnonymousAuthorsWhenProfileServiceIsUnavailable() {
+        UUID viewer = UUID.randomUUID();
+        UUID authorOne = UUID.randomUUID();
+        UUID authorTwo = UUID.randomUUID();
+        UUID reactor = UUID.randomUUID();
+        Instant created = Instant.parse("2026-12-10T10:00:00Z");
+        Post first = post(UUID.randomUUID(), authorOne, created);
+        Post second = post(UUID.randomUUID(), authorTwo, created.minusSeconds(10));
+        when(reads.feed(eq(viewer), isNull(), eq(false), eq(false), isNull(), isNull(), eq(11)))
+                .thenReturn(List.of(first, second));
+        when(reads.interactions(Set.of(first.getId(), second.getId()), viewer)).thenReturn(Map.of(
+                first.getId(), new PostInteractions(Map.of(), null, 0L, false, false, List.of(reactor))
+        ));
+        when(profiles.findProfiles(anySet())).thenThrow(
+                new com.ieltspath.community.domain.exception.CommunityUnavailableException(
+                        "Hồ sơ công khai tạm thời không tải được. Vui lòng thử lại sau."));
+
+        var result = queries.feed(new CommunityActor(viewer, false), null, false, false, null, null, 10);
+
+        assertEquals(2, result.content().size());
+        assertEquals(com.ieltspath.community.application.result.PublicProfile.anonymous(authorOne),
+                result.content().get(0).author());
+        assertEquals("Học viên", result.content().get(0).author().displayName());
+        assertEquals(List.of(com.ieltspath.community.application.result.PublicProfile.anonymous(reactor)),
+                result.content().get(0).recentReactors());
+        assertEquals(com.ieltspath.community.application.result.PublicProfile.anonymous(authorTwo),
+                result.content().get(1).author());
+    }
+
+    @Test
+    void postDetailAndCommentEnrichmentFallBackToAnonymousAuthorsWhenProfileServiceIsUnavailable() {
+        UUID viewer = UUID.randomUUID();
+        UUID author = UUID.randomUUID();
+        Instant created = Instant.parse("2026-12-10T10:00:00Z");
+        Post post = post(UUID.randomUUID(), author, created);
+        Comment comment = Comment.create(post.getId(), author, null, "comment body");
+        var postResult = com.ieltspath.community.application.result.PostResult.from(post, Map.of());
+        var commentResult = com.ieltspath.community.application.result.CommentResult.from(comment);
+
+        when(reads.interactions(Set.of(post.getId()), viewer)).thenReturn(Map.of());
+        when(reads.replyCounts(Set.of(comment.getId()), viewer)).thenReturn(Map.of());
+        when(commentReactions.interactions(Set.of(comment.getId()), viewer)).thenReturn(Map.of());
+        when(profiles.findProfiles(anySet())).thenThrow(
+                new com.ieltspath.community.domain.exception.CommunityUnavailableException(
+                        "Hồ sơ công khai tạm thời không tải được. Vui lòng thử lại sau."));
+
+        var enrichedPosts = queries.enrichPosts(new CommunityActor(viewer, false), List.of(postResult));
+        var enrichedComments = queries.enrichComments(new CommunityActor(viewer, false), List.of(commentResult));
+
+        assertEquals(1, enrichedPosts.size());
+        assertEquals(com.ieltspath.community.application.result.PublicProfile.anonymous(author),
+                enrichedPosts.getFirst().author());
+        assertEquals(1, enrichedComments.size());
+        assertEquals(com.ieltspath.community.application.result.PublicProfile.anonymous(author),
+                enrichedComments.getFirst().author());
+    }
+
+    @Test
+    void writeFollowUseCaseStillFailsWhenProfileServiceIsUnavailable() {
+        UUID viewer = UUID.randomUUID();
+        UUID target = UUID.randomUUID();
+        var socialRepo = mock(com.ieltspath.community.domain.repository.SocialRepository.class);
+        var outbox = mock(com.ieltspath.community.application.port.CommunityEventOutbox.class);
+        var tx = mock(org.springframework.transaction.support.TransactionTemplate.class);
+        var socialUseCase = new ManageSocialUseCase(socialRepo, posts, profiles, outbox, blocks, tx);
+
+        when(profiles.findProfiles(Set.of(target))).thenThrow(
+                new com.ieltspath.community.domain.exception.CommunityUnavailableException(
+                        "Hồ sơ công khai tạm thời không tải được. Vui lòng thử lại sau."));
+
+        assertThrows(com.ieltspath.community.domain.exception.CommunityUnavailableException.class,
+                () -> socialUseCase.follow(new CommunityActor(viewer, false), target));
+        verifyNoInteractions(socialRepo, outbox);
+    }
+
     private static Post post(UUID id, UUID author, Instant created) {
         return new Post(id, author, PostCategory.QUESTION, null, "body", ContentStatus.ACTIVE,
                 created, created, 0L);
