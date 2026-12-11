@@ -43,9 +43,10 @@ public class RecordGradingExpiryUseCase {
                 || !event.eventId().toString().equals(messageId)) {
             throw new IllegalArgumentException("Unsupported grading expiry event");
         }
+        NotificationCopy copy = NotificationCopy.forEventType(NotificationEventTypes.GRADING_CANCELLED);
         var notification = new Notification(event.eventId(), event.examinerId(), event.learnerId(),
                 NotificationEventTypes.GRADING_CANCELLED,
-                null, null, event.gradingJobId(), event.occurredAt(), null);
+                null, null, event.gradingJobId(), event.occurredAt(), null, copy.title(), copy.body(), null);
         if (!notifications.insertIfAbsent(event.eventId(), notification)) return Optional.empty();
         enqueuePush.execute(notification);
         return Optional.of(notification);

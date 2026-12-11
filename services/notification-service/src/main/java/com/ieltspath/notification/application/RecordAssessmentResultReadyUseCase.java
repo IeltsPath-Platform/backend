@@ -4,6 +4,7 @@ import com.ieltspath.events.assessment.AssessmentCompletedV2;
 import com.ieltspath.events.assessment.AssessmentMessaging;
 import com.ieltspath.notification.domain.repository.NotificationRepository;
 import com.ieltspath.notification.domain.vo.Notification;
+import com.ieltspath.notification.domain.vo.NotificationData;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,7 +43,8 @@ public class RecordAssessmentResultReadyUseCase {
         }
         if (!preferences.isEnabled(data.userId(), NotificationEventTypes.RESULT_READY)) return Optional.empty();
         var notice = new Notification(event.eventId(), data.userId(), data.userId(), NotificationEventTypes.RESULT_READY,
-                null, null, null, event.occurredAt(), null);
+                null, null, null, event.occurredAt(), null, null, null,
+                new NotificationData(null, null, null, data.attemptId()));
         if (!notifications.insertIfAbsent(event.eventId(), notice)) return Optional.empty();
         enqueuePush.execute(notice);
         return Optional.of(notice);

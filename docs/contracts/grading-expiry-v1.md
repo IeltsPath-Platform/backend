@@ -70,7 +70,8 @@ Three queues are bound to the routing key. **Both Assessment and the consumer de
 Queue `notification.grading-expiry.v1` (retry `….retry`, 30 seconds, dead-letter `….dlq`, at most 5 retries). Notification
 refuses an event that breaks the contract (a missing id, an event type other than the routing key, a `message-id` that is
 not the `eventId`) into the dead-letter queue, and otherwise stores one notification per `eventId`: `recipient` =
-`learnerId`, `actor` = `examinerId`, `gradingJobId` = the job, `eventType` = `assessment.grading-cancelled.v1`. It pushes
+`learnerId`, `actor` = `examinerId`, `gradingJobId` = the job, `eventType` = `assessment.grading-cancelled.v1`, with Vietnamese
+`title` and `body` from `NotificationCopy`. It pushes
 `{ id, actorId, eventType, gradingJobId, createdAt }` to the learner on `/user/queue/notifications`. The notice is **not**
 switched off by the community preferences and is not listed in `GET /api/notifications/preferences`. There is no e-mail
 channel for it.

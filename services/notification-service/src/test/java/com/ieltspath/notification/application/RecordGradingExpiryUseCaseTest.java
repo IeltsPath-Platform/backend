@@ -32,6 +32,9 @@ class RecordGradingExpiryUseCaseTest {
         assertEquals(event.learnerId(), stored.recipientId());
         assertEquals(event.examinerId(), stored.actorId());
         assertEquals(event.gradingJobId(), stored.gradingJobId());
+        NotificationCopy expectedCopy = NotificationCopy.forEventType(NotificationEventTypes.GRADING_CANCELLED);
+        assertEquals(expectedCopy.title(), stored.title());
+        assertEquals(expectedCopy.body(), stored.body());
     }
 
     @Test
