@@ -29,7 +29,7 @@ public class SessionController {
     @GetMapping
     public List<SessionResponse> list() {
         UUID currentSessionId = currentUserProvider.currentSessionId().orElse(null);
-        return listSessions.execute(currentUserProvider.requireUserId()).stream()
+        return listSessions.execute(currentUserProvider.requireUserId(), currentSessionId).stream()
                 .map(token -> toResponse(token, currentSessionId)).toList();
     }
 
