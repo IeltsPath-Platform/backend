@@ -56,6 +56,11 @@ import java.util.Map;
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    @ExceptionHandler(com.ieltspath.search.InvalidSearchException.class)
+    ResponseEntity<ErrorResponse> handleInvalidSearch(com.ieltspath.search.InvalidSearchException exception, HttpServletRequest request) {
+        return ResponseEntity.badRequest().body(errorBody(HttpStatus.BAD_REQUEST, exception.getMessage(), request,
+                Map.of("code", exception.code()), exception.code()));
+    }
     @ExceptionHandler(AsyncRequestNotUsableException.class)
     void handleClientAbort(AsyncRequestNotUsableException exception, HttpServletRequest request) {
         log.debug("Client disconnected before response completed path={} reason={}",
