@@ -41,7 +41,9 @@ public class VocabularyNotebookJdbcAdapter implements VocabularyNotebookReader {
         }
         if (Boolean.TRUE.equals(query.due())) where.append(" and (f.next_review_at is null or f.next_review_at<=:now)");
         if (Boolean.FALSE.equals(query.due())) where.append(" and f.next_review_at>:now");
-        if (Boolean.TRUE.equals(query.learned())) where.append(" and (f.review_count>0 or f.leitner_box>=2)");
+        if (Boolean.TRUE.equals(query.learned())) where.append(Boolean.TRUE.equals(query.due())
+                ? " and (f.review_count>0 or f.leitner_box>=2)" // due-review queue still includes words answered wrong
+                : " and f.leitner_box>=2");
         if (Boolean.FALSE.equals(query.learned())) where.append(" and f.review_count=0 and f.leitner_box=1");
         if (query.topicId() != null) { where.append(" and s.topic_id=:topicId"); params.addValue("topicId", query.topicId()); }
         if (query.setId() != null) {
@@ -85,7 +87,7 @@ public class VocabularyNotebookJdbcAdapter implements VocabularyNotebookReader {
                        count(*) filter(where leitner_box=2) familiar,
                        count(*) filter(where leitner_box=3) learning,
                        count(*) filter(where leitner_box in (4,5)) mastered,
-                       count(*) filter(where review_count>0 or leitner_box>=2) learned_count,
+                       count(*) filter(where leitner_box>=2) learned_count,
                        (select count(*) from vocabulary_senses s join vocabulary_items i on i.id=s.vocabulary_item_id
                         where s.status='ACTIVE' and i.status='ACTIVE') catalog_total,
                        count(*) filter(where next_review_at is null or next_review_at<=:now) due_now,
@@ -93,7 +95,7 @@ public class VocabularyNotebookJdbcAdapter implements VocabularyNotebookReader {
                        count(*) filter(where last_reviewed_at>=:today and last_reviewed_at<:tomorrow) reviewed_today,
                        min(next_review_at) filter(where next_review_at>:now) next_due,
                        count(*) filter(where leitner_box=1 and review_count=0) new_count,
-                       count(*) filter(where leitner_box<4 and (review_count>0 or leitner_box>=2)) in_progress_count,
+                       count(*) filter(where leitner_box in (2,3) or (leitner_box=1 and review_count>0)) in_progress_count,
                        count(*) filter(where (review_count>0 or leitner_box>=2)
                                        and (next_review_at is null or next_review_at<=:now)) due_review_count
                 from flashcards

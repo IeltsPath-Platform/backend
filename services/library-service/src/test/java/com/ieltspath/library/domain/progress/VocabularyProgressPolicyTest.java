@@ -11,10 +11,10 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 class VocabularyProgressPolicyTest {
-    @Test void learnedIncludesReviewedOrAtLeastFamiliarCards() {
-        assertTrue(VocabularyProgressPolicy.isLearned(1, 1));
-        assertTrue(VocabularyProgressPolicy.isLearned(0, 2));
-        assertFalse(VocabularyProgressPolicy.isLearned(0, 1));
+    @Test void learnedOnlyAfterACorrectAnswerMovesTheCardPastBoxOne() {
+        assertFalse(VocabularyProgressPolicy.isLearned(1));
+        assertTrue(VocabularyProgressPolicy.isLearned(2));
+        assertTrue(VocabularyProgressPolicy.isLearned(5));
     }
 
     @Test void weekStartsMondayAndUsesTheRequestedZone() {

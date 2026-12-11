@@ -139,7 +139,7 @@ class VocabularyNotebookJdbcIntegrationTest {
         assertEquals(3, summary.inProgressCount());
         assertEquals(2, summary.mastered());
         assertEquals(summary.total(), summary.newCount() + summary.inProgressCount() + summary.mastered());
-        assertEquals(5, summary.learnedCount());
+        assertEquals(4, summary.learnedCount());
         assertEquals(4, summary.dueNow());
         assertEquals(3, summary.dueReviewCount());
 

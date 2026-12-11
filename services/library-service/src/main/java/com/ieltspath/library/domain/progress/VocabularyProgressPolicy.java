@@ -13,8 +13,9 @@ import java.util.Set;
 public final class VocabularyProgressPolicy {
     private VocabularyProgressPolicy() {}
 
-    public static boolean isLearned(int reviewCount, int leitnerBox) {
-        return reviewCount > 0 || leitnerBox >= 2;
+    /** A word counts as learned once it has been answered correctly and not failed since: Leitner box 2 or higher. */
+    public static boolean isLearned(int leitnerBox) {
+        return leitnerBox >= 2;
     }
 
     public static WeekWindow weekWindow(LocalDate today, ZoneId timezone) {

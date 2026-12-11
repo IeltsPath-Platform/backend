@@ -39,10 +39,9 @@ public class VocabularyProgressJdbcAdapter implements VocabularyProgressReader {
 
     @Override
     public long weeklyProgress(UUID userId, Instant start, Instant endExclusive) {
-        String sql = "select count(distinct sense_id) from ("
-                + "select vocabulary_sense_id sense_id from flashcards where user_id=:user and source_type='VOCABULARY_SENSE' and status='ACTIVE' and created_at>=:start and created_at<:end "
-                + "union all select vocabulary_sense_id from flashcard_review_events where user_id=:user and vocabulary_sense_id is not null and reviewed_at>=:start and reviewed_at<:end"
-                + ") activity";
+        // A word counts toward the week once it has been answered correctly; adding a card or a wrong answer does not.
+        String sql = "select count(distinct vocabulary_sense_id) from flashcard_review_events where user_id=:user and correct "
+                + "and vocabulary_sense_id is not null and reviewed_at>=:start and reviewed_at<:end";
         return jdbc.queryForObject(sql, new MapSqlParameterSource().addValue("user", userId)
                 .addValue("start", Timestamp.from(start)).addValue("end", Timestamp.from(endExclusive)), Long.class);
     }
@@ -65,7 +64,7 @@ public class VocabularyProgressJdbcAdapter implements VocabularyProgressReader {
                 + "join vocabulary_items i on i.id=s.vocabulary_item_id and i.status='ACTIVE' and s.status='ACTIVE' "
                 + "left join flashcards f on f.vocabulary_sense_id=s.id and f.user_id=:user and f.source_type='VOCABULARY_SENSE' and f.status='ACTIVE' "
                 + "where s.cefr_level is not null) "
-                + "select l.cefr,count(c.id) total,count(c.id) filter(where coalesce(c.review_count,0)>0 or coalesce(c.leitner_box,1)>=2) learned, "
+                + "select l.cefr,count(c.id) total,count(c.id) filter(where coalesce(c.leitner_box,1)>=2) learned, "
                 + "count(c.id) filter(where c.leitner_box in (2,3)) learning, "
                 + "count(c.id) filter(where c.next_review_at is not null and c.next_review_at<=:now) needs_review "
                 + "from levels l left join catalog c on c.cefr_level=l.cefr group by l.cefr,l.ord order by l.ord";
@@ -90,7 +89,7 @@ public class VocabularyProgressJdbcAdapter implements VocabularyProgressReader {
                 + "join vocabulary_items i on i.id=s.vocabulary_item_id and i.status='ACTIVE' "
                 + "left join flashcards f on f.vocabulary_sense_id=s.id and f.user_id=:user and f.source_type='VOCABULARY_SENSE' and f.status='ACTIVE' "
                 + "left join review_by_sense r on r.vocabulary_sense_id=s.id where t.status='ACTIVE'" + setFilter + ") "
-                + "select topic_id,name,count(*) total,count(*) filter(where review_count>0 or leitner_box>=2) learned,"
+                + "select topic_id,name,count(*) total,count(*) filter(where leitner_box>=2) learned,"
                 + "max(last_review) last_review from topic_senses group by topic_id,name order by max(last_review) desc nulls last,name";
         return jdbc.query(sql, params, (rs, row) -> new TopicCounts(rs.getObject("topic_id", UUID.class), rs.getString("name"),
                 rs.getLong("total"), rs.getLong("learned"), instant(rs, "last_review")));
@@ -106,7 +105,7 @@ public class VocabularyProgressJdbcAdapter implements VocabularyProgressReader {
         }
         String sql = "select s.id sense_id,i.id item_id,i.lemma,s.vietnamese_meaning from vocabulary_senses s "
                 + "join vocabulary_items i on i.id=s.vocabulary_item_id and i.status='ACTIVE' where s.topic_id=:topic and s.status='ACTIVE'" + setFilter
-                + " and not exists(select 1 from flashcards f where f.user_id=:user and f.vocabulary_sense_id=s.id and f.source_type='VOCABULARY_SENSE' and f.status='ACTIVE' and (f.review_count>0 or f.leitner_box>=2)) "
+                + " and not exists(select 1 from flashcards f where f.user_id=:user and f.vocabulary_sense_id=s.id and f.source_type='VOCABULARY_SENSE' and f.status='ACTIVE' and f.leitner_box>=2) "
                 + "order by i.normalized_lemma,s.sort_order,s.id limit 5";
         return jdbc.query(sql, params, (rs, row) -> new TopicProgressResult.NextWord(rs.getObject("sense_id", UUID.class),
                 rs.getObject("item_id", UUID.class), rs.getString("lemma"), rs.getString("vietnamese_meaning")));
