@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
@@ -48,6 +49,9 @@ public class SubscriptionJpaEntity {
 
     @Column(name = "human_grading_credits_used", nullable = false)
     private int humanGradingCreditsUsed;
+
+    @Column(name = "human_grading_credits_day")
+    private LocalDate humanGradingCreditsDay;
 
     @Column(name = "cancelled_at")
     private Instant cancelledAt;

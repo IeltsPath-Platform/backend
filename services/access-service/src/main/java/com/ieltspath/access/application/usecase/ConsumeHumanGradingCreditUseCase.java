@@ -135,7 +135,10 @@ public class ConsumeHumanGradingCreditUseCase {
         Subscription subscription = subscriptionRepository.findById(consumption.subscriptionId())
                 .orElseThrow(() -> new IllegalStateException("Consumed subscription no longer exists"));
         if (consumption.creditSpent()) {
-            subscription.refundHumanGradingCredit();
+            // A credit spent on an earlier day was already replaced by that day's fresh allowance.
+            java.time.LocalDate consumedDay = Subscription.quotaDay(
+                    consumptionRepository.consumedAt(command.submissionId()).orElseGet(java.time.Instant::now));
+            subscription.refundHumanGradingCredit(consumedDay);
             subscriptionRepository.save(subscription);
         }
         int remaining = subscription.getRemainingCredits();

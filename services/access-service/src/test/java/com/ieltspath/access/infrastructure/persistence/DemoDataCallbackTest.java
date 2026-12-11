@@ -46,7 +46,7 @@ class DemoDataCallbackTest {
             assertEquals(2, count(postgres, "SELECT count(*) FROM point_wallets"));
             assertEquals(1, count(postgres, "SELECT count(*) FROM subscriptions s JOIN plans p ON p.id = s.plan_id "
                     + "WHERE s.user_id = '" + PREMIUM + "' AND p.code = 'PREMIUM' AND s.status = 'ACTIVE' "
-                    + "AND s.human_grading_credits_total = 12 AND s.ends_at - s.starts_at = interval '90 days'"));
+                    + "AND s.human_grading_credits_total = 8 AND s.ends_at - s.starts_at = interval '90 days'"));
             assertEquals(1, count(postgres, "SELECT count(*) FROM subscriptions"));
         }
     }

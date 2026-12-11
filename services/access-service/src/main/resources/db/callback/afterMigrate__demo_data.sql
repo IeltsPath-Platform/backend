@@ -41,10 +41,10 @@ FROM (VALUES ('00000000-0000-0000-0000-000000002012'::uuid, '00000000-0000-0000-
 WHERE '${demoData}' = 'true'
 ON CONFLICT DO NOTHING;
 
--- premium@ielts.demo: Premium for 90 days from the first run, with the 12 examiner gradings of the 90-day key.
+-- premium@ielts.demo: Premium for 90 days from the first run, with the 8 daily examiner gradings of the 90-day key.
 INSERT INTO subscriptions (id, user_id, plan_id, status, starts_at, ends_at, source_type, human_grading_credits_total)
 SELECT '00000000-0000-0000-0000-000000002013'::uuid, '00000000-0000-0000-0000-000000001013'::uuid, plan.id, 'ACTIVE',
-       now(), now() + interval '90 days', 'ADMIN', 12
+       now(), now() + interval '90 days', 'ADMIN', 8
 FROM plans plan
 WHERE plan.code = 'PREMIUM' AND '${demoData}' = 'true'
 ON CONFLICT DO NOTHING;

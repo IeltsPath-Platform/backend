@@ -98,9 +98,12 @@ Role `CUSTOMER`, own essays only. Both calls forward the learner's bearer token.
 the examiner from `GET /api/users/examiners`, see [`user-internal-v1.md`](user-internal-v1.md)); `202`,
 `{ "reviewSubmissionId": "…", "status": "REQUESTED" }`.
 The essay (lesson block or Practice) must be `GRADED`, or `AWAITING_EXAMINER` when it was sent straight to an examiner (no AI grade); any other status answers `409 NOT_REVIEWABLE`. Learning asks Access to consume one human-grading credit for the
-essay (idempotent by essay id), then asks Assessment for the review below. An active Premium subscription can use the
-credits granted by its package (4 for 30 days or 12 for 90 days); each accepted request spends one credit. A credit is given
-back only when this call spent it (`charged: true` in the Access
+essay (idempotent by essay id), then asks Assessment for the review below. An active Premium subscription has a daily allowance
+of credits (4 per day for the 30-day package, 8 per day for the 90-day package; the day runs from 00:00 to 24:00 in
+`Asia/Ho_Chi_Minh` and the count starts over each day, nothing carries over); each accepted request spends one credit.
+Extending a subscription with another key adds days but keeps the larger daily allowance of the two. The counter is
+shared by every flow that asks a teacher to grade (lesson and Practice writing, free writing, Speaking, topic-test essays
+and mock tests). A credit is given back only when this call spent it (`charged: true` in the Access
 answer) and Assessment refused the review outright (a 4xx answer: nothing was created,
 for example `EXAMINER_UNAVAILABLE`: the learner then asks again with another examiner and the credit is spent again).
 A timeout, a server error or a lost connection may have left the review behind, so Learning asks once more with the same
