@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
@@ -107,6 +109,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> methodNotAllowed(
             HttpRequestMethodNotSupportedException exception, HttpServletRequest request) {
         return error(HttpStatus.METHOD_NOT_ALLOWED, "Phương thức này không được hỗ trợ.", request, null);
+    }
+
+    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
+    public ResponseEntity<ErrorResponse> resourceNotFound(
+            Exception exception, HttpServletRequest request) {
+        return error(HttpStatus.NOT_FOUND, "Không tìm thấy tài nguyên yêu cầu.", request, null);
     }
 
     /** A query parameter that is missing or cannot be read is the caller's mistake, not a server error. */
