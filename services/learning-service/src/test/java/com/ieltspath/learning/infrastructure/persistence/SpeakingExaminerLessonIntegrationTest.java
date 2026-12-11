@@ -383,7 +383,10 @@ class SpeakingExaminerLessonIntegrationTest {
 
         assertThat(applyResult.execute(graded(review, submission, "6.5", "6.5", "6.5", "6.5"))).isTrue();
 
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM speaking_examiner_outcomes", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM speaking_examiner_outcomes WHERE submission_id = ?",
+                Long.class, submission)).isEqualTo(1L);
+        assertThat(jdbc.queryForObject("SELECT overall_band FROM speaking_examiner_outcomes WHERE submission_id = ?",
+                BigDecimal.class, submission)).isEqualByComparingTo("6.5");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM kp_evidence WHERE user_id = ?", Long.class, USER)).isZero();
     }
 

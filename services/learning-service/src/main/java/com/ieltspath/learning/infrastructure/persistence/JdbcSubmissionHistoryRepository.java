@@ -63,9 +63,12 @@ public class JdbcSubmissionHistoryRepository implements SubmissionHistoryReposit
                 WHERE a.user_id = ? AND a.origin = 'LESSON' AND a.submitted_at IS NOT NULL
                 UNION ALL
                 SELECT 'WRITING', s.id, s.submitted_at, 'WRITING', s.prompt_snapshot->>'task', s.prompt_snapshot->>'stem',
-                       s.overall_band, NULL, NULL, NULL, s.passed, s.status, s.lesson_id, lp.topic_id, NULL, NULL, NULL, s.revision_no,
+                       COALESCE(ho.overall_band, s.overall_band), NULL, NULL, NULL, COALESCE(ho.passed, s.passed),
+                       CASE WHEN ho.submission_id IS NOT NULL THEN 'GRADED' ELSE s.status END,
+                       s.lesson_id, lp.topic_id, NULL, NULL, NULL, s.revision_no,
                        NULL
                 FROM lesson_writing_submissions s
+                LEFT JOIN human_review_outcomes ho ON ho.submission_id = s.id
                 LEFT JOIN lesson_progress lp ON lp.user_id = s.user_id AND lp.lesson_id = s.lesson_id
                 WHERE s.user_id = ? AND s.source IN ('LESSON_BLOCK', 'PRACTICE_ITEM') AND s.status <> 'FAILED'
                 UNION ALL
@@ -101,11 +104,13 @@ public class JdbcSubmissionHistoryRepository implements SubmissionHistoryReposit
         if ("WRITING".equals(skill)) {
             return jdbc.query("""
                     SELECT 'WRITING' AS kind, s.id, s.submitted_at AS at, 'WRITING' AS skill, s.prompt_snapshot->>'task' AS task,
-                           s.prompt_snapshot->>'stem' AS stem, s.overall_band AS band, NULL::double precision AS percent,
-                           NULL::integer AS correct_count, NULL::integer AS total_count, s.passed, s.status,
+                           s.prompt_snapshot->>'stem' AS stem, COALESCE(ho.overall_band, s.overall_band) AS band, NULL::double precision AS percent,
+                           NULL::integer AS correct_count, NULL::integer AS total_count, COALESCE(ho.passed, s.passed) AS passed,
+                           CASE WHEN ho.submission_id IS NOT NULL THEN 'GRADED' ELSE s.status END AS status,
                            NULL::uuid AS lesson_id, NULL::uuid AS topic_id, NULL::uuid AS course_id, NULL::uuid AS attempt_id,
                            NULL::uuid AS package_version_id, s.revision_no, NULL::integer[] AS part_nos
                     FROM lesson_writing_submissions s
+                    LEFT JOIN human_review_outcomes ho ON ho.submission_id = s.id
                     WHERE s.user_id = ? AND s.source = 'FREE_WRITING' AND s.status <> 'FAILED'
                     ORDER BY s.submitted_at DESC, s.id
                     LIMIT ? OFFSET ?
@@ -116,13 +121,15 @@ public class JdbcSubmissionHistoryRepository implements SubmissionHistoryReposit
             // still says which parts it covered.
             return jdbc.query("""
                     SELECT 'SPEAKING' AS kind, p.id, p.created_at AS at, 'SPEAKING' AS skill, p.scope AS task,
-                           p.prompt_snapshot->>'title' AS stem, %s AS band, NULL::double precision AS percent,
-                           NULL::integer AS correct_count, NULL::integer AS total_count, NULL::boolean AS passed, p.status,
+                           p.prompt_snapshot->>'title' AS stem, COALESCE(o.overall_band::numeric(2,1), %s) AS band, NULL::double precision AS percent,
+                           NULL::integer AS correct_count, NULL::integer AS total_count, NULL::boolean AS passed,
+                           CASE WHEN o.submission_id IS NOT NULL THEN 'GRADED' ELSE p.status END AS status,
                            NULL::uuid AS lesson_id, NULL::uuid AS topic_id, NULL::uuid AS course_id, NULL::uuid AS attempt_id,
                            p.package_version_id, NULL::integer AS revision_no,
                            (SELECT array_agg(DISTINCT r.part_no ORDER BY r.part_no) FROM speaking_recordings r
                             WHERE r.submission_id = p.id) AS part_nos
                     FROM speaking_submissions p
+                    LEFT JOIN speaking_examiner_outcomes o ON o.submission_id = p.id
                     WHERE p.user_id = ? AND p.lesson_id IS NULL AND p.status NOT IN ('UPLOADING', 'ABANDONED')
                     ORDER BY p.created_at DESC, p.id
                     LIMIT ? OFFSET ?

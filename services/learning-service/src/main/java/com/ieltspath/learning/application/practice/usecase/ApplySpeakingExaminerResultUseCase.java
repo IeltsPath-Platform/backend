@@ -136,8 +136,6 @@ public class ApplySpeakingExaminerResultUseCase {
         if (deletedUsers != null && deletedUsers.isDeleted(learnerId)) return true;
         SpeakingSubmission answer = submissions.findOwned(result.sourceSubmissionId(), learnerId)
                 .orElseThrow(() -> new IllegalArgumentException("the source submission is not the learner's Speaking answer"));
-        // Outside a lesson's practice attempt nothing is recorded: the learner reads the review itself.
-        if (answer.practiceAttemptId() == null) return true;
         if (outcomes.find(answer.id()).isPresent()) return true;
 
         List<Mark> marks = result.criteria().stream().map(c -> new Mark(c.criterion(), c.band())).toList();
@@ -145,7 +143,8 @@ public class ApplySpeakingExaminerResultUseCase {
         if (overall == null) throw new IllegalArgumentException("the Speaking review has no criterion band");
         LearningContentClient.Rubric rubric = content.getActiveRubric("SPEAKING");
         String signals = signalsOf(result, rubric);
-        Reads reads = readContent(result, answer, rubric);
+        // Outside a lesson's practice attempt nothing moves mastery; only the examiner outcome is kept for history.
+        Reads reads = answer.practiceAttemptId() == null ? null : readContent(result, answer, rubric);
 
         transaction.executeWithoutResult(status -> {
             lock.lock(learnerId);

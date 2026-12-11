@@ -135,6 +135,63 @@ class JdbcSubmissionHistoryIntegrationTest {
     }
 
     @Test
+    void examinerOutcomesUpdateStatusAndBandInCourseAndFreeSubmissionHistory() {
+        UUID learner = UUID.randomUUID();
+        UUID courseEssay = insertEssay(learner, 3, "LESSON_BLOCK", "AWAITING_EXAMINER");
+        UUID freeEssay = insertEssay(learner, 2, "FREE_WRITING", "AWAITING_EXAMINER");
+        UUID courseSpeaking = insertSpeaking(learner, 2, true, "AWAITING_EXAMINER");
+        UUID freeSpeaking = insertSpeaking(learner, 1, false, "AWAITING_EXAMINER");
+
+        Entry courseEssayBefore = repository.findCourse(learner, 20, 0).stream()
+                .filter(e -> e.id().equals(courseEssay)).findFirst().orElseThrow();
+        assertEquals("AWAITING_EXAMINER", courseEssayBefore.status());
+        assertNull(courseEssayBefore.band());
+        assertNull(courseEssayBefore.passed());
+
+        Entry courseSpeakingBefore = repository.findCourse(learner, 20, 0).stream()
+                .filter(e -> e.id().equals(courseSpeaking)).findFirst().orElseThrow();
+        assertEquals("AWAITING_EXAMINER", courseSpeakingBefore.status());
+        assertNull(courseSpeakingBefore.band());
+
+        Entry freeEssayBefore = repository.findFree(learner, "WRITING", 20, 0).getFirst();
+        assertEquals("AWAITING_EXAMINER", freeEssayBefore.status());
+        assertNull(freeEssayBefore.band());
+
+        Entry freeSpeakingBefore = repository.findFree(learner, "SPEAKING", 20, 0).getFirst();
+        assertEquals("AWAITING_EXAMINER", freeSpeakingBefore.status());
+        assertNull(freeSpeakingBefore.band());
+
+        jdbc.update("""
+                INSERT INTO human_review_outcomes (review_submission_id, user_id, submission_id, study_points, overall_band, passed)
+                VALUES (?, ?, ?, '[]'::jsonb, 7.5, true), (?, ?, ?, '[]'::jsonb, 6.5, false)
+                """, UUID.randomUUID(), learner, courseEssay, UUID.randomUUID(), learner, freeEssay);
+        jdbc.update("""
+                INSERT INTO speaking_examiner_outcomes (submission_id, user_id, review_submission_id, overall_band, signals)
+                VALUES (?, ?, ?, 7.0, '{}'::jsonb), (?, ?, ?, 6.0, '{}'::jsonb)
+                """, courseSpeaking, learner, UUID.randomUUID(), freeSpeaking, learner, UUID.randomUUID());
+
+        Entry courseEssayAfter = repository.findCourse(learner, 20, 0).stream()
+                .filter(e -> e.id().equals(courseEssay)).findFirst().orElseThrow();
+        assertEquals("GRADED", courseEssayAfter.status());
+        assertEquals(new BigDecimal("7.5"), courseEssayAfter.band());
+        assertEquals(Boolean.TRUE, courseEssayAfter.passed());
+
+        Entry courseSpeakingAfter = repository.findCourse(learner, 20, 0).stream()
+                .filter(e -> e.id().equals(courseSpeaking)).findFirst().orElseThrow();
+        assertEquals("GRADED", courseSpeakingAfter.status());
+        assertEquals(new BigDecimal("7.0"), courseSpeakingAfter.band());
+
+        Entry freeEssayAfter = repository.findFree(learner, "WRITING", 20, 0).getFirst();
+        assertEquals("GRADED", freeEssayAfter.status());
+        assertEquals(new BigDecimal("6.5"), freeEssayAfter.band());
+        assertEquals(Boolean.FALSE, freeEssayAfter.passed());
+
+        Entry freeSpeakingAfter = repository.findFree(learner, "SPEAKING", 20, 0).getFirst();
+        assertEquals("GRADED", freeSpeakingAfter.status());
+        assertEquals(new BigDecimal("6.0"), freeSpeakingAfter.band());
+    }
+
+    @Test
     void aFreeSpeakingLineIsNamedByTheTitleKeptWhenItWasOpenedAndListsItsParts() {
         UUID learner = UUID.randomUUID();
         SpeakingSubmission opened = SpeakingSubmission.start(UUID.randomUUID(), learner, UUID.randomUUID(), UUID.randomUUID(),
@@ -332,15 +389,18 @@ class JdbcSubmissionHistoryIntegrationTest {
      */
     private static UUID insertSpeaking(UUID learner, int daysAgo, boolean inLesson, String status) {
         UUID id = UUID.randomUUID();
+        boolean awaitingExaminer = "AWAITING_EXAMINER".equals(status);
         jdbc.update("""
                 INSERT INTO speaking_submissions (id, user_id, request_id, package_version_id, scope, status, point_cost,
                     consent_at, created_at, updated_at, lesson_id, practice_attempt_id, overall_band, result,
-                    debit_ledger_entry_id)
-                VALUES (?, ?, ?, ?, 'FULL', ?, 5, now(), now() - make_interval(days => ?), now(), ?, ?, 6.0,
+                    debit_ledger_entry_id, grading_mode)
+                VALUES (?, ?, ?, ?, 'FULL', ?, 5, now(), now() - make_interval(days => ?), now(), ?, ?, ?,
                     CASE WHEN ? IN ('GRADED', 'PAYMENT_PENDING') THEN CAST('{}' AS jsonb) END,
-                    CASE WHEN ? = 'GRADED' THEN ? END)
+                    CASE WHEN ? = 'GRADED' THEN ? END, ?)
                 """, id, learner, UUID.randomUUID(), UUID.randomUUID(), status, daysAgo,
-                inLesson ? UUID.randomUUID() : null, inLesson ? UUID.randomUUID() : null, status, status, UUID.randomUUID());
+                inLesson ? UUID.randomUUID() : null, inLesson ? UUID.randomUUID() : null,
+                awaitingExaminer ? null : new BigDecimal("6.0"), status, status, UUID.randomUUID(),
+                awaitingExaminer ? "EXAMINER" : "AI");
         return id;
     }
 
