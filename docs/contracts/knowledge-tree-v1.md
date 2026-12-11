@@ -44,7 +44,7 @@ run from a higher level to a lower one; `invalidIds` then lists the neighbours t
 
 ## Check the graph
 
-`GET /api/content/knowledge-tree/health` requires `CONTENT_AUTHOR` or `EXAMINER`. It checks the active
+`GET /api/content/knowledge-tree/health` requires `CONTENT_AUTHOR`. It checks the active
 points and the edges between active points and returns:
 
 ```json
@@ -69,7 +69,7 @@ with a transaction-scoped advisory lock so concurrent replacements cannot introd
 
 ## Read the knowledge tree
 
-`GET /api/content/knowledge-tree` requires `CONTENT_AUTHOR` or `EXAMINER`.
+`GET /api/content/knowledge-tree` requires `CONTENT_AUTHOR`; an `EXAMINER` receives `403`.
 
 Optional query parameters:
 
@@ -77,7 +77,7 @@ Optional query parameters:
 | --- | --- |
 | `courseId` | Restrict nodes to topics in this course. Edges crossing the filter boundary are omitted. |
 | `skill` | Restrict nodes to one skill. |
-| `includeInactive` | Include inactive points. Honored for `CONTENT_AUTHOR`; ignored for `EXAMINER`. |
+| `includeInactive` | Include inactive points. |
 
 The response is `{ "nodes": [...], "edges": [...] }`. Each node contains `id`, `code`, `name`, `skill`, `kind`,
 `learningType`, `band`, `courseId`, `topicId`, `lessonIds`, `status`, `cefrLevel`, `canDo`, `scopeIn`, and `scopeOut`.

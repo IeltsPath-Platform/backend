@@ -1,6 +1,7 @@
 package com.ieltspath.apigateway.security;
 
 import com.ieltspath.apigateway.monitoring.ServiceHealthChecker;
+import com.ieltspath.commonsecurity.header.SecurityHeaders;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.MACSigner;
@@ -21,6 +22,8 @@ import java.util.Base64;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A 401 must reach the browser with CORS headers whatever caused it. Without them the browser hides the response and
@@ -51,7 +54,19 @@ class UnauthorizedResponseCorsTest {
     }
 
     @Autowired WebTestClient client;
+    @Autowired org.springframework.web.cors.reactive.CorsWebFilter corsWebFilter;
     @MockBean ServiceHealthChecker serviceHealthChecker;
+
+    @Test
+    void successfulRequestsExposeTheSameHeadersAsSecurityErrors() {
+        var exchange = org.springframework.mock.web.server.MockServerWebExchange.from(
+                org.springframework.mock.http.server.reactive.MockServerHttpRequest.get("http://gateway.example/api/content/courses")
+                        .header("Origin", WEB_ORIGIN));
+        corsWebFilter.filter(exchange, forwarded -> forwarded.getResponse().setComplete()).block();
+
+        assertThat(exchange.getResponse().getHeaders().getAccessControlExposeHeaders())
+                .containsExactly("Authorization", "Content-Type", "Date", SecurityHeaders.CORRELATION_ID);
+    }
 
     @Test
     void anExpiredTokenGetsA401WithCorsHeaders() throws Exception {
@@ -96,7 +111,41 @@ class UnauthorizedResponseCorsTest {
                 .header("Origin", WEB_ORIGIN)
                 .exchange()
                 .expectStatus().isUnauthorized()
-                .expectHeader().valueEquals("Access-Control-Allow-Origin", WEB_ORIGIN);
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", WEB_ORIGIN)
+                .expectHeader().value(SecurityHeaders.CORRELATION_ID,
+                        id -> assertThat(UUID.fromString(id).toString()).isEqualTo(id))
+                .expectHeader().value("Access-Control-Expose-Headers",
+                        exposed -> assertThat(exposed).contains("Authorization", "Content-Type", "Date", SecurityHeaders.CORRELATION_ID))
+                .expectBody()
+                .jsonPath("$.error").isEqualTo("Chưa xác thực")
+                .jsonPath("$.message").isEqualTo("Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.");
+    }
+
+    @Test
+    void aForbiddenRequestKeepsItsCorrelationIdAndExposesItToTheBrowser() throws Exception {
+        String validToken = token(EXTERNAL_KEY, Instant.now().plusSeconds(300));
+        client.get().uri("/api/admin/system/services")
+                .header("Origin", WEB_ORIGIN)
+                .header(SecurityHeaders.CORRELATION_ID, "valid.request_123")
+                .headers(headers -> headers.setBearerAuth(validToken))
+                .exchange()
+                .expectStatus().isForbidden()
+                .expectHeader().valueEquals(SecurityHeaders.CORRELATION_ID, "valid.request_123")
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", WEB_ORIGIN)
+                .expectHeader().value("Access-Control-Expose-Headers",
+                        exposed -> assertThat(exposed).contains("Authorization", "Content-Type", "Date", SecurityHeaders.CORRELATION_ID))
+                .expectBody()
+                .jsonPath("$.error").isEqualTo("Không có quyền truy cập")
+                .jsonPath("$.message").isEqualTo("Bạn không được phép truy cập trang này.");
+    }
+
+    @Test
+    void anUnauthorizedRequestReplacesUnsafeCorrelationIds() {
+        client.get().uri(PROTECTED_PATH)
+                .header(SecurityHeaders.CORRELATION_ID, "bad id with spaces <script>")
+                .exchange().expectStatus().isUnauthorized()
+                .expectHeader().value(SecurityHeaders.CORRELATION_ID,
+                        id -> assertThat(UUID.fromString(id).toString()).isEqualTo(id));
     }
 
     @Test

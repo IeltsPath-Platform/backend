@@ -21,9 +21,9 @@ review it before activation. See the [Speaking rubric contract](../../docs/contr
 Courses group topics by an IELTS band level shared across skills. `bandLevel` is unique and must be between 0 and 9
 in half-band steps. `code` is unique and remains unchanged on update. Courses have `ACTIVE` or `INACTIVE` status.
 
-- `GET /api/content/courses`: `ADMIN`, `CONTENT_AUTHOR`, `CUSTOMER`, and `EXAMINER`; returns all courses ordered by
-  `bandLevel` in the database.
-- `POST /api/content/admin/courses`: `ADMIN` and `CONTENT_AUTHOR`; accepts `code`, `name`, and `bandLevel` and creates
+- `GET /api/content/courses`: `CONTENT_AUTHOR`, `CUSTOMER`, and `EXAMINER`; authors receive all courses, other
+  permitted callers receive only `ACTIVE` courses. Filtering and ordering by `bandLevel` run in the database.
+- `POST /api/content/admin/courses`: `CONTENT_AUTHOR`; accepts `code`, `name`, and `bandLevel` and creates
   an active course.
 - `PUT /api/content/admin/courses/{id}`: the same author roles; accepts `name`, `bandLevel`, and optional `status`.
   Duplicate course codes or band levels return 409; invalid bands return 400; unknown course IDs return 404.
@@ -31,6 +31,11 @@ in half-band steps. `code` is unique and remains unchanged on update. Courses ha
 Topic create/update requests and topic detail/tree responses include nullable `courseId`. A supplied ID must reference
 an existing course. An omitted or null course ID on update preserves membership; creating a topic without a course
 remains valid. Topic `bandMin`/`bandMax` metadata remains available. V19 adds the course table and nullable topic foreign key.
+
+The topic tree and topic detail routes (including `/api/content/admin/topics` aliases) let `CONTENT_AUTHOR`
+read inactive topics. A `CUSTOMER` without that role sees only active topics whose course, if any, is active,
+and whose ancestors satisfy the same rule. Hidden topic IDs return `404`; the database applies the visibility
+filter. Having both author and customer roles preserves author access to drafts.
 
 V21 seeds active `IELTS_5_5` (band 5.5) and `IELTS_6_5` (band 6.5) courses. Every existing topic with a skill is
 assigned to IELTS 5.5. IELTS 6.5 includes the Reading topic `READING_6_5_INFERENCE`, with inference and paraphrase

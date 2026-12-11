@@ -136,6 +136,9 @@ public class PublishContentPackageUseCase {
         if (pkg.getPackageType() == PackageType.PRACTICE_SET || pkg.getPackageType() == PackageType.TOPIC_TEST
                 || pkg.getPackageType() == PackageType.COURSE_TEST) {
             var questions = lessons.packageQuestionSpecs(targetVersion.getId());
+            if (pkg.getPackageType() == PackageType.PRACTICE_SET && questions.isEmpty()) {
+                throw InvalidContentStateException.emptyPracticeSet();
+            }
             for (var question : questions) {
                 JsonNode spec = parseSpec(question.answerSpecJson());
                 if (pkg.getPackageType() != PackageType.PRACTICE_SET && ShortWritingSpec.isShort(spec)) {

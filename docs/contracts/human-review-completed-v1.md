@@ -22,13 +22,16 @@ relay as the other assessment events (at-least-once). The AMQP `message-id` is t
   "learnerId": "30000000-0000-4000-8000-000000000002",
   "reviewSubmissionId": "30000000-0000-4000-8000-000000000003",
   "sourceSubmissionId": "30000000-0000-4000-8000-000000000004",
-  "criteria": [{"criterion": "coherence", "band": 5.0}, {"criterion": "taskResponse", "band": 6.5}],
+  "criteria": [{"criterion": "coherence", "band": 5.0}, {"criterion": "taskResponse", "band": 6.5},
+               {"criterion": "lexical", "band": 6.0}, {"criterion": "grammar", "band": 6.5}],
   "errorCodes": [{"code": "LINKER_MISUSE", "count": 2}, {"code": "TENSE", "count": 1}]
 }
 ```
 
 - `criteria[].criterion` is the examiner's name for the criterion: `taskResponse`, `coherence`, `lexical` or `grammar`. Learning maps it to the
   rubric code (`TA` or `TR` for `taskResponse` by task, `CC`, `LR`, `GRA`).
+  Assessment requires all four names exactly once when completing a Task 1/Task 2 review; invalid names, duplicates,
+  missing criteria and null entries cannot produce a new completion event. Existing stored events are unchanged.
 - `errorCodes` lists each code the examiner recorded (in the list or marked in the essay) with how often it was marked in the essay; at
   least 1, most frequent first. Every recorded code is sent; Learning counts only the approved ones.
 - `sourceSubmissionId` is the learner's essay in Learning. Learning reads the essay's task, source and prompt from its own store.

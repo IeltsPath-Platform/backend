@@ -109,12 +109,25 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException ex,
                                                                        HttpServletRequest request) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof org.hibernate.exception.ConstraintViolationException violation
+                    && "uq_question_versions".equals(violation.getConstraintName())) {
+                return handleQuestionVersionConflict(new QuestionVersionConflictException(), request);
+            }
+        }
         if (hasCauseMessage(ex, PUBLISHED_VERSION_LOCK_MESSAGE)) {
             return buildResponse(HttpStatus.CONFLICT,
                     "Không thể chỉnh sửa nội dung của phiên bản đã xuất bản", request.getRequestURI(),
                     Map.of("code", "PUBLISHED_VERSION_LOCKED"));
         }
         return handleGenericException(ex, request);
+    }
+
+    @ExceptionHandler(QuestionVersionConflictException.class)
+    public ResponseEntity<ErrorResponse> handleQuestionVersionConflict(QuestionVersionConflictException ex,
+                                                                       HttpServletRequest request) {
+        return buildResponse(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI(),
+                Map.of("code", "QUESTION_VERSION_CONFLICT"));
     }
 
     private static boolean hasCauseMessage(Throwable exception, String expectedMessage) {
@@ -262,7 +275,7 @@ public class GlobalExceptionHandler {
                                                                   HttpServletRequest request) {
         log.warn("Package question usage refused: {}", ex.getMessage());
         return buildResponse(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), request.getRequestURI(),
-                Map.of("code", "QUESTION_ALREADY_USED"));
+                Map.of("code", "QUESTION_ALREADY_USED", "conflicts", ex.getConflicts()));
     }
 
     @ExceptionHandler(QuestionPurposeMismatchException.class)
