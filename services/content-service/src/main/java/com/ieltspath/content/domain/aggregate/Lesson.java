@@ -102,6 +102,49 @@ public class Lesson {
         updatedAt = Instant.now();
     }
 
+    /**
+     * The exercise block that holds the questions written from the passage or transcript in {@code sourceBlockId}. A
+     * learner reads a question beside the nearest asset block above it, so the block must follow the source with no other
+     * asset block between. The {@code preferredBlockId} wins when it qualifies, otherwise the first one that does. A
+     * block holding a writing question takes nothing else, so it never qualifies.
+     */
+    public java.util.Optional<LessonBlock> exerciseBlockFor(UUID sourceBlockId, UUID preferredBlockId,
+                                                           java.util.Set<UUID> writingBlockIds) {
+        List<LessonBlock> ordered = blocksInOrder();
+        int at = indexOfBlock(ordered, sourceBlockId);
+        LessonBlock first = null;
+        for (int index = at + 1; index < ordered.size(); index++) {
+            LessonBlock block = ordered.get(index);
+            if (block.getType() == com.ieltspath.content.domain.vo.BlockType.ASSET) break;
+            if (block.getType() != com.ieltspath.content.domain.vo.BlockType.EXERCISE
+                    || writingBlockIds.contains(block.getId())) continue;
+            if (block.getId().equals(preferredBlockId)) return java.util.Optional.of(block);
+            if (first == null) first = block;
+        }
+        return java.util.Optional.ofNullable(first);
+    }
+
+    /** Adds the exercise block right after the block that holds its source; the blocks behind it move down by one. */
+    public void addExerciseAfter(UUID sourceBlockId, LessonBlock exercise) {
+        List<LessonBlock> ordered = blocksInOrder();
+        int at = indexOfBlock(ordered, sourceBlockId);
+        addBlock(exercise);
+        List<UUID> order = new java.util.ArrayList<>(ordered.stream().map(LessonBlock::getId).toList());
+        order.add(at + 1, exercise.getId());
+        reorderBlocks(order);
+    }
+
+    private List<LessonBlock> blocksInOrder() {
+        return blocks.stream().sorted(java.util.Comparator.comparingInt(LessonBlock::getSortOrder)).toList();
+    }
+
+    private static int indexOfBlock(List<LessonBlock> ordered, UUID blockId) {
+        for (int index = 0; index < ordered.size(); index++) {
+            if (ordered.get(index).getId().equals(blockId)) return index;
+        }
+        throw new com.ieltspath.content.domain.exception.LessonBlockInvalidException("Block nguồn không thuộc bài học");
+    }
+
     public void reorder(int newSortOrder) {
         this.sortOrder = requireOrder(newSortOrder);
         updatedAt = Instant.now();

@@ -42,11 +42,13 @@ class SectionQuestionDraftReviewUseCaseTest {
     private final AddSectionQuestionUseCase addToSection = mock(AddSectionQuestionUseCase.class);
     private final QuestionRepository questions = mock(QuestionRepository.class);
     private final ObjectMapper json = new ObjectMapper();
+    private final com.ieltspath.content.application.port.SectionKnowledgePointReader points =
+            mock(com.ieltspath.content.application.port.SectionKnowledgePointReader.class);
     private final ContentPackage pkg = ContentPackage.create("review", "Review", PackageType.PRACTICE_SET, null);
     private final SectionQuestionDraftReviewUseCase useCase = new SectionQuestionDraftReviewUseCase(
             drafts, packages, content, createQuestion, addVersion, addToSection, questions, json,
             new SectionQuestionRules(80, 20_000, 10, .8, .5, 4, 12, 400, 20),
-            Clock.fixed(Instant.parse("2026-11-25T00:00:00Z"), ZoneOffset.UTC));
+            Clock.fixed(Instant.parse("2026-11-25T00:00:00Z"), ZoneOffset.UTC), points);
 
     @BeforeEach
     void setUp() {
@@ -81,6 +83,104 @@ class SectionQuestionDraftReviewUseCaseTest {
         assertEquals("INVALID_DRAFT_ITEM", failure.code());
         assertEquals("BAD_STEM", failure.details().get("reason"));
         assertEquals(original, draft.getResultJson());
+        verify(drafts, never()).save(any());
+    }
+
+    @Test
+    void editsAnItemOfAnOlderDraftThatHasNoEvidenceAndKeepsTheEvidenceOfOthers() throws Exception {
+        AiDraft draft = readyDraft();
+        when(drafts.findByIdForUpdate(draftId)).thenReturn(Optional.of(draft));
+        when(drafts.save(any())).thenAnswer(call -> call.getArgument(0));
+
+        useCase.editItem(author, draftId, itemId, 1, json.createObjectNode().put("stem", "Which facility can visitors use?"));
+
+        var saved = json.readTree(draft.getResultJson());
+        assertEquals(2, saved.path("revision").asInt());
+        assertEquals("Which facility can visitors use?", saved.path("items").get(0).path("stem").asText());
+        assertTrue(saved.path("items").get(0).path("evidence").isMissingNode());
+    }
+
+    @Test
+    void anEditNeverDropsTheEvidenceTheItemAlreadyHas() throws Exception {
+        AiDraft draft = readyDraft();
+        var result = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(draft.getResultJson());
+        ((com.fasterxml.jackson.databind.node.ObjectNode) result.path("items").get(0)).put("evidence", "visitors can use the service");
+        draft.replaceResult(json.writeValueAsString(result));
+        when(drafts.findByIdForUpdate(draftId)).thenReturn(Optional.of(draft));
+        when(drafts.save(any())).thenAnswer(call -> call.getArgument(0));
+
+        useCase.editItem(author, draftId, itemId, 1, json.createObjectNode().put("explanation", "A clearer explanation."));
+
+        assertEquals("visitors can use the service",
+                json.readTree(draft.getResultJson()).path("items").get(0).path("evidence").asText());
+    }
+
+    private void offer(UUID point) {
+        when(points.eligible(packageId, Skill.READING)).thenReturn(List.of(
+                new com.ieltspath.content.application.port.SectionKnowledgePointReader.Point(point, "R_SKIM", "Skimming", null)));
+    }
+
+    @Test
+    void anAuthorChoosesAPointOfferedForTheTestAndLaterClearsIt() throws Exception {
+        UUID point = UUID.randomUUID();
+        offer(point);
+        AiDraft draft = readyDraft();
+        when(drafts.findByIdForUpdate(draftId)).thenReturn(Optional.of(draft));
+        when(drafts.save(any())).thenAnswer(call -> call.getArgument(0));
+
+        useCase.editItem(author, draftId, itemId, 1, json.createObjectNode().put("knowledgePointId", point.toString()));
+        assertEquals(point.toString(), json.readTree(draft.getResultJson()).path("items").get(0).path("knowledgePointId").asText());
+
+        useCase.editItem(author, draftId, itemId, 2, json.createObjectNode().putNull("knowledgePointId"));
+        assertTrue(json.readTree(draft.getResultJson()).path("items").get(0).path("knowledgePointId").isMissingNode());
+    }
+
+    @Test
+    void choosingThePointOfAnOlderDraftIsNotBlockedByRulesThatCameLater() throws Exception {
+        UUID point = UUID.randomUUID();
+        offer(point);
+        AiDraft draft = readyDraft();
+        var result = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(draft.getResultJson());
+        var item = (com.fasterxml.jackson.databind.node.ObjectNode) result.path("items").get(0);
+        item.putArray("options").addObject().put("optionKey", "A").put("content", "Free parking").put("sortOrder", 1);
+        item.withArray("options").addObject().put("optionKey", "B").put("content", "A cafe").put("sortOrder", 2);
+        item.put("stem", "x".repeat(401));
+        draft.replaceResult(json.writeValueAsString(result));
+        when(drafts.findByIdForUpdate(draftId)).thenReturn(Optional.of(draft));
+        when(drafts.save(any())).thenAnswer(call -> call.getArgument(0));
+
+        useCase.editItem(author, draftId, itemId, 1, json.createObjectNode().put("knowledgePointId", point.toString()));
+
+        assertEquals(point.toString(), json.readTree(draft.getResultJson()).path("items").get(0).path("knowledgePointId").asText());
+    }
+
+    @Test
+    void anEditThatSaysNothingOfThePointLeavesItAsItIs() throws Exception {
+        UUID point = UUID.randomUUID();
+        offer(point);
+        AiDraft draft = readyDraft();
+        when(drafts.findByIdForUpdate(draftId)).thenReturn(Optional.of(draft));
+        when(drafts.save(any())).thenAnswer(call -> call.getArgument(0));
+        useCase.editItem(author, draftId, itemId, 1, json.createObjectNode().put("knowledgePointId", point.toString()));
+
+        useCase.editItem(author, draftId, itemId, 2, json.createObjectNode().put("explanation", "A clearer explanation."));
+
+        assertEquals(point.toString(), json.readTree(draft.getResultJson()).path("items").get(0).path("knowledgePointId").asText());
+    }
+
+    @Test
+    void aPointThatIsNotOfferedForTheTestIsRefusedAndNothingChanges() {
+        offer(UUID.randomUUID());
+        AiDraft draft = readyDraft();
+        when(drafts.findByIdForUpdate(draftId)).thenReturn(Optional.of(draft));
+        String before = draft.getResultJson();
+
+        SectionDraftException failure = assertThrows(SectionDraftException.class, () -> useCase.editItem(author, draftId, itemId, 1,
+                json.createObjectNode().put("knowledgePointId", UUID.randomUUID().toString())));
+
+        assertEquals("INVALID_DRAFT_ITEM", failure.code());
+        assertEquals("KNOWLEDGE_POINT_UNAVAILABLE", failure.details().get("reason"));
+        assertEquals(before, draft.getResultJson());
         verify(drafts, never()).save(any());
     }
 
@@ -127,7 +227,7 @@ class SectionQuestionDraftReviewUseCaseTest {
     private String requestJson() {
         try {
             return json.writeValueAsString(new RequestSectionQuestionDraftUseCase.StoredRequest(packageId, versionId,
-                    sectionId, QuestionType.MULTIPLE_CHOICE, 1, null, Skill.READING, "EXAM", null,
+                    sectionId, QuestionType.MULTIPLE_CHOICE, 1, null, Skill.READING, null,
                     new RequestSectionQuestionDraftUseCase.Source("PASSAGE", "A sufficiently long source", "hash")));
         } catch (Exception failure) {
             throw new IllegalStateException(failure);

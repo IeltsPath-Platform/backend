@@ -6,6 +6,7 @@ import com.ieltspath.content.api.dto.response.AiDraftResponse;
 import com.ieltspath.content.application.command.QuestionDraftRequest;
 import com.ieltspath.content.application.usecase.ApproveQuestionDraftUseCase;
 import com.ieltspath.content.application.usecase.EditDraftItemUseCase;
+import com.ieltspath.content.application.usecase.LessonQuestionDraftDetailUseCase;
 import com.ieltspath.content.application.usecase.RequestQuestionDraftUseCase;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.Valid;
@@ -33,14 +34,17 @@ public class QuestionDraftController {
     private final RequestQuestionDraftUseCase request;
     private final ApproveQuestionDraftUseCase approve;
     private final EditDraftItemUseCase edit;
+    private final LessonQuestionDraftDetailUseCase detail;
     private final CurrentUserProvider currentUser;
     private final ObjectMapper json;
 
     public QuestionDraftController(RequestQuestionDraftUseCase request, ApproveQuestionDraftUseCase approve,
-                                   EditDraftItemUseCase edit, CurrentUserProvider currentUser, ObjectMapper json) {
+                                   EditDraftItemUseCase edit, LessonQuestionDraftDetailUseCase detail,
+                                   CurrentUserProvider currentUser, ObjectMapper json) {
         this.request = request;
         this.approve = approve;
         this.edit = edit;
+        this.detail = detail;
         this.currentUser = currentUser;
         this.json = json;
     }
@@ -49,13 +53,23 @@ public class QuestionDraftController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public AiDraftResponse requestQuestions(@Valid @RequestBody QuestionDraftRequests.Request body) {
         QuestionDraftRequest command = new QuestionDraftRequest(body.knowledgePointId(), body.questionType(),
-                body.count(), body.difficulty(), body.instructions(), body.lessonId(), body.blockId());
+                body.count(), body.difficulty(), body.instructions(), body.lessonId(), body.blockId(), body.sourceAssetId(), null);
         return AiDraftResponse.from(request.execute(currentUser.requireUserId(), command), json);
     }
 
     @GetMapping("/questions/open")
     public AiDraftResponse openForLesson(@RequestParam("lessonId") UUID lessonId) {
         return AiDraftResponse.from(request.findOpen(currentUser.requireUserId(), lessonId), json);
+    }
+
+    /** The draft with the state of the lesson and source it is going to, for the review in the lesson. */
+    @GetMapping("/questions/{draftId}")
+    public com.fasterxml.jackson.databind.node.ObjectNode detail(@PathVariable("draftId") UUID draftId) {
+        var found = detail.execute(currentUser.requireUserId(), draftId);
+        com.fasterxml.jackson.databind.node.ObjectNode response = json.valueToTree(AiDraftResponse.from(found.draft(), json));
+        response.put("sourceChanged", found.sourceChanged());
+        response.put("sectionState", found.state());
+        return response;
     }
 
     @PatchMapping("/{id}/items/{itemId}")

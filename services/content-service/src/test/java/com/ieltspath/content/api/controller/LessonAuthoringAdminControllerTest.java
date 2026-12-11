@@ -4,6 +4,8 @@ import com.ieltspath.commonsecurity.config.CommonSecurityAutoConfiguration;
 import com.ieltspath.content.application.result.LessonAuthoringResult;
 import com.ieltspath.content.application.usecase.LessonAuthoringUseCase;
 import com.ieltspath.content.application.usecase.CodeSettingsUseCases;
+import com.ieltspath.content.application.usecase.LessonQuestionSourcesUseCase;
+import com.ieltspath.content.application.port.LessonSourceStore;
 import com.ieltspath.content.domain.exception.*;
 import com.ieltspath.content.domain.vo.LessonStatus;
 import org.junit.jupiter.api.Test;
@@ -37,6 +39,7 @@ class LessonAuthoringAdminControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean LessonAuthoringUseCase authoring;
     @MockitoBean CodeSettingsUseCases codeSettings;
+    @MockitoBean LessonQuestionSourcesUseCase questionSources;
     private final UUID lessonId = UUID.randomUUID();
 
     @Test @WithMockUser(roles="CUSTOMER") void customerIsForbidden() throws Exception {
@@ -53,6 +56,53 @@ class LessonAuthoringAdminControllerTest {
         mvc.perform(post("/api/content/admin/topics/{topicId}/lessons", UUID.randomUUID())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"\",\"title\":\"Lesson\"}"))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(lessonId.toString()));
+    }
+
+    @Test @WithMockUser(roles="CONTENT_AUTHOR") void anAuthorPastesAPassageIntoALesson() throws Exception {
+        LessonAuthoringResult result = new LessonAuthoringResult(lessonId, UUID.randomUUID(), "L", "Lesson", null,
+                null, null, 0, LessonStatus.DRAFT, Instant.now(), Instant.now(), List.of(), List.of());
+        when(authoring.addPassage(lessonId, "A passage to read.")).thenReturn(result);
+
+        mvc.perform(post("/api/content/admin/lessons/{id}/passages", lessonId).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"A passage to read.\"}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(lessonId.toString()));
+    }
+
+    @Test @WithMockUser(roles="CONTENT_AUTHOR") void aBlankOrTooLongPassageIsRefusedBeforeAnythingIsStored() throws Exception {
+        mvc.perform(post("/api/content/admin/lessons/{id}/passages", lessonId).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/content/admin/lessons/{id}/passages", lessonId).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"" + "x".repeat(50_001) + "\"}"))
+                .andExpect(status().isBadRequest());
+        verify(authoring, never()).addPassage(any(), any());
+    }
+
+    @Test @WithMockUser(roles="CUSTOMER") void aCustomerCannotPasteAPassageOrReadTheSources() throws Exception {
+        mvc.perform(post("/api/content/admin/lessons/{id}/passages", lessonId).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"A passage.\"}")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/content/admin/lessons/{id}/question-sources", lessonId)).andExpect(status().isForbidden());
+        verifyNoInteractions(authoring, questionSources);
+    }
+
+    @Test @WithMockUser(roles="CONTENT_AUTHOR") void theSourcesComeWithAnExcerptAndTheKindOfSourceEachPointNeeds() throws Exception {
+        UUID asset = UUID.randomUUID();
+        UUID block = UUID.randomUUID();
+        UUID point = UUID.randomUUID();
+        String text = "word ".repeat(100).strip();
+        when(questionSources.execute(lessonId)).thenReturn(new LessonQuestionSourcesUseCase.Sources(
+                List.of(new LessonSourceStore.Source(asset, block, 2, "PASSAGE", text)),
+                List.of(new LessonQuestionSourcesUseCase.PointSource(point, "PASSAGE"), new LessonQuestionSourcesUseCase.PointSource(UUID.randomUUID(), null))));
+
+        mvc.perform(get("/api/content/admin/lessons/{id}/question-sources", lessonId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sources[0].assetId").value(asset.toString()))
+                .andExpect(jsonPath("$.sources[0].type").value("PASSAGE"))
+                .andExpect(jsonPath("$.sources[0].words").value(100))
+                .andExpect(jsonPath("$.sources[0].excerpt").value(org.hamcrest.Matchers.endsWith("…")))
+                .andExpect(jsonPath("$.points[0].knowledgePointId").value(point.toString()))
+                .andExpect(jsonPath("$.points[0].sourceType").value("PASSAGE"))
+                .andExpect(jsonPath("$.points[1].sourceType").doesNotExist());
     }
 
     @Test @WithMockUser(roles="CONTENT_AUTHOR") void exposesStableAuthoringErrorCodes() throws Exception {

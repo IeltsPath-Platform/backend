@@ -55,7 +55,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         com.ieltspath.content.application.usecase.CodeExistence.class,
         com.ieltspath.content.application.usecase.CreateCourseUseCase.class,
         com.ieltspath.content.application.usecase.CreateTopicUseCase.class,
-        com.ieltspath.content.application.usecase.LessonAuthoringUseCase.class,
+        com.ieltspath.content.application.usecase.LessonAuthoringUseCase.class, com.ieltspath.content.infrastructure.persistence.adapter.JdbcLessonSourceStore.class,
         com.ieltspath.content.application.usecase.CreateKnowledgePointUseCase.class,
         com.ieltspath.content.application.usecase.CreateErrorTypeUseCase.class,
         com.ieltspath.content.infrastructure.persistence.adapter.CourseRepositoryAdapter.class,

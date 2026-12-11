@@ -9,7 +9,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ieltspath.content.application.command.AddQuestionVersionCommand;
 import com.ieltspath.content.application.command.CreateQuestionCommand;
 import com.ieltspath.content.application.command.QuestionDraftRequest;
+import com.ieltspath.content.application.port.LessonSourceStore;
 import com.ieltspath.content.application.result.QuestionResult;
+import com.ieltspath.content.application.service.SourceText;
 import com.ieltspath.content.domain.aggregate.AiDraft;
 import com.ieltspath.content.domain.exception.AiDraftNotFoundException;
 import com.ieltspath.content.domain.exception.InvalidContentStateException;
@@ -58,13 +60,14 @@ public class ApproveQuestionDraftUseCase {
     private final QuestionRepository questions;
     private final com.ieltspath.content.application.port.QuestionStemReader stems;
     private final KnowledgePointRepository knowledgePoints;
+    private final LessonSourceStore sources;
 
     @Autowired
     public ApproveQuestionDraftUseCase(AiDraftRepository drafts, CreateQuestionUseCase createQuestion,
                                        AddQuestionVersionUseCase addVersion, ObjectMapper json, Clock clock,
                                        LessonAuthoringRepository lessons, QuestionRepository questions,
                                        com.ieltspath.content.application.port.QuestionStemReader stems,
-                                       KnowledgePointRepository knowledgePoints) {
+                                       KnowledgePointRepository knowledgePoints, LessonSourceStore sources) {
         this.drafts = drafts;
         this.createQuestion = createQuestion;
         this.addVersion = addVersion;
@@ -74,11 +77,20 @@ public class ApproveQuestionDraftUseCase {
         this.questions = questions;
         this.stems = stems;
         this.knowledgePoints = knowledgePoints;
+        this.sources = sources;
+    }
+
+    public ApproveQuestionDraftUseCase(AiDraftRepository drafts, CreateQuestionUseCase createQuestion,
+                                       AddQuestionVersionUseCase addVersion, ObjectMapper json, Clock clock,
+                                       LessonAuthoringRepository lessons, QuestionRepository questions,
+                                       com.ieltspath.content.application.port.QuestionStemReader stems,
+                                       KnowledgePointRepository knowledgePoints) {
+        this(drafts, createQuestion, addVersion, json, clock, lessons, questions, stems, knowledgePoints, null);
     }
 
     public ApproveQuestionDraftUseCase(AiDraftRepository drafts, CreateQuestionUseCase createQuestion,
                                        AddQuestionVersionUseCase addVersion, ObjectMapper json, Clock clock) {
-        this(drafts, createQuestion, addVersion, json, clock, null, null, null, null);
+        this(drafts, createQuestion, addVersion, json, clock, null, null, null, null, null);
     }
 
     public AiDraft execute(UUID reviewer, UUID draftId, List<Integer> itemIndexes) {
@@ -162,8 +174,15 @@ public class ApproveQuestionDraftUseCase {
         if (!lesson.getKnowledgePointIds().contains(request.knowledgePointId()) || currentPoint == null || currentPoint.getStatus() != ContentStatus.ACTIVE)
             throw new SectionDraftException(Kind.CONFLICT, "LESSON_CHANGED",
                     "Điểm kiến thức không còn khả dụng trong bài học.", java.util.Map.of("reason", "KNOWLEDGE_POINT_CHANGED"));
+        LessonSourceStore.Source source = null;
         LessonBlock target = null;
-        if (request.blockId() != null && !createNewBlock) {
+        if (request.source() != null) {
+            source = currentSource(lesson, request);
+            if (!createNewBlock) {
+                target = lesson.exerciseBlockFor(source.blockId(), request.blockId(), sources.essayBlockIds(lesson.getId()))
+                        .orElse(null);
+            }
+        } else if (request.blockId() != null && !createNewBlock) {
             target = lesson.getBlocks().stream().filter(block -> block.getId().equals(request.blockId())).findFirst()
                     .orElseThrow(() -> new SectionDraftException(Kind.CONFLICT, "BLOCK_MISSING",
                             "Khối bài tập không còn tồn tại.", java.util.Map.of()));
@@ -195,7 +214,10 @@ public class ApproveQuestionDraftUseCase {
         allVersions.addAll(versionIds);
         if (target == null) {
             int order = lesson.getBlocks().stream().mapToInt(LessonBlock::getSortOrder).max().orElse(-1) + 1;
-            lesson.addBlock(LessonBlock.create(lesson.getId(), BlockType.EXERCISE, order, null, null, List.of(), allVersions, List.of()));
+            LessonBlock created = LessonBlock.create(lesson.getId(), BlockType.EXERCISE, order, null, null, List.of(), allVersions, List.of());
+            // Questions written from a source sit right below it: a learner reads a question beside the nearest asset above it.
+            if (source != null) lesson.addExerciseAfter(source.blockId(), created);
+            else lesson.addBlock(created);
         } else {
             target.update(null, null, null, List.of(), allVersions, List.of());
         }
@@ -208,6 +230,14 @@ public class ApproveQuestionDraftUseCase {
         draft.replaceResult(write(result));
         draft.approve(reviewer, clock.instant());
         return drafts.save(draft);
+    }
+
+    /** The source the questions were written from, as long as the lesson still holds that very text. */
+    private LessonSourceStore.Source currentSource(Lesson lesson, QuestionDraftRequest request) {
+        return sources.find(lesson.getId(), request.sourceAssetId())
+                .filter(found -> SourceText.sha256(SourceText.normalize(found.text())).equals(request.source().sha256()))
+                .orElseThrow(() -> new SectionDraftException(Kind.CONFLICT, "LESSON_SOURCE_CHANGED",
+                        "Bài đọc nguồn đã bị gỡ hoặc đã thay đổi. Hãy từ chối lượt này và sinh lại.", java.util.Map.of()));
     }
 
     private AiDraft alreadyApproved(AiDraft draft, List<UUID> itemIds) {

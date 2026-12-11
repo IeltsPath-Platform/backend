@@ -13,6 +13,8 @@ import com.ieltspath.content.application.result.PackageVersionContentResult;
 import com.ieltspath.content.application.result.QuestionResult;
 import com.ieltspath.content.application.result.SectionQuestionDraftDetail;
 import com.ieltspath.content.application.result.SectionQuestionRules;
+import com.ieltspath.content.application.port.SectionKnowledgePointReader;
+import com.ieltspath.content.application.service.KnownQuestion;
 import com.ieltspath.content.application.service.QuestionDraftItems;
 import com.ieltspath.content.application.service.SectionQuestionChecks;
 import com.ieltspath.content.domain.aggregate.AiDraft;
@@ -28,7 +30,6 @@ import com.ieltspath.content.domain.vo.DraftStatus;
 import com.ieltspath.content.domain.vo.PublicationStatus;
 import com.ieltspath.content.domain.vo.QuestionDifficulty;
 import com.ieltspath.content.domain.vo.QuestionOptionPayload;
-import com.ieltspath.content.domain.vo.QuestionPurpose;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
@@ -49,14 +50,16 @@ public class SectionQuestionDraftReviewUseCase {
     private final ObjectMapper json;
     private final SectionQuestionRules rules;
     private final java.time.Clock clock;
+    private final SectionKnowledgePointReader knowledgePoints;
 
     public SectionQuestionDraftReviewUseCase(AiDraftRepository drafts, ContentPackageRepository packages,
             LearningContentReader content, CreateQuestionUseCase createQuestion, AddQuestionVersionUseCase addVersion,
             AddSectionQuestionUseCase addToSection, QuestionRepository questions, ObjectMapper json,
-            SectionQuestionRules rules, java.time.Clock clock) {
+            SectionQuestionRules rules, java.time.Clock clock, SectionKnowledgePointReader knowledgePoints) {
         this.drafts = drafts; this.packages = packages; this.content = content; this.createQuestion = createQuestion;
         this.addVersion = addVersion; this.addToSection = addToSection; this.questions = questions;
         this.json = json; this.rules = rules; this.clock = clock;
+        this.knowledgePoints = knowledgePoints;
     }
 
     @Transactional(readOnly = true)
@@ -87,7 +90,9 @@ public class SectionQuestionDraftReviewUseCase {
             }
         } catch (com.ieltspath.content.domain.exception.ContentSectionNotFoundException missing) { state = "MISSING"; }
         catch (com.ieltspath.content.domain.exception.PackageVersionNotFoundException missing) { state = "MISSING"; }
-        return new SectionQuestionDraftDetail(draft, changed, state);
+        var options = knowledgePoints.eligible(request.packageId(), request.skill()).stream()
+                .map(point -> new SectionQuestionDraftDetail.PointOption(point.id(), point.code(), point.name())).toList();
+        return new SectionQuestionDraftDetail(draft, changed, state, options);
     }
 
     @Transactional
@@ -116,15 +121,24 @@ public class SectionQuestionDraftReviewUseCase {
         applyPatch(candidate, patch);
         RequestSectionQuestionDraftUseCase.StoredRequest request = request(draft);
         String source = request.source().text();
-        List<String> otherStems = new ArrayList<>();
+        List<KnownQuestion> others = new ArrayList<>();
         JsonNode currentItems = result.path("items");
-        for (int i = 0; i < currentItems.size(); i++) if (i != index) otherStems.add(currentItems.get(i).path("stem").asText());
-        String reason = SectionQuestionChecks.reason(candidate, request.questionType(), source, currentSectionStems(request), otherStems,
-                rules.duplicateThreshold(), rules.sameAnswerThreshold(), rules.maxAnswerWords(),
-                rules.maxCopiedWords(), rules.maxStemChars());
+        for (int i = 0; i < currentItems.size(); i++) {
+            if (i != index) others.add(KnownQuestion.ofCandidate(QuestionDraftItems.toCandidate(currentItems.get(i))));
+        }
+        JsonNode pointPatch = patch.has("knowledgePointId") ? patch.get("knowledgePointId") : null;
+        // Choosing the point of a question leaves the question as it is, so an older draft is not held to rules that came later.
+        boolean onlyThePoint = pointPatch != null && !patch.has("stem") && !patch.has("explanation")
+                && !patch.has("options") && !patch.has("correct") && !patch.has("accepted");
+        UUID chosenPoint = pointPatch == null || pointPatch.isNull() ? null : eligiblePoint(request, pointPatch.asText());
+        String reason = onlyThePoint ? null : SectionQuestionChecks.reason(candidate, request.questionType(), source,
+                currentSectionQuestions(request), others, rules.duplicateThreshold(), rules.sameAnswerThreshold(),
+                rules.maxAnswerWords(), rules.maxCopiedWords(), rules.maxStemChars());
         if (reason != null) throw sectionError(Kind.REJECTED, "INVALID_DRAFT_ITEM",
                 "Câu hỏi chưa hợp lệ.", Map.of("reason", cleanReason(reason)));
         copyCandidate(stored, candidate);
+        if (pointPatch != null && chosenPoint == null) stored.remove("knowledgePointId");
+        if (chosenPoint != null) stored.put("knowledgePointId", chosenPoint.toString());
         result.put("revision", revision + 1);
         return saveResult(draft, result);
     }
@@ -172,19 +186,24 @@ public class SectionQuestionDraftReviewUseCase {
         for (JsonNode item : items) byId.put(UUID.fromString(item.path("itemId").asText()), item);
         if (!byId.keySet().containsAll(itemIds)) throw new IllegalArgumentException("Có câu được chọn không còn trong bản nháp.");
         if (result.path("approved").isArray() && result.path("approved").size() > 0) return alreadyApproved(draft, result, itemIds);
-        List<String> currentStems = latestSection.items().stream().map(PackageVersionContentResult.Item::stem).toList();
+        List<KnownQuestion> currentQuestions = latestSection.items().stream()
+                .map(item -> KnownQuestion.ofStored(item.stem(), item.optionsJson(), item.answerSpecJson())).toList();
         List<Map<String, Object>> duplicateItems = new ArrayList<>();
         List<Map<String, Object>> invalidItems = new ArrayList<>();
-        List<String> selectedStems = new ArrayList<>();
+        List<KnownQuestion> selectedQuestions = new ArrayList<>();
+        Set<UUID> eligiblePoints = knowledgePoints.eligible(request.packageId(), request.skill()).stream()
+                .map(SectionKnowledgePointReader.Point::id).collect(Collectors.toSet());
         for (UUID itemId : itemIds) {
             JsonNode item = byId.get(itemId);
             JsonNode candidate = QuestionDraftItems.toCandidate(item);
             String reason = SectionQuestionChecks.reason(candidate, request.questionType(), normalized,
-                    currentStems, selectedStems, rules.duplicateThreshold(), rules.sameAnswerThreshold(), rules.maxAnswerWords(),
+                    currentQuestions, selectedQuestions, rules.duplicateThreshold(), rules.sameAnswerThreshold(), rules.maxAnswerWords(),
                     rules.maxCopiedWords(), rules.maxStemChars());
+            String pointId = item.path("knowledgePointId").asText("");
+            if (reason == null && !pointId.isEmpty() && !eligiblePoints.contains(UUID.fromString(pointId))) reason = "KNOWLEDGE_POINT_UNAVAILABLE";
             if (reason != null && reason.startsWith("DUPLICATE_IN_SECTION:")) duplicateItems.add(Map.of("itemId", itemId, "with", Integer.parseInt(reason.substring(reason.indexOf(':') + 1))));
             else if (reason != null) invalidItems.add(Map.of("itemId", itemId, "reason", reason));
-            else selectedStems.add(item.path("stem").asText());
+            else selectedQuestions.add(KnownQuestion.ofCandidate(candidate));
         }
         if (!duplicateItems.isEmpty()) throw sectionError(Kind.CONFLICT, "DRAFT_ITEMS_DUPLICATED", "Một số câu bị trùng với câu đang có trong phần.", Map.of("items", duplicateItems));
         if (!invalidItems.isEmpty()) throw sectionError(Kind.REJECTED, "INVALID_DRAFT_ITEM", "Một số câu hỏi chưa hợp lệ.", Map.of("items", invalidItems));
@@ -194,9 +213,10 @@ public class SectionQuestionDraftReviewUseCase {
             UUID itemId = UUID.fromString(item.path("itemId").asText());
             if (!itemIds.contains(itemId)) continue;
             QuestionResult question = createQuestion.execute(new CreateQuestionCommand(request.questionType(), request.skill(), null,
-                    purpose(request.purpose()), "ai-" + id + "-" + itemId));
+                    pkg.getPackageType().questionPurpose(), "ai-" + id + "-" + itemId));
             addVersion.execute(new AddQuestionVersionCommand(question.id(), 1, item.path("stem").asText(), options(item),
-                    item.path("answerSpec").toString(), item.path("explanation").asText(), null, QuestionDifficulty.MEDIUM, null));
+                    item.path("answerSpec").toString(), item.path("explanation").asText(), null, QuestionDifficulty.MEDIUM,
+                    pointsOf(item)));
             Question saved = questions.findByIdAfterPendingWrites(question.id()).orElseThrow();
             UUID versionId = saved.getVersions().getLast().getId();
             var attached = addToSection.execute(pkg.getId(), request.versionId(), section.getId(), versionId, BigDecimal.ONE);
@@ -207,6 +227,22 @@ public class SectionQuestionDraftReviewUseCase {
         draft.replaceResult(write(result));
         draft.approve(author, clock.instant());
         return drafts.save(draft);
+    }
+
+    /** The point the author confirmed for a question, or none: a question may stay without one. */
+    private static List<AddQuestionVersionCommand.KnowledgePointInput> pointsOf(JsonNode item) {
+        String id = item.path("knowledgePointId").asText("");
+        return id.isEmpty() ? null : List.of(new AddQuestionVersionCommand.KnowledgePointInput(null, UUID.fromString(id), BigDecimal.ONE));
+    }
+
+    private UUID eligiblePoint(RequestSectionQuestionDraftUseCase.StoredRequest request, String id) {
+        try {
+            UUID wanted = UUID.fromString(id);
+            if (knowledgePoints.eligible(request.packageId(), request.skill()).stream().anyMatch(point -> point.id().equals(wanted))) return wanted;
+        } catch (IllegalArgumentException malformed) {
+            // falls through to the same refusal as a point that is not offered
+        }
+        throw sectionError(Kind.REJECTED, "INVALID_DRAFT_ITEM", "Câu hỏi chưa hợp lệ.", Map.of("reason", "KNOWLEDGE_POINT_UNAVAILABLE"));
     }
 
     private AiDraft alreadyApproved(AiDraft draft, ObjectNode result, List<UUID> itemIds) {
@@ -230,7 +266,6 @@ public class SectionQuestionDraftReviewUseCase {
     private RequestSectionQuestionDraftUseCase.StoredRequest request(AiDraft draft) { try { return json.readValue(draft.getRequestJson(), RequestSectionQuestionDraftUseCase.StoredRequest.class); } catch (Exception e) { throw sectionError(Kind.CONFLICT, "INVALID_DRAFT", "Không đọc được yêu cầu đã lưu.", Map.of()); } }
     private static SectionDraftException sectionError(Kind kind, String code, String message, Map<String,Object> details) { return new SectionDraftException(kind, code, message, details); }
     private static String cleanReason(String reason) { int colon=reason.indexOf(':'); return colon<0?reason:reason.substring(0,colon); }
-    private QuestionPurpose purpose(String purpose) { return "PLACEMENT".equals(purpose)?QuestionPurpose.PLACEMENT:"PRACTICE".equals(purpose)?QuestionPurpose.LEARNING:QuestionPurpose.EXAM; }
     private List<QuestionOptionPayload> options(JsonNode item) { List<QuestionOptionPayload> out=new ArrayList<>(); for (JsonNode option:item.path("options")) out.add(new QuestionOptionPayload(option.path("optionKey").asText(),option.path("content").asText(),option.path("sortOrder").asInt())); return out; }
     private void applyPatch(ObjectNode candidate, JsonNode patch) {
         if (patch.has("stem")) candidate.put("stem", patch.path("stem").asText());
@@ -259,9 +294,9 @@ public class SectionQuestionDraftReviewUseCase {
         if (candidate.has("distractors")) answer.set("distractors", candidate.path("distractors").deepCopy());
     }
     private String sha256(String value) { try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8))); } catch(Exception e){ throw new IllegalStateException(e); } }
-    private List<String> currentSectionStems(RequestSectionQuestionDraftUseCase.StoredRequest request) {
+    private List<KnownQuestion> currentSectionQuestions(RequestSectionQuestionDraftUseCase.StoredRequest request) {
         return content.packageVersionContent(request.versionId()).stream().flatMap(version -> version.sections().stream())
                 .filter(section -> section.sectionId().equals(request.sectionId())).flatMap(section -> section.items().stream())
-                .map(PackageVersionContentResult.Item::stem).toList();
+                .map(item -> KnownQuestion.ofStored(item.stem(), item.optionsJson(), item.answerSpecJson())).toList();
     }
 }

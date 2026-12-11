@@ -1,7 +1,9 @@
 package com.ieltspath.content.application.usecase;
 
 import com.ieltspath.content.application.exception.SectionDraftException.Kind;
+import com.ieltspath.content.application.port.LessonSourceStore;
 import com.ieltspath.content.application.port.VocabularySenseLookup;
+import com.ieltspath.content.application.service.SourceText;
 import com.ieltspath.content.application.result.LessonAuthoringResult;
 import com.ieltspath.content.application.result.LessonAuthoringSummaryResult;
 import com.ieltspath.content.domain.aggregate.Lesson;
@@ -34,19 +36,25 @@ public class LessonAuthoringUseCase {
     private final VocabularySenseLookup vocabulary;
     private final QuestionRepository questions;
     private final PublishQuestionVersionUseCase publisher;
+    private final LessonSourceStore sources;
 
     @Autowired
     public LessonAuthoringUseCase(LessonAuthoringRepository repository, VocabularySenseLookup vocabulary,
-                                  QuestionRepository questions, PublishQuestionVersionUseCase publisher) {
+                                  QuestionRepository questions, PublishQuestionVersionUseCase publisher,
+                                  LessonSourceStore sources) {
         this.repository = repository;
         this.vocabulary = vocabulary;
         this.questions = questions;
         this.publisher = publisher;
+        this.sources = sources;
     }
 
     public LessonAuthoringUseCase(LessonAuthoringRepository repository, VocabularySenseLookup vocabulary) {
-        this(repository, vocabulary, null, null);
+        this(repository, vocabulary, null, null, null);
     }
+
+    /** A passage longer than this is not stored: it is the limit of a passage of a test section. */
+    static final int MAX_PASSAGE_CHARS = 50_000;
 
     @Transactional(readOnly = true)
     public List<LessonAuthoringSummaryResult> list(UUID topicId) {
@@ -110,6 +118,18 @@ public class LessonAuthoringUseCase {
                 vocabularySenseIds, questionVersionIds, knowledgePointIds));
         repository.save(lesson);
         return get(lessonId);
+    }
+
+    /** Stores the text as a passage and adds it to the end of the lesson, in one transaction: no passage stays unused. */
+    @Transactional
+    public LessonAuthoringResult addPassage(UUID lessonId, String text) {
+        String passage = SourceText.normalize(text);
+        if (passage == null || passage.isBlank() || passage.length() > MAX_PASSAGE_CHARS) {
+            throw new LessonBlockInvalidException("Bài đọc phải có từ 1 đến 50.000 ký tự");
+        }
+        requireLocked(lessonId);
+        return addBlock(lessonId, BlockType.ASSET, null, null, sources.createPassage(passage),
+                List.of(), List.of(), List.of());
     }
 
     @Transactional

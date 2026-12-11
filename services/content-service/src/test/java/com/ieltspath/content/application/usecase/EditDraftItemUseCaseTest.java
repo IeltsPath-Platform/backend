@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ieltspath.content.application.command.QuestionDraftItemPatch;
 import com.ieltspath.content.application.command.QuestionDraftRequest;
 import com.ieltspath.content.application.port.QuestionStemReader;
+import com.ieltspath.content.application.result.SectionQuestionRules;
 import com.ieltspath.content.domain.aggregate.AiDraft;
 import com.ieltspath.content.domain.aggregate.ErrorType;
 import com.ieltspath.content.domain.exception.AiDraftNotFoundException;
@@ -56,7 +57,8 @@ class EditDraftItemUseCaseTest {
     }
 
     private EditDraftItemUseCase useCase() {
-        return new EditDraftItemUseCase(drafts, errorTypes, stems, json);
+        return new EditDraftItemUseCase(drafts, errorTypes, stems, json,
+                new SectionQuestionRules(80, 20_000, 10, .8, .5, 3, 12, 400, 20));
     }
 
     private AiDraft draft(QuestionType type, DraftStatus status, String result) throws Exception {
@@ -92,6 +94,61 @@ class EditDraftItemUseCaseTest {
             + "{\"optionKey\":\"A\",\"content\":\"p\",\"sortOrder\":1},{\"optionKey\":\"B\",\"content\":\"q\",\"sortOrder\":2}],"
             + "\"answerSpec\":{\"type\":\"CHOICE\",\"correct\":\"B\"}}],"
             + "\"rejected\":[{\"index\":2,\"reason\":\"BAD_OPTIONS\"}]}";
+
+    private static final String SOURCE = "The garden opens at nine every morning and closes at five.";
+    private static final String FILL_ITEMS = "{\"items\":[{\"stem\":\"When does the garden open? ______\","
+            + "\"explanation\":\"E1\",\"evidence\":\"opens at nine\",\"difficulty\":\"MEDIUM\",\"options\":[],"
+            + "\"answerSpec\":{\"type\":\"FILL\",\"accepted\":[\"nine\"]}}],\"rejected\":[]}";
+
+    private AiDraft sourceDraft(String result) throws Exception {
+        var source = new QuestionDraftRequest.Source("PASSAGE", SOURCE, "hash");
+        String request = json.writeValueAsString(new QuestionDraftRequest(kpId, QuestionType.FILL_IN_BLANK, 1,
+                QuestionDifficulty.MEDIUM, null, UUID.randomUUID(), null, UUID.randomUUID(), source));
+        ObjectNode root = (ObjectNode) json.readTree(result);
+        root.put("revision", 0);
+        ((ObjectNode) root.path("items").get(0)).put("itemId", UUID.randomUUID().toString());
+        AiDraft draft = new AiDraft(UUID.randomUUID(), DraftKind.QUESTIONS, DraftStatus.READY, author, request,
+                json.writeValueAsString(root), null, "m", "SOURCE-QUESTIONS-v3", Instant.now(), Instant.now(),
+                Instant.now(), null, null, null);
+        when(drafts.findByIdForUpdate(draft.getId())).thenReturn(Optional.of(draft));
+        return draft;
+    }
+
+    @Test
+    void anEditOfAQuestionWrittenFromASourceKeepsItsEvidenceAndRebuildsTheAnswer() throws Exception {
+        AiDraft draft = sourceDraft(FILL_ITEMS);
+
+        useCase().edit(author, draft.getId(), 0, new QuestionDraftItemPatch("When does the garden open its gate? ______",
+                null, null, null, null, List.of("nine")));
+
+        JsonNode item = resultOf(draft).path("items").get(0);
+        assertEquals("When does the garden open its gate? ______", item.path("stem").asText());
+        assertEquals("opens at nine", item.path("evidence").asText());
+    }
+
+    @Test
+    void anEditOfAQuestionWrittenFromASourceCannotLeaveTheSource() throws Exception {
+        AiDraft draft = sourceDraft(FILL_ITEMS);
+
+        InvalidDraftItemException failure = assertThrows(InvalidDraftItemException.class,
+                () -> useCase().edit(author, draft.getId(), 0, new QuestionDraftItemPatch(null, null, null, null, null,
+                        List.of("ten"))));
+
+        assertEquals("ANSWER_NOT_IN_SOURCE", failure.getReason());
+        verify(drafts, never()).save(any());
+    }
+
+    @Test
+    void anEditOfAQuestionWrittenFromASourceIsComparedWithTheQuestionsOfTheKnowledgePoint() throws Exception {
+        AiDraft draft = sourceDraft(FILL_ITEMS);
+        existingStems = List.of("When does the garden open? ______");
+
+        InvalidDraftItemException failure = assertThrows(InvalidDraftItemException.class,
+                () -> useCase().edit(author, draft.getId(), 0, new QuestionDraftItemPatch(null, "Another explanation", null,
+                        null, null, null)));
+
+        assertEquals("DUPLICATE_IN_SECTION", failure.getReason());
+    }
 
     private JsonNode resultOf(AiDraft draft) throws Exception {
         return json.readTree(draft.getResultJson());

@@ -1,6 +1,7 @@
 package com.ieltspath.content.application.usecase;
 
 import com.ieltspath.content.application.exception.VocabularyServiceUnavailableException;
+import com.ieltspath.content.application.port.LessonSourceStore;
 import com.ieltspath.content.application.port.VocabularySenseLookup;
 import com.ieltspath.content.application.result.LessonAuthoringResult;
 import com.ieltspath.content.domain.exception.LessonBlockInvalidException;
@@ -29,6 +30,8 @@ class LessonAuthoringUseCaseTest {
     private final LessonAuthoringRepository repository = mock(LessonAuthoringRepository.class);
     private final VocabularySenseLookup vocabulary = mock(VocabularySenseLookup.class);
     private final LessonAuthoringUseCase useCase = new LessonAuthoringUseCase(repository, vocabulary);
+    private final LessonSourceStore sources = mock(LessonSourceStore.class);
+    private final LessonAuthoringUseCase withSources = new LessonAuthoringUseCase(repository, vocabulary, null, null, sources);
     private final UUID lessonId = UUID.randomUUID();
     private final UUID blockId = UUID.randomUUID();
 
@@ -111,6 +114,39 @@ class LessonAuthoringUseCaseTest {
         var saved = org.mockito.ArgumentCaptor.forClass(Lesson.class);
         verify(repository).save(saved.capture());
         assertThat(saved.getValue().getBlocks()).extracting(LessonBlock::getSortOrder).containsExactly(1, 2, 3, 4);
+    }
+
+    @Test void storesAPastedPassageAndAddsItToTheLessonAsAnAssetBlock() {
+        UUID assetId = UUID.randomUUID();
+        when(repository.lockAndFindById(lessonId)).thenReturn(Optional.of(lesson(LessonStatus.DRAFT, textBlockAt(1))));
+        when(sources.createPassage("A short passage.")).thenReturn(assetId);
+
+        // The block is saved; reading the lesson back is not stubbed, which is all this test lets fail.
+        assertThatThrownBy(() -> withSources.addPassage(lessonId, "  A short passage.\r\n"));
+
+        var saved = org.mockito.ArgumentCaptor.forClass(Lesson.class);
+        verify(repository).save(saved.capture());
+        var added = saved.getValue().getBlocks().getLast();
+        assertThat(added.getType()).isEqualTo(BlockType.ASSET);
+        assertThat(added.getAssetId()).isEqualTo(assetId);
+        assertThat(added.getSortOrder()).isEqualTo(2);
+    }
+
+    @Test void storesNothingForALessonThatDoesNotExist() {
+        when(repository.lockAndFindById(lessonId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> withSources.addPassage(lessonId, "A passage."))
+                .isInstanceOf(com.ieltspath.content.domain.exception.LessonNotFoundException.class);
+        verify(sources, never()).createPassage(anyString());
+    }
+
+    @Test void refusesAnEmptyOrTooLongPassageWithoutStoringAnything() {
+        assertThatThrownBy(() -> withSources.addPassage(lessonId, "   \n "))
+                .isInstanceOf(LessonBlockInvalidException.class);
+        assertThatThrownBy(() -> withSources.addPassage(lessonId, "x".repeat(LessonAuthoringUseCase.MAX_PASSAGE_CHARS + 1)))
+                .isInstanceOf(LessonBlockInvalidException.class);
+        verify(sources, never()).createPassage(anyString());
+        verify(repository, never()).save(any(Lesson.class));
     }
 
     @Test void rejectsBlockThatDoesNotBelongToLesson() {
