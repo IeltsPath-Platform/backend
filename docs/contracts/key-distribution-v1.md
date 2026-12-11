@@ -29,7 +29,7 @@ coi như đã phát và kích hoạt như cũ.
 | `POST /plans` | `{code, name}` | 201 `PlanResponse` |
 | `POST /key-products` | `{code, name, keyType, pointsAmount?, planId?, premiumDays?, humanGradingCredits?}` | 201 `KeyProductResponse` |
 | `POST /batches` | `{productId, quantity 1..1000, expiresOn?: YYYY-MM-DD, label?}` | 201 `BatchResponse` |
-| `GET /batches` | `productId?`, `month?: YYYY-MM`, `page`, `size` (≤100) | `PageResponse<BatchResponse>` |
+| `GET /batches` | `productId?`, `month?: YYYY-MM`, `q?` (mã/nhãn đợt), `page`, `size` (≤100) | `PageResponse<BatchResponse>` |
 | `GET /batches/{code}` | | `BatchResponse` |
 | `GET /batches/{code}/keys` | `state?`, `saleId?`, `pool?`, `held?`, `q?` (4 ký tự cuối), `page`, `size` (≤100) | `PageResponse<KeyResponse>` |
 | `POST /batches/{code}/allocations` | `{allocations:[{saleId, quantity}]}` | 204 |
@@ -108,3 +108,23 @@ access-service gọi user-service `GET /internal/users/sales-staff` (bearer và 
 
 Biến môi trường mới: `ACCESS_KEY_CODE_SECRET` (Base64 của 32 byte ngẫu nhiên, chỉ ở `.env`). Thiếu thì không tạo được đợt,
 kích hoạt key vẫn chạy.
+
+Tìm đợt key bằng `GET /api/access/manager/batches?q=`: bỏ khoảng trắng hai đầu, không phân biệt hoa/thường, tìm chuỗi con theo mã hoặc nhãn đợt. `%` và `_` là ký tự thường. Bộ lọc áp dụng trong database trước phân trang và tính tổng, kết hợp cùng sản phẩm/tháng; `q` trống giữ hành vi cũ.
+
+## API tìm kiếm và tải thêm cho quản trị
+
+Các route mới dùng năm trường JSON của [admin-search-v1](admin-search-v1.md); bảng enum/filter/sort đầy đủ nằm ở phần Access của contract đó. Prefix dưới đây là `/api/access`.
+
+| GET route | Quyền / phạm vi | Thứ tự mặc định |
+|---|---|---|
+| `/manager/batches/search` | STAFF_MANAGER; productId, month, q theo mã/nhãn đợt | CREATED_DESC |
+| `/manager/batches/{code}/keys/search` | STAFF_MANAGER; state, saleId, pool, held; q chỉ theo code hint | SEQUENCE_ASC |
+| `/sale/issued/search` | SALES_STAFF; key đã phát thuộc người gọi, productId/state; q chỉ theo code hint | ISSUED_DESC |
+| `/manager/sales/search` | STAFF_MANAGER; active, q theo tên/email trong User | NAME_ASC |
+| `/key-products/search` | Đã xác thực; status, keyType; q theo mã/tên | CODE_ASC |
+| `/manager/overview/{batches,products}/search` | STAFF_MANAGER; productId, month, availableOnly, poolOnly | CODE_DESC cho batches, NAME_ASC cho products |
+| `/sale/stock/{batches,products}/search` | SALES_STAFF; tồn kho của người gọi, productId, availableOnly | Như overview |
+
+State: READY/ISSUED/ACTIVATED/REVOKED/EXPIRED. `month=YYYY-MM` theo thời điểm tạo đợt ở Asia/Ho_Chi_Minh; `pool` không đi cùng `held` hoặc `saleId`. Aggregate tính trước phân trang: `totalElements` đếm nhóm phù hợp, còn từng dòng chứa số key theo state; `availableOnly` yêu cầu còn READY. Không cộng các dòng đã tải để suy ra tổng.
+
+User tìm và phân trang directory sales trước; Access chỉ bổ sung số liệu cho tối đa 50 ID được trả về, giữ nguyên thứ tự/cursor/count. HTTP chạy ngoài transaction và giữ bearer/correlation của manager. `POST /manager/sales/lookup` nhận `{ "ids": [...] }` (1–50 UUID) để lấy nhãn đã chọn. Key đầy đủ, ciphertext/hash không tham gia search hoặc response danh sách. Các endpoint cũ và hành động tạo/cấp/thu hồi/xem mã giữ hợp đồng.

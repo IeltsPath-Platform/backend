@@ -371,6 +371,8 @@ finishes, normal age-based cleanup applies. Account deletion still removes the l
 
 ## Examiner completion
 
+`GET /api/assessments/grading-jobs` accepts optional `q` to search the job ID before pagination and total counting. The value is trimmed, case-insensitive and literal (including `%`/`_`), with an optional leading `#` removed. It searches only jobs the caller is already allowed to see and does not search learner identities or submitted content. Empty `q` preserves the existing list.
+
 `GET /api/assessments/grading-jobs` returns the caller's queue: the open jobs whose chosen examiner is the caller,
 plus eligible pool jobs (unassigned, held by the caller, or with an unfinished claim older than 48 hours)
 (administrators are not granted this endpoint). It does not include the learner's identity. `POST
@@ -462,8 +464,8 @@ examiner takes over an expired claim. The strict checks above run only on comple
 
 Role `EXAMINER`. An examiner can always read what they finished; nobody else can, and the learner is never named.
 
-- `GET /api/assessments/examiners/me/completed?page=0&size=20` (size 1 to 100, else `400`) — the jobs this examiner
-  finished, newest first: `{ content: [{ jobId, source, skill, task, band, completedAt }], page, size, totalElements }`. Only
+- `GET /api/assessments/examiners/me/completed?page=0&size=20&q=` (size 1 to 100, else `400`) — the jobs this examiner
+  finished, newest first (optional `q` searches job ID with the same normalization as the open queue; rows and totals are filtered before pagination within the caller's own completed jobs): `{ content: [{ jobId, source, skill, task, band, completedAt }], page, size, totalElements }`. Only
   standalone reviews (Practice, Lesson) with a grade are listed; QA samples are not.
 - `GET /api/assessments/examiners/me/completed/{jobId}` — one finished review with what it was about: `{ jobId, source,
   skill, task, prompt, images, essay, band, criteria, errorCodes, feedback, annotations, completedAt }`. Unlike the learner's read,
