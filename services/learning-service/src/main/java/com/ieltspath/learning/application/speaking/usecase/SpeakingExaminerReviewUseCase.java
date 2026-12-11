@@ -33,6 +33,12 @@ import com.ieltspath.learning.application.writing.usecase.HumanReviewUseCase;
  */
 @Service
 public class SpeakingExaminerReviewUseCase {
+    private com.ieltspath.learning.application.writing.usecase.CloseExaminerFallbackUseCase fallbackClosure;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setFallbackClosure(com.ieltspath.learning.application.writing.usecase.CloseExaminerFallbackUseCase fallbackClosure) {
+        this.fallbackClosure = fallbackClosure;
+    }
     private final SpeakingSubmissionRepository submissions;
     private final SpeakingHumanReviewRequestRepository requests;
     private final HumanReviewClient client;
@@ -74,7 +80,9 @@ public class SpeakingExaminerReviewUseCase {
         }
         if (!submission.hasAllRecordings()) {
             throw new LearningRequestException(422, "SPEAKING_RECORDINGS_MISSING",
-                    "Còn " + submission.missingRecordings() + " câu hỏi chưa có bản ghi âm.", submissionId);
+                    submission.recordings().isEmpty()
+                            ? "Bài nộp không còn câu hỏi ghi âm. Vui lòng tạo bài nộp mới và ghi âm lại."
+                            : "Còn " + submission.missingRecordings() + " câu hỏi chưa có bản ghi âm. Vui lòng ghi âm đủ các câu rồi gửi lại.", submissionId);
         }
         LearningContentClient.Rubric rubric = content.getActiveRubric("SPEAKING");
 
@@ -91,9 +99,7 @@ public class SpeakingExaminerReviewUseCase {
         boolean charged = client.consumeCredit(submissionId).charged();
         UUID reviewId;
         try {
-            CreateSpeakingReview request = new CreateSpeakingReview(HumanReviewUseCase.requestId(submissionId), userId,
-                    submissionId, waiting.practiceAttemptId() != null ? "LESSON" : "PRACTICE", stem(waiting),
-                    reviewRecordings(waiting), rubric.code(), rubric.version(), examinerId);
+            CreateSpeakingReview request = prepare(waiting, rubric, examinerId, null);
             reviewId = HumanReviewUseCase.createWithRetry(() -> client.createSpeakingReview(request));
         } catch (LearningRequestException failure) {
             if (charged && HumanReviewUseCase.refused(failure)) refund(submissionId);
@@ -126,6 +132,14 @@ public class SpeakingExaminerReviewUseCase {
      * not repeated.
      */
     public HumanReviewClient.Review cancel(UUID userId, UUID reviewSubmissionId) {
+        var fallback = fallbackClosure == null ? java.util.Optional.<com.ieltspath.learning.domain.shared.repository.ExaminerFallbackRepository.Send>empty()
+                : fallbackClosure.findReview(userId, reviewSubmissionId, "SPEAKING");
+        if (fallback.isPresent()) {
+            var cancelled = fallback.get().open() ? client.cancelReview(reviewSubmissionId)
+                    : new HumanReviewClient.Review(reviewSubmissionId, "CANCELLED", null, null, null, null, null, null, null, null, true);
+            fallbackClosure.cancel(userId, fallback.get(), reviewSubmissionId);
+            return cancelled;
+        }
         UUID submissionId = requests.findSubmissionId(reviewSubmissionId, userId).orElseThrow(() -> new LearningRequestException(
                 404, "NO_HUMAN_REVIEW", "Bài nói này chưa được gửi cho giám khảo."));
         HumanReviewClient.Review cancelled = client.cancelReview(reviewSubmissionId);
@@ -177,6 +191,18 @@ public class SpeakingExaminerReviewUseCase {
             throw new LearningRequestException(409, "REVIEW_CANCELLED",
                     "Yêu cầu chấm này đã bị hủy và lượt chấm đã được hoàn lại; vui lòng ghi âm và nộp lại như một bài mới.");
         }
+    }
+
+    public static CreateSpeakingReview prepare(SpeakingSubmission submission, LearningContentClient.Rubric rubric,
+                                                UUID examinerId, String systemReason) {
+        return prepare(submission, rubric, examinerId, systemReason, 1);
+    }
+
+    public static CreateSpeakingReview prepare(SpeakingSubmission submission, LearningContentClient.Rubric rubric,
+                                                UUID examinerId, String systemReason, int generation) {
+        return new CreateSpeakingReview(HumanReviewUseCase.requestId(submission.id(), generation), submission.userId(), submission.id(),
+                submission.practiceAttemptId() != null ? "LESSON" : "PRACTICE", stem(submission), reviewRecordings(submission),
+                rubric.code(), rubric.version(), examinerId, systemReason);
     }
 
     private static String stem(SpeakingSubmission submission) {

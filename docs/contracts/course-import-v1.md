@@ -65,15 +65,15 @@ topics, lessons, packages and `importRef` match `[A-Za-z0-9._-]{1,100}`.
 {
   "valid": false,
   "errors": [{ "sheet": "Questions", "row": 7, "column": "answer", "code": "ANSWER_NOT_IN_OPTIONS",
-               "message": "The answer C is not one of the options." }],
+               "message": "Đáp án không thuộc các lựa chọn. Vui lòng kiểm tra lại." }],
   "warnings": [{ "sheet": "Lessons", "row": 3, "column": "knowledgePointCodes", "code": "FEW_PRACTICE_SETS",
-                 "message": "A knowledge point has too little practice material." }],
+                 "message": "Có điểm kiến thức chưa đủ tài liệu luyện tập. Vui lòng bổ sung bài tập hoặc bộ luyện tập." }],
   "summary": { "topics": 2, "lessons": 5, "questions": 30, "packages": 4 }
 }
 ```
 
 `row` is the Excel row (the first data row is 3); it is `0` for a problem of the whole file. `summary` counts what an
-import would create and is omitted when the file cannot be read. Messages are in English and never contain cell
+import would create and is omitted when the file cannot be read. Error and warning messages are in Vietnamese with diacritics and never contain cell
 contents. `valid` means no errors.
 
 **Errors**

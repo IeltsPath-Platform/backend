@@ -15,6 +15,6 @@ class UserErrorResponseTest {
         var response = handler.handleBadRequest(new IllegalArgumentException("invalid user request"), request);
         assertEquals(400, response.getStatusCode().value());
         assertEquals("Yêu cầu không hợp lệ", response.getBody().error());
-        assertEquals("invalid user request", response.getBody().message());
+        assertEquals("Dữ liệu gửi lên không hợp lệ.", response.getBody().message());
     }
 }

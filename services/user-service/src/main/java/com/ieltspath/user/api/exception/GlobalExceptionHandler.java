@@ -34,6 +34,7 @@ import com.ieltspath.user.application.exception.PasswordAlreadySetException;
 import com.ieltspath.user.application.exception.ReauthUnavailableException;
 import com.ieltspath.commonstorage.UploadRejectedException;
 import com.ieltspath.commonstorage.StorageException;
+import com.ieltspath.commonsecurity.error.VietnameseErrorMessages;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -236,8 +237,9 @@ public class GlobalExceptionHandler {
     ResponseEntity<ErrorResponse> handleLoginLimiterUnavailable(LoginLimiterUnavailableException exception,
                                                                  HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(errorBody(HttpStatus.SERVICE_UNAVAILABLE, "Đăng nhập tạm thời không khả dụng", request,
-                        null, "LOGIN_TEMPORARILY_UNAVAILABLE"));
+                .body(errorBody(HttpStatus.SERVICE_UNAVAILABLE,
+                        "Đăng nhập tạm thời không khả dụng. Vui lòng thử lại sau.", request,
+                        Map.of("code", "LOGIN_TEMPORARILY_UNAVAILABLE"), "LOGIN_TEMPORARILY_UNAVAILABLE"));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
@@ -303,11 +305,15 @@ public class GlobalExceptionHandler {
 
     private ErrorResponse errorBody(HttpStatus status, String message, HttpServletRequest request,
                                     Map<String, String> details, String code) {
+        String userFacing = VietnameseErrorMessages.userFacing(status.value(), message);
+        if (!userFacing.equals(message)) {
+            log.warn("Replaced non-Vietnamese error message (status={}): {}", status.value(), message);
+        }
         return new ErrorResponse(
                 LocalDateTime.now(),
                 status.value(),
                 reasonPhrase(status),
-                message,
+                userFacing,
                 request.getRequestURI(),
                 details,
                 code

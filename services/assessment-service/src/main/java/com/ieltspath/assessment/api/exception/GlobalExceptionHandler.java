@@ -23,6 +23,8 @@ import org.springframework.web.server.ResponseStatusException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -136,12 +138,32 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.NOT_FOUND, e.getMessage(), r.getRequestURI(), null);
     }
 
-    @ExceptionHandler({InvalidAssessmentStateException.class, IllegalArgumentException.class,
-            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
-            org.springframework.web.method.annotation.HandlerMethodValidationException.class,
-            org.springframework.web.bind.MissingServletRequestParameterException.class})
+    @ExceptionHandler(PendingTestGradingException.class)
+    public ResponseEntity<ErrorResponse> pendingTest(PendingTestGradingException e, HttpServletRequest r) {
+        return build(e.reason() == PendingTestGradingException.Reason.COURSE_TEST_PENDING ? HttpStatus.CONFLICT : HttpStatus.NOT_FOUND,
+                e.getMessage(), r.getRequestURI(), Map.of("code", e.reason().name()));
+    }
+
+    @ExceptionHandler({InvalidAssessmentStateException.class, IllegalArgumentException.class})
     public ResponseEntity<ErrorResponse> bad(Exception e, HttpServletRequest r) {
         return build(HttpStatus.BAD_REQUEST, e.getMessage(), r.getRequestURI(), null);
+    }
+
+    @ExceptionHandler({org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+            org.springframework.web.method.annotation.HandlerMethodValidationException.class,
+            org.springframework.web.bind.MissingServletRequestParameterException.class})
+    public ResponseEntity<ErrorResponse> invalidParameter(Exception e, HttpServletRequest r) {
+        return build(HttpStatus.BAD_REQUEST, "Tham số yêu cầu không hợp lệ. Vui lòng kiểm tra lại.", r.getRequestURI(), null);
+    }
+
+    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
+    public ResponseEntity<ErrorResponse> missingRoute(Exception e, HttpServletRequest r) {
+        return build(HttpStatus.NOT_FOUND, "Không tìm thấy đường dẫn được yêu cầu.", r.getRequestURI(), null);
+    }
+
+    @ExceptionHandler(PendingMockExaminerException.class)
+    public ResponseEntity<ErrorResponse> pendingMockExaminer(PendingMockExaminerException e, HttpServletRequest r) {
+        return build(HttpStatus.CONFLICT, e.getMessage(), r.getRequestURI(), null);
     }
 
     /** A body that is not valid JSON, or has a value of the wrong kind (an unknown category, say): the sender's mistake, not ours. */

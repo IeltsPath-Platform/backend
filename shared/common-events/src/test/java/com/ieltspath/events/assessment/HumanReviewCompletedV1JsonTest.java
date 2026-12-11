@@ -81,6 +81,21 @@ class HumanReviewCompletedV1JsonTest {
                  "criteria":[],"errorCodes":[]}
                 """, HumanReviewCompletedV1.class);
         assertNull(old.checklist());
+        assertNull(old.taskPoints());
+        assertFalse(JSON.readTree(JSON.writeValueAsBytes(event)).has("taskPoints"));
+    }
+
+    @Test
+    void longQuestionJudgmentsRoundTripAlongsideBandsWithoutWording() throws Exception {
+        var event = new HumanReviewCompletedV1(id(1), HumanReviewCompletedV1.EVENT_TYPE, Instant.now(), id(2), id(3),
+                id(4), List.of(new HumanReviewCompletedV1.Criterion("coherence", new BigDecimal("6.5"))), List.of(),
+                null, List.of(new HumanReviewCompletedV1.ChecklistItem(id(5).toString(), "FAIL")));
+        byte[] body = JSON.writeValueAsBytes(event);
+        assertEquals(event, JSON.readValue(body, HumanReviewCompletedV1.class));
+        var tree = JSON.readTree(body);
+        assertEquals("FAIL", tree.path("taskPoints").get(0).path("judgment").asText());
+        assertFalse(tree.path("taskPoints").get(0).has("criterion"));
+        assertFalse(tree.has("checklist"));
     }
 
     @Test

@@ -153,6 +153,14 @@ It continues returning `422 QUESTION_ALREADY_USED`, `QUESTION_PURPOSE_MISMATCH` 
 
 Package publication returns `422 QUESTION_NOT_PUBLISHED` if any question version used by the target version is not `PUBLISHED`; the error identifies affected question versions. This applies to immediate and scheduled publication.
 
+A `PRACTICE_SET` must contain at least one question to publish, including when publication is scheduled.
+An empty version or a version with only empty sections returns `400` with `details.code = EMPTY_PRACTICE_SET`
+and remains a draft. Other package types retain their existing publication rules.
+
+An ownership conflict returns a Vietnamese `message` without question IDs or owner codes. Up to ten conflicts
+appear in `details.conflicts`, each with `questionId`, `ownerType` (`LESSON` or `PACKAGE`) and `ownerCode`;
+`details.code` remains `QUESTION_ALREADY_USED`.
+
 For `MOCK_TEST`, `MockTestPublishRules` additionally requires all four skills in exam order (Listening → Reading → Writing → Speaking), with each skill's parts contiguous. The first section of each skill sets a positive `timeLimitSeconds`; later parts share that clock and must not set another limit. Each skill has questions; Listening sections need audio, Reading sections need a passage, objective questions must be auto-gradable, Writing questions use ESSAY specs and Speaking questions use SPEAKING specs. Validation errors name the affected section in Vietnamese. Questions use purpose `EXAM` and the existing one-published-package ownership rule. Premium access uses the package's existing `accessLevel` / stored `required_feature_key`; the mock catalog exposes `premiumOnly`. See [mock-exam-v1](mock-exam-v1.md).
 
 ## 5. Section passage and audio

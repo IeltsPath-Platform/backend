@@ -31,7 +31,15 @@ public interface ExaminerQueueStore {
     record QueueEntry(UUID id, UUID submissionId, UUID attemptId, UUID attemptItemId, String attemptType,
                       String source, String skill, String task, String status, String reason, UUID assignedExaminerId,
                       Instant claimedAt, Instant createdAt, long waitSeconds, boolean overdue,
-                      UUID requestedExaminerId, boolean hasDraft) {}
+                      UUID requestedExaminerId, boolean hasDraft, boolean systemSent) {
+        public QueueEntry(UUID id, UUID submissionId, UUID attemptId, UUID attemptItemId, String attemptType,
+                          String source, String skill, String task, String status, String reason, UUID assignedExaminerId,
+                          Instant claimedAt, Instant createdAt, long waitSeconds, boolean overdue,
+                          UUID requestedExaminerId, boolean hasDraft) {
+            this(id, submissionId, attemptId, attemptItemId, attemptType, source, skill, task, status, reason,
+                    assignedExaminerId, claimedAt, createdAt, waitSeconds, overdue, requestedExaminerId, hasDraft, false);
+        }
+    }
     /**
      * One answer of a Speaking review as the examiner sees it. The storage key is never part of it: the examiner asks for a
      * signed URL by {@code index}, the position of the answer in the list.
@@ -49,11 +57,20 @@ public interface ExaminerQueueStore {
     record Essay(UUID jobId, UUID attemptId, UUID attemptItemId, String prompt, String essay, String task,
                  Object rubric, String source, List<PromptImage> images, String skill, List<Recording> recordings,
                  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
-                 List<ChecklistItem> checklist) {
+                 List<ChecklistItem> checklist,
+                 @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+                 List<ChecklistItem> taskPoints) {
         public Essay {
             images = images == null ? List.of() : List.copyOf(images);
             recordings = recordings == null ? List.of() : List.copyOf(recordings);
             checklist = checklist == null ? List.of() : List.copyOf(checklist);
+            taskPoints = taskPoints == null ? List.of() : List.copyOf(taskPoints);
+        }
+
+        public Essay(UUID jobId, UUID attemptId, UUID attemptItemId, String prompt, String essay, String task,
+                     Object rubric, String source, List<PromptImage> images, String skill, List<Recording> recordings,
+                     List<ChecklistItem> checklist) {
+            this(jobId, attemptId, attemptItemId, prompt, essay, task, rubric, source, images, skill, recordings, checklist, List.of());
         }
 
         /** An essay to grade: no recordings and no checklist. */

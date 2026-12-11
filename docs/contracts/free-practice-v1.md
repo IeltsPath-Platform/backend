@@ -95,9 +95,12 @@ attempt submission route; that response carries the `gamification` block ([gamif
 - `403 COURSE_NOT_OPEN`, `403 COURSE_NOT_JOINED` as above; `404 NOT_FOUND` for an unknown point; `409
   FREE_PRACTICE_UNAVAILABLE` for a point with no skill to practise.
 - Its answers count as practice evidence for mastery (under `MP1`, with the practice weight and at most three practice
-  answers in the mastery window), and they earn answer XP like any first submission. The exception is a point of skill
-  `WRITING`: its multiple-choice answers write no mastery evidence (error-trap child points excepted), see
-  [lesson-learning-v1](lesson-learning-v1.md).
+  answers in the mastery window), and they earn answer XP like any first submission. Since 2026-12-10 this includes
+  correct and incorrect multiple-choice and fill-in answers on `WRITING` points: they write `free_practice` evidence with
+  the practice weight (0.6), subject to the same cap of three in the eight-answer window. Wrong objective Writing answers
+  create no ordinary review; error-trap evidence and `ERROR_PATTERN` reviews keep their existing rules. Only lesson
+  exercise blocks still exclude parent Writing points, see [lesson-learning-v1](lesson-learning-v1.md). Existing evidence
+  is not backfilled or rebuilt in bulk.
 
 ## Error-trap fields (2026-10-25)
 

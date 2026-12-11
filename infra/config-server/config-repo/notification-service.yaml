@@ -89,6 +89,8 @@ notification:
         enabled: ${NOTIFICATION_MAIL_EXAMINER_DUE_SOON_ENABLED:true}
       examiner-new-jobs:
         enabled: ${NOTIFICATION_MAIL_EXAMINER_NEW_JOBS_ENABLED:true}
+      examiner-pool-waiting:
+        enabled: ${NOTIFICATION_MAIL_EXAMINER_POOL_WAITING_ENABLED:true}
       subscription-granted:
         enabled: ${NOTIFICATION_MAIL_SUBSCRIPTION_GRANTED_ENABLED:true}
     unsubscribe-secret: ${NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET:}

@@ -62,10 +62,12 @@ public class GetPlacementResultUseCase {
                 result.placementPool() == null ? null : result.placementPool().ceiling(),
                 result.placementPool() != null && result.placementPool() != com.ieltspath.assessment.domain.vo.PlacementPool.BAND_5_9
                         && result.uncappedBand() != null && result.uncappedBand() >= result.placementPool().ceiling(),
-                result.partial(), speakingFeedback(attemptId));
+                result.partial(), speakingFeedback(attemptId), report.pendingExaminerSkills(attemptId));
     }
 
     private PlacementResult.SpeakingFeedback speakingFeedback(UUID attemptId) {
+        var teacher = report.examinerSpeaking(attemptId);
+        if (teacher != null) return teacher;
         if (speakingGrades == null) return null;
         var grade = speakingGrades.find(attemptId).orElse(null);
         if (grade == null || !"GRADED".equals(grade.status()) || grade.feedback() == null) return null;
@@ -78,7 +80,7 @@ public class GetPlacementResultUseCase {
                         criterion.path("comment").isTextual() ? criterion.path("comment").asText() : null));
             }
             return new PlacementResult.SpeakingFeedback(data.path("summary").isTextual()
-                    ? data.path("summary").asText() : null, criteria);
+                    ? data.path("summary").asText() : null, criteria, grade.band() == null ? null : "AI");
         } catch (Exception ignored) {
             return null;
         }

@@ -1,6 +1,6 @@
 # Assessment grading v1
 
-Updated: 2026-10-17. Base path `/api/assessments`. Identity comes from the verified
+Updated: 2026-12-09. Base path `/api/assessments`. Identity comes from the verified
 internal JWT. All queue and grading endpoints require `EXAMINER`.
 Customer submission/job creation and owner-only job lookup keep their existing contracts.
 
@@ -15,15 +15,15 @@ Customer submission/job creation and owner-only job lookup keep their existing c
 List response: `{content: [...], page, size, totalElements}`. Each entry contains
 `id`, `submissionId`, `attemptId`, `attemptItemId`, `attemptType`, `source`, `skill`,
 `task`, `status`, `reason`, `assignedExaminerId`, `claimedAt`, `createdAt`,
-`waitSeconds`, and `overdue`. Attempt fields may be null for standalone submissions.
+`waitSeconds`, `overdue`, and `systemSent`. Attempt fields may be null for standalone submissions.
 For attempt jobs, `source` is the attempt type; standalone review jobs use `LESSON`
-or `PRACTICE`. Timestamps use ISO-8601 UTC. Reason is COURSE_GATE_POLICY,
+or `PRACTICE`, `MOCK`, `TEST`. Timestamps use ISO-8601 UTC. Reason is COURSE_GATE_POLICY,
 LLM_FAILED, LLM_QUOTA, LLM_NOT_CONFIGURED, HUMAN_CREDIT, or QA_SAMPLE. QA_SAMPLE
 jobs use the QA review routes in [admin-area-v1](admin-area-v1.md#examiner-quality-review).
 
 A claim remains QUEUED until finalization, so the default queue shows its assignee.
 A job a learner chose an examiner for can be claimed only by that examiner
-([`human-review-v1`](human-review-v1.md): there is no shared queue); the learner may replace
+([`human-review-v1`](human-review-v1.md)); the learner may replace
 the examiner once the job is late, which drops the previous claim and unfinished review.
 After **more than 24 hours**, an unfinished claim on a `QA_SAMPLE` job can be replaced
 by another examiner. Reading/saving/finalizing uses the current assignee. Claims and
@@ -34,9 +34,16 @@ the other unassigned/expired HUMAN jobs of that attempt. A live claim held by an
 examiner blocks the claim. This keeps one examiner responsible for the attempt.
 Standalone jobs are claimed individually.
 
+Standalone system reviews (`human_review_submission_id` set, no requested examiner, reason `LLM_FAILED`, `LLM_QUOTA`,
+`LLM_NOT_CONFIGURED` or `COURSE_GATE_POLICY`) use a shared pool and return `systemSent=true`. Both list rows and total
+counts include only unassigned pool jobs, the caller's own claims, and unfinished claims older than 48 hours. Claiming
+changes only the assignee and claim time; it never sets the requested examiner. Concurrent claims have one winner.
+Taking over a claim clears the previous draft and revokes the previous holder's access. Paid requests and QA samples
+keep their existing rules. The examiner dashboard also counts pool jobs held by the caller.
+
 Essay response: `{jobId, attemptId, attemptItemId, prompt, essay, task, rubric, source}`.
 `prompt` is the snapshotted Content stem (standalone: submission stem). `source` is
-the attempt type for attempt jobs, or `LESSON`/`PRACTICE` for standalone reviews.
+the attempt type for attempt jobs, or `LESSON`/`PRACTICE`/`MOCK`/`TEST` for standalone reviews.
 `rubric` is the stored rubric snapshot for a standalone review; it is currently
 `null` for regular attempt jobs. The response contains no answer snapshot. The stored
 AI job records the rubric and shared template version as `prompt_version` in the form
@@ -45,6 +52,9 @@ Queue, claim and essay responses never include LLM bands, criteria, feedback or 
 job entities. They also never include the answer snapshot.
 
 ## Grading and finalization
+
+The legacy attempt endpoints remain for existing attached jobs and manual regrades. New course-test reviews use the
+standalone review endpoints described in [human-review-v1](human-review-v1.md):
 
 The existing endpoints remain:
 
@@ -84,14 +94,15 @@ Learners cannot modify course result details through the legacy owner route.
 
 ## Course essay policy and comparisons
 
-On submission, each sent COURSE_GATE essay queues both AI and HUMAN jobs. The HUMAN
-reason is COURSE_GATE_POLICY, retained if the parallel LLM job fails. LLM completion
-cannot finalize the course result. Objective-only course tests retain deterministic
-auto grading; topic, practice and placement grading policies remain unchanged.
-For an omitted course essay, submission records explicitly preserve the blank
-answer (`text_payload: ""`, `prompt_snapshot.omitted: true`) and queue it for a human.
-No LLM job is created for an omitted answer. Thus even a course attempt with every
-essay omitted is discoverable and can be scored zero by an examiner.
+On submission, each nonblank COURSE_GATE essay queues an AI preview and a standalone `TEST` review with reason
+`COURSE_GATE_POLICY`. Any examiner can claim it through the shared pool. LLM completion cannot finalize the course
+result. Each teacher band passes the essay when it meets the frozen `passBand`; objective items retain deterministic
+grading. Blank essays earn zero immediately and create neither AI nor examiner work.
+
+TOPIC_GATE and OFFICIAL_PRACTICE essays enter the same pool on AI failure, missing configuration or quota exhaustion.
+A first `partial` result contains only graded items; it may contain none. Completion of all reviews creates one new
+full version, preserving the first completion time. Pending essays never receive a fabricated zero. Course tests wait
+for all reviews before producing a completed result. Placement and mock behavior is unchanged.
 
 Each submitted essay has one comparison row keyed by submission id. Actual LLM
 completion upserts band, criteria and the applied prompt version; examiner
@@ -104,6 +115,26 @@ When the LLM fails or is unavailable, examiner finalization remains possible and
 `llm_*` stays null. No default band is invented to fill a comparison. A placement
 fallback band is not recorded as an actual LLM grade. Comparisons are internal;
 no comparison-reading endpoint is exposed to examiners.
+
+## Learner result while an examiner is pending
+
+`GET /attempts/{id}/result` keeps owner checks and adds `awaitingExaminer: boolean`.
+Each item may include `examinerReview: {status: "PENDING" | "DONE", band, criteria, feedback}`; pending bands,
+criteria and feedback are null. A done review's `criteria` contains `{criterion, band, comment}` entries.
+Absent reviews are omitted. Only graded items contribute to score/maxScore; clients must hide the interim percentage
+and pass/fail labels while awaiting an examiner. An essay-only partial result is not a 0% failure.
+The existing nullable `percent` in Assessment practice history is null for a partial result, including an empty one;
+the latest complete version restores it. Band statistics receive no interim `skill_scores` for these tests.
+
+Solutions are available for OFFICIAL_PRACTICE, or when no examiner is pending and percent is at least 70.
+Without a completed result, an owned attempt with an open review returns 404 with
+`details.code = RESULT_PENDING_EXAMINER` and “Bài đã nộp và đang chờ giáo viên chấm. Kết quả hiện khi chấm xong.”
+Starting COURSE_GATE for the same learner/package version while an earlier course review is open returns 409 with
+`details.code = COURSE_TEST_PENDING` and “Bài thi cuối khóa trước đang chờ giáo viên chấm. Bạn xem kết quả khi chấm xong.”
+
+The recovery scheduler converts legacy open attached HUMAN jobs with the four system reasons to standalone reviews,
+including previously chosen examiners. Blank essays receive zero. Old jobs become CANCELLED without an event; old
+result drafts are retained and completion writes a new version. Unsupported attempt types are logged and untouched.
 
 ## Provisional learner feedback
 

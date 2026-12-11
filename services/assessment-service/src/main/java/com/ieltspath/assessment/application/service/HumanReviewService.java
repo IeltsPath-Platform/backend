@@ -34,7 +34,9 @@ public class HumanReviewService {
     private static final String SPEAKING = "SPEAKING";
     private static final String SHORT = "SHORT";
     private static final Set<String> JUDGMENTS = Set.of("PASS", "FAIL");
+    private static final Set<String> SYSTEM_REASONS = Set.of("LLM_FAILED", "LLM_QUOTA", "LLM_NOT_CONFIGURED", "COURSE_GATE_POLICY");
     private static final Set<String> SPEAKING_CRITERIA = Set.of("FC", "LR", "GRA", "PR");
+    private static final Set<String> WRITING_CRITERIA = Set.of("taskResponse", "coherence", "lexical", "grammar");
     /** Every Speaking error code starts with this; a code of another skill is not heard in a recording. */
     private static final String SPEAKING_ERROR_PREFIX = "SPK_";
 
@@ -46,12 +48,15 @@ public class HumanReviewService {
     private final GradingCompletedAnnouncer completedAnnouncer;
     private final HumanReviewCompletedAnnouncer learningAnnouncer;
     private final MockExaminerResultService mockResults;
+    private final TestExaminerResultService testResults;
 
     public HumanReviewService(HumanReviewStore store, ObjectMapper json, ErrorTypeCatalog errorTypes,
                               ExaminerAssignmentService assignments, GradingRequestAnnouncer announcer,
                               GradingCompletedAnnouncer completedAnnouncer,
-                              HumanReviewCompletedAnnouncer learningAnnouncer, MockExaminerResultService mockResults) {
+                              HumanReviewCompletedAnnouncer learningAnnouncer, MockExaminerResultService mockResults,
+                              TestExaminerResultService testResults) {
         this.mockResults = mockResults;
+        this.testResults = testResults;
         this.store = store;
         this.json = json;
         this.errorTypes = errorTypes;
@@ -69,13 +74,19 @@ public class HumanReviewService {
     /** Mock recovery preloads examiner metadata so its intent and capacity locks never span an HTTP call. */
     @Transactional
     public HumanReviewStore.Review createPrepared(HumanReviewStore.CreateReview review, ExaminerDirectory.Examiner examiner) {
+        boolean systemSent = review.systemReason() != null;
+        if ((review.examinerId() != null) == systemSent
+                || (systemSent && !SYSTEM_REASONS.contains(review.systemReason()))) {
+            throw new InvalidAssessmentStateException("Hãy chọn giáo viên hoặc cung cấp lý do hệ thống gửi bài hợp lệ, không được chọn cả hai.");
+        }
         requireObject(review.promptSnapshot(), "promptSnapshot");
+        requireTaskPointItems(review);
         if (SHORT.equals(review.task())) requireChecklistItems(review.promptSnapshot());
         else requireObject(review.rubric(), "rubric");
         if (SPEAKING.equals(review.skill())) requireOwnedRecordings(review);
         // A repeated request keeps the examiner chosen the first time and is not held to the limit again.
         boolean repeated = store.exists(review.requestId());
-        if (!repeated) {
+        if (!repeated && !systemSent) {
             if (examiner == null) assignments.requireAvailable(review.examinerId(), 1);
             else {
                 if (!examiner.id().equals(review.examinerId())) throw new IllegalArgumentException("Giám khảo không khớp với yêu cầu chấm.");
@@ -84,7 +95,7 @@ public class HumanReviewService {
         }
         HumanReviewStore.Review created = store.create(review);
         // Only the first request tells the examiner; a repeated one finds the job already announced.
-        if (!repeated) {
+        if (!repeated && !systemSent) {
             announcer.announce(review.examinerId(), store.jobIdOf(created.reviewSubmissionId()), review.skill(), Instant.now());
         }
         return created;
@@ -109,6 +120,28 @@ public class HumanReviewService {
         }
     }
 
+    private static void requireTaskPointItems(HumanReviewStore.CreateReview review) {
+        JsonNode items = review.promptSnapshot().get("taskPoints");
+        if (items == null || items.isNull()) return;
+        if (!"WRITING".equals(review.skill()) || !("TASK_1".equals(review.task()) || "TASK_2".equals(review.task()))
+                || !("LESSON".equals(review.source()) || "PRACTICE".equals(review.source()))
+                || !items.isArray() || items.isEmpty() || items.size() > 4) {
+            throw new InvalidAssessmentStateException("KP của đề chỉ dùng cho bài luyện Writing dài, từ 1 đến 4 mục.");
+        }
+        Set<String> codes = new LinkedHashSet<>();
+        for (JsonNode item : items) {
+            String code = item.path("code").asText("");
+            try {
+                if (!UUID.fromString(code).toString().equals(code) || !codes.add(code)
+                        || !item.path("criterion").isTextual() || item.path("criterion").asText().isBlank()) {
+                    throw new IllegalArgumentException();
+                }
+            } catch (IllegalArgumentException invalid) {
+                throw new InvalidAssessmentStateException("Mỗi KP của đề cần có mã hợp lệ, không trùng và nội dung đánh giá.");
+            }
+        }
+    }
+
     /**
      * Every recording of a Speaking review must be one of the learner's own recordings (practice work, or a mock exam for a
      * review of one): the examiner is later given a signed URL for the key, so a key that belongs to somebody else must
@@ -119,7 +152,7 @@ public class HumanReviewService {
         if (recordings == null || !recordings.isArray() || recordings.isEmpty()) {
             throw new InvalidAssessmentStateException("Bài nói cần có ít nhất một bản ghi âm để giám khảo chấm.");
         }
-        boolean mockExam = "MOCK".equals(review.source());
+        boolean mockExam = "MOCK".equals(review.source()) || "TEST".equals(review.source());
         for (JsonNode recording : recordings) {
             String key = recording.path("objectKey").asText("");
             boolean owned = mockExam ? PracticeRecordingKeys.isExamRecordingOwnedBy(key, review.learnerId())
@@ -144,7 +177,7 @@ public class HumanReviewService {
                 : result.errorCodes().stream().filter(approved::contains).toList();
         return new HumanReviewStore.ReviewResult(result.reviewSubmissionId(), result.status(), result.band(),
                 result.criteria(), codes, result.feedback(), withoutUnapprovedCodes(result.annotations(), approved),
-                result.examinerId(), result.speakingDetail(), result.checklist());
+                result.examinerId(), result.speakingDetail(), result.checklist(), result.systemSent(), result.taskPoints());
     }
 
     /**
@@ -153,7 +186,7 @@ public class HumanReviewService {
      */
     @Transactional
     public HumanReviewStore.ReviewResult cancel(UUID reviewId, UUID learnerId) {
-        store.find(reviewId, learnerId).orElseThrow(() -> new AssessmentNotFoundException("Human review not found"));
+        store.find(reviewId, learnerId).orElseThrow(() -> new AssessmentNotFoundException("Không tìm thấy bài chấm của giáo viên."));
         assignments.cancel(learnerId, store.jobIdOf(reviewId));
         return get(reviewId, learnerId);
     }
@@ -164,6 +197,8 @@ public class HumanReviewService {
         Optional<List<String>> checklistCodes = store.checklistCodesOf(jobId);
         List<CompleteHumanReviewCommand.ChecklistJudgment> checklist = checklistCodes.isPresent()
                 ? orderedChecklist(request, checklistCodes.get()) : requireBandedShape(request);
+        List<CompleteHumanReviewCommand.ChecklistJudgment> taskPoints = orderedTaskPoints(request.taskPoints(),
+                store.taskPointCodesOf(jobId));
         List<String> errorCodes = request.errorCodes() == null ? List.of() : request.errorCodes();
         List<CompleteHumanReviewCommand.Annotation> annotations =
                 request.annotations() == null ? List.of() : request.annotations();
@@ -171,6 +206,7 @@ public class HumanReviewService {
         if (speaking) {
             requireSpeakingShape(request, annotations, store.recordingCountOf(jobId).orElse(0), examinerId);
         } else {
+            if (checklist == null) requireWritingCriteria(request.criteria());
             if (request.speakingDetail() != null) {
                 throw new InvalidAssessmentStateException("Chi tiết bài nói chỉ dùng cho bài chấm Speaking.");
             }
@@ -184,20 +220,53 @@ public class HumanReviewService {
         String feedback = checklist != null && (request.feedback() == null || request.feedback().isBlank())
                 ? null : request.feedback();
         // Only the call that finished the review tells the learner; a repeated request finds it already announced.
-        store.complete(jobId, examinerId, request.band(), criteria, errorCodes, feedback, marked,
-                        request.speakingDetail(), judged)
+        var completed = taskPoints == null
+                ? store.complete(jobId, examinerId, request.band(), criteria, errorCodes, feedback, marked,
+                    request.speakingDetail(), judged)
+                : store.complete(jobId, examinerId, request.band(), criteria, errorCodes, feedback, marked,
+                    request.speakingDetail(), judged, json.valueToTree(taskPoints));
+        completed
                 .ifPresent(done -> {
                     Instant now = Instant.now();
                     completedAnnouncer.announce(done.learnerId(), jobId, done.reviewSubmissionId(), done.skill(), now);
+                    if (testResults.onReviewFinished(done.reviewSubmissionId())) return;
                     // A mock exam's review changes the exam's result here; Learning has no essay of its own for it.
                     if (mockResults.onReviewFinished(done.reviewSubmissionId())) return;
                     // Learning decides what the grade counts for: a Writing review of a lesson or Practice essay, or a Speaking
                     // answer of a lesson's practice attempt. A short writing review has no criteria and carries its
                     // checklist judgments instead.
-                    learningAnnouncer.announce(done.learnerId(), done.reviewSubmissionId(), done.sourceSubmissionId(),
-                            request.criteria() == null ? List.of() : criterionBands(request.criteria()),
-                            countedErrorCodes(errorCodes, annotations), eventChecklist(checklist), now);
+                    if (taskPoints == null) {
+                        learningAnnouncer.announce(done.learnerId(), done.reviewSubmissionId(), done.sourceSubmissionId(),
+                                request.criteria() == null ? List.of() : criterionBands(request.criteria()),
+                                countedErrorCodes(errorCodes, annotations), eventChecklist(checklist), now);
+                    } else {
+                        learningAnnouncer.announce(done.learnerId(), done.reviewSubmissionId(), done.sourceSubmissionId(),
+                                criterionBands(request.criteria()), countedErrorCodes(errorCodes, annotations),
+                                null, eventChecklist(taskPoints), now);
+                    }
                 });
+    }
+
+    private static List<CompleteHumanReviewCommand.ChecklistJudgment> orderedTaskPoints(
+            List<CompleteHumanReviewCommand.ChecklistJudgment> given, Optional<List<String>> expected) {
+        if (expected.isEmpty()) {
+            if (given != null) throw new InvalidAssessmentStateException("Bài này không có KP của đề để đánh giá.");
+            return null;
+        }
+        if (given == null || given.size() != expected.get().size() || given.isEmpty() || given.size() > 4) {
+            throw new InvalidAssessmentStateException("Hãy chọn Đạt hoặc Chưa đạt cho mọi KP của đề.");
+        }
+        Map<String, CompleteHumanReviewCommand.ChecklistJudgment> byCode = new HashMap<>();
+        for (var item : given) {
+            if (item == null || item.code() == null || item.judgment() == null || !JUDGMENTS.contains(item.judgment())
+                    || byCode.put(item.code(), item) != null) {
+                throw new InvalidAssessmentStateException("Mỗi KP của đề phải được đánh Đạt hoặc Chưa đạt đúng một lần.");
+            }
+        }
+        if (!byCode.keySet().equals(Set.copyOf(expected.get()))) {
+            throw new InvalidAssessmentStateException("Danh sách KP đánh giá không khớp với KP của đề.");
+        }
+        return expected.get().stream().map(byCode::get).toList();
     }
 
     /**
@@ -213,8 +282,21 @@ public class HumanReviewService {
             throw new InvalidAssessmentStateException("Bài chấm cần có điểm của từng tiêu chí.");
         }
         requireHalfBand(request.band(), "band");
-        for (var criterion : request.criteria()) requireHalfBand(criterion.band(), "criterion band");
+        for (var criterion : request.criteria()) {
+            if (criterion == null) throw new InvalidAssessmentStateException("Tiêu chí chấm điểm không được để trống.");
+            requireHalfBand(criterion.band(), "criterion band");
+        }
         return null;
+    }
+
+    /** Learning maps these four names to the essay's rubric; any other name would silently lose mastery evidence. */
+    private static void requireWritingCriteria(List<CompleteHumanReviewCommand.Criterion> criteria) {
+        Set<String> given = new LinkedHashSet<>();
+        for (var criterion : criteria) given.add(criterion.criterion());
+        if (criteria.size() != WRITING_CRITERIA.size() || !given.equals(WRITING_CRITERIA)) {
+            throw new InvalidAssessmentStateException(
+                    "Bài viết cần đủ bốn tiêu chí: đáp ứng yêu cầu đề, mạch lạc, từ vựng và ngữ pháp; mỗi tiêu chí đúng một lần.");
+        }
     }
 
     /**
