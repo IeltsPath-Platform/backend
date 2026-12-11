@@ -9,6 +9,7 @@ import com.ieltspath.content.domain.vo.Skill;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -144,6 +145,18 @@ class SourceQuestionWriterTest {
         assertThat(written.received()).isEqualTo(2);
         JsonNode stored = written.accepted().get(0);
         assertThat(stored.path("answerSpec").has("distractors")).isFalse();
+    }
+
+    @Test
+    void keepsOnlyTheOfferedCodesThatSitOnAWrongOptionAndNeverDropsTheQuestionForOne() {
+        String question = choice("What do lessons cost?", "lessons cost 24 pounds", 4, "B").replace("\"correct\"",
+                "\"distractors\":{\"A\":\"KEYWORD_MATCH_ONLY\",\"B\":\"KEYWORD_MATCH_ONLY\",\"C\":\"MADE_UP\",\"Z\":\"KEYWORD_MATCH_ONLY\"},\"correct\"");
+
+        var written = writer.write("{\"items\":[" + question + "]}", new SourceQuestionWriter.Context(QuestionType.MULTIPLE_CHOICE,
+                Skill.READING, SOURCE, List.of(), 1, List.of(), Set.of("KEYWORD_MATCH_ONLY")));
+
+        assertThat(written.accepted()).hasSize(1);
+        assertThat(written.accepted().get(0).path("answerSpec").path("distractors").toString()).isEqualTo("{\"A\":\"KEYWORD_MATCH_ONLY\"}");
     }
 
     @Test

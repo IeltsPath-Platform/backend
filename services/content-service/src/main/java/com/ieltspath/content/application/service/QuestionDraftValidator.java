@@ -69,6 +69,7 @@ public final class QuestionDraftValidator {
         if (!keys.contains(correct)) {
             return "CORRECT_NOT_AN_OPTION";
         }
+        // Every key first, then the codes, so a code on the correct option is named even beside a code that is unknown.
         JsonNode distractors = item.path("distractors");
         Iterator<String> wrongKeys = distractors.fieldNames();
         while (wrongKeys.hasNext()) {
@@ -76,12 +77,16 @@ public final class QuestionDraftValidator {
             if (!keys.contains(key) || key.equals(correct)) {
                 return "DISTRACTOR_NOT_A_WRONG_OPTION";
             }
-            String code = distractors.path(key).asText("");
-            if (!activeErrorCodes.contains(code)) {
-                return "UNKNOWN_ERROR_CODE";
-            }
         }
-        return null;
+        return hasUnknownCode(item, activeErrorCodes) ? "UNKNOWN_ERROR_CODE" : null;
+    }
+
+    /** Whether a wrong option of the question carries a code outside {@code activeErrorCodes}. */
+    public static boolean hasUnknownCode(JsonNode item, Set<String> activeErrorCodes) {
+        for (JsonNode code : item.path("distractors")) {
+            if (!activeErrorCodes.contains(code.asText(""))) return true;
+        }
+        return false;
     }
 
     private static String typedReason(JsonNode item) {

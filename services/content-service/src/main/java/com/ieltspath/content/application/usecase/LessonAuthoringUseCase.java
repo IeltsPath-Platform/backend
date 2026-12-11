@@ -1,5 +1,6 @@
 package com.ieltspath.content.application.usecase;
 
+import com.ieltspath.commonstorage.key.ObjectKeys;
 import com.ieltspath.content.application.exception.SectionDraftException.Kind;
 import com.ieltspath.content.application.port.LessonSourceStore;
 import com.ieltspath.content.application.port.VocabularySenseLookup;
@@ -107,6 +108,7 @@ public class LessonAuthoringUseCase {
         Lesson lesson = requireLocked(lessonId);
         if (type == BlockType.EXERCISE) lesson.ensureExerciseEditable();
         requireCourseSkill(lessonId, knowledgePointIds);
+        requireLessonPoints(lesson, type, knowledgePointIds);
         validateBlock(lessonId, type, sortOrder, textContent, assetId, vocabularySenseIds,
                 questionVersionIds, knowledgePointIds);
         if (type == BlockType.EXERCISE) requireQuestionsFree(null, questionVersionIds);
@@ -122,14 +124,34 @@ public class LessonAuthoringUseCase {
 
     /** Stores the text as a passage and adds it to the end of the lesson, in one transaction: no passage stays unused. */
     @Transactional
-    public LessonAuthoringResult addPassage(UUID lessonId, String text) {
+    public LessonAuthoringResult addPassage(UUID lessonId, String text, List<UUID> knowledgePointIds) {
         String passage = SourceText.normalize(text);
         if (passage == null || passage.isBlank() || passage.length() > MAX_PASSAGE_CHARS) {
             throw new LessonBlockInvalidException("Bài đọc phải có từ 1 đến 50.000 ký tự");
         }
         requireLocked(lessonId);
         return addBlock(lessonId, BlockType.ASSET, null, null, sources.createPassage(passage),
-                List.of(), List.of(), List.of());
+                List.of(), List.of(), knowledgePointIds);
+    }
+
+    /**
+     * Adds an uploaded recording to the end of the lesson, in one transaction. The transcript is required here: without
+     * it the recording cannot be a source of questions, and the recording of a block cannot be changed afterwards.
+     */
+    @Transactional
+    public LessonAuthoringResult addAudio(UUID lessonId, String mediaReference, int durationSeconds, String transcript,
+                                          List<UUID> knowledgePointIds) {
+        ObjectKeys.requireSafe(mediaReference);
+        if (durationSeconds < 1 || durationSeconds > SectionMediaUseCases.MAX_AUDIO_SECONDS) {
+            throw new LessonBlockInvalidException("Thời lượng đoạn nghe phải từ 1 đến 7.200 giây");
+        }
+        String text = SourceText.normalize(transcript);
+        if (text == null || text.isBlank() || text.length() > SectionMediaUseCases.MAX_TRANSCRIPT_CHARS) {
+            throw new LessonBlockInvalidException("Transcript phải có từ 1 đến 50.000 ký tự");
+        }
+        requireLocked(lessonId);
+        return addBlock(lessonId, BlockType.ASSET, null, null, sources.createAudio(mediaReference, durationSeconds, text),
+                List.of(), List.of(), knowledgePointIds);
     }
 
     @Transactional
@@ -151,6 +173,7 @@ public class LessonAuthoringUseCase {
             throw new LessonBlockInvalidException("Không đổi được loại khối");
         }
         requireCourseSkill(lessonId, knowledgePointIds);
+        requireLessonPoints(lesson, blockType, knowledgePointIds);
         List<UUID> requestedQuestions = questionVersionIds == null ? List.of() : questionVersionIds;
         if (blockType == BlockType.EXERCISE && expectedQuestionVersionIds != null
                 && !block.getQuestionVersionIds().equals(expectedQuestionVersionIds)) {
@@ -253,6 +276,14 @@ public class LessonAuthoringUseCase {
                 || skills.values().stream().anyMatch(skill -> skill != topicSkill.get()
                         && skill != com.ieltspath.content.domain.vo.Skill.ALL)) {
             throw new LessonBlockInvalidException("Điểm kiến thức của bài học phải cùng kỹ năng với chủ đề của khóa học");
+        }
+    }
+
+    /** A source is tied only to points the lesson teaches: questions are asked for one of those. */
+    private static void requireLessonPoints(Lesson lesson, BlockType type, List<UUID> knowledgePointIds) {
+        if (type == BlockType.ASSET && knowledgePointIds != null
+                && !lesson.getKnowledgePointIds().containsAll(knowledgePointIds)) {
+            throw new LessonBlockInvalidException("Chỉ gắn được điểm kiến thức của bài học");
         }
     }
 

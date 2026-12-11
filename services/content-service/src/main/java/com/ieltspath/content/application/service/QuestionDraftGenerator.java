@@ -17,6 +17,7 @@ import com.ieltspath.content.domain.aggregate.ErrorType;
 import com.ieltspath.content.domain.aggregate.KnowledgePoint;
 import com.ieltspath.content.domain.repository.ErrorTypeRepository;
 import com.ieltspath.content.domain.repository.KnowledgePointRepository;
+import com.ieltspath.content.domain.repository.KnowledgePrerequisiteRepository;
 import com.ieltspath.content.domain.aggregate.AiDraft;
 import com.ieltspath.content.domain.vo.ContentStatus;
 import com.ieltspath.content.domain.vo.DraftKind;
@@ -25,6 +26,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -45,6 +47,7 @@ public class QuestionDraftGenerator implements AiDraftGenerator {
 
     private final ContentGenerationPort model;
     private final KnowledgePointRepository knowledgePoints;
+    private final KnowledgePrerequisiteRepository prerequisites;
     private final ErrorTypeRepository errorTypes;
     private final QuestionStemReader stems;
     private final ObjectMapper json;
@@ -52,10 +55,12 @@ public class QuestionDraftGenerator implements AiDraftGenerator {
     private final SourceQuestionWriter sourceWriter;
 
     public QuestionDraftGenerator(ContentGenerationPort model, KnowledgePointRepository knowledgePoints,
-                                  ErrorTypeRepository errorTypes, QuestionStemReader stems, ObjectMapper json,
-                                  QuestionDraftLimits limits, SectionQuestionRules sourceRules) {
+                                  KnowledgePrerequisiteRepository prerequisites, ErrorTypeRepository errorTypes,
+                                  QuestionStemReader stems, ObjectMapper json, QuestionDraftLimits limits,
+                                  SectionQuestionRules sourceRules) {
         this.model = model;
         this.knowledgePoints = knowledgePoints;
+        this.prerequisites = prerequisites;
         this.errorTypes = errorTypes;
         this.stems = stems;
         this.json = json;
@@ -84,7 +89,8 @@ public class QuestionDraftGenerator implements AiDraftGenerator {
         Set<String> activeCodes = codes.stream().map(ErrorType::getCode).collect(Collectors.toSet());
         // Stems the point already has, and then those kept from this reply, so neither is repeated.
         List<String> existingStems = stems.stemsOf(point.getId());
-        GenerationReply reply = model.generate(QuestionDraftPromptBuilder.build(point, request, codes, existingStems));
+        GenerationReply reply = model.generate(QuestionDraftPromptBuilder.build(point, learnedBefore(point), request,
+                codes, existingStems));
         JsonNode candidates = candidates(reply.text());
         Set<String> knownStems = existingStems.stream().map(QuestionDraftItems::normalize)
                 .collect(Collectors.toCollection(HashSet::new));
@@ -137,14 +143,17 @@ public class QuestionDraftGenerator implements AiDraftGenerator {
         com.fasterxml.jackson.databind.node.ArrayNode shown = json.createArrayNode();
         existingStems.stream().limit(MAX_SHOWN_STEMS).forEach(stem -> shown.addObject().put("stem", stem));
         String description = point.getDescription() == null ? "" : point.getDescription().strip();
-        String focus = point.getName() + (description.isEmpty() ? "" : ": " + description);
+        String focus = point.getName() + (description.isEmpty() ? "" : ": " + description)
+                + QuestionDraftPromptBuilder.learnerLines(point).stream().map(line -> "\n" + line).collect(Collectors.joining());
         int count = Math.min(request.count(), limits.maxItemsPerRequest());
+        List<ErrorType> codes = WrongOptionCodes.offered(errorTypes, point.getSkill(), request.questionType());
         GenerationReply reply = model.generate(SourceQuestionPromptBuilder.build(json,
                 new SourceQuestionPromptBuilder.Request(source.type(), source.text(), null, request.instructions(),
-                        point.getSkill(), request.questionType(), count, focus, null), shown));
+                        point.getSkill(), request.questionType(), count, focus, null), shown, codes));
         SourceQuestionWriter.Written written = sourceWriter.write(reply.text(), new SourceQuestionWriter.Context(
                 request.questionType(), point.getSkill(), source.text(),
-                existingStems.stream().map(stem -> new KnownQuestion(stem, List.of())).toList(), count));
+                existingStems.stream().map(stem -> new KnownQuestion(stem, List.of())).toList(), count, List.of(),
+                codes.stream().map(ErrorType::getCode).collect(Collectors.toSet())));
         // Only ids, counts and reason codes are logged: the source and the reply may carry what the author did not mean to share.
         log.info("Lesson question draft {}: {} received, {} kept, rejected by reason {}", draft.getId(),
                 written.received(), written.accepted().size(), written.reasons());
@@ -157,6 +166,13 @@ public class QuestionDraftGenerator implements AiDraftGenerator {
         result.set("items", written.accepted());
         result.set("rejected", written.rejected());
         return new GenerationOutcome(write(result), reply.model(), SourceQuestionPromptBuilder.VERSION);
+    }
+
+    /** The active points directly before this one, by code so the same point always gives the same prompt. */
+    private List<KnowledgePoint> learnedBefore(KnowledgePoint point) {
+        return knowledgePoints.findByIds(prerequisites.findPrerequisiteIds(point.getId())).stream()
+                .filter(known -> known.getStatus() == ContentStatus.ACTIVE)
+                .sorted(Comparator.comparing(KnowledgePoint::getCode)).toList();
     }
 
     /** Accepts a bare array or an object with "items", and tolerates code fences or prose around the JSON. */

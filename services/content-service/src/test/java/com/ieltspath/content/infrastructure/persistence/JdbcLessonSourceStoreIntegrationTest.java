@@ -134,6 +134,18 @@ class JdbcLessonSourceStoreIntegrationTest {
     }
 
     @Test
+    void namesThePointsASourceIsTiedToAsLongAsTheLessonTeachesThem() {
+        var points = jdbc.queryForList("SELECT id FROM knowledge_points ORDER BY code LIMIT 2", Map.of(), UUID.class);
+        jdbc.update("INSERT INTO lesson_knowledge_points (lesson_id, knowledge_point_id) VALUES (:lesson, :point)",
+                Map.of("lesson", lesson, "point", points.getFirst()));
+        points.forEach(point -> jdbc.update("INSERT INTO lesson_block_knowledge_points (block_id, knowledge_point_id) VALUES (:block, :point)",
+                Map.of("block", passageBlock, "point", point)));
+
+        assertThat(store.eligible(lesson)).extracting(LessonSourceStore.Source::knowledgePointIds)
+                .containsExactly(java.util.List.of(points.getFirst()), java.util.List.of(), java.util.List.of());
+    }
+
+    @Test
     void findsASourceOnlyInTheLessonThatHoldsIt() {
         assertThat(store.find(lesson, passageAsset)).isPresent();
         assertThat(store.find(lesson, otherLessonPassage)).isEmpty();
@@ -154,6 +166,15 @@ class JdbcLessonSourceStoreIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT text_content FROM content_assets WHERE id = :id", Map.of("id", created), String.class))
                 .isEqualTo("A pasted passage.");
         assertThat(store.find(lesson, created)).isEmpty();
+    }
+
+    @Test
+    void aStoredRecordingKeepsItsFileLengthAndTranscript() {
+        UUID created = store.createAudio("content-audio/a/b.mp3", 61, "My name is Lan.");
+
+        assertThat(jdbc.queryForMap("SELECT asset_type, media_reference, duration_seconds, text_content FROM content_assets WHERE id = :id",
+                Map.of("id", created))).containsEntry("asset_type", "AUDIO").containsEntry("media_reference", "content-audio/a/b.mp3")
+                .containsEntry("duration_seconds", 61).containsEntry("text_content", "My name is Lan.");
     }
 
     @Test

@@ -144,7 +144,7 @@ public class LessonAuthoringRepositoryAdapter implements LessonAuthoringReposito
         if (count("SELECT COUNT(*) FROM lesson_knowledge_points lkp JOIN knowledge_points kp ON kp.id=lkp.knowledge_point_id WHERE lkp.lesson_id=? AND kp.status='ACTIVE'", lessonId) == 0) {
             errors.add("LESSON_HAS_NO_ACTIVE_KP");
         }
-        if (count("SELECT COUNT(*) FROM lesson_block_knowledge_points lbkp JOIN knowledge_points kp ON kp.id=lbkp.knowledge_point_id JOIN lesson_blocks b ON b.id=lbkp.block_id WHERE b.lesson_id=? AND kp.status<>'ACTIVE'", lessonId) > 0) {
+        if (count("SELECT COUNT(*) FROM lesson_block_knowledge_points lbkp JOIN knowledge_points kp ON kp.id=lbkp.knowledge_point_id JOIN lesson_blocks b ON b.id=lbkp.block_id WHERE b.lesson_id=? AND b.block_type='TEXT' AND kp.status<>'ACTIVE'", lessonId) > 0) {
             errors.add("TEXT_BLOCK_KP_INACTIVE");
         }
         if (count("SELECT COUNT(*) FROM lesson_block_questions lbq JOIN lesson_blocks b ON b.id=lbq.block_id JOIN question_versions qv ON qv.id=lbq.question_version_id JOIN questions q ON q.id=qv.question_id WHERE b.lesson_id=? AND qv.status<>'PUBLISHED'", lessonId) > 0) {

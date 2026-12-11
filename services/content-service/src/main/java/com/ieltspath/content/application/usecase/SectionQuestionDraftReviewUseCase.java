@@ -129,7 +129,7 @@ public class SectionQuestionDraftReviewUseCase {
         JsonNode pointPatch = patch.has("knowledgePointId") ? patch.get("knowledgePointId") : null;
         // Choosing the point of a question leaves the question as it is, so an older draft is not held to rules that came later.
         boolean onlyThePoint = pointPatch != null && !patch.has("stem") && !patch.has("explanation")
-                && !patch.has("options") && !patch.has("correct") && !patch.has("accepted");
+                && !patch.has("options") && !patch.has("correct") && !patch.has("accepted") && !patch.has("distractors");
         UUID chosenPoint = pointPatch == null || pointPatch.isNull() ? null : eligiblePoint(request, pointPatch.asText());
         String reason = onlyThePoint ? null : SectionQuestionChecks.reason(candidate, request.questionType(), source,
                 currentSectionQuestions(request), others, rules.duplicateThreshold(), rules.sameAnswerThreshold(),
@@ -272,6 +272,7 @@ public class SectionQuestionDraftReviewUseCase {
         if (patch.has("explanation")) candidate.put("explanation", patch.path("explanation").asText());
         if (patch.has("correct")) candidate.put("correct", patch.path("correct").asText());
         if (patch.has("accepted")) candidate.set("accepted", patch.path("accepted").deepCopy());
+        if (patch.path("distractors").isObject()) candidate.set("distractors", patch.path("distractors").deepCopy());
         if (patch.has("options")) {
             ArrayNode options = json.createArrayNode();
             patch.path("options").forEach(option -> options.add(json.createObjectNode()

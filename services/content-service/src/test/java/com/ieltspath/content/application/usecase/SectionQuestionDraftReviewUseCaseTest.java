@@ -169,6 +169,21 @@ class SectionQuestionDraftReviewUseCaseTest {
     }
 
     @Test
+    void anEditReplacesTheErrorCodesOfTheWrongOptions() throws Exception {
+        AiDraft draft = readyDraft();
+        when(drafts.findByIdForUpdate(draftId)).thenReturn(Optional.of(draft));
+        String correct = json.readTree(draft.getResultJson()).path("items").get(0).path("answerSpec").path("correct").asText();
+        String wrong = "A".equals(correct) ? "B" : "A";
+
+        var codes = json.createObjectNode();
+        codes.putObject("distractors").put(wrong, "KEYWORD_MATCH_ONLY");
+        useCase.editItem(author, draftId, itemId, 1, codes);
+
+        assertEquals("KEYWORD_MATCH_ONLY", json.readTree(draft.getResultJson()).path("items").get(0).path("answerSpec")
+                .path("distractors").path(wrong).asText());
+    }
+
+    @Test
     void aPointThatIsNotOfferedForTheTestIsRefusedAndNothingChanges() {
         offer(UUID.randomUUID());
         AiDraft draft = readyDraft();

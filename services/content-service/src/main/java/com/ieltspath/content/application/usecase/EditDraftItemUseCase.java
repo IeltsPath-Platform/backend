@@ -128,8 +128,11 @@ public class EditDraftItemUseCase {
         Set<String> known = stems.stemsOf(request.knowledgePointId()).stream().map(QuestionDraftItems::normalize)
                 .collect(Collectors.toCollection(HashSet::new));
         for (int other = 0; other < items.size(); other++) if (other != index) known.add(QuestionDraftItems.normalize(items.get(other).path("stem").asText()));
-        Set<String> codes = errorTypes.findApprovedActive().stream().map(ErrorType::getCode).collect(Collectors.toSet());
-        return QuestionDraftValidator.rejectionReason(candidate, request.questionType(), codes, known);
+        return QuestionDraftValidator.rejectionReason(candidate, request.questionType(), approvedCodes(), known);
+    }
+
+    private Set<String> approvedCodes() {
+        return errorTypes.findApprovedActive().stream().map(ErrorType::getCode).collect(Collectors.toSet());
     }
 
     /** A question written from a source is held to the rules of a question of a section, against the text it was written from. */
@@ -143,7 +146,8 @@ public class EditDraftItemUseCase {
         String reason = SectionQuestionChecks.reason(candidate, request.questionType(), request.source().text(), known,
                 others, sourceRules.duplicateThreshold(), sourceRules.sameAnswerThreshold(), sourceRules.maxAnswerWords(),
                 sourceRules.maxCopiedWords(), sourceRules.maxStemChars());
-        return reason == null || !reason.contains(":") ? reason : reason.substring(0, reason.indexOf(':'));
+        if (reason == null) return QuestionDraftValidator.hasUnknownCode(candidate, approvedCodes()) ? "UNKNOWN_ERROR_CODE" : null;
+        return reason.contains(":") ? reason.substring(0, reason.indexOf(':')) : reason;
     }
 
     private void ensureMetadata(AiDraft draft, ObjectNode result, ArrayNode items) {

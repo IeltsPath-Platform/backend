@@ -40,7 +40,10 @@ public class LessonAuthoringAdminController {
     public LessonAuthoringResult addBlock(@PathVariable("lessonId") UUID id,@Valid @RequestBody LessonBlockRequest r){return authoring.addBlock(id,r.blockType(),r.sortOrder(),r.textContent(),r.assetId(),r.vocabularySenseIds(),r.questionVersionIds(),r.knowledgePointIds());}
     /** The passage is stored and added to the lesson together, so an author never handles an asset id. */
     @PostMapping("/lessons/{lessonId}/passages") @ResponseStatus(HttpStatus.CREATED)
-    public LessonAuthoringResult addPassage(@PathVariable("lessonId") UUID id,@Valid @RequestBody AddLessonPassageRequest r){return authoring.addPassage(id,r.text());}
+    public LessonAuthoringResult addPassage(@PathVariable("lessonId") UUID id,@Valid @RequestBody AddLessonPassageRequest r){return authoring.addPassage(id,r.text(),r.knowledgePointIds());}
+    /** The recording is uploaded first; this stores it with its transcript and adds it to the lesson together. */
+    @PostMapping("/lessons/{lessonId}/audio") @ResponseStatus(HttpStatus.CREATED)
+    public LessonAuthoringResult addAudio(@PathVariable("lessonId") UUID id,@Valid @RequestBody AddLessonAudioRequest r){return authoring.addAudio(id,r.mediaReference(),r.durationSeconds(),r.transcript(),r.knowledgePointIds());}
     @GetMapping("/lessons/{lessonId}/question-sources")
     public QuestionSources questionSources(@PathVariable("lessonId") UUID id){
         var found = questionSources.execute(id);
@@ -59,12 +62,13 @@ public class LessonAuthoringAdminController {
     /** What to ask for in a lesson: the sources to choose from, and for each knowledge point which kind it is written from, if any. */
     public record QuestionSources(java.util.List<QuestionSource> sources, java.util.List<LessonQuestionSourcesUseCase.PointSource> points) {}
     /** A passage or transcript to choose as the source of questions, with the start of its text to tell it apart. */
-    public record QuestionSource(UUID assetId, UUID blockId, int sortOrder, String type, int words, String excerpt) {
+    public record QuestionSource(UUID assetId, UUID blockId, int sortOrder, String type, int words, String excerpt,
+                                 java.util.List<UUID> knowledgePointIds) {
         static QuestionSource of(com.ieltspath.content.application.port.LessonSourceStore.Source source) {
             String text = com.ieltspath.content.application.service.SourceText.normalize(source.text());
             String excerpt = text.length() <= 160 ? text : text.substring(0, 160) + "…";
             return new QuestionSource(source.assetId(), source.blockId(), source.sortOrder(), source.type(),
-                    com.ieltspath.content.application.service.SourceText.words(text), excerpt);
+                    com.ieltspath.content.application.service.SourceText.words(text), excerpt, source.knowledgePointIds());
         }
     }
 }

@@ -53,7 +53,7 @@ class LessonQuestionDraftDetailUseCaseTest {
     }
 
     private void holdsText(String text) {
-        when(sources.find(lessonId, assetId)).thenReturn(Optional.of(new LessonSourceStore.Source(assetId, UUID.randomUUID(), 1, "PASSAGE", text)));
+        when(sources.find(lessonId, assetId)).thenReturn(Optional.of(new LessonSourceStore.Source(assetId, UUID.randomUUID(), 1, "PASSAGE", text, List.of())));
     }
 
     private QuestionDraftRequest.Source source() {

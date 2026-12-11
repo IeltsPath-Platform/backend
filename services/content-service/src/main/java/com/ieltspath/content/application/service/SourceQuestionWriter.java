@@ -12,8 +12,10 @@ import com.ieltspath.content.domain.vo.QuestionType;
 import com.ieltspath.content.domain.vo.Skill;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 
@@ -28,11 +30,14 @@ final class SourceQuestionWriter {
     private static final String[] TRUE_FALSE_KEYS = {"TRUE", "FALSE", "NOT_GIVEN"};
     private static final String[] TRUE_FALSE_LABELS = {"True", "False", "Not Given"};
 
-    /** What the reply is read against: the source, the questions already there, and how many are wanted. */
+    /**
+     * What the reply is read against: the source, the questions already there, how many are wanted, and the knowledge
+     * points and error codes the model was offered.
+     */
     record Context(QuestionType type, Skill skill, String source, List<KnownQuestion> existing, int count,
-                   List<UUID> pointIds) {
+                   List<UUID> pointIds, Set<String> errorCodes) {
         Context(QuestionType type, Skill skill, String source, List<KnownQuestion> existing, int count) {
-            this(type, skill, source, existing, count, List.of());
+            this(type, skill, source, existing, count, List.of(), Set.of());
         }
     }
 
@@ -105,7 +110,7 @@ final class SourceQuestionWriter {
         if (!candidate.isObject()) return candidate;
         QuestionType type = context.type();
         ObjectNode copy = ((ObjectNode) candidate).deepCopy();
-        copy.remove("distractors");
+        keepOfferedCodes(copy, context.errorCodes());
         copy.remove("knowledgePointId");
         UUID point = pointOf(copy.path("knowledge"), context.pointIds());
         if (point != null) copy.put("knowledgePointId", point.toString());
@@ -118,6 +123,23 @@ final class SourceQuestionWriter {
         }
         if (isNotGiven(copy, type)) copy.remove("evidence");
         return copy;
+    }
+
+    /**
+     * Keeps a code only when the model was offered it and it sits on a wrong option. The question itself is still sound
+     * without it, so a code that does not fit is dropped and never costs the question.
+     */
+    private static void keepOfferedCodes(ObjectNode question, Set<String> offered) {
+        JsonNode given = question.remove("distractors");
+        if (given == null || !given.isObject() || offered.isEmpty()) return;
+        Set<String> wrongKeys = new HashSet<>();
+        question.path("options").forEach(option -> wrongKeys.add(option.path("optionKey").asText()));
+        wrongKeys.remove(question.path("correct").asText());
+        ObjectNode kept = question.objectNode();
+        given.properties().forEach(entry -> {
+            if (wrongKeys.contains(entry.getKey()) && offered.contains(entry.getValue().asText(""))) kept.set(entry.getKey(), entry.getValue());
+        });
+        if (!kept.isEmpty()) question.set("distractors", kept);
     }
 
     /** The knowledge point behind a label the model gave, or null when it gave none or one it was not offered. */

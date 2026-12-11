@@ -150,6 +150,24 @@ class EditDraftItemUseCaseTest {
         assertEquals("DUPLICATE_IN_SECTION", failure.getReason());
     }
 
+    @Test
+    void theErrorCodeOfAWrongOptionOfASourceQuestionMustBeAnApprovedOne() throws Exception {
+        var source = new QuestionDraftRequest.Source("PASSAGE", SOURCE, "hash");
+        AiDraft draft = draft(QuestionType.MULTIPLE_CHOICE, DraftStatus.READY, CHOICE_ITEMS);
+        AiDraft fromSource = new AiDraft(draft.getId(), DraftKind.QUESTIONS, DraftStatus.READY, author,
+                json.writeValueAsString(new QuestionDraftRequest(kpId, QuestionType.MULTIPLE_CHOICE, 2, QuestionDifficulty.MEDIUM, null,
+                        UUID.randomUUID(), null, UUID.randomUUID(), source)), draft.getResultJson(), null, "m", "SOURCE-QUESTIONS-v4",
+                Instant.now(), Instant.now(), Instant.now(), null, null, null);
+        when(drafts.findByIdForUpdate(draft.getId())).thenReturn(Optional.of(fromSource));
+
+        assertEquals("UNKNOWN_ERROR_CODE", assertThrows(InvalidDraftItemException.class, () -> useCase().edit(author, draft.getId(), 0,
+                new QuestionDraftItemPatch(null, null, null, null, Map.of("B", "MADE_UP"), null))).getReason());
+        assertEquals("DISTRACTOR_NOT_A_WRONG_OPTION", assertThrows(InvalidDraftItemException.class, () -> useCase().edit(author, draft.getId(), 0,
+                new QuestionDraftItemPatch(null, null, null, null, Map.of("A", "PARAPHRASE_TRAP"), null))).getReason());
+        useCase().edit(author, draft.getId(), 0, new QuestionDraftItemPatch(null, null, null, "B", Map.of("A", "PARAPHRASE_TRAP"), null));
+        assertEquals("PARAPHRASE_TRAP", resultOf(fromSource).path("items").get(0).path("answerSpec").path("distractors").path("A").asText());
+    }
+
     private JsonNode resultOf(AiDraft draft) throws Exception {
         return json.readTree(draft.getResultJson());
     }

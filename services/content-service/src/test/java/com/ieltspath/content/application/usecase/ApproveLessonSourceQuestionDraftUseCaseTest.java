@@ -84,7 +84,7 @@ class ApproveLessonSourceQuestionDraftUseCaseTest {
         when(lessons.courseTopicSkillForLesson(lessonId)).thenReturn(Optional.empty());
         when(sources.essayBlockIds(lessonId)).thenReturn(Set.of());
         when(sources.find(lessonId, assetId)).thenReturn(Optional.of(
-                new LessonSourceStore.Source(assetId, passage.getId(), 1, "PASSAGE", TEXT)));
+                new LessonSourceStore.Source(assetId, passage.getId(), 1, "PASSAGE", TEXT, List.of())));
         UUID questionId = UUID.randomUUID();
         when(create.execute(any())).thenReturn(new QuestionResult(questionId, QuestionType.MULTIPLE_CHOICE, null, null,
                 PublicationStatus.DRAFT, null, Instant.now(), Instant.now()));

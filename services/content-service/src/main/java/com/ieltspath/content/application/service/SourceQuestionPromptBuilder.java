@@ -5,10 +5,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ieltspath.content.application.port.SectionKnowledgePointReader;
+import com.ieltspath.content.domain.aggregate.ErrorType;
 import com.ieltspath.content.domain.vo.QuestionType;
 import com.ieltspath.content.domain.vo.Skill;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * Builds the prompt for questions written from a source text. The source, the author's notes and the questions already
@@ -16,7 +18,7 @@ import java.util.List;
  */
 final class SourceQuestionPromptBuilder {
 
-    static final String VERSION = "SOURCE-QUESTIONS-v3";
+    static final String VERSION = "SOURCE-QUESTIONS-v4";
     private static final int MAX_POINTS = 60;
 
     /**
@@ -45,7 +47,8 @@ final class SourceQuestionPromptBuilder {
         return skill == Skill.READING ? 4 : 3;
     }
 
-    static String build(ObjectMapper json, Request request, ArrayNode existingQuestions) {
+    /** {@code errorCodes} are the codes the model may give to a wrong option; with none it is not asked for any. */
+    static String build(ObjectMapper json, Request request, ArrayNode existingQuestions, List<ErrorType> errorCodes) {
         ObjectNode data = json.createObjectNode();
         data.put("sourceType", request.sourceType()).put("source", request.source())
                 .put("sectionInstructions", request.sectionInstructions() == null ? "" : request.sectionInstructions())
@@ -74,11 +77,12 @@ final class SourceQuestionPromptBuilder {
                   không có kiến thức phù hợp thì knowledge là null.
                 - evidence: chép NGUYÊN VĂN một đoạn liên tục trong nguồn, ít nhất 3 từ, chứng minh đáp án đúng.
                   Câu có đáp án NOT_GIVEN thì evidence là null.
-                %s
+                %s%s
                 DỮ LIỆU: %s
-                Dạng trả lời: {"items":[{"stem":"...","options":[{"optionKey":"A","content":"..."}],"correct":"A",
+                Dạng trả lời: {"items":[{"stem":"...","options":[{"optionKey":"A","content":"..."}],"correct":"A",%s
                  "accepted":["..."],"explanation":"...","evidence":"...","knowledge":"K1"}]}
-                """.formatted(request.skill() == Skill.READING ? "Reading" : "Listening", typeRules(request), write(json, data));
+                """.formatted(request.skill() == Skill.READING ? "Reading" : "Listening", typeRules(request), codeRules(errorCodes),
+                write(json, data), errorCodes.isEmpty() ? "" : "\n \"distractors\":{\"B\":\"MÃ_LỖI_TRONG_DANH_MỤC\"},");
     }
 
     private static String typeRules(Request request) {
@@ -93,6 +97,17 @@ final class SourceQuestionPromptBuilder {
                     + "TRUE, FALSE, NOT_GIVEN (content là True, False, Not Given); correct là một trong ba khóa đó.";
             default -> "";
         };
+    }
+
+    private static String codeRules(List<ErrorType> errorCodes) {
+        if (errorCodes.isEmpty()) return "";
+        return """
+
+                - distractors: nối khóa của phương án SAI với mã lỗi mà người học mắc phải khi chọn phương án đó.
+                  Chỉ dùng đúng các mã dưới đây. Phương án không hợp mã nào thì bỏ qua, không gán gượng ép.
+                  Danh mục mã lỗi:
+                """ + errorCodes.stream().map(error -> "  + " + error.getCode() + ": " + oneLine(error.getName()))
+                .collect(Collectors.joining("\n"));
     }
 
     private static String oneLine(String text) {

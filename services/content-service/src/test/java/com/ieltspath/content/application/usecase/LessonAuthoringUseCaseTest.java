@@ -122,7 +122,7 @@ class LessonAuthoringUseCaseTest {
         when(sources.createPassage("A short passage.")).thenReturn(assetId);
 
         // The block is saved; reading the lesson back is not stubbed, which is all this test lets fail.
-        assertThatThrownBy(() -> withSources.addPassage(lessonId, "  A short passage.\r\n"));
+        assertThatThrownBy(() -> withSources.addPassage(lessonId, "  A short passage.\r\n", null));
 
         var saved = org.mockito.ArgumentCaptor.forClass(Lesson.class);
         verify(repository).save(saved.capture());
@@ -135,17 +135,54 @@ class LessonAuthoringUseCaseTest {
     @Test void storesNothingForALessonThatDoesNotExist() {
         when(repository.lockAndFindById(lessonId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> withSources.addPassage(lessonId, "A passage."))
+        assertThatThrownBy(() -> withSources.addPassage(lessonId, "A passage.", null))
                 .isInstanceOf(com.ieltspath.content.domain.exception.LessonNotFoundException.class);
         verify(sources, never()).createPassage(anyString());
     }
 
     @Test void refusesAnEmptyOrTooLongPassageWithoutStoringAnything() {
-        assertThatThrownBy(() -> withSources.addPassage(lessonId, "   \n "))
+        assertThatThrownBy(() -> withSources.addPassage(lessonId, "   \n ", null))
                 .isInstanceOf(LessonBlockInvalidException.class);
-        assertThatThrownBy(() -> withSources.addPassage(lessonId, "x".repeat(LessonAuthoringUseCase.MAX_PASSAGE_CHARS + 1)))
+        assertThatThrownBy(() -> withSources.addPassage(lessonId, "x".repeat(LessonAuthoringUseCase.MAX_PASSAGE_CHARS + 1), null))
                 .isInstanceOf(LessonBlockInvalidException.class);
         verify(sources, never()).createPassage(anyString());
+        verify(repository, never()).save(any(Lesson.class));
+    }
+
+    @Test void storesAnUploadedRecordingWithItsTranscriptAndAddsItAsAnAssetBlock() {
+        UUID assetId = UUID.randomUUID();
+        UUID point = UUID.randomUUID();
+        Lesson lesson = lesson(LessonStatus.DRAFT, textBlockAt(1));
+        lesson.replaceKnowledgePoints(List.of(point, UUID.randomUUID()));
+        when(repository.lockAndFindById(lessonId)).thenReturn(Optional.of(lesson));
+        when(sources.createAudio("content-audio/a/b.mp3", 61, "My name is Lan.")).thenReturn(assetId);
+
+        // The lesson snapshot read back at the end is not stubbed; what matters is what was saved before it.
+        assertThatThrownBy(() -> withSources.addAudio(lessonId, "content-audio/a/b.mp3", 61, "  My name is Lan.\r\n", List.of(point)));
+
+        var saved = org.mockito.ArgumentCaptor.forClass(Lesson.class);
+        verify(repository).save(saved.capture());
+        LessonBlock added = saved.getValue().getBlocks().getLast();
+        assertThat(added.getType()).isEqualTo(BlockType.ASSET);
+        assertThat(added.getAssetId()).isEqualTo(assetId);
+        assertThat(added.getKnowledgePointIds()).containsExactly(point);
+    }
+
+    @Test void aSourceCannotBeTiedToAPointTheLessonDoesNotTeach() {
+        when(repository.lockAndFindById(lessonId)).thenReturn(Optional.of(lesson(LessonStatus.DRAFT, textBlockAt(1))));
+
+        assertThatThrownBy(() -> withSources.addPassage(lessonId, "A passage.", List.of(UUID.randomUUID())))
+                .isInstanceOf(LessonBlockInvalidException.class).hasMessageContaining("của bài học");
+        verify(repository, never()).save(any(Lesson.class));
+    }
+
+    @Test void refusesARecordingWithoutATranscriptOrWithABadKeyOrLength() {
+        assertThatThrownBy(() -> withSources.addAudio(lessonId, "content-audio/a/b.mp3", 61, "  ", null))
+                .isInstanceOf(LessonBlockInvalidException.class);
+        assertThatThrownBy(() -> withSources.addAudio(lessonId, "content-audio/a/b.mp3", 0, "Text", null))
+                .isInstanceOf(LessonBlockInvalidException.class);
+        assertThatThrownBy(() -> withSources.addAudio(lessonId, "../secret.mp3", 61, "Text", null));
+        verify(sources, never()).createAudio(any(), anyInt(), any());
         verify(repository, never()).save(any(Lesson.class));
     }
 

@@ -14,6 +14,8 @@ import com.ieltspath.content.domain.aggregate.ErrorType;
 import com.ieltspath.content.domain.aggregate.KnowledgePoint;
 import com.ieltspath.content.domain.repository.ErrorTypeRepository;
 import com.ieltspath.content.domain.repository.KnowledgePointRepository;
+import com.ieltspath.content.domain.repository.KnowledgePrerequisiteRepository;
+import com.ieltspath.content.domain.vo.CefrLevel;
 import com.ieltspath.content.domain.vo.ContentStatus;
 import com.ieltspath.content.domain.vo.DraftKind;
 import com.ieltspath.content.domain.vo.DraftStatus;
@@ -39,6 +41,8 @@ class QuestionDraftGeneratorTest {
 
     private final ObjectMapper json = new ObjectMapper();
     private final UUID kpId = UUID.randomUUID();
+    private final KnowledgePoint point = mock(KnowledgePoint.class);
+    private List<KnowledgePoint> prerequisites = List.of();
 
     @Test
     void keepsUsableItemsAndRecordsWhyTheOthersWereDropped() throws Exception {
@@ -179,6 +183,47 @@ class QuestionDraftGeneratorTest {
         assertFalse(prompt.get().contains("evidence"));
     }
 
+    @Test
+    void thePromptGivesTheLevelOfThePointAndOnlyTheActivePointsLearnedBefore() throws Exception {
+        when(point.getCefrLevel()).thenReturn(CefrLevel.A2);
+        prerequisites = List.of(learned("G2", "Second", ContentStatus.ACTIVE), learned("G3", "Retired", ContentStatus.INACTIVE),
+                learned("G1", "First", ContentStatus.ACTIVE));
+        AtomicReference<String> prompt = new AtomicReference<>();
+
+        generator(sent -> {
+            prompt.set(sent);
+            return new GenerationReply("{\"items\":[" + item("Q1") + "]}", "m-1");
+        }, List.of()).generate(draft(QuestionType.MULTIPLE_CHOICE, 1));
+
+        assertTrue(prompt.get().contains("Trình độ CEFR: A2\n"), prompt.get());
+        assertTrue(prompt.get().contains("- First\n- Second\n"), prompt.get());
+        assertFalse(prompt.get().contains("Retired"));
+    }
+
+    @Test
+    void aDraftWithASourceTellsTheModelTheLevelAndGoalOfThePoint() throws Exception {
+        when(point.getCefrLevel()).thenReturn(CefrLevel.B1);
+        when(point.getCanDo()).thenReturn("Match a paraphrase to the text.");
+        AtomicReference<String> prompt = new AtomicReference<>();
+
+        generator(sent -> {
+            prompt.set(sent);
+            return new GenerationReply("{\"items\":[" + sourceItem("When does the garden open? ______", "nine",
+                    "opens at nine every morning") + "]}", "m-1");
+        }, List.of()).generate(sourceDraft(QuestionType.FILL_IN_BLANK, 1));
+
+        assertTrue(prompt.get().contains("Paraphrase: Finding the same idea in other words.\\nTrình độ CEFR: B1"
+                + "\\nNgười học cần làm được: Match a paraphrase to the text."), prompt.get());
+    }
+
+    private static KnowledgePoint learned(String code, String name, ContentStatus status) {
+        KnowledgePoint learned = mock(KnowledgePoint.class);
+        when(learned.getCode()).thenReturn(code);
+        when(learned.getName()).thenReturn(name);
+        when(learned.getStatus()).thenReturn(status);
+        return learned;
+    }
+
     private AiDraft sourceDraft(QuestionType type, int count) throws Exception {
         var source = new QuestionDraftRequest.Source("PASSAGE", PASSAGE, "hash");
         QuestionDraftRequest request = new QuestionDraftRequest(kpId, type, count, QuestionDifficulty.MEDIUM, null,
@@ -210,16 +255,20 @@ class QuestionDraftGeneratorTest {
 
     private QuestionDraftGenerator generator(ContentGenerationPort model, List<ErrorType> codes, String... existingStems) {
         KnowledgePointRepository points = mock(KnowledgePointRepository.class);
-        KnowledgePoint point = mock(KnowledgePoint.class);
+        when(point.getId()).thenReturn(kpId);
         when(point.getStatus()).thenReturn(ContentStatus.ACTIVE);
         when(point.getName()).thenReturn("Paraphrase");
         when(point.getSkill()).thenReturn(Skill.READING);
         when(point.getDescription()).thenReturn("Finding the same idea in other words.");
         when(points.findById(kpId)).thenReturn(Optional.of(point));
+        KnowledgePrerequisiteRepository links = mock(KnowledgePrerequisiteRepository.class);
+        List<UUID> linkedIds = List.of(UUID.randomUUID());
+        when(links.findPrerequisiteIds(kpId)).thenReturn(linkedIds);
+        when(points.findByIds(linkedIds)).thenReturn(prerequisites);
         ErrorTypeRepository errorTypes = mock(ErrorTypeRepository.class);
         when(errorTypes.findApprovedActive()).thenReturn(codes);
         com.ieltspath.content.application.port.QuestionStemReader stems = id -> List.of(existingStems);
-        return new QuestionDraftGenerator(model, points, errorTypes, stems, json, new ContentAiProperties(),
+        return new QuestionDraftGenerator(model, points, links, errorTypes, stems, json, new ContentAiProperties(),
                 new SectionQuestionRules(80, 20_000, 10, .8, .5, 3, 12, 400, 20));
     }
 

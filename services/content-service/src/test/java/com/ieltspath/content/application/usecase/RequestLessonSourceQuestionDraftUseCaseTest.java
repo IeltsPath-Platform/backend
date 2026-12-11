@@ -76,7 +76,7 @@ class RequestLessonSourceQuestionDraftUseCaseTest {
 
     private void source(String type, String text) {
         when(sources.find(lessonId, assetId)).thenReturn(Optional.of(
-                new LessonSourceStore.Source(assetId, UUID.randomUUID(), 2, type, text)));
+                new LessonSourceStore.Source(assetId, UUID.randomUUID(), 2, type, text, List.of())));
     }
 
     private QuestionDraftRequest request(QuestionType type, int count, UUID sourceAssetId) {

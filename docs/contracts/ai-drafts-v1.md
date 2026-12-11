@@ -55,7 +55,7 @@ approved as before. A `COURSE` draft that was still `QUEUED` when the generator 
 
 Questions of a test section and questions of a Reading or Listening point of a lesson are written from a passage or a
 transcript. The model gets the text and the author's notes as one JSON data object, which the prompt names untrusted. Prompt
-version `SOURCE-QUESTIONS-v3` is stored with every such draft.
+version `SOURCE-QUESTIONS-v4` is stored with every such draft.
 
 Rules a question must pass when it is written (a rejected one is listed in `result.rejected` with its reason):
 
@@ -69,6 +69,12 @@ Rules a question must pass when it is written (a rejected one is listed in `resu
 
 An item keeps `evidence` (the quote) and `knowledgePointId`. Editing an item re-runs the rules of the table except the evidence
 and the option count, so an author can reword a question and a draft made before the quote existed can still be edited and approved.
+
+**Error codes of wrong options.** For a multiple choice question the model is offered the approved, active error codes of the skill
+(Reading or Listening strategy codes, plus `SPELLING` and `NUMBER_FORMAT` for Listening; never the `TFNG_*` traps) and may tie a wrong
+option to one in `answerSpec.distractors`. A code it was not offered, or one on the correct option, is dropped without dropping the
+question. An edit replaces the whole map with `distractors` (`{}` clears it): a code on the correct option is refused with
+`DISTRACTOR_NOT_A_WRONG_OPTION`, and a code that is not approved with `UNKNOWN_ERROR_CODE` (for a test section, when it is approved).
 
 **Knowledge points of a test section.** The model is offered the points the test fits as `K1…Kn` (at most 60) and names one per
 question, or none. Points offered: those of the topic for `TOPIC_TEST`, of the topics of the course for `COURSE_TEST`, of the lesson
