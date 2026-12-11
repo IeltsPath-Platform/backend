@@ -36,7 +36,8 @@ class UserOutboxConfig {
     private static final Set<String> SUPPORTED_EVENT_TYPES = Set.of(
             PasswordResetRequestedV1.EVENT_TYPE, PasswordChangedV1.EVENT_TYPE, GoogleAccountLinkedV1.EVENT_TYPE,
             GoogleAccountUnlinkedV1.EVENT_TYPE, PasswordResetGoogleOnlyV1.EVENT_TYPE, EmailVerificationRequestedV1.EVENT_TYPE,
-            UserEmailVerificationStateV1.EVENT_TYPE, UserDeletedV1.EVENT_TYPE, UserSessionsRevokedV1.EVENT_TYPE);
+            UserEmailVerificationStateV1.EVENT_TYPE, UserDeletedV1.EVENT_TYPE, UserSessionsRevokedV1.EVENT_TYPE,
+            com.ieltspath.events.user.StaffDirectoryChangedV1.EVENT_TYPE);
 
     @Bean
     OutboxStore userOutboxStore(JdbcTemplate jdbc) {

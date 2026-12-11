@@ -1,14 +1,14 @@
 # Kiến trúc hệ thống IELTSPath (backend)
 
-- Cập nhật lần cuối: 2026-12-08 (MOCK AI/examiner và credit recovery); 2026-11-18 (thang bài ôn, chẩn đoán dò ngược, giỏ ôn và mastery); 2026-11-11 (common-llm); 2026-10-25; thêm KP con theo mã lỗi, bằng chứng `error_trap`, chọn bộ theo bẫy, phản hồi `fixHint` và `ERROR_PATTERN` cho Learning
+- Cập nhật lần cuối: 2026-12-11 (common-search và hợp đồng cursor quản trị); 2026-12-08 (MOCK AI/examiner và credit recovery); 2026-11-18 (thang bài ôn, chẩn đoán dò ngược, giỏ ôn và mastery); 2026-11-11 (common-llm); 2026-10-25; thêm KP con theo mã lỗi, bằng chứng `error_trap`, chọn bộ theo bẫy, phản hồi `fixHint` và `ERROR_PATTERN` cho Learning
 - Đọc khi cần hiểu toàn hệ thống. Quy tắc bắt buộc nằm ở [`AGENTS.md`](../AGENTS.md); hướng dẫn chạy chi tiết ở
   [`local-development.md`](local-development.md); tổng quan và bảng pattern ở [`README.md`](../README.md).
   Code là nguồn đúng khi tài liệu này lệch.
 
 ## 1. Tổng quan
 
-IELTSPath là backend microservices cho nền tảng học IELTS: 3 service hạ tầng Spring Cloud, 7 thư viện kỹ thuật dùng
-chung (một trong số đó chỉ dùng cho test) và 9 business service Java (Spring Boot, Maven reactor). Service học AI Learning viết bằng Python đã được thay bằng
+IELTSPath là backend microservices cho nền tảng học IELTS: 3 service hạ tầng Spring Cloud, 9 thư viện kỹ thuật dùng
+chung (một trong số đó chỉ dùng cho test) và 9 business service Java (Spring Boot, Maven reactor): tổng cộng 21 module (3 infra + 9 shared + 9 business). Service học AI Learning viết bằng Python đã được thay bằng
 `learning-service` Java ngày 2026-10-01. Mỗi business service sở hữu database PostgreSQL riêng. Client chỉ gọi qua API Gateway.
 
 ```text
@@ -39,6 +39,7 @@ content --HTTP--> library                 learning --HTTP--> content (/internal/
 | `infra/eureka-server` | Service registry | — | — |
 | `infra/api-gateway` | Ingress WebFlux: xác thực external JWT, ký internal JWT, routing, CORS, correlation id | — | — |
 | `shared/common-security` | Thư viện: security servlet cho downstream, internal JWT, `CanonicalRoles`, `CurrentUserProvider` | — | — |
+| `shared/common-search` | Thư viện: JSON cursor, chuẩn hóa q, kiểm tra tham số và chữ ký theo resource/caller/filter; không chứa Spring/JDBC hoặc quyền nghiệp vụ | — | — |
 | `user-service` | Tài khoản, role, đăng nhập/refresh/logout, hồ sơ học viên (gồm avatar Supabase và múi giờ), đổi mật khẩu | `user_db` (Compose PostgreSQL host 5440; các bảng mục tiêu học, activity, thời gian học và streak đã chuyển sang learning và bị xóa ở V19) | `/auth/**`, `/api/users/**` (trừ goal và study-time) |
 | `content-service` | Course theo band, topic, knowledge point, câu hỏi (có version), gói nội dung/bài đọc, asset; snapshot grammar cho game | `content_db` (Compose PostgreSQL host 5440; V7 xóa năm bảng catalog) | `/api/content/**` trừ nhóm từ vựng/video |
 | `library-service` | Catalog từ vựng/video (V1, năm bảng; V19 mở rộng CEFR/chủ đề/bộ từ), flashcard/deck, note, tiến độ video và đoạn đã lưu (V2, sáu bảng) | `library_db` (Compose PostgreSQL host 5440) | `/api/content/{videos,vocabulary}/**`, `/api/content/admin/vocabulary/**`, `/api/learning-support/{flashcards,decks,notes,video-progress,saved-segments}/**` |
@@ -65,6 +66,16 @@ Chi tiết schema: [`.sdd/database/DATABASE_V5.md`](../.sdd/database/DATABASE_V5
 Gateway giữ các path công khai nhưng trỏ từng nhóm tới chủ sở hữu mới; không còn route tổng quát
 `/api/learning-support/**`. Library V2 có bốn FK `ON DELETE RESTRICT` tới catalog. Library V43 thêm `outbox_events` và relay cho nhắc ôn từ vựng hằng ngày (`library.vocabulary-review-due.v1`).
 
+### Tìm kiếm quản trị
+
+Bảy runtime **Content, Library, User, Access, Assessment, Learning và API Gateway** sở hữu các endpoint đọc `/search`. Sáu business owner lọc, sắp xếp, đếm và keyset trong database của mình; `common-search` chỉ cung cấp kỹ thuật dùng chung. JSON mặc định là `content,size,hasMore,nextCursor,totalElements` với tổng nullable. Count tính trước continuation; facets được mô tả riêng, không suy từ số dòng frontend đã tải. API cũ/học viên và các hành động nghiệp vụ giữ hợp đồng; Library thêm partial reorder bảo toàn thành viên chưa tải. [Contract và ma trận route](contracts/admin-search-v1.md).
+
+Cursor ký sống mặc định 30 phút, gắn người gọi/phạm vi/bộ lọc; không giữ transaction xuyên request hoặc đóng băng dữ liệu DB. Gateway tìm metadata giám sát qua snapshot bất biến trong Redis dùng chung, TTL **60 giây từ lúc tạo**, độc lập với TTL cursor. Snapshot thiếu owner trả partial/null count; Redis lỗi trả 503. [Giám sát](contracts/system-monitoring-v1.md) không tìm nội dung message hay thay đổi peek/replay.
+
+User phát revision tên/tombstone qua outbox; Assessment giữ projection tên để lọc/sort chất lượng giám khảo trước phân trang. Reconcile theo lô tối đa 50, HTTP ngoài transaction/khóa; search không gọi User, trả 503 khi projection chưa được khởi tạo đầy đủ. Xem [staff directory](contracts/staff-directory-v1.md). Access tìm directory sales ở User trước rồi enrich tối đa 50 ID, giữ thứ tự/cursor/count.
+
+Trước khi dùng các API mới trong runtime: áp migrations mới, build/restart bảy owner với `common-search`, đồng bộ cấu hình Config Server và bật User directory trước khi sử dụng tìm chất lượng QA. `app.search.cursor-secret`/`app.search.cursor-ttl` được cấp qua `ADMIN_SEARCH_CURSOR_SECRET` (fallback secret JWT nội bộ hiện có)/`ADMIN_SEARCH_CURSOR_TTL` (PT30M). Mọi instance cùng owner phải dùng cùng seed; đổi seed vô hiệu cursor cũ, và bean lấy cấu hình khi khởi động. Đây là yêu cầu rollout, không ghi nhận một lần deploy hoặc kết quả đo EXPLAIN/trình duyệt.
+
 ## 3. Giao tiếp giữa service
 
 ### Đồng bộ (HTTP)
@@ -81,8 +92,9 @@ Gateway giữ các path công khai nhưng trỏ từng nhóm tới chủ sở h�
 | learning | content | `/internal/learning-content/{topic-sequence,topics/{id}/lessons,lessons/{id},lessons/{id}/practice-sets,topics/{id}/practice-sets,topics/{id}/test-packages,practice-sets/search,practice-sets/availability,package-versions/{id}}` | `CONTENT_SERVICE_URL` (mặc định `http://localhost:8082`) |
 | learning | user | `GET /internal/users/{id}/study-timezone` khi mở phiên học (lỗi thì dùng múi giờ đã lưu rồi `Asia/Ho_Chi_Minh`), `POST /internal/users/display-names` cho bảng league | `USER_SERVICE_URL` (mặc định `http://localhost:8085`) |
 | notification | user | `GET /internal/users/examiner-ids` một lần mỗi lượt gửi email tổng hợp báo cáo kết quả AI cho giám khảo (job theo giờ, token nội bộ của Notification, ngoài transaction); lỗi thì bỏ lượt, báo cáo chờ lượt sau | `USER_SERVICE_URL` (khóa `notification.user.base-url`, mặc định `http://localhost:8085`) |
-| access | user | `GET /internal/users/sales-staff` liệt kê tài khoản bán hàng nhận mã kích hoạt | `USER_SERVICE_URL` (khóa `access.user.base-url`, mặc định `http://localhost:8085`) |
+| access | user | `GET /internal/users/sales-staff` giữ API cũ; `GET /internal/users/sales-staff/search` và `POST /internal/users/sales-staff/lookup` cho directory cursor/nhãn (tối đa 50 ID), bearer STAFF_MANAGER/correlation của người gọi; HTTP ngoài transaction | `USER_SERVICE_URL` (khóa `access.user.base-url`, mặc định `http://localhost:8085`) |
 | assessment | user | `POST /internal/users/display-names` lấy tên giám khảo cho bảng chất lượng chấm; lỗi thì bảng vẫn trả, thiếu tên | `USER_SERVICE_URL` (khóa `assessment.user.base-url`, mặc định `http://localhost:8085`) |
+| assessment | user | `POST /internal/users/staff-directory/v1/lookup` khởi tạo/đối soát tên tối đa 50 giám khảo cho chỉ mục tìm kiếm QA; token dịch vụ Assessment, ngoài transaction và khóa. Tên thay đổi qua outbox `user.staff-directory-changed.v1`; xem [contract](contracts/staff-directory-v1.md) | `USER_SERVICE_URL` (khóa `assessment.user.base-url`, mặc định `http://localhost:8085`) |
 | learning | assessment | `GET /api/assessments/me/statistics/study-context` xác minh bài thi của người học khi mở phiên học | `ASSESSMENT_SERVICE_URL` (mặc định `http://localhost:8083`) |
 | library | access | `GET /api/access/me/subscription` for cached Premium heart capacity; `POST /internal/access/points/debit` for durable vocabulary heart/freeze purchases, outside transactions and user locks | `ACCESS_SERVICE_URL` (key `library.access.base-url`, default `http://localhost:8084`) |
 | learning | access | `GET /api/access/me/points` (số dư), `POST /internal/access/points/debit` (AI grading and durable course-skill unlock purchases) | `ACCESS_SERVICE_URL` (mặc định `http://localhost:8084`) |
@@ -437,6 +449,7 @@ Bảng dưới liệt kê các job nền và cách mỗi job tránh xử lý tr�
 | assessment | `EssayGradingResendScheduler` | Khóa các job đang chờ từng dòng (`FOR UPDATE SKIP LOCKED`); gửi lại cùng mã yêu cầu, hết lượt thì chuyển giám khảo trong cùng transaction | Không gọi HTTP |
 | assessment | `GradingDeadlineScheduler` | Store chọn các job bằng `FOR UPDATE SKIP LOCKED`; đóng/bỏ nháp/ghi outbox trong transaction. Giữ luật Mentor: nhắc 36h, quá hạn 48h, tự hủy 48h sau thông báo nếu không trả lời, Access hoàn credit. Hàng chung LESSON/PRACTICE tự đóng sau `assessment.grading-pool.expiry-hours` (96, env `ASSESSMENT_GRADING_POOL_EXPIRY_HOURS`), không cần báo trễ; Learning hoàn point theo thế hệ qua `assessment.grading-expiry.v1`. TEST/MOCK không vào nhánh pool mới (`grading-expiry-v1.md`) | Không |
 | assessment | `SpeakingRecordingRetentionScheduler` | Xóa theo ngưỡng thời gian; chạy lặp an toàn | Không |
+| assessment | `StaffDirectoryReconcileJob` | Mỗi lượt phát hiện tối đa 50 ID chưa lên lịch, claim tối đa 50 bằng `FOR UPDATE SKIP LOCKED`, lease hai phút; khóa theo token chưa hết hạn rồi batch-upsert revision mới hơn, không khôi phục tên đã xóa. Mặc định chạy mỗi 30 giây; đối soát lại sau một giờ | User lookup qua `ResilientCall` sau transaction claim, giữ correlation; lưu/release trong transaction ngắn |
 | assessment | `GradingPoolNoticeScheduler` (đầu mỗi giờ VN) | Advisory transaction lock; snapshot khóa các việc hệ thống còn mở, đánh `pool_notified_at` và ghi outbox cùng transaction. Khóa kỳ giờ/ngày bằng event id cố định; kiểm trước khi đánh dấu để bài đến sau chờ giờ kế. Outbox giữ tối thiểu hai ngày; quá hạn >48h nhắc tối đa mỗi ngày VN. Scheduler này chỉ nhắc; việc đóng pool LESSON/PRACTICE do `GradingDeadlineScheduler` | Không; relay phát sau commit, Notification lấy roster/gửi mail ngoài transaction |
 | assessment | `PlacementSpeakingTimeoutScheduler` | Quét hạn bằng `FOR UPDATE SKIP LOCKED`; kết quả quá 10 phút thành `FAILED` một lần | Không |
 | assessment | `MockExamDeadlineScheduler` | Khóa từng lượt quá hạn bằng `FOR UPDATE SKIP LOCKED`; khóa kỹ năng và tự nộp dựa trên mốc server đã lưu; chạy nhiều instance không nộp trùng | Chấm/gọi service sau transaction quét |

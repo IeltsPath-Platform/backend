@@ -12,6 +12,8 @@ All endpoints require an internal JWT.
 Role: `CONTENT_AUTHOR`. Returns queued `HUMAN` jobs with reason `QA_SAMPLE`. Essay projections are blind: they
 do not contain the original examiner or band. Jobs older than 48 hours include `overdue: true`.
 
+Both `/queue` and `/mine` accept optional `q`: a case-insensitive literal substring of the job ID, with whitespace and an optional leading `#` removed. Filtering happens before pagination and total counting, inside the existing QA/reviewer scope; no essay or learner identity is searched. Empty `q` keeps the existing behavior.
+
 ```json
 {
   "content": [{
@@ -132,3 +134,21 @@ consumption writes `HumanGradingCreditConsumed`; a successful compensation write
 
 Learning-owned endpoints for lesson/Practice essays are described as a proposed contract in
 [`human-review-v1.md`](human-review-v1.md); no Learning endpoint is implemented here.
+
+## Administration cursor reads
+
+The additional routes below use the five-field [admin-search-v1](admin-search-v1.md) response, with `counts` added only for queues. They coexist with the numbered-page endpoints above; claim, grading, credit and QA writes retain their contracts.
+
+| GET path under `/api/assessments` | Permission and scope | Default sort |
+|---|---|---|
+| `/grading-jobs/search` | EXAMINER; requested examiner or eligible shared pool, excluding QA; claim expiry remains enforced | DUE_FIRST |
+| `/examiners/me/completed/search` | EXAMINER; caller's completed, non-QA structured human reviews with a band | COMPLETED_DESC |
+| `/qa-reviews/queue/search` | CONTENT_AUTHOR; claimable queued QA work, excluding self-review | DUE_FIRST |
+| `/qa-reviews/mine/search` | CONTENT_AUTHOR; unfinished QA work assigned to caller, excluding self-review | CLAIMED_ASC |
+| `/admin/examiner-quality/search` | CONTENT_AUTHOR; aggregate quality joined to local display-name projection | DIFFERENCE_DESC |
+
+Queue search accepts `mode=HUMAN`, CSV `status` (default QUEUED,PROCESSING), `skill`, `source`, `task`, `deadline`, `workState`, and legacy `overdue=true` when deadline is absent. Queue and completed-history q match job ID only, allowing a leading `#`; they do not search learner identity. Completed history supports `skill,source,from,to`, with UTC `[from,to)`; queue dates are not applied. Exact enums and sort allowlists are in the shared contract.
+
+`totalElements` counts the selected supported filters before continuation. With `includeTotal=true`, queue `counts` supplies ALL/QUEUED/PROCESSING/DUE_SOON/OVERDUE for unfinished work using permission/q/skill/source/task, omitting selected status/deadline/workState; otherwise counts is `{}`. A saved draft makes a queued job PROCESSING for work-state counts. Deadlines and badge predicates share the cursor's time boundary: due soon at 36–48 hours, overdue from 48 hours.
+
+Quality q searches folded display name or examiner ID; sorts are DIFFERENCE_DESC/COUNT_DESC/RATE_DESC/NAME_ASC. Search returns `503 STAFF_DIRECTORY_UNAVAILABLE` until all referenced identities have been initialized, then reads only Assessment's database. The QA name index and bounded User lookup follow [staff-directory-v1](staff-directory-v1.md); legacy quality-with-names HTTP enrichment retains its fallback behavior and runs outside transactions.

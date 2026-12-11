@@ -121,10 +121,18 @@ public class JdbcKeyDistributionStore implements KeyDistributionStore {
     @Override
     @Transactional(readOnly = true)
     public Page<Batch> listBatches(UUID productId, String month, int page, int size) {
+        return listBatches(productId, month, page, size, "");
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<Batch> listBatches(UUID productId, String month, int page, int size, String query) {
         MapSqlParameterSource params = new MapSqlParameterSource().addValue("product", productId)
-                .addValue("month", month).addValue("size", size).addValue("offset", page * size);
+                .addValue("month", month).addValue("size", size).addValue("offset", (long) page * size)
+                .addValue("query", query == null ? "" : query.trim());
         String where = """
                 WHERE (CAST(:product AS uuid) IS NULL OR b.product_id = CAST(:product AS uuid))
+                  AND strpos(lower(concat_ws(' ', b.code, b.label)), lower(:query)) > 0
                   AND (CAST(:month AS text) IS NULL OR to_char(b.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM') = CAST(:month AS text))
                 """;
         Long total = jdbc.queryForObject("SELECT COUNT(*) FROM key_batches b " + where, params, Long.class);

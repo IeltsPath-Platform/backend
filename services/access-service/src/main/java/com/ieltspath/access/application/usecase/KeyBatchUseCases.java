@@ -84,6 +84,11 @@ public class KeyBatchUseCases {
         return new NewKey(code.codeHash(), code.codeHint(), cipher.encrypt(raw));
     }
 
+    public Page<Batch> listBatches(UUID productId, String month, int page, int size, String query) {
+        if (query == null || query.isBlank()) return listBatches(productId, month, page, size);
+        return store.listBatches(productId, requireMonth(month), Math.max(page, 0), clampSize(size), query.trim());
+    }
+
     public Page<Batch> listBatches(UUID productId, String month, int page, int size) {
         return store.listBatches(productId, requireMonth(month), Math.max(page, 0), clampSize(size));
     }

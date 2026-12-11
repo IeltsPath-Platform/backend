@@ -38,6 +38,12 @@ public class AiDraftReviewUseCases {
     }
 
     @Transactional(readOnly = true)
+    public List<AiDraft> list(UUID requestedBy, List<DraftKind> kinds, DraftStatus status, int page, int size, String query) {
+        if (query == null || query.isBlank()) return list(requestedBy, kinds, status, page, size);
+        return drafts.findByRequester(requestedBy, kinds, status, page, size, query.trim());
+    }
+
+    @Transactional(readOnly = true)
     public AiDraft get(UUID requestedBy, UUID id) {
         return owned(requestedBy, id);
     }

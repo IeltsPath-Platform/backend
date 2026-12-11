@@ -32,7 +32,7 @@ records the reviewer. `422 INVALID_FLAG_STATUS` for `OPEN`, `404` when unknown.
 
 ## Work queue
 
-`GET /api/learning/admin/work-items?queue=&status=&kind=&page=&size=`: the `EXAMINER` queue (`queue`, when given, can only be
+`GET /api/learning/admin/work-items?queue=&status=&kind=&q=&page=&size=`: the `EXAMINER` queue (`queue`, when given, can only be
 `EXAMINER`; any other value is rejected), one status (`OPEN`, `IN_PROGRESS`, `DONE`, or `ACTIVE` for any unfinished item) and one kind (a value of the table below,
 otherwise `400`). `page` is zero-based; `size` defaults to 25 and must be 1–100. The response is `{ "content": [...], "page": 0, "size": 25, "totalElements": 0, "totalPages": 0 }`. Rows and matching totals are filtered in the database and ordered by `created_at`, then `id`. Invalid pagination parameters return HTTP 400 with a Vietnamese message. Listing first adds items for new
 work, and a scheduled round does the same every 3 hours (`learning.work-items.sync-interval`, first run after
@@ -44,6 +44,8 @@ at most one item (`UNIQUE (kind, subject)`) and finished work is never reopened.
 | `MID_COURSE_REMEDIATION`, `POST_COURSE_REMEDIATION` | EXAMINER | remediation flags with reviews still pending |
 | `LEARNER_FLAG` | EXAMINER | open learner flags |
 | `AI_RESULT_REPORT` | EXAMINER | a learner's report of an AI grading result ([ai-result-report-v1](ai-result-report-v1.md)) |
+
+`q` optionally matches a literal substring of the work-item ID or `subjectRef` (report ID), ignoring surrounding whitespace and case. The database applies it to both rows and totals before pagination, together with queue/status/kind. It does not search learner identifiers or report contents. Blank `q` leaves the existing list unchanged.
 
 Each listed item keeps its fields (`subjectRef`, `detail`, …) and gains `subject`, which describes what the item is about.
 It is `null` except for `AI_RESULT_REPORT`, where it is
@@ -76,3 +78,9 @@ answer in the question event log, not a login. Every day and week is in Vietnam 
   hours that start N weeks after the cohort week, and is `null` while that week has not ended, so it is never shown as a
   false zero.
 - `400 INVALID_RANGE` when `to` is before `from`, `400 RANGE_TOO_LONG` for more than 180 days.
+
+## Work-item cursor search
+
+`GET /api/learning/admin/work-items/search` adds the five-field [admin cursor contract](admin-search-v1.md) to the existing EXAMINER work-item scope. Common defaults: size 20 (1–50), includeTotal false; sort CREATED_ASC or CREATED_DESC, default CREATED_ASC, tied by ID.
+
+`queue` is omitted/blank or EXAMINER only. `status` is omitted/blank (all), ACTIVE (not DONE), OPEN, IN_PROGRESS or DONE. `kind` is omitted/blank or MID_COURSE_REMEDIATION, POST_COURSE_REMEDIATION, LEARNER_FLAG, AI_RESULT_REPORT. Literal q matches item ID or subjectRef, never learner identity or report content. Filtering and totals precede continuation; subject metadata is resolved only for the returned batch without remote calls. The search retains existing work synchronization. Invalid search parameters return 400, including binding errors; the legacy endpoint's error behavior is unchanged. Ownership, claim, resolution, notes and learner reads retain their contracts.

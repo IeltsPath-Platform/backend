@@ -11,6 +11,11 @@ eureka:
 server:
   shutdown: graceful
 
+app:
+  search:
+    cursor-secret: ${ADMIN_SEARCH_CURSOR_SECRET:${GATEWAY_INTERNAL_JWT_SECRET}}
+    cursor-ttl: ${ADMIN_SEARCH_CURSOR_TTL:PT30M}
+
 spring:
   lifecycle:
     timeout-per-shutdown-phase: 30s

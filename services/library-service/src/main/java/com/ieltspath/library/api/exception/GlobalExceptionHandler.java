@@ -36,6 +36,10 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    @ExceptionHandler(com.ieltspath.search.InvalidSearchException.class)
+    public ResponseEntity<ErrorResponse> invalidSearch(com.ieltspath.search.InvalidSearchException ex,HttpServletRequest request){
+        return buildResponse(HttpStatus.BAD_REQUEST,ex.getMessage(),request.getRequestURI(),Map.of("code",ex.code()));
+    }
 
     /** The client left before the response was written (reload, navigation, abort): there is nobody to answer. */
     @ExceptionHandler(AsyncRequestNotUsableException.class)
