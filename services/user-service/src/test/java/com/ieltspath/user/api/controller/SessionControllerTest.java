@@ -49,7 +49,7 @@ class SessionControllerTest {
         UUID familyId = UUID.randomUUID();
         when(currentUser.requireUserId()).thenReturn(userId);
         when(currentUser.currentSessionId()).thenReturn(Optional.of(familyId));
-        when(listSessions.execute(userId)).thenReturn(List.of(RefreshToken.builder().familyId(familyId)
+        when(listSessions.execute(userId, familyId)).thenReturn(List.of(RefreshToken.builder().familyId(familyId)
                 .sessionStartedAt(LocalDateTime.of(2026, 11, 25, 10, 0)).lastUsedAt(LocalDateTime.of(2026, 11, 25, 10, 5))
                 .ipAddress("203.0.113.45").userAgent("Browser").build()));
 
