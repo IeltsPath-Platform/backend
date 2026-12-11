@@ -1,7 +1,6 @@
 package com.ieltspath.learning.application.gamification.service;
 
 import com.ieltspath.learning.application.shared.port.LearningContentClient;
-import com.ieltspath.learning.application.shared.port.TopicCatalog;
 import com.ieltspath.learning.domain.gamification.repository.QuestRepository.NewQuest;
 import com.ieltspath.learning.domain.gamification.repository.QuestRepository.Quest;
 import com.ieltspath.learning.domain.gamification.repository.QuestRepository;
@@ -11,7 +10,9 @@ import com.ieltspath.learning.domain.gamification.service.QuestRules.Spec;
 import com.ieltspath.learning.domain.gamification.service.QuestRules.Type;
 import com.ieltspath.learning.domain.gamification.service.QuestRules;
 import com.ieltspath.learning.domain.mastery.aggregate.MasteryProfile;
+import com.ieltspath.learning.domain.mastery.repository.KnowledgePointCatalogRepository;
 import com.ieltspath.learning.domain.mastery.repository.MasteryProfileRepository;
+import com.ieltspath.learning.domain.mastery.vo.KnowledgePointCatalogEntry;
 import com.ieltspath.learning.domain.mastery.vo.MasteryTier;
 import com.ieltspath.learning.domain.mastery.vo.QuestionAttemptEvent;
 import com.ieltspath.learning.domain.review.repository.ReviewItemRepository;
@@ -30,15 +31,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import com.ieltspath.learning.application.mastery.service.QuestionEventsAppended;
 import com.ieltspath.learning.application.study.service.LearnerTimezones;
 
 /**
  * A learner's three daily quests: made on first use of the day, advanced by the answers a submission writes, and paid
  * once when completed. Callers hold the learner lock and run in the submission transaction, so progress and reward commit
- * with the answers that earned them. Quests are only made inside a learner's own request: choosing the weakness target
- * reads Content with that request's bearer token, which a message consumer does not have, so a result applied by the
- * consumer never reaches this service (see {@link QuestionEventsAppended#submittedAnswers()}).
+ * with the answers that earned them.
  */
 @Component
 public class QuestService {
@@ -47,7 +47,7 @@ public class QuestService {
     private final QuestRepository quests;
     private final MasteryProfileRepository profiles;
     private final ReviewItemRepository reviews;
-    private final TopicCatalog topicCatalog;
+    private final KnowledgePointCatalogRepository catalog;
     private final GamificationRecorder gamification;
     private final LearnerTimezones timezones;
     private final BadgeService badges;
@@ -55,7 +55,7 @@ public class QuestService {
     private final Clock clock = Clock.systemUTC();
 
     public QuestService(QuestRepository quests, MasteryProfileRepository profiles, ReviewItemRepository reviews,
-                        TopicCatalog topicCatalog, GamificationRecorder gamification,
+                        KnowledgePointCatalogRepository catalog, GamificationRecorder gamification,
                         LearnerTimezones timezones, BadgeService badges,
                         @Value("${learning.gamification.quests.practice-required:5}") int practiceRequired,
                         @Value("${learning.gamification.quests.practice-xp:20}") int practiceXp,
@@ -67,7 +67,7 @@ public class QuestService {
         this.quests = quests;
         this.profiles = profiles;
         this.reviews = reviews;
-        this.topicCatalog = topicCatalog;
+        this.catalog = catalog;
         this.gamification = gamification;
         this.timezones = timezones;
         this.badges = badges;
@@ -80,30 +80,29 @@ public class QuestService {
         return LocalDate.now(clock.withZone(timezones.zoneOf(userId)));
     }
 
-    /** Today's quests, made now if the day has none yet. */
-    public List<Quest> ensureToday(UUID userId, LocalDate today) {
+    /**
+     * Today's quests, made now if the day has none yet. {@code topicsProvider} is asked only when the day has no quests
+     * yet and must return topics already read outside the transaction (or empty when Content was unavailable).
+     */
+    public List<Quest> ensureToday(UUID userId, LocalDate today,
+                                   Supplier<Optional<List<LearningContentClient.Topic>>> topicsProvider) {
         List<Quest> found = quests.find(userId, today);
         if (!found.isEmpty()) return found;
-        Optional<UUID> target = weaknessTarget(userId);
-        List<NewQuest> made = new ArrayList<>();
-        for (Spec spec : QuestRules.dailySet(params, target.isPresent())) {
-            made.add(new NewQuest(spec.type().name(), spec.type() == Type.WEAKNESS ? target.orElseThrow() : null,
-                    spec.required(), spec.xp(), 0));
-        }
-        quests.insertIfAbsent(userId, today, made);
-        return quests.find(userId, today);
+        Optional<UUID> target = weaknessTargetFromTopics(userId, topicsProvider.get());
+        return insertDailyQuests(userId, today, target);
     }
 
     /**
      * Advances the quests of the day the learner answered with the new answers of a submission, and pays those it
-     * completes. {@code events} are answers submitted in Learning, never assessment results.
+     * completes. {@code events} are answers submitted in Learning, never assessment results. Runs inside the submission
+     * transaction, so any missing daily set is built from the local knowledge point catalog without remote calls.
      */
     public void record(UUID userId, List<QuestionAttemptEvent> events) {
         if (events.isEmpty()) return;
         Instant answeredAt = events.stream().map(QuestionAttemptEvent::answeredAt).max(Instant::compareTo)
                 .orElseThrow(() -> new IllegalArgumentException("Quest progress needs submitted answers"));
         LocalDate today = LocalDate.ofInstant(answeredAt, timezones.zoneOf(userId));
-        List<Quest> todays = ensureToday(userId, today);
+        List<Quest> todays = ensureTodayFromLocalCatalog(userId, today);
         UUID target = todays.stream().filter(quest -> quest.type().equals(Type.WEAKNESS.name())).findFirst()
                 .map(Quest::targetKnowledgePointId).orElse(null);
         int practice = 0;
@@ -127,26 +126,52 @@ public class QuestService {
         }
     }
 
+    private List<Quest> ensureTodayFromLocalCatalog(UUID userId, LocalDate today) {
+        List<Quest> found = quests.find(userId, today);
+        if (!found.isEmpty()) return found;
+        Set<UUID> withPractice = new HashSet<>();
+        for (KnowledgePointCatalogEntry entry : catalog.findAll()) {
+            if (entry.hasPracticeSet()) withPractice.add(entry.knowledgePointId());
+        }
+        Optional<UUID> target = pickWeakness(userId, withPractice);
+        return insertDailyQuests(userId, today, target);
+    }
+
+    private List<Quest> insertDailyQuests(UUID userId, LocalDate today, Optional<UUID> target) {
+        List<NewQuest> made = new ArrayList<>();
+        for (Spec spec : QuestRules.dailySet(params, target.isPresent())) {
+            made.add(new NewQuest(spec.type().name(), spec.type() == Type.WEAKNESS ? target.orElseThrow() : null,
+                    spec.required(), spec.xp(), 0));
+        }
+        quests.insertIfAbsent(userId, today, made);
+        return quests.find(userId, today);
+    }
+
     private void pay(UUID userId, Quest quest) {
         gamification.recordQuestReward(userId, quest.id().toString(), quest.xpReward());
         badges.onQuestCompleted(userId);
     }
 
     /**
-     * The point to work on: a point still being built that has a practice set or a blocking review. Choosing needs the
-     * content service; if it cannot answer, the learner gets the longer practice quest instead of an error.
+     * The point to work on: a point still being built that has a practice set or a blocking review. When Content could
+     * not answer, {@code topics} is empty and the learner gets the longer practice quest instead of an error.
      */
-    private Optional<UUID> weaknessTarget(UUID userId) {
+    private Optional<UUID> weaknessTargetFromTopics(UUID userId, Optional<List<LearningContentClient.Topic>> topics) {
+        if (topics.isEmpty()) return Optional.empty();
+        Set<UUID> withPractice = new HashSet<>();
+        for (LearningContentClient.Topic topic : topics.get()) {
+            for (LearningContentClient.KnowledgePoint point : topic.knowledgePoints()) {
+                if (point.hasPracticeSet()) withPractice.add(point.id());
+            }
+        }
+        return pickWeakness(userId, withPractice);
+    }
+
+    private Optional<UUID> pickWeakness(UUID userId, Set<UUID> withPractice) {
         try {
             Set<UUID> blocking = new HashSet<>();
             for (PendingReview review : reviews.findPending(userId)) {
                 if (review.blocking()) blocking.add(review.knowledgePointId());
-            }
-            Set<UUID> withPractice = new HashSet<>();
-            for (LearningContentClient.Topic topic : topicCatalog.topics(false)) {
-                for (LearningContentClient.KnowledgePoint point : topic.knowledgePoints()) {
-                    if (point.hasPracticeSet()) withPractice.add(point.id());
-                }
             }
             List<Candidate> candidates = new ArrayList<>();
             for (MasteryProfile profile : profiles.findAll(userId)) {

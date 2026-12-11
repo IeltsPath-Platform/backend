@@ -2,6 +2,7 @@ package com.ieltspath.learning.application.study.usecase;
 
 import com.ieltspath.learning.application.study.command.ChangeLearningGoalStatusCommand;
 import com.ieltspath.learning.application.study.command.CreateLearningGoalCommand;
+import com.ieltspath.learning.application.study.port.StudyTimezones;
 import com.ieltspath.learning.application.study.result.LearningGoalResult;
 import com.ieltspath.learning.domain.study.aggregate.LearningGoal;
 import com.ieltspath.learning.domain.study.exception.LearningGoalConflictException;
@@ -16,10 +17,15 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -34,8 +40,29 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class LearningGoalUseCaseTest {
+    private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+
     @Mock private LearningGoalRepository learningGoalRepository;
     @Mock private ScheduleStudyGoalUseCase studyGoals;
+
+    private final StudyTimezones timezones = userId -> {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new AssertionError("Remote call inside a transaction: StudyTimezones#zoneOf");
+        }
+        return ZONE;
+    };
+    private final TransactionTemplate transactions = new TransactionTemplate() {
+        @Override
+        public <T> T execute(TransactionCallback<T> action) {
+            boolean previous = TransactionSynchronizationManager.isActualTransactionActive();
+            TransactionSynchronizationManager.setActualTransactionActive(true);
+            try {
+                return action.doInTransaction(new SimpleTransactionStatus());
+            } finally {
+                TransactionSynchronizationManager.setActualTransactionActive(previous);
+            }
+        }
+    };
 
     private GetActiveLearningGoalUseCase getActiveLearningGoalUseCase;
     private GetLearningGoalsByUserIdUseCase getLearningGoalsByUserIdUseCase;
@@ -46,8 +73,8 @@ class LearningGoalUseCaseTest {
     void setUp() {
         getActiveLearningGoalUseCase = new GetActiveLearningGoalUseCase(learningGoalRepository);
         getLearningGoalsByUserIdUseCase = new GetLearningGoalsByUserIdUseCase(learningGoalRepository);
-        createLearningGoalUseCase = new CreateLearningGoalUseCase(learningGoalRepository, studyGoals);
-        changeLearningGoalStatusUseCase = new ChangeLearningGoalStatusUseCase(learningGoalRepository, studyGoals);
+        createLearningGoalUseCase = new CreateLearningGoalUseCase(learningGoalRepository, studyGoals, timezones, transactions);
+        changeLearningGoalStatusUseCase = new ChangeLearningGoalStatusUseCase(learningGoalRepository, studyGoals, timezones, transactions);
     }
 
     @Test
@@ -168,7 +195,7 @@ class LearningGoalUseCaseTest {
         assertEquals("ACTIVE", result.status());
         assertEquals(BigDecimal.valueOf(6.5), result.targetBand());
         ArgumentCaptor<LearningGoal> scheduled = ArgumentCaptor.forClass(LearningGoal.class);
-        verify(studyGoals).execute(scheduled.capture());
+        verify(studyGoals).execute(scheduled.capture(), org.mockito.ArgumentMatchers.eq(ZONE));
         assertEquals(60, scheduled.getValue().getAvailableMinutesPerDay());
     }
 
@@ -176,7 +203,6 @@ class LearningGoalUseCaseTest {
     void anUnknownOrBlankStatusIsRefused() {
         UUID userId = UUID.randomUUID();
         LearningGoal goal = goal(userId, GoalStatus.ACTIVE);
-        when(learningGoalRepository.findById(goal.getId())).thenReturn(Optional.of(goal));
 
         var unknown = assertThrows(IllegalArgumentException.class, () -> changeLearningGoalStatusUseCase.execute(
                 new ChangeLearningGoalStatusCommand(goal.getId(), userId, "DONE")));
@@ -252,7 +278,7 @@ class LearningGoalUseCaseTest {
         var conflict = assertThrows(LearningGoalConflictException.class, () -> createLearningGoalUseCase.execute(
                 new CreateLearningGoalCommand(userId, BigDecimal.valueOf(7.0), null, 60)));
         assertEquals("Bạn đã có một mục tiêu học tập đang hoạt động.", conflict.getMessage());
-        verify(studyGoals, never()).execute(any());
+        verify(studyGoals, never()).execute(any(), any());
     }
 }
 

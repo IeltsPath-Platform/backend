@@ -1,6 +1,5 @@
 package com.ieltspath.learning.application.study.usecase;
 
-import com.ieltspath.learning.application.study.port.StudyTimezones;
 import com.ieltspath.learning.domain.study.aggregate.LearningGoal;
 import com.ieltspath.learning.domain.study.repository.LearningGoalRepository;
 import com.ieltspath.learning.domain.study.repository.StudySessionRepository;
@@ -27,10 +26,10 @@ class ScheduleStudyGoalUseCaseTest {
     private final Instant now = Instant.parse("2026-10-15T01:00:00Z");
     private final StudySessionRepository sessions = mock(StudySessionRepository.class);
     private final LearningGoalRepository goals = mock(LearningGoalRepository.class);
-    private StudyTimezones timezones = u -> ZoneId.of("America/Los_Angeles");
+    private final ZoneId zone = ZoneId.of("America/Los_Angeles");
 
     private ScheduleStudyGoalUseCase useCase() {
-        return new ScheduleStudyGoalUseCase(sessions, timezones, goals, Clock.fixed(now, ZoneOffset.UTC));
+        return new ScheduleStudyGoalUseCase(sessions, goals, Clock.fixed(now, ZoneOffset.UTC));
     }
 
     private LearningGoal goal(GoalStatus status) {
@@ -41,7 +40,7 @@ class ScheduleStudyGoalUseCaseTest {
     void changedTimezoneCannotRewriteRecordedDayAndPauseSchedulesNull() {
         when(sessions.latestRecordedDate(user, now)).thenReturn(LocalDate.parse("2026-10-15"));
 
-        useCase().execute(goal(GoalStatus.PAUSED));
+        useCase().execute(goal(GoalStatus.PAUSED), zone);
 
         verify(sessions).supersedePendingGoals(user, now);
         verify(sessions).scheduleGoal(user, id, null, LocalDate.parse("2026-10-16"), "America/Los_Angeles",
@@ -53,7 +52,7 @@ class ScheduleStudyGoalUseCaseTest {
         when(goals.findActiveByUserId(user)).thenReturn(Optional.of(goal(GoalStatus.ACTIVE)));
         when(sessions.latestGoalTimezone(user)).thenReturn(Optional.of("Asia/Ho_Chi_Minh"));
 
-        useCase().rescheduleIfTimezoneChanged(user);
+        useCase().rescheduleIfTimezoneChanged(user, zone);
 
         verify(sessions).scheduleGoal(user, id, 60, LocalDate.parse("2026-10-15"), "America/Los_Angeles",
                 Instant.parse("2026-10-15T07:00:00Z"));
@@ -64,7 +63,7 @@ class ScheduleStudyGoalUseCaseTest {
         when(goals.findActiveByUserId(user)).thenReturn(Optional.of(goal(GoalStatus.ACTIVE)));
         when(sessions.latestGoalTimezone(user)).thenReturn(Optional.of("America/Los_Angeles"));
 
-        useCase().rescheduleIfTimezoneChanged(user);
+        useCase().rescheduleIfTimezoneChanged(user, zone);
 
         verify(sessions, never()).scheduleGoal(any(), any(), any(), any(), any(), any());
     }
@@ -72,11 +71,11 @@ class ScheduleStudyGoalUseCaseTest {
     @Test
     void aLearnerWithoutAnActiveGoalOrWithoutAScheduleIsLeftAlone() {
         when(goals.findActiveByUserId(user)).thenReturn(Optional.empty());
-        useCase().rescheduleIfTimezoneChanged(user);
+        useCase().rescheduleIfTimezoneChanged(user, zone);
 
         when(goals.findActiveByUserId(user)).thenReturn(Optional.of(goal(GoalStatus.ACTIVE)));
         when(sessions.latestGoalTimezone(user)).thenReturn(Optional.empty());
-        useCase().rescheduleIfTimezoneChanged(user);
+        useCase().rescheduleIfTimezoneChanged(user, zone);
 
         verify(sessions, never()).scheduleGoal(any(), any(), any(), any(), any(), any());
     }
