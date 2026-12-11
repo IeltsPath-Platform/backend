@@ -57,4 +57,33 @@ public class RestSaleDirectory implements SaleDirectory {
     }
 
     private record Item(UUID id, String displayName, boolean active) {}
+    @Override
+    public List<SaleAccount> lookup(List<UUID> ids) {
+        String bearer = GatewayRequestContext.bearerToken();
+        String correlation = GatewayRequestContext.correlationId();
+        var result = resilientCall.call("user", CallKind.READ, () -> restClient.post()
+                .uri("/internal/users/sales-staff/lookup")
+                .header(HttpHeaders.AUTHORIZATION, bearer).header("X-Correlation-Id", correlation)
+                .body(java.util.Map.of("ids", ids)).retrieve().body(SaleAccount[].class));
+        return result == null ? List.of() : List.of(result);
+    }
+
+    @Override
+    public com.ieltspath.search.CursorPage<SaleAccount> search(com.ieltspath.search.SearchRequest query, Boolean active) {
+        String bearer = GatewayRequestContext.bearerToken();
+        String correlation = GatewayRequestContext.correlationId();
+        return resilientCall.call("user", CallKind.READ, () -> restClient.get().uri(builder -> {
+            builder.path("/internal/users/sales-staff/search").queryParam("q", query.q()).queryParam("size", query.size())
+                    .queryParam("includeTotal", query.includeTotal()).queryParam("sort", query.sort());
+            if (query.cursor()!=null) builder.queryParam("cursor",query.cursor());
+            if (active!=null) builder.queryParam("active",active);
+            return builder.build();
+        }).header(HttpHeaders.AUTHORIZATION,bearer).header("X-Correlation-Id",correlation).retrieve()
+                .onStatus(status -> status.value()==400, (request,response) -> {
+                    var body = new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.getBody());
+                    throw new com.ieltspath.search.InvalidSearchException(body.path("code").asText("INVALID_CURSOR"),
+                            body.path("message").asText("Mốc tải thêm không hợp lệ. Vui lòng tải lại danh sách."));
+                })
+                .body(new org.springframework.core.ParameterizedTypeReference<com.ieltspath.search.CursorPage<SaleAccount>>() {}));
+    }
 }

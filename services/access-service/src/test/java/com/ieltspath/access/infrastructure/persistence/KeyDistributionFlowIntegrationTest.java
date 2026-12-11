@@ -44,6 +44,8 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 /**
  * The whole key journey on PostgreSQL: a manager makes a batch and gives keys to two sales, a sale hands one to a student,
@@ -100,6 +102,22 @@ class KeyDistributionFlowIntegrationTest {
 
     private KeyRow firstKeyHeldBy(UUID sale, String batchCode) {
         return batches.batchKeys(batchCode, null, sale, false, false, null, 0, 10).items().get(0);
+    }
+
+    @Test
+    void batchSearchFiltersBeforePaginationAndTreatsWildcardsLiterally() {
+        var first = batches.createBatch(manager, product, 1, null, "Search %_ needle");
+        var second = batches.createBatch(manager, product, 1, null, "Search %_ needle again");
+        batches.createBatch(manager, product, 1, null, "Unrelated batch");
+        var page = batches.listBatches(product, null, 0, 1, "  %_ NEEDLE  ");
+        assertEquals(2, page.total());
+        assertEquals(1, page.items().size());
+        var next = batches.listBatches(product, null, 1, 1, "%_ needle");
+        assertEquals(2, next.total());
+        assertNotEquals(page.items().getFirst().code(), next.items().getFirst().code());
+        assertEquals(1, batches.listBatches(product, null, 0, 1, first.code()).total());
+        assertEquals(0, batches.listBatches(UUID.randomUUID(), null, 0, 1, second.code()).total());
+        assertEquals(0, batches.listBatches(product, null, 0, 1, "absent keyword").total());
     }
 
     @Test
