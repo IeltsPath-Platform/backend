@@ -42,10 +42,10 @@ public class AdminVocabularyController {
     @GetMapping("/senses")
     @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER')")
     public List<VocabularySenseCardResponse> getSenses(@RequestParam("ids") String ids) {
-        if (ids == null || ids.isBlank()) throw new IllegalArgumentException("ids must contain UUIDs");
+        if (ids == null || ids.isBlank()) throw new IllegalArgumentException("Danh sách mã nghĩa từ không được để trống");
         String[] values = ids.split(",", -1);
         if (values.length > 100 || Arrays.stream(values).anyMatch(value -> !UUID_PATTERN.matcher(value).matches()))
-            throw new IllegalArgumentException("ids must contain up to 100 UUIDs");
+            throw new IllegalArgumentException("Danh sách mã nghĩa từ không hợp lệ hoặc vượt quá 100 mục");
         return senses.execute(Arrays.stream(values).map(UUID::fromString).toList()).stream()
                 .map(VocabularySenseCardResponse::from).toList();
     }

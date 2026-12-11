@@ -183,7 +183,7 @@ class VideoDeckAndUnderstandingUseCasesTest {
         when(videos.findBySegmentId(missing)).thenReturn(Optional.empty());
         var error = assertThrows(VideoNotFoundException.class, () -> new AddSegmentLexicalEntryUseCase(videos)
                 .execute(new AddSegmentLexicalEntryCommand(missing, null, "word", 0, 4, 0)));
-        assertEquals("Learning video not found with youtube id: Video segment not found: " + missing, error.getMessage());
+        assertEquals("Không tìm thấy video học tập", error.getMessage());
         verify(videos, never()).save(any());
     }
 

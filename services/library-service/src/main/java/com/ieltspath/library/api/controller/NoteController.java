@@ -51,7 +51,7 @@ public class NoteController {
             @RequestParam(name = "sourceReferenceId", required = false) UUID sourceReferenceId
     ) {
         if (sourceType == null && sourceReferenceId != null) {
-            throw new InvalidDataException("sourceType is required when sourceReferenceId is present");
+            throw new InvalidDataException("Cần chọn loại nguồn khi lọc theo mã tham chiếu");
         }
         UUID userId = currentUserProvider.requireUserId();
         PageQuery query = new PageQuery(page, size);

@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Size;
 
 public record WordRelationRequest(
         @NotBlank @Size(max = 255) String relatedLemma,
-        @Pattern(regexp = CatalogRequestValues.UUID_OR_EMPTY, message = "relatedItemId must be a UUID") String relatedItemId,
+        @Pattern(regexp = CatalogRequestValues.UUID_OR_EMPTY, message = "Mã từ liên quan không hợp lệ") String relatedItemId,
         @NotNull RelationKind kind
 ) {
     public WordRelation toRelation() {
