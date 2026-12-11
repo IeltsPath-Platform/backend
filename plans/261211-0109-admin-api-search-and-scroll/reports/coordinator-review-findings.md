@@ -1,0 +1,28 @@
+# Integration review follow-ups
+
+Status: pending owner handoff. Read-only review while workers retain file ownership; do not claim these fixed yet.
+
+- Assessment: new `StaffDirectoryListener` currently nacks to broker DLX for retry. AGENTS §3.9 requires `MessageRetry` with publisher confirmation before ACK and the shared retry topology. Existing old consumers are not precedent for a new nonconforming consumer. Add a focused test for transient failure, confirmed retry, exhaustion/contract DLQ, and no early ACK.
+- Assessment: `RestStaffDirectoryClient` explicitly sets a new random X-Correlation-Id on every lookup; preserve the observability context supplied by the shared RestClient customizer instead.
+- Assessment: newly created migration V85 follows existing V49; approved plan specifies the next service migration. Review renaming only the new unapplied file to V50; never change an existing/applied migration.
+- Assessment: directory `claim()` inserts every distinct QA examiner on every tick before leasing 50; review bounded discovery/index behavior and query cost. Reconciliation entry checks currently perform per-ID SQL; batch/fence the claimed IDs where practical.
+- Content: inspect explicit list projections instead of to_jsonb(full row), and bounded relations/selected-ID hydration without silent truncation.
+- Content/primary: `KnowledgeSelectField` is primary-owned and currently receives offered/knowledge arrays; coordinate final prop compatibility with the worker-owned LessonKnowledgeField/CourseKnowledgeDialog remote conversion.
+- Content: CourseKnowledgeDialog currently ignores its caller's `offered` scope (course draft band/skills). Send those scope filters to the API; never silently expand the available selections. Its new `levels` drops NONE, hiding unlevelled KPs, and its badges/select-all still present loaded-row counts as whole-result counts. Preserve selection behavior with explicit loaded-row labels or server facets.
+- Content: LessonKnowledgeField currently sets `edges: []`, disabling existing missing-prerequisite warnings and Add prerequisites. Hydrate prerequisite context with a bounded API and retain the existing workflow rather than declaring no missing prerequisites.
+- Cross-owner: Assessment worker needs error-code pickers moved to Content `/error-types/search` for EXAMINER. Current SearchAdminContentUseCase denies that resource to EXAMINER. Preserve existing active/approved/category/SPK_ rules server-side, and offer bounded selected-code lookup. Do not expose internal error-type model fields. See assessment-progress.md.
+- Cross-owner correction from Assessment: preserve ACTIVE codes regardless of review status; do NOT add an APPROVED restriction. The picker currently sends CODE_ASC while Content uses code; align the actual client and server enums.
+- Content/Library: vocabulary sense picker needs active-sense matching AND hydration (`senseStatus=ACTIVE` proposed by Content); item status alone is insufficient. Add the filter to cursor scope and match predicates, not a frontend post-page filter.
+- Content: check skill-less/CEFR-less KP preservation in remote CourseKnowledgeDialog. Previous picker deliberately offered no-skill points alongside ALL and selected skill; SQL `skill IN (...)` excludes NULL unless explicitly handled. Existing unlevelled group must remain reachable.
+- ContentSelect still renders a collapsed native select followed by an automatic ContentListFooter sentinel. Added options do not grow the visible layout, so the sentinel can remain intersecting and automatically fetch every page. Use a real bounded scrolling result list with the sentinel inside it (preserve form label/id/validation/focus), as Directory's new pickers already do. Check compact prerequisite/context widgets for the same issue.
+- Assessment-owned FE monitoring pages: metadata is tagged by filter key but ServicesPage displays it even while the identity-scoped cursor hook is loading for a new account. Gate current metadata on list.status==='success' (as queue badges already do), or include auth scope in metadata key. Check DeadLetterPage too. Shared useAdminResource summaries now reset on auth identity/roles.
+- User/Access/Library configs currently expose app.search.cursor-ttl-seconds, while shared config-repo and the other services expose app.search.cursor-ttl (ADMIN_SEARCH_CURSOR_TTL, Duration). Align the three new config classes to the common Duration property so a configured expiry is not silently ignored.
+- User: new persistence query ports should be checked against this service's domain/repository convention and ArchUnit; avoid importing application types into domain.
+
+Primary shared hook now supports a restart on retry when the API returns INVALID_CURSOR/CURSOR_EXPIRED, preserving loaded rows until the user retries. The shared narrow ESLint rerun exited 0.
+
+Intermediate whole-FE typecheck (while owners were still converting consumers) exited 1: unused VocabularySetSummary import in AdminVocabularyPage; WritingGradingPage and SpeakingGradingPage still imported removed fetchActiveErrorTypes, causing missing export and implicit-any errors. Recheck after the picker conversion, then fix any remaining integration errors; no frontend tests/build were run.
+
+User port-location concern resolved by existing tracked application/port/SalesStaffReader.java. These are read-model ports, preserving the local convention; moving application result DTOs into domain would make the layering worse.
+
+Whole-FE ESLint was started but interrupted with Ctrl+C before completion because the host measured 447 MB free RAM, ~30,000 memory pages/sec and ~100% CPU during concurrent backend suites. It is NOT a pass. Run final checks after those suites to avoid thrashing.

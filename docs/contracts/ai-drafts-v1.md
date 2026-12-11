@@ -19,7 +19,7 @@ Question drafts associated with a lesson, and section question drafts in `READY`
 
 | Method | Path | Behaviour |
 | --- | --- | --- |
-| GET | `/api/content/admin/ai-drafts?kind=&status=&page=&size=` | The caller's drafts, newest first. `kind` may repeat. Each summary includes an `origin` and omits `request.source.text`. `size` is 1..100 (default 20). |
+| GET | `/api/content/admin/ai-drafts?kind=&status=&q=&page=&size=` | The caller's drafts, newest first. `kind` may repeat. Each summary includes an `origin` and omits `request.source.text`. `size` is 1..100 (default 20). |
 | GET | `/api/content/admin/ai-drafts/{id}` | One draft. `404` if missing or not the caller's. |
 | POST | `/api/content/admin/ai-drafts/{id}/reject` | Body `{ "note": "…" }` (up to 1000 characters). Only from `READY`. Returns the draft. |
 | POST | `/api/content/admin/ai-drafts/questions` | `202`; body `{ knowledgePointId, questionType, count, instructions, lessonId?, blockId?, sourceAssetId? }`. Difficulty is assigned as `MEDIUM`. Lesson requests require a draft lesson and one of its active knowledge points. |
@@ -36,6 +36,8 @@ Question drafts associated with a lesson, and section question drafts in `READY`
 | DELETE | `/api/content/admin/ai-drafts/section-questions/{draftId}/items/{itemId}?revision=` | Drops one item and increments the revision. |
 | POST | `/api/content/admin/ai-drafts/section-questions/{draftId}/approve` | `{ itemIds, revision, acceptSourceChange }`; creates selected questions as `DRAFT` and attaches them to the section atomically. |
 | POST | `/api/content/admin/ai-drafts/section-questions/{draftId}/reject` | Rejects an owned section draft. |
+
+`q` is optional: trimmed, case-insensitive literal substring matching draft ID, lesson/section/package titles, knowledge-point name/code, package code, or the bank/missing-source label. Search runs in the database before pagination, remains scoped to the requester and kind/status filters, and does not search source text, prompts or generated answers. Empty `q` preserves the unfiltered list.
 
 A list summary includes `origin { type, title, packageId?, versionId?, sectionId?, topicId?, lessonId?, exists, knowledgePointName? }` and `itemCount`; origin is resolved for the page in a batched query. A missing source remains visible with `exists: false`. A draft response has: `id`, `kind` (`QUESTIONS`, `COURSE`, `PRACTICE_SET` or `SECTION_QUESTIONS`), `status`, `request` and `result` as JSON objects
 (`result` is `null` until generation finishes), `origin` on list summaries, `errorCode`, `model`, `promptVersion`, `createdAt`, `finishedAt`,

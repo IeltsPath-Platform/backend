@@ -1,5 +1,6 @@
 # CLAUDE.md — IELTSPath backend
 
+- Cập nhật bổ sung: 2026-12-11 — thêm `common-search` và đồng bộ danh sách module với reactor.
 - Cập nhật lần cuối: 2026-11-27 (thêm `common-test`; CI chia 4 job song song); 2026-11-11 (thêm common-llm); 2026-11-02 (thêm hai module shared, trỏ tới pattern bắt buộc ở `AGENTS.md` §3.9, sửa trạng thái relay outbox); 2026-10-30 (Content gọi Library một chiều, Library không gọi Content; Notification đã có DB, listener và API; mặc định DB của config-repo là `localhost:5440`); 2026-10-26 (bốn queue thông báo chấm bài của Notification dùng helper trong `common-events`; 2026-10-19 bổ sung `common-events`); thay đổi URL service giữ mốc 2026-10-15; dữ kiện kiến trúc khác đã kiểm ngày 2026-10-07 sau course path, placement recommendation và course gate. Về dữ kiện, code là nguồn đúng khi tài
   liệu lệch; về quy tắc, xem thứ tự ưu tiên đầu `AGENTS.md`.
 - Quy tắc bắt buộc (stack, layer, bảo mật, điều cấm, quy trình) nằm trong `AGENTS.md`, được nạp ngay dưới đây.
@@ -18,7 +19,7 @@ và DLQ). Mỗi service sở hữu một PostgreSQL DB.
 
 ## 2. Module
 
-Reactor gồm 20 module: 3 infra, 8 shared, 9 business. Tám module shared là thư viện, không deploy độc lập.
+Reactor gồm 21 module: 3 infra, 9 shared, 9 business. Chín module shared là thư viện, không deploy độc lập.
 
 | Module | Ngôn ngữ | Cổng | DB (nơi chạy) | Route Gateway |
 | --- | --- | --- | --- | --- |
@@ -26,6 +27,7 @@ Reactor gồm 20 module: 3 infra, 8 shared, 9 business. Tám module shared là t
 | `infra/eureka-server` | Java | 8761 | — | — |
 | `infra/api-gateway` | Java (WebFlux) | 8080 | — | — |
 | `shared/common-security` | Java lib | — | — | — |
+| `shared/common-search` | Java lib (tham số search, JSON danh sách và cursor ký theo phạm vi) | — | — | — |
 | `shared/common-events` | Java lib (tên/hình dạng event, `MessageRetry`, `RetryTopology`, `DeadLetterParking`, `UserDeletedMessageHandler`) | — | — | — |
 | `shared/common-storage` | Java lib | — | — | — |
 | `shared/common-llm` | Java lib (client LLM, metric thời gian/token) | — | — | — |

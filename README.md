@@ -25,10 +25,16 @@ flowchart LR
 | Nhóm | Module | Vai trò |
 | :-- | :-- | :-- |
 | `infra/` | `api-gateway` :8080, `config-server` :8888, `eureka-server` :8761 | Ingress WebFlux, cấu hình tập trung (`config-repo/`), service registry |
-| `shared/` | `common-security`, `common-events`, `common-resilience`, `common-observability`, `common-storage`, `common-llm`, `common-test` | Thư viện dùng chung, tự cấu hình bằng Spring Boot auto-configuration, không deploy độc lập. Riêng `common-test` chỉ dùng cho test: đóng Spring context sau mỗi lớp test |
+| `shared/` | `common-security`, `common-events`, `common-resilience`, `common-observability`, `common-storage`, `common-llm`, `common-test`, `common-outbox`, `common-search` | Thư viện dùng chung, không deploy độc lập. `common-search` cung cấp JSON/cursor quản trị, không phụ thuộc Spring/JDBC. `common-test` chỉ dùng cho test: đóng Spring context sau mỗi lớp test |
 | `services/` | `user` :8085, `content` :8082, `library` :8081, `assessment` :8083, `access` :8084, `learning` :8086, `game` :8087, `notification` :8088, `community` :8089 | Business service, mỗi service một bounded context và một database |
 
-Reactor Maven gồm 20 module (3 infra, 8 shared, 9 business). Kiến trúc chi tiết, luồng nghiệp vụ và quyết định thiết kế: [`docs/system-architecture.md`](docs/system-architecture.md).
+Reactor Maven gồm 21 module (3 infra, 9 shared, 9 business). Kiến trúc chi tiết, luồng nghiệp vụ và quyết định thiết kế: [`docs/system-architecture.md`](docs/system-architecture.md).
+
+### Tìm kiếm quản trị và cuộn tải thêm
+
+Các API `/search` áp quyền, q/filter/sort tại server, trả `content`, `size`, `hasMore`, `nextCursor`, `totalElements` (nullable). Bảy runtime sở hữu là **Content, Library, User, Access, Assessment, Learning và API Gateway**. `common-search` là thư viện dùng chung; API cũ, API học viên và hành động nghiệp vụ giữ hợp đồng. Riêng Library bổ sung partial reorder để giữ các thành viên bộ từ chưa tải. Xem [hợp đồng search](docs/contracts/admin-search-v1.md) và [đồng bộ tên giám khảo](docs/contracts/staff-directory-v1.md).
+
+Cursor mặc định sống 30 phút; snapshot metadata giám sát trong Redis sống riêng 60 giây. Cấu hình dùng `ADMIN_SEARCH_CURSOR_SECRET` (dự phòng từ secret nội bộ hiện có) và `ADMIN_SEARCH_CURSOR_TTL=PT30M`; không đưa giá trị bí mật vào tài liệu/frontend. Khi đưa phiên bản này vào runtime, cần migrations mới, build/restart bảy owner với shared library/config mới, User directory sẵn sàng cho Assessment và Redis dùng chung cho Gateway. Config Server phải phục vụ cấu hình cập nhật; thay config không tự nạp lại cursor bean đang chạy. Đây là yêu cầu chuyển giao, không phải xác nhận đã deploy hay đã kiểm chứng trình duyệt/hiệu năng.
 
 ---
 

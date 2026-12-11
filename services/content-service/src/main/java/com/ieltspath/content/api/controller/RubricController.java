@@ -53,6 +53,12 @@ public class RubricController {
                 request.examples().stream().map(ExampleRequest::toDomain).toList()));
     }
 
+    @GetMapping("/admin/rubrics/{code}/{version}")
+    @PreAuthorize("hasRole('CONTENT_AUTHOR')")
+    public RubricResponse authorVersion(@PathVariable("code") String code, @PathVariable("version") int version) {
+        return RubricResponse.from(rubrics.authorVersion(code, version));
+    }
+
     @PutMapping("/admin/rubrics/{code}/{version}")
     @PreAuthorize("hasRole('CONTENT_AUTHOR')")
     public RubricResponse update(@PathVariable("code") String code, @PathVariable("version") int version,

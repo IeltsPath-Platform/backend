@@ -51,6 +51,40 @@ class JdbcAiDraftStoreTest {
     }
 
     @Test
+    void sectionDraftSearchMatchesTheDisplayedOriginAndPackageCode() {
+        JdbcAiDraftRepository drafts = new JdbcAiDraftRepository(jdbc);
+        var source = jdbc.queryForMap("SELECT s.id, s.title, v.id AS version_id, p.id AS package_id, p.title AS package_title, p.code "
+                + "FROM content_sections s JOIN content_package_versions v ON v.id=s.package_version_id "
+                + "JOIN content_packages p ON p.id=v.package_id ORDER BY s.id LIMIT 1", java.util.Map.of());
+        UUID author = UUID.randomUUID();
+        String request = "{\"sectionId\":\"%s\",\"versionId\":\"%s\",\"packageId\":\"%s\"}"
+                .formatted(source.get("id").toString().toUpperCase(java.util.Locale.ROOT), source.get("version_id"), source.get("package_id"));
+        var target = drafts.save(AiDraft.request(DraftKind.SECTION_QUESTIONS, author, request, Instant.now()));
+        for (String query : List.of("Phần " + source.get("title") + " · " + source.get("package_title"), source.get("code").toString(), target.getId().toString())) {
+            assertEquals(List.of(target.getId()), drafts.findByRequester(author, List.of(DraftKind.SECTION_QUESTIONS),
+                    null, 0, 1, query).stream().map(AiDraft::getId).toList());
+        }
+    }
+
+    @Test
+    void draftSearchFindsOlderSourceTitlesWithoutCrossingAuthorsOrKinds() {
+        JdbcAiDraftRepository drafts = new JdbcAiDraftRepository(jdbc);
+        var lesson = jdbc.queryForMap("SELECT id, title FROM lessons ORDER BY id LIMIT 1", java.util.Map.of());
+        UUID author = UUID.randomUUID();
+        String request = "{\"lessonId\":\"" + lesson.get("id") + "\"}";
+        var target = drafts.save(AiDraft.request(DraftKind.QUESTIONS, author, request, Instant.parse("2026-10-28T10:00:00Z")));
+        drafts.save(AiDraft.request(DraftKind.QUESTIONS, author, "{}", Instant.parse("2026-10-29T10:00:00Z")));
+        drafts.save(AiDraft.request(DraftKind.QUESTIONS, UUID.randomUUID(), request, Instant.parse("2026-10-30T10:00:00Z")));
+        String query = "  " + lesson.get("title").toString().toUpperCase(java.util.Locale.ROOT) + "  ";
+        var found = drafts.findByRequester(author, List.of(DraftKind.QUESTIONS), DraftStatus.QUEUED, 0, 1, query);
+        assertEquals(List.of(target.getId()), found.stream().map(AiDraft::getId).toList());
+        assertTrue(drafts.findByRequester(author, List.of(DraftKind.QUESTIONS), DraftStatus.QUEUED, 1, 1, query).isEmpty());
+        assertTrue(drafts.findByRequester(author, List.of(DraftKind.PRACTICE_SET), null, 0, 1, query).isEmpty());
+        assertTrue(drafts.findByRequester(author, List.of(DraftKind.QUESTIONS), null, 0, 1, "%_").isEmpty());
+        assertEquals(2, drafts.findByRequester(author, List.of(DraftKind.QUESTIONS), null, 0, 20, " ").size());
+    }
+
+    @Test
     void dailyAllowanceStopsAtTheLimitAndRefundReopensIt() {
         JdbcAiUsageQuota quota = new JdbcAiUsageQuota(jdbc);
         UUID author = UUID.randomUUID();
