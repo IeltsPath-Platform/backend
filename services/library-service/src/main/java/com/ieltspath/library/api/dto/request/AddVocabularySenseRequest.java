@@ -5,15 +5,15 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 public record AddVocabularySenseRequest(
-        @NotNull(message = "partOfSpeech is required")
+        @NotNull(message = "Từ loại không được để trống")
         PartOfSpeech partOfSpeech,
 
         String englishDefinition,
 
-        @NotBlank(message = "vietnameseMeaning is required")
+        @NotBlank(message = "Nghĩa tiếng Việt không được để trống")
         String vietnameseMeaning,
 
-        @NotBlank(message = "exampleSentence is required")
+        @NotBlank(message = "Câu ví dụ không được để trống")
         String exampleSentence,
 
         String imageUrl,

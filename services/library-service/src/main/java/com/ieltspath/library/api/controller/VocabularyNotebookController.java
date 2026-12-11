@@ -58,7 +58,7 @@ public class VocabularyNotebookController {
             @RequestParam(required = false) UUID topicId,
             @RequestParam(required = false) UUID setId,
             @RequestParam(required = false) Boolean learned) {
-        if (!List.of("RECENT", "DUE", "ALPHABET", "WEAKEST").contains(sort)) throw new InvalidDataException("sort is invalid");
+        if (!List.of("RECENT", "DUE", "ALPHABET", "WEAKEST").contains(sort)) throw new InvalidDataException("Kiểu sắp xếp không hợp lệ");
         return PageResponse.from(list.execute(currentUser.requireUserId(), new NotebookQuery(q, level, due, sort, page, size, topicId, setId, learned)),
                 NotebookEntryResponse::from);
     }
@@ -66,10 +66,10 @@ public class VocabularyNotebookController {
     @GetMapping("/summary")
     public NotebookSummaryResponse summary(@RequestParam(defaultValue = "Asia/Ho_Chi_Minh") String timezone) {
         try {
-            if (!ZoneId.getAvailableZoneIds().contains(timezone)) throw new InvalidDataException("timezone must be an IANA timezone");
+            if (!ZoneId.getAvailableZoneIds().contains(timezone)) throw new InvalidDataException("Múi giờ không hợp lệ");
             return NotebookSummaryResponse.from(summary.execute(currentUser.requireUserId(), ZoneId.of(timezone)));
         }
-        catch (java.time.DateTimeException exception) { throw new InvalidDataException("timezone must be an IANA timezone"); }
+        catch (java.time.DateTimeException exception) { throw new InvalidDataException("Múi giờ không hợp lệ"); }
     }
 
     @PutMapping("/entries/{flashcardId}/level")
@@ -87,8 +87,8 @@ public class VocabularyNotebookController {
     private List<UUID> parseIds(String value) {
         if (value == null || value.isBlank()) return List.of();
         String[] parts = value.split(",", -1);
-        if (parts.length > 100) throw new InvalidDataException("senseIds accepts at most 100 UUIDs");
+        if (parts.length > 100) throw new InvalidDataException("Danh sách nghĩa từ tối đa 100 mục");
         try { return Arrays.stream(parts).map(UUID::fromString).distinct().toList(); }
-        catch (IllegalArgumentException exception) { throw new InvalidDataException("senseIds must contain UUIDs"); }
+        catch (IllegalArgumentException exception) { throw new InvalidDataException("Danh sách mã nghĩa từ không hợp lệ"); }
     }
 }

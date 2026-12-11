@@ -74,7 +74,6 @@ public class GlobalExceptionHandler {
             ContentSectionNotFoundException.class,
             SectionQuestionNotFoundException.class,
             AiDraftNotFoundException.class,
-            com.ieltspath.content.domain.exception.CourseImportDraftNotFoundException.class,
             DraftItemNotFoundException.class,
             RubricNotFoundException.class
     })
@@ -246,31 +245,6 @@ public class GlobalExceptionHandler {
                         Map.of("code", "CODE_CONFLICT", "conflicts", ex.getIssues()))
                 : buildResponse(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), request.getRequestURI(),
                         Map.of("code", "COURSE_DRAFT_INVALID", "errors", ex.getIssues()));
-    }
-
-    @ExceptionHandler(ImportFileRejectedException.class)
-    public ResponseEntity<ErrorResponse> handleImportFileRejected(ImportFileRejectedException ex,
-                                                                  HttpServletRequest request) {
-        HttpStatus status = ImportFileRejectedException.FILE_TOO_LARGE.equals(ex.getCode())
-                ? HttpStatus.PAYLOAD_TOO_LARGE : HttpStatus.BAD_REQUEST;
-        return buildResponse(status, ex.getMessage(), request.getRequestURI(), Map.of("code", ex.getCode()));
-    }
-
-    @ExceptionHandler(CourseImportInvalidException.class)
-    public ResponseEntity<ErrorResponse> handleCourseImportInvalid(CourseImportInvalidException ex,
-                                                                   HttpServletRequest request) {
-        return buildResponse(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), request.getRequestURI(),
-                Map.of("code", "COURSE_IMPORT_INVALID", "valid", false,
-                        "errors", ex.getErrors().stream()
-                                .map(com.ieltspath.content.api.dto.response.CourseImportResponses.IssueResponse::from).toList(),
-                        "warnings", ex.getWarnings().stream()
-                                .map(com.ieltspath.content.api.dto.response.CourseImportResponses.IssueResponse::from).toList()));
-    }
-
-    @ExceptionHandler(ImportQuotaExceededException.class)
-    public ResponseEntity<ErrorResponse> handleImportQuota(ImportQuotaExceededException ex, HttpServletRequest request) {
-        return buildResponse(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), request.getRequestURI(),
-                Map.of("code", "IMPORT_QUOTA_EXCEEDED"));
     }
 
     @ExceptionHandler(InvalidDraftItemException.class)
@@ -534,8 +508,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleMaxUploadSize(MaxUploadSizeExceededException ex,
                                                              HttpServletRequest request) {
         String uri = request.getRequestURI();
-        String code = uri.contains("/course-import") ? ImportFileRejectedException.FILE_TOO_LARGE
-                : uri.endsWith("/media/document") ? "DOCUMENT_TOO_LARGE" : "AUDIO_TOO_LARGE";
+        String code = uri.endsWith("/media/document") ? "DOCUMENT_TOO_LARGE" : "AUDIO_TOO_LARGE";
         return buildResponse(HttpStatus.PAYLOAD_TOO_LARGE, "Tệp lớn hơn giới hạn cho phép",
                 request.getRequestURI(), Map.of("code", code));
     }

@@ -88,18 +88,18 @@ public class VocabularyController {
 
     private List<UUID> parseSenseIds(String ids) {
         if (ids == null || ids.isBlank()) {
-            throw new IllegalArgumentException("ids must contain between 1 and 100 UUIDs");
+            throw new IllegalArgumentException("Danh sách mã nghĩa từ phải có từ 1 đến 100 mục");
         }
 
         String[] values = ids.split(",", -1);
         if (values.length == 0 || values.length > 100) {
-            throw new IllegalArgumentException("ids must contain between 1 and 100 UUIDs");
+            throw new IllegalArgumentException("Danh sách mã nghĩa từ phải có từ 1 đến 100 mục");
         }
 
         return java.util.Arrays.stream(values)
                 .map(value -> {
                     if (!UUID_PATTERN.matcher(value).matches()) {
-                        throw new IllegalArgumentException("ids must contain valid UUIDs");
+                        throw new IllegalArgumentException("Danh sách mã nghĩa từ chứa giá trị không hợp lệ");
                     }
                     return UUID.fromString(value);
                 })

@@ -9,17 +9,17 @@ import jakarta.validation.constraints.Size;
  * word is never saved without the pronunciation the author entered.
  */
 public record CreateVocabularyItemRequest(
-        @NotBlank(message = "lemma is required")
-        @Size(max = 255, message = "lemma must not exceed 255 characters")
+        @NotBlank(message = "Từ gốc không được để trống")
+        @Size(max = 255, message = "Từ gốc không được vượt quá 255 ký tự")
         String lemma,
 
         String ipa,
         String pronunciationAudioReference,
 
-        @Size(max = 255, message = "ipaUs must not exceed 255 characters") String ipaUs,
-        @Size(max = 255, message = "ipaUk must not exceed 255 characters") String ipaUk,
-        @Size(max = 500, message = "audioUsReference must not exceed 500 characters") String audioUsReference,
-        @Size(max = 500, message = "audioUkReference must not exceed 500 characters") String audioUkReference
+        @Size(max = 255, message = "Phiên âm Anh-Mỹ không được vượt quá 255 ký tự") String ipaUs,
+        @Size(max = 255, message = "Phiên âm Anh-Anh không được vượt quá 255 ký tự") String ipaUk,
+        @Size(max = 500, message = "Đường dẫn âm thanh Anh-Mỹ không được vượt quá 500 ký tự") String audioUsReference,
+        @Size(max = 500, message = "Đường dẫn âm thanh Anh-Anh không được vượt quá 500 ký tự") String audioUkReference
 ) {
     /** The dictionary fields of the word. A new word has no frequency rank, academic-list flag or word family yet. */
     public VocabularyItemDetails toDictionary() {

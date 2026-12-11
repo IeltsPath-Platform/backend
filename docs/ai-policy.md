@@ -85,21 +85,21 @@ trong database nhưng không còn ai đọc hay ghi.
 Phần này nói về content-service. Đường dẫn Java tính từ
 `services/content-service/src/main/java/com/ieltspath/content/`, test từ `services/content-service/src/test/java/com/ieltspath/content/`.
 Chi tiết route: [ai-drafts-v1](contracts/ai-drafts-v1.md), [question-drafts-v1](contracts/question-drafts-v1.md),
-[course-drafts-v1](contracts/course-drafts-v1.md), [course-import-v1](contracts/course-import-v1.md).
+[course-drafts-v1](contracts/course-drafts-v1.md).
 
 - **Mọi thứ AI sinh là bản nháp.** Câu hỏi và bộ luyện tập AI viết nằm trong `ai_drafts` ở trạng thái `READY`; không có
   đường nào từ bản nháp tới học viên. Người duyệt (CONTENT_AUTHOR sở hữu bản nháp) chọn câu rồi mới có nội dung thật: câu
   hỏi `DRAFT`. Nội dung đó còn phải xuất bản qua các kiểm tra thường lệ.
-- **AI không dựng course.** Course do author soạn tay hoặc nhập từ Excel; phần AI chỉ viết câu hỏi và bộ luyện tập lẻ. Bản
+- **AI không dựng course.** Course do author soạn tay; phần AI chỉ viết câu hỏi và bộ luyện tập lẻ. Bản
   nháp course mà mô hình đã sinh trước đây còn trong `ai_drafts`, vẫn đọc, sửa và duyệt như bản soạn tay: duyệt tạo
   course/topic `INACTIVE`, bài `DRAFT`, đề cuối rỗng `DRAFT`.
 - **Mô hình không quyết định giá trị.** `answer_spec` do server dựng, không lấy từ mô hình; mã lỗi gắn phương án sai phải
   `ACTIVE` và đã `APPROVED` trong danh mục; câu trùng hoặc gần giống câu đã có của KP bị loại; độ khó luôn do server đặt `MEDIUM`.
 - **Không dữ liệu học viên trong prompt**, không log prompt hay câu trả lời thô; lỗi gọi mô hình thành mã an toàn, hoàn
   hạn mức ngày và bản nháp `FAILED`. Thiếu cấu hình (`CONTENT_LLM_*`) là `NOT_CONFIGURED`, service vẫn chạy.
-- **Hạn mức theo author và ngày** (`ai_usage_daily`): yêu cầu sinh và import Excel đếm riêng.
+- **Hạn mức theo author và ngày** (`ai_usage_daily`): chỉ yêu cầu sinh nội dung AI sử dụng hạn mức này.
 - **Sinh câu từ một nguồn** (phần Reading/Listening của đề, hoặc điểm kiến thức Reading/Listening của bài học) dùng duy nhất đoạn văn hoặc transcript của phần hay của bài, chụp cùng SHA-256 trong bản nháp; không gửi dữ liệu học viên. Nguồn, hướng dẫn người soạn và câu đã có được serialize thành một đối tượng JSON, coi là dữ liệu không đáng tin cậy chứ không phải chỉ dẫn (prompt `SOURCE-QUESTIONS-v3`). Mỗi câu phải kèm `evidence`, một đoạn chép nguyên văn có trong nguồn (câu `NOT_GIVEN` không cần), và qua các kiểm tra cấu trúc, số phương án, độ dài đáp án, nội dung sao chép và trùng lặp (kể cả cùng đáp án) rồi mới chờ người soạn chọn. Câu hỏi viết bằng tiếng Anh, giải thích bằng tiếng Việt. Danh sách bản nháp bỏ `source.text`; chỉ chủ bản nháp xem chi tiết. Với đề, mô hình còn được đưa danh sách điểm kiến thức hợp với đề (tối đa 60, không gồm điểm chỉ đại diện cho bẫy lỗi) và gợi ý một điểm cho mỗi câu; người soạn giữ, đổi hoặc bỏ, và duyệt chỉ gắn điểm còn hợp lệ. Duyệt mới tạo câu `DRAFT`; mục đích của câu theo loại đề (`PackageType.questionPurpose()`), cùng quy tắc với bước xuất bản đề.
-- **Sinh câu cho bài học**: điểm ngữ pháp, từ vựng dùng mô tả KP cùng tối đa 30 stem hiện có của KP để tránh trùng gần giống; điểm Reading/Listening dùng một bài đọc hoặc transcript của bài học như mục trên, kèm tên và mô tả KP. Không gửi nội dung người học. Câu được duyệt tạo `DRAFT`, đặt ngay dưới bài đọc nguồn (hoặc trong block bài tập tiếp sau nó) trong transaction khóa bài trước rồi khóa bản nháp; bài đọc đã đổi hoặc bị gỡ thì việc duyệt bị từ chối.
+- **Sinh câu cho bài học**: điểm ngữ pháp, từ vựng dùng mô tả KP cùng tối đa 30 stem hiện có của KP để tránh trùng gần giống (prompt `QUESTIONS-v3` ghi dữ liệu curriculum là dữ liệu, không phải chỉ dẫn); điểm Reading/Listening dùng một bài đọc hoặc transcript của bài học như mục trên, kèm tên và mô tả KP. Không gửi nội dung người học. Câu được duyệt tạo `DRAFT`, đặt ngay dưới bài đọc nguồn (hoặc trong block bài tập tiếp sau nó) trong transaction khóa bài trước rồi khóa bản nháp; bài đọc đã đổi hoặc bị gỡ thì việc duyệt bị từ chối.
 
 | Quy tắc | Điểm thực thi | Test kiểm tra |
 | --- | --- | --- |
@@ -107,7 +107,6 @@ Chi tiết route: [ai-drafts-v1](contracts/ai-drafts-v1.md), [question-drafts-v1
 | Duyệt câu hỏi tạo câu `DRAFT` qua use case câu hỏi thường, tất cả hoặc không. | [ApproveQuestionDraftUseCase](../services/content-service/src/main/java/com/ieltspath/content/application/usecase/ApproveQuestionDraftUseCase.java). | [ApproveQuestionDraftUseCaseTest](../services/content-service/src/test/java/com/ieltspath/content/application/usecase/ApproveQuestionDraftUseCaseTest.java). |
 | Duyệt course tạo course `INACTIVE` và đề cuối rỗng `DRAFT`; lỗi giữa chừng không để lại gì; tên/mã trùng hoặc tiên quyết sai thứ tự bị chặn. | [ApproveCourseDraftUseCase](../services/content-service/src/main/java/com/ieltspath/content/application/usecase/ApproveCourseDraftUseCase.java), [CourseMaterializer](../services/content-service/src/main/java/com/ieltspath/content/application/service/CourseMaterializer.java). | [ApproveCourseDraftIntegrationTest](../services/content-service/src/test/java/com/ieltspath/content/application/usecase/ApproveCourseDraftIntegrationTest.java). |
 | Hạn mức ngày được hoàn khi sinh thất bại; việc treo trở lại hàng đợi. | [RunAiDraftJobUseCase](../services/content-service/src/main/java/com/ieltspath/content/application/usecase/RunAiDraftJobUseCase.java). | [RunAiDraftJobUseCaseTest](../services/content-service/src/test/java/com/ieltspath/content/application/usecase/RunAiDraftJobUseCaseTest.java). |
-| Import Excel không phải AI nhưng đi qua cùng luật: kiểm trước không ghi gì, ghi tất cả hoặc không, mọi thứ tạo ra là bản nháp/`INACTIVE`, ô công thức và macro bị từ chối. | [CourseImportUseCases](../services/content-service/src/main/java/com/ieltspath/content/application/usecase/CourseImportUseCases.java), [PoiCourseWorkbookReader](../services/content-service/src/main/java/com/ieltspath/content/infrastructure/excel/PoiCourseWorkbookReader.java). | [CourseImportIntegrationTest](../services/content-service/src/test/java/com/ieltspath/content/application/usecase/CourseImportIntegrationTest.java), [PoiCourseWorkbookReaderTest](../services/content-service/src/test/java/com/ieltspath/content/infrastructure/excel/PoiCourseWorkbookReaderTest.java). |
 
 Giới hạn: kiểm tra tự động bảo đảm hình dạng, đáp án và mã lỗi, không bảo đảm đúng chuyên môn IELTS của nội dung mô hình
 viết. Đó là việc của người duyệt; chưa có gold set hay chỉ số chất lượng cho phần sinh câu hỏi.
