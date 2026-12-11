@@ -5,6 +5,7 @@ import com.ieltspath.access.domain.repository.HumanGradingCreditConsumptionRepos
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -59,6 +60,12 @@ public class JdbcHumanGradingCreditConsumptionRepository implements HumanGrading
     }
 
     @Override
+    public Optional<Instant> consumedAt(UUID submissionId) {
+        return jdbc.query("SELECT consumed_at FROM human_grading_credit_consumptions WHERE submission_id = ?",
+                (rs, row) -> rs.getTimestamp("consumed_at").toInstant(), submissionId).stream().findFirst();
+    }
+
+    @Override
     public void save(HumanGradingCreditConsumption consumption) {
         jdbc.update("""
                 INSERT INTO human_grading_credit_consumptions(submission_id,user_id,subscription_id,remaining_credits,credit_spent)
@@ -80,7 +87,7 @@ public class JdbcHumanGradingCreditConsumptionRepository implements HumanGrading
     public void markReconsumed(UUID submissionId, UUID subscriptionId, int remainingCredits, boolean creditSpent) {
         jdbc.update("""
                 UPDATE human_grading_credit_consumptions
-                SET refunded_at = NULL, subscription_id = ?, remaining_credits = ?, credit_spent = ?
+                SET refunded_at = NULL, consumed_at = CURRENT_TIMESTAMP, subscription_id = ?, remaining_credits = ?, credit_spent = ?
                 WHERE submission_id = ? AND refunded_at IS NOT NULL
                 """, subscriptionId, remainingCredits, creditSpent, submissionId);
     }

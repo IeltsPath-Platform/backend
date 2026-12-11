@@ -27,7 +27,7 @@ coi như đã phát và kích hoạt như cũ.
 | Method, path | Body / query | Trả về |
 | --- | --- | --- |
 | `POST /plans` | `{code, name}` | 201 `PlanResponse` |
-| `POST /key-products` | `{code, name, keyType, pointsAmount?, planId?, premiumDays?, humanGradingCredits?}` | 201 `KeyProductResponse` |
+| `POST /key-products` | `{code, name, keyType, pointsAmount?, planId?, premiumDays?, humanGradingCredits?}` | 201 `KeyProductResponse`; `humanGradingCredits` is the number of teacher gradings per day while the subscription lasts |
 | `POST /batches` | `{productId, quantity 1..1000, expiresOn?: YYYY-MM-DD, label?}` | 201 `BatchResponse` |
 | `GET /batches` | `productId?`, `month?: YYYY-MM`, `q?` (mã/nhãn đợt), `page`, `size` (≤100) | `PageResponse<BatchResponse>` |
 | `GET /batches/{code}` | | `BatchResponse` |

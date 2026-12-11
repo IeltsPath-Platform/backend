@@ -133,6 +133,28 @@ class HumanGradingCreditConsumptionIntegrationTest {
                 () -> credits.consume(new ConsumeHumanGradingCreditCommand(user, UUID.randomUUID())));
     }
 
+    @Test
+    void refundOfACreditSpentOnAnEarlierDayDoesNotTakeFromTodaysAllowance() {
+        UUID user = UUID.randomUUID();
+        UUID subscription = activePremiumSubscription(user, 4);
+        UUID spentEarlier = UUID.randomUUID();
+        UUID spentToday = UUID.randomUUID();
+
+        credits.consume(new ConsumeHumanGradingCreditCommand(user, spentEarlier));
+        credits.consume(new ConsumeHumanGradingCreditCommand(user, spentToday));
+        entityManager.flush();
+        jdbc.update("UPDATE human_grading_credit_consumptions SET consumed_at = consumed_at - interval '2 days' WHERE submission_id = ?",
+                spentEarlier);
+
+        credits.refund(new RefundHumanGradingCreditCommand(user, spentEarlier));
+        entityManager.flush();
+        assertEquals(2, usedCredits(subscription));
+
+        assertEquals(3, credits.refund(new RefundHumanGradingCreditCommand(user, spentToday)));
+        entityManager.flush();
+        assertEquals(1, usedCredits(subscription));
+    }
+
     private UUID activeSubscription(UUID user, int total) {
         UUID subscription = UUID.randomUUID();
         jdbc.update("""

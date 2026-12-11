@@ -7,6 +7,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
@@ -34,7 +35,7 @@ class SubscriptionTest {
     }
 
     @Test
-    @DisplayName("Should extend active subscription endsAt and credit quota")
+    @DisplayName("Extending lengthens the subscription and keeps the same daily allowance of an equal package")
     void shouldExtendSubscription() {
         Subscription sub = Subscription.create(UUID.randomUUID(), UUID.randomUUID(), SubscriptionSourceType.ACTIVATION_KEY, UUID.randomUUID(), 30, 4);
         Instant firstEndsAt = sub.getEndsAt();
@@ -42,8 +43,75 @@ class SubscriptionTest {
         sub.extend(30, 4);
 
         assertThat(sub.getEndsAt()).isAfter(firstEndsAt.plus(29, ChronoUnit.DAYS));
+        assertThat(sub.getHumanGradingCreditsTotal()).isEqualTo(4);
+        assertThat(sub.getRemainingCredits()).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("Extending with a bigger package raises the daily allowance and a smaller one does not lower it")
+    void shouldKeepTheLargerDailyAllowanceWhenExtending() {
+        Subscription sub = Subscription.create(UUID.randomUUID(), UUID.randomUUID(), SubscriptionSourceType.ACTIVATION_KEY, UUID.randomUUID(), 30, 4);
+
+        sub.extend(90, 8);
         assertThat(sub.getHumanGradingCreditsTotal()).isEqualTo(8);
-        assertThat(sub.getRemainingCredits()).isEqualTo(8);
+
+        sub.extend(30, 4);
+        assertThat(sub.getHumanGradingCreditsTotal()).isEqualTo(8);
+    }
+
+    @Test
+    @DisplayName("Credits spent on an earlier day do not count today")
+    void shouldStartANewDayWithTheFullAllowance() {
+        LocalDate yesterday = Subscription.quotaDay(Instant.now()).minusDays(1);
+        Subscription sub = subscriptionWithUsage(4, 4, yesterday);
+
+        assertThat(sub.getCreditsUsedToday()).isZero();
+        assertThat(sub.getRemainingCredits()).isEqualTo(4);
+
+        sub.consumeHumanGradingCredit();
+
+        assertThat(sub.getCreditsUsedToday()).isEqualTo(1);
+        assertThat(sub.getRemainingCredits()).isEqualTo(3);
+        assertThat(sub.getHumanGradingCreditsDay()).isEqualTo(Subscription.quotaDay(Instant.now()));
+    }
+
+    @Test
+    @DisplayName("A spent allowance blocks further credits today")
+    void shouldRefuseWhenTodayAllowanceIsSpent() {
+        Subscription sub = subscriptionWithUsage(4, 4, Subscription.quotaDay(Instant.now()));
+
+        assertThat(sub.getRemainingCredits()).isZero();
+        assertThatThrownBy(sub::consumeHumanGradingCredit).isInstanceOf(InsufficientCreditsException.class);
+    }
+
+    @Test
+    @DisplayName("Refunding a credit spent on an earlier day changes nothing")
+    void shouldIgnoreRefundOfAnEarlierDay() {
+        LocalDate today = Subscription.quotaDay(Instant.now());
+        Subscription sub = subscriptionWithUsage(4, 2, today);
+
+        sub.refundHumanGradingCredit(today.minusDays(1));
+
+        assertThat(sub.getCreditsUsedToday()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("Refunding a credit spent today gives it back")
+    void shouldRefundACreditSpentToday() {
+        LocalDate today = Subscription.quotaDay(Instant.now());
+        Subscription sub = subscriptionWithUsage(4, 2, today);
+
+        sub.refundHumanGradingCredit(today);
+
+        assertThat(sub.getCreditsUsedToday()).isEqualTo(1);
+        assertThat(sub.getRemainingCredits()).isEqualTo(3);
+    }
+
+    private static Subscription subscriptionWithUsage(int daily, int used, LocalDate day) {
+        Instant now = Instant.now();
+        return new Subscription(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), SubscriptionStatus.ACTIVE,
+                now.minus(5, ChronoUnit.DAYS), now.plus(25, ChronoUnit.DAYS), SubscriptionSourceType.ACTIVATION_KEY,
+                UUID.randomUUID(), daily, used, day, null, 0, null, null);
     }
 
     @Test
@@ -136,9 +204,11 @@ class SubscriptionTest {
     }
 
     @Test
-    @DisplayName("A credit cannot be refunded when none was used")
+    @DisplayName("A credit cannot be refunded when none was used today")
     void shouldRefuseRefundWithoutUsedCredit() {
         Subscription sub = Subscription.create(UUID.randomUUID(), UUID.randomUUID(), SubscriptionSourceType.ACTIVATION_KEY, UUID.randomUUID(), 30, 2);
+        sub.consumeHumanGradingCredit();
+        sub.refundHumanGradingCredit();
 
         assertThatThrownBy(sub::refundHumanGradingCredit)
                 .isInstanceOf(IllegalStateException.class)

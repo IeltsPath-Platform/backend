@@ -63,9 +63,30 @@ class ConsumeHumanGradingCreditUseCaseTest {
 
         assertEquals(2, useCase.refund(new RefundHumanGradingCreditCommand(userId, submissionId)));
 
-        verify(subscription, never()).refundHumanGradingCredit();
+        verify(subscription, never()).refundHumanGradingCredit(any(java.time.LocalDate.class));
         verify(subscriptions, never()).save(subscription);
         verify(consumptions).markRefunded(submissionId, 2);
+    }
+
+    @Test
+    void refundReturnsTheCreditToTheDayItWasSpentOn() {
+        UUID userId = UUID.randomUUID();
+        UUID subscriptionId = UUID.randomUUID();
+        UUID submissionId = UUID.randomUUID();
+        java.time.Instant consumedAt = java.time.Instant.now().minus(2, java.time.temporal.ChronoUnit.DAYS);
+        Subscription subscription = mock(Subscription.class);
+        when(subscription.getId()).thenReturn(subscriptionId);
+        when(subscription.getRemainingCredits()).thenReturn(4);
+        when(consumptions.findBySubmissionId(submissionId)).thenReturn(Optional.of(
+                new com.ieltspath.access.domain.entity.HumanGradingCreditConsumption(submissionId, userId,
+                        subscriptionId, 3, null, true)));
+        when(consumptions.consumedAt(submissionId)).thenReturn(Optional.of(consumedAt));
+        when(subscriptions.findById(subscriptionId)).thenReturn(Optional.of(subscription));
+
+        assertEquals(4, useCase.refund(new RefundHumanGradingCreditCommand(userId, submissionId)));
+
+        verify(subscription).refundHumanGradingCredit(Subscription.quotaDay(consumedAt));
+        verify(consumptions).markRefunded(submissionId, 4);
     }
 
     @Test

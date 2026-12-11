@@ -29,9 +29,11 @@ taken). An unknown value is refused with `400`.
 workers use service-subject tokens. The response contains only the boolean. Public clients cannot reach `/internal/**`.
 
 `POST /internal/access/human-grading/consume` and `/refund` are idempotent by `submissionId`. A consume spends one credit
-from the active subscription and records the consumption and outbox event; the response is
-`{ "submissionId", "remainingCredits", "charged": true }`. A repeat returns `charged: false` without spending again.
-Refunding a charged consumption restores one credit. Without an active subscription or a remaining credit, consume returns
+from the active subscription's daily allowance and records the consumption and outbox event; the response is
+`{ "submissionId", "remainingCredits", "charged": true }` where `remainingCredits` is what is left today. A repeat returns
+`charged: false` without spending again. Refunding a charged consumption restores one credit when it was spent on the
+current day (`Asia/Ho_Chi_Minh`); a credit spent on an earlier day is not restored, because that day's allowance has already
+been replaced. Without an active subscription or a remaining credit today, consume returns
 `402 HUMAN_GRADING_CREDIT_REQUIRED`.
 
 ## Wallet limit
