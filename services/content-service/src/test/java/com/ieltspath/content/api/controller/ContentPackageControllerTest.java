@@ -194,7 +194,11 @@ class ContentPackageControllerTest {
         String request = "{\"versionId\":\"" + UUID.randomUUID() + "\"}";
         mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(request))
                 .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.details.code").value("QUESTION_ALREADY_USED"));
+                .andExpect(jsonPath("$.details.code").value("QUESTION_ALREADY_USED"))
+                .andExpect(jsonPath("$.details.conflicts[0].questionId").value(questionId.toString()))
+                .andExpect(jsonPath("$.details.conflicts[0].ownerType").value("LESSON"))
+                .andExpect(jsonPath("$.details.conflicts[0].ownerCode").value("L1"))
+                .andExpect(jsonPath("$.message").value("Có câu hỏi đã được dùng ở bài học hoặc gói khác. Vui lòng chọn câu hỏi khác."));
         mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(request))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.details.code").value("QUESTION_PURPOSE_MISMATCH"));

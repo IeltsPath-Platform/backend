@@ -1,5 +1,6 @@
 package com.ieltspath.content.domain.aggregate;
 
+import com.ieltspath.content.domain.exception.QuestionVersionConflictException;
 import com.ieltspath.content.domain.entity.QuestionVersion;
 import com.ieltspath.content.domain.vo.PublicationStatus;
 import com.ieltspath.content.domain.vo.QuestionType;
@@ -124,7 +125,11 @@ public class Question {
     }
 
     public void addVersion(QuestionVersion version) {
-        this.versions.add(Objects.requireNonNull(version, "version must not be null"));
+        Objects.requireNonNull(version, "version must not be null");
+        if (versions.stream().anyMatch(existing -> existing.getVersionNumber() == version.getVersionNumber())) {
+            throw new QuestionVersionConflictException();
+        }
+        this.versions.add(version);
         this.updatedAt = Instant.now();
     }
 

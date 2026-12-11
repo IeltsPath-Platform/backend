@@ -552,6 +552,8 @@ class KnowledgeTreeIntegrationTest {
         @Override public Topic save(Topic topic) { throw new UnsupportedOperationException(); }
         @Override public Optional<Topic> findByCode(String code) { throw new UnsupportedOperationException(); }
         @Override public List<Topic> findAll() { throw new UnsupportedOperationException(); }
+        @Override public List<Topic> findAllVisibleToLearners() { throw new UnsupportedOperationException(); }
+        @Override public Optional<Topic> findVisibleToLearnersById(UUID id) { throw new UnsupportedOperationException(); }
         @Override public List<Topic> findAllByIds(Collection<UUID> ids) { throw new UnsupportedOperationException(); }
         @Override public List<Topic> findRootTopics() { throw new UnsupportedOperationException(); }
         @Override public List<Topic> findByParentTopicId(UUID parentTopicId) { throw new UnsupportedOperationException(); }

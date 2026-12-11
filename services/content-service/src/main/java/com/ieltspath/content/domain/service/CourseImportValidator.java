@@ -95,7 +95,7 @@ public class CourseImportValidator {
         List<Row> rows = model.rows(CourseImportModel.COURSE);
         if (rows.size() != 1) {
             add(CourseImportModel.COURSE, rows.isEmpty() ? 0 : rows.get(1).number(), "", rows.isEmpty() ? "REQUIRED"
-                    : "DUPLICATE", rows.isEmpty() ? "The Course sheet needs one row." : "The Course sheet takes one row.");
+                    : "DUPLICATE", rows.isEmpty() ? "Trang Course cần có một dòng dữ liệu." : "Trang Course chỉ được có một dòng dữ liệu.");
             return null;
         }
         Row row = rows.get(0);
@@ -103,10 +103,10 @@ public class CourseImportValidator {
         String name = text(CourseImportModel.COURSE, row, "name", 255);
         BigDecimal band = band(CourseImportModel.COURSE, row, "bandLevel");
         if (code != null && facts.takenCourseCodes().contains(code)) {
-            add(CourseImportModel.COURSE, row.number(), "code", "CODE_CONFLICT", "A course already has this code.");
+            add(CourseImportModel.COURSE, row.number(), "code", "CODE_CONFLICT", "Mã khóa học đã tồn tại. Vui lòng chọn mã khác.");
         }
         if (band != null && facts.takenBandLevels().contains(band.stripTrailingZeros().toPlainString())) {
-            add(CourseImportModel.COURSE, row.number(), "bandLevel", "CODE_CONFLICT", "A course already has this band.");
+            add(CourseImportModel.COURSE, row.number(), "bandLevel", "CODE_CONFLICT", "Đã có khóa học ở band này. Vui lòng chọn band khác.");
         }
         return code == null || name == null || band == null ? null : new CourseInfo(code, name, band);
     }
@@ -120,7 +120,7 @@ public class CourseImportValidator {
         List<TopicDraft> topics = new ArrayList<>();
         Set<Integer> sortOrders = new HashSet<>();
         List<Row> rows = model.rows(CourseImportModel.TOPICS);
-        if (rows.isEmpty()) add(CourseImportModel.TOPICS, 0, "", "REQUIRED", "The Topics sheet needs at least one row.");
+        if (rows.isEmpty()) add(CourseImportModel.TOPICS, 0, "", "REQUIRED", "Trang Topics cần có ít nhất một dòng dữ liệu.");
         for (Row row : rows) {
             String code = code(CourseImportModel.TOPICS, row, "code");
             String name = text(CourseImportModel.TOPICS, row, "name", 255);
@@ -128,16 +128,16 @@ public class CourseImportValidator {
             Integer sortOrder = integer(CourseImportModel.TOPICS, row, "sortOrder", true);
             if (code != null) {
                 if (rowsByCode.put(code, row) != null) {
-                    add(CourseImportModel.TOPICS, row.number(), "code", "DUPLICATE", "This topic code is used twice.");
+                    add(CourseImportModel.TOPICS, row.number(), "code", "DUPLICATE", "Mã chủ đề bị lặp trong tệp. Vui lòng dùng mã riêng cho mỗi chủ đề.");
                 } else if (facts.takenTopicCodes().contains(code)) {
-                    add(CourseImportModel.TOPICS, row.number(), "code", "CODE_CONFLICT", "A topic already has this code.");
+                    add(CourseImportModel.TOPICS, row.number(), "code", "CODE_CONFLICT", "Mã chủ đề đã tồn tại. Vui lòng chọn mã khác.");
                 }
             }
             if (sortOrder != null) {
                 if (!sortOrders.add(sortOrder)) {
-                    add(CourseImportModel.TOPICS, row.number(), "sortOrder", "DUPLICATE", "This sort order is used twice.");
+                    add(CourseImportModel.TOPICS, row.number(), "sortOrder", "DUPLICATE", "Thứ tự bị lặp trong tệp. Vui lòng chọn thứ tự khác.");
                 } else if (facts.takenTopicSortOrders().contains(sortOrder)) {
-                    add(CourseImportModel.TOPICS, row.number(), "sortOrder", "CODE_CONFLICT", "A topic already uses this sort order.");
+                    add(CourseImportModel.TOPICS, row.number(), "sortOrder", "CODE_CONFLICT", "Đã có chủ đề ở thứ tự này. Vui lòng chọn thứ tự khác.");
                 }
             }
             if (code != null && name != null && skill != null && sortOrder != null) {
@@ -185,27 +185,27 @@ public class CourseImportValidator {
                                       Map<String, Row> rowsByCode, ImportCatalogFacts facts) {
         List<LessonDraft> lessons = new ArrayList<>();
         List<Row> rows = model.rows(CourseImportModel.LESSONS);
-        if (rows.isEmpty()) add(CourseImportModel.LESSONS, 0, "", "REQUIRED", "The Lessons sheet needs at least one row.");
+        if (rows.isEmpty()) add(CourseImportModel.LESSONS, 0, "", "REQUIRED", "Trang Lessons cần có ít nhất một dòng dữ liệu.");
         for (Row row : rows) {
             String code = code(CourseImportModel.LESSONS, row, "code");
             String topicCode = row.get("topicCode");
             String title = text(CourseImportModel.LESSONS, row, "title", 255);
             if (topicCode.isEmpty()) {
-                add(CourseImportModel.LESSONS, row.number(), "topicCode", "REQUIRED", "A lesson needs its topic.");
+                add(CourseImportModel.LESSONS, row.number(), "topicCode", "REQUIRED", "Vui lòng nhập mã chủ đề của bài học.");
             } else if (!declaredTopicCodes.contains(topicCode)) {
                 add(CourseImportModel.LESSONS, row.number(), "topicCode", "UNKNOWN_REFERENCE",
-                        "This topic code is not in the Topics sheet.");
+                        "Mã chủ đề không có trong trang Topics. Vui lòng kiểm tra lại.");
             }
             String summary = row.get("summary");
             if (summary.length() > 2000) add(CourseImportModel.LESSONS, row.number(), "summary", "TOO_LONG",
-                    "The summary is longer than 2000 characters.");
+                    "Tóm tắt không được dài quá 2000 ký tự.");
             Integer order = integer(CourseImportModel.LESSONS, row, "sortOrder", false);
             List<UUID> points = knowledgePoints(CourseImportModel.LESSONS, row, facts);
             if (code != null) {
                 if (rowsByCode.put(code, row) != null) {
-                    add(CourseImportModel.LESSONS, row.number(), "code", "DUPLICATE", "This lesson code is used twice.");
+                    add(CourseImportModel.LESSONS, row.number(), "code", "DUPLICATE", "Mã bài học bị lặp trong tệp. Vui lòng dùng mã riêng cho mỗi bài học.");
                 } else if (facts.takenLessonCodes().contains(code)) {
-                    add(CourseImportModel.LESSONS, row.number(), "code", "CODE_CONFLICT", "A lesson already has this code.");
+                    add(CourseImportModel.LESSONS, row.number(), "code", "CODE_CONFLICT", "Mã bài học đã tồn tại. Vui lòng chọn mã khác.");
                 }
             }
             if (code != null && title != null && topicCodes.contains(topicCode)) {
@@ -225,7 +225,7 @@ public class CourseImportValidator {
             String lessonCode = row.get("lessonCode");
             if (!lessonRows.containsKey(lessonCode)) {
                 add(CourseImportModel.BLOCKS, row.number(), "lessonCode", lessonCode.isEmpty() ? "REQUIRED"
-                        : "UNKNOWN_REFERENCE", "This lesson code is not in the Lessons sheet.");
+                        : "UNKNOWN_REFERENCE", "Mã bài học không có trong trang Lessons. Vui lòng kiểm tra lại.");
                 continue;
             }
             Integer order = integer(CourseImportModel.BLOCKS, row, "sortOrder", false);
@@ -235,20 +235,20 @@ public class CourseImportValidator {
             if (type == BlockType.TEXT) {
                 if (!row.get("questionRefs").isEmpty()) {
                     add(CourseImportModel.BLOCKS, row.number(), "questionRefs", "INVALID_VALUE",
-                            "A TEXT block takes no questions.");
+                            "Khối văn bản không được chứa câu hỏi.");
                 }
                 if (row.get("text").length() > 20000) {
-                    add(CourseImportModel.BLOCKS, row.number(), "text", "TOO_LONG", "The text is too long.");
+                    add(CourseImportModel.BLOCKS, row.number(), "text", "TOO_LONG", "Nội dung văn bản quá dài. Vui lòng rút ngắn.");
                 }
                 plan = new BlockPlan(BlockType.TEXT, row.get("text"), knowledgePoints(CourseImportModel.BLOCKS, row,
                         facts), List.of());
             } else {
                 if (!row.get("knowledgePointCodes").isEmpty()) {
                     add(CourseImportModel.BLOCKS, row.number(), "knowledgePointCodes", "INVALID_VALUE",
-                            "An EXERCISE block takes its knowledge points from its questions.");
+                            "Khối bài tập lấy điểm kiến thức từ câu hỏi. Vui lòng bỏ danh sách điểm kiến thức nhập riêng.");
                 }
                 if (!row.get("text").isEmpty()) {
-                    add(CourseImportModel.BLOCKS, row.number(), "text", "INVALID_VALUE", "An EXERCISE block has no text.");
+                    add(CourseImportModel.BLOCKS, row.number(), "text", "INVALID_VALUE", "Khối bài tập không được chứa văn bản nhập riêng.");
                 }
                 plan = new BlockPlan(BlockType.EXERCISE, null, List.of(),
                         questionRefs(CourseImportModel.BLOCKS, row, questions, declaredQuestionRefs, facts, true));
@@ -265,7 +265,7 @@ public class CourseImportValidator {
         if (value.equals("TEXT")) return BlockType.TEXT;
         if (value.equals("EXERCISE")) return BlockType.EXERCISE;
         add(CourseImportModel.BLOCKS, row.number(), "type", value.isEmpty() ? "REQUIRED" : "INVALID_VALUE",
-                "The type is TEXT or EXERCISE.");
+                "Loại khối phải là TEXT (văn bản) hoặc EXERCISE (bài tập).");
         return null;
     }
 
@@ -280,9 +280,9 @@ public class CourseImportValidator {
             String importRef = code(sheet, row, "importRef");
             if (importRef != null) {
                 if (!seen.add(importRef)) {
-                    add(sheet, row.number(), "importRef", "DUPLICATE", "This import reference is used twice.");
+                    add(sheet, row.number(), "importRef", "DUPLICATE", "Mã tham chiếu câu hỏi bị lặp trong tệp. Vui lòng chọn mã khác.");
                 } else if (facts.existingImportRefs().contains(importRef)) {
-                    add(sheet, row.number(), "importRef", "CODE_CONFLICT", "A question already has this import reference.");
+                    add(sheet, row.number(), "importRef", "CODE_CONFLICT", "Mã tham chiếu đã thuộc một câu hỏi khác. Vui lòng chọn mã khác.");
                 }
             }
             QuestionType type = questionType(row);
@@ -290,14 +290,14 @@ public class CourseImportValidator {
             String stem = text(sheet, row, "stem", 4000);
             String explanation = row.get("explanation");
             if (explanation.isEmpty()) {
-                add(sheet, row.number(), "explanation", "NO_EXPLANATION", "Every question needs an explanation.");
+                add(sheet, row.number(), "explanation", "NO_EXPLANATION", "Mỗi câu hỏi cần có lời giải thích.");
             } else if (explanation.length() > 4000) {
-                add(sheet, row.number(), "explanation", "TOO_LONG", "The explanation is too long.");
+                add(sheet, row.number(), "explanation", "TOO_LONG", "Lời giải thích quá dài. Vui lòng rút ngắn.");
             }
             QuestionDifficulty difficulty = difficulty(row);
             List<UUID> points = knowledgePoints(sheet, row, facts);
             if (points.isEmpty() && row.get("knowledgePointCodes").isEmpty()) {
-                add(sheet, row.number(), "knowledgePointCodes", "REQUIRED", "A question needs at least one knowledge point.");
+                add(sheet, row.number(), "knowledgePointCodes", "REQUIRED", "Mỗi câu hỏi cần có ít nhất một điểm kiến thức.");
             }
 
             List<Option> options = new ArrayList<>();
@@ -312,7 +312,7 @@ public class CourseImportValidator {
                 String answer = correct;
                 if (options.stream().noneMatch(option -> option.key().equals(answer))) {
                     add(sheet, row.number(), "answer", "ANSWER_NOT_IN_OPTIONS",
-                            "The answer is TRUE, FALSE or NOT_GIVEN.");
+                            "Đáp án phải là TRUE, FALSE hoặc NOT_GIVEN.");
                 }
                 distractors(sheet, row, options, correct, facts, distractors);
             } else if (type == QuestionType.MULTIPLE_CHOICE) {
@@ -323,9 +323,9 @@ public class CourseImportValidator {
                 correct = row.get("answer").toUpperCase(java.util.Locale.ROOT);
                 String answer = correct;
                 if (options.size() < 2) {
-                    add(sheet, row.number(), "optionA", "NOT_ENOUGH_OPTIONS", "A choice question needs at least two options.");
+                    add(sheet, row.number(), "optionA", "NOT_ENOUGH_OPTIONS", "Câu trắc nghiệm cần có ít nhất hai lựa chọn.");
                 } else if (options.stream().noneMatch(option -> option.key().equals(answer))) {
-                    add(sheet, row.number(), "answer", "ANSWER_NOT_IN_OPTIONS", "The answer is not one of the options.");
+                    add(sheet, row.number(), "answer", "ANSWER_NOT_IN_OPTIONS", "Đáp án không thuộc các lựa chọn. Vui lòng kiểm tra lại.");
                 }
                 distractors(sheet, row, options, correct, facts, distractors);
             } else if (type != null) {
@@ -333,11 +333,11 @@ public class CourseImportValidator {
                     if (!value.isBlank()) accepted.add(value.strip());
                 }
                 if (accepted.isEmpty()) {
-                    add(sheet, row.number(), "answer", "NO_ACCEPTED_ANSWER", "List at least one accepted answer.");
+                    add(sheet, row.number(), "answer", "NO_ACCEPTED_ANSWER", "Vui lòng nhập ít nhất một đáp án được chấp nhận.");
                 }
                 if (!row.get("distractorErrorCodes").isEmpty()) {
                     add(sheet, row.number(), "distractorErrorCodes", "INVALID_VALUE",
-                            "Distractor error codes belong to choice questions.");
+                            "Chỉ câu trắc nghiệm mới được gắn mã lỗi cho lựa chọn sai.");
                 }
             }
             if (errors.size() == before && importRef != null && type != null && skill != null && stem != null
@@ -352,7 +352,7 @@ public class CourseImportValidator {
     private QuestionType questionType(Row row) {
         String value = row.get("type");
         if (value.isEmpty()) {
-            add(CourseImportModel.QUESTIONS, row.number(), "type", "REQUIRED", "The question type is required.");
+            add(CourseImportModel.QUESTIONS, row.number(), "type", "REQUIRED", "Vui lòng chọn loại câu hỏi.");
             return null;
         }
         try {
@@ -362,7 +362,7 @@ public class CourseImportValidator {
             // reported below
         }
         add(CourseImportModel.QUESTIONS, row.number(), "type", "UNSUPPORTED_TYPE",
-                "The type is MULTIPLE_CHOICE, TRUE_FALSE_NOT_GIVEN, FILL_IN_BLANK or SHORT_ANSWER.");
+                "Loại câu hỏi phải là MULTIPLE_CHOICE, TRUE_FALSE_NOT_GIVEN, FILL_IN_BLANK hoặc SHORT_ANSWER.");
         return null;
     }
 
@@ -370,13 +370,13 @@ public class CourseImportValidator {
         String value = row.get("difficulty");
         if (value.isEmpty()) {
             add(CourseImportModel.QUESTIONS, row.number(), "difficulty", "DIFFICULTY_REQUIRED",
-                    "Every question needs a difficulty.");
+                    "Mỗi câu hỏi cần có độ khó.");
             return null;
         }
         try {
             return QuestionDifficulty.valueOf(value);
         } catch (IllegalArgumentException unknown) {
-            add(CourseImportModel.QUESTIONS, row.number(), "difficulty", "INVALID_VALUE", "The difficulty is EASY, MEDIUM or HARD.");
+            add(CourseImportModel.QUESTIONS, row.number(), "difficulty", "INVALID_VALUE", "Độ khó phải là EASY (dễ), MEDIUM (vừa) hoặc HARD (khó).");
             return null;
         }
     }
@@ -399,9 +399,9 @@ public class CourseImportValidator {
             String code = parts.length == 2 ? parts[1].strip() : "";
             if (!keys.contains(key) || key.equals(correct) || code.isEmpty() || into.containsKey(key)) {
                 add(sheet, row.number(), "distractorErrorCodes", "INVALID_VALUE",
-                        "Use B=ERROR_CODE;C=ERROR_CODE, naming each wrong option once.");
+                        "Vui lòng dùng dạng B=ERROR_CODE;C=ERROR_CODE và chỉ gắn mỗi lựa chọn sai một lần.");
             } else if (!facts.activeErrorCodes().contains(code)) {
-                add(sheet, row.number(), "distractorErrorCodes", "UNKNOWN_ERROR_CODE", "This error code is not an active one.");
+                add(sheet, row.number(), "distractorErrorCodes", "UNKNOWN_ERROR_CODE", "Mã lỗi chưa được kích hoạt. Vui lòng chọn mã lỗi đang hoạt động.");
             } else {
                 into.put(key, code);
             }
@@ -422,7 +422,7 @@ public class CourseImportValidator {
             String lessonCode = row.get("lessonCode");
             if (!lessonCodes.contains(lessonCode)) {
                 add(sheet, row.number(), "lessonCode", lessonCode.isEmpty() ? "REQUIRED" : "UNKNOWN_REFERENCE",
-                        "This lesson code is not in the Lessons sheet.");
+                        "Mã bài học không có trong trang Lessons. Vui lòng kiểm tra lại.");
             }
             knowledgePoints(sheet, row, facts);
             List<String> refs = questionRefs(sheet, row, questions, declaredQuestionRefs, facts, true);
@@ -449,16 +449,16 @@ public class CourseImportValidator {
                     placed = topicCodes.contains(topicCode);
                     if (!placed) {
                         add(sheet, row.number(), "topicCode", topicCode.isEmpty() ? "REQUIRED" : "UNKNOWN_REFERENCE",
-                                "A TOPIC_TEST names a topic of the Topics sheet.");
+                                "Bài kiểm tra chủ đề cần dùng mã chủ đề có trong trang Topics.");
                     }
                 }
                 case "COURSE_TEST" -> {
                     type = PackageType.COURSE_TEST;
                     placed = topicCode.isEmpty() && !courseTest;
                     if (!topicCode.isEmpty()) {
-                        add(sheet, row.number(), "topicCode", "INVALID_VALUE", "A COURSE_TEST has no topicCode.");
+                        add(sheet, row.number(), "topicCode", "INVALID_VALUE", "Bài kiểm tra cuối khóa không gắn chủ đề. Vui lòng để trống mã chủ đề.");
                     }
-                    if (courseTest) add(sheet, row.number(), "kind", "DUPLICATE", "The course has one COURSE_TEST.");
+                    if (courseTest) add(sheet, row.number(), "kind", "DUPLICATE", "Mỗi khóa học chỉ được có một bài kiểm tra cuối khóa.");
                     courseTest = true;
                 }
                 case "PRACTICE_TEST_MILESTONE" -> {
@@ -467,11 +467,11 @@ public class CourseImportValidator {
                     placed = after != null && after >= 1 && after <= Math.max(1, topicCodes.size());
                     if (after != null && !placed) {
                         add(sheet, row.number(), "afterTopicSequence", "INVALID_VALUE",
-                                "The position is from 1 to the number of topics.");
+                                "Vị trí phải từ 1 đến tổng số chủ đề.");
                     }
                 }
                 default -> add(sheet, row.number(), "kind", kind.isEmpty() ? "REQUIRED" : "INVALID_VALUE",
-                        "The kind is TOPIC_TEST, COURSE_TEST or PRACTICE_TEST_MILESTONE.");
+                        "Loại bài kiểm tra phải là TOPIC_TEST, COURSE_TEST hoặc PRACTICE_TEST_MILESTONE.");
             }
             if (code != null && title != null && type != null && placed) {
                 packages.add(new PackagePlan(type, code, title, null, type == PackageType.TOPIC_TEST ? topicCode : null,
@@ -494,7 +494,7 @@ public class CourseImportValidator {
         }
         if (skills.size() > 1) {
             add(sheet, row.number(), "questionRefs", "MIXED_SKILLS",
-                    "All questions in a package must use the same skill.");
+                    "Mọi câu hỏi trong cùng một gói phải thuộc cùng một kỹ năng.");
         }
     }
 
@@ -511,9 +511,9 @@ public class CourseImportValidator {
         String code = code(sheet, row, "packageCode");
         if (code == null) return null;
         if (!seen.add(code)) {
-            add(sheet, row.number(), "packageCode", "DUPLICATE", "This package code is used twice.");
+            add(sheet, row.number(), "packageCode", "DUPLICATE", "Mã gói bị lặp trong tệp. Vui lòng chọn mã khác.");
         } else if (facts.takenPackageCodes().contains(code)) {
-            add(sheet, row.number(), "packageCode", "CODE_CONFLICT", "A package already has this code.");
+            add(sheet, row.number(), "packageCode", "CODE_CONFLICT", "Mã gói đã tồn tại. Vui lòng chọn mã khác.");
         }
         return code;
     }
@@ -526,17 +526,17 @@ public class CourseImportValidator {
         Set<String> seen = new LinkedHashSet<>();
         for (String ref : split(row.get("questionRefs"))) {
             if (!seen.add(ref)) {
-                add(sheet, row.number(), "questionRefs", "DUPLICATE", "A question is listed twice in this row.");
+                add(sheet, row.number(), "questionRefs", "DUPLICATE", "Một câu hỏi bị lặp trong dòng này. Vui lòng bỏ mục trùng.");
             } else if (!inFile.containsKey(ref) && !declaredQuestionRefs.contains(ref)
                     && !facts.existingImportRefs().contains(ref)) {
                 add(sheet, row.number(), "questionRefs", "UNKNOWN_QUESTION_REF",
-                        "A listed question is neither in the Questions sheet nor an existing import reference.");
+                        "Không tìm thấy câu hỏi trong trang Questions hoặc theo mã tham chiếu đã lưu. Vui lòng kiểm tra mã câu hỏi.");
             } else {
                 refs.add(ref);
             }
         }
         if (required && refs.isEmpty() && row.get("questionRefs").isEmpty()) {
-            add(sheet, row.number(), "questionRefs", "REQUIRED", "List at least one question.");
+            add(sheet, row.number(), "questionRefs", "REQUIRED", "Vui lòng nhập ít nhất một câu hỏi.");
         }
         return refs;
     }
@@ -547,7 +547,7 @@ public class CourseImportValidator {
             UUID id = facts.knowledgePointIdsByCode().get(code);
             if (id == null) {
                 add(sheet, row.number(), "knowledgePointCodes", "UNKNOWN_KNOWLEDGE_POINT",
-                        "A knowledge point code is not an active one.");
+                        "Mã điểm kiến thức chưa được kích hoạt hoặc không tồn tại. Vui lòng kiểm tra lại.");
             } else if (!ids.contains(id)) {
                 ids.add(id);
             }
@@ -558,11 +558,11 @@ public class CourseImportValidator {
     private String code(String sheet, Row row, String column) {
         String value = row.get(column);
         if (value.isEmpty()) {
-            add(sheet, row.number(), column, "REQUIRED", "This cell is required.");
+            add(sheet, row.number(), column, "REQUIRED", "Ô này không được để trống.");
             return null;
         }
         if (!CODE.matcher(value).matches()) {
-            add(sheet, row.number(), column, "INVALID_VALUE", "Use letters, digits, dot, underscore and dash, up to 100.");
+            add(sheet, row.number(), column, "INVALID_VALUE", "Mã chỉ được gồm chữ, số, dấu chấm, gạch dưới và gạch ngang, tối đa 100 ký tự.");
             return null;
         }
         return value;
@@ -571,11 +571,11 @@ public class CourseImportValidator {
     private String text(String sheet, Row row, String column, int max) {
         String value = row.get(column);
         if (value.isEmpty()) {
-            add(sheet, row.number(), column, "REQUIRED", "This cell is required.");
+            add(sheet, row.number(), column, "REQUIRED", "Ô này không được để trống.");
             return null;
         }
         if (value.length() > max) {
-            add(sheet, row.number(), column, "TOO_LONG", "The text is longer than " + max + " characters.");
+            add(sheet, row.number(), column, "TOO_LONG", "Nội dung không được dài quá " + max + " ký tự.");
             return null;
         }
         return value;
@@ -584,7 +584,7 @@ public class CourseImportValidator {
     private BigDecimal band(String sheet, Row row, String column) {
         String value = row.get(column);
         if (value.isEmpty()) {
-            add(sheet, row.number(), column, "REQUIRED", "This cell is required.");
+            add(sheet, row.number(), column, "REQUIRED", "Ô này không được để trống.");
             return null;
         }
         try {
@@ -596,14 +596,14 @@ public class CourseImportValidator {
         } catch (NumberFormatException notANumber) {
             // reported below
         }
-        add(sheet, row.number(), column, "INVALID_VALUE", "The band is a half band from 0 to 9.");
+        add(sheet, row.number(), column, "INVALID_VALUE", "Band phải từ 0 đến 9, theo bước 0,5.");
         return null;
     }
 
     private Integer integer(String sheet, Row row, String column, boolean required) {
         String value = row.get(column);
         if (value.isEmpty()) {
-            if (required) add(sheet, row.number(), column, "REQUIRED", "This cell is required.");
+            if (required) add(sheet, row.number(), column, "REQUIRED", "Ô này không được để trống.");
             return null;
         }
         try {
@@ -612,20 +612,20 @@ public class CourseImportValidator {
         } catch (NumberFormatException notANumber) {
             // reported below
         }
-        add(sheet, row.number(), column, "INVALID_VALUE", "Use a whole number from 0 to 1000000.");
+        add(sheet, row.number(), column, "INVALID_VALUE", "Vui lòng nhập số nguyên từ 0 đến 1000000.");
         return null;
     }
 
     private <E extends Enum<E>> E enumValue(String sheet, Row row, String column, Class<E> type) {
         String value = row.get(column);
         if (value.isEmpty()) {
-            add(sheet, row.number(), column, "REQUIRED", "This cell is required.");
+            add(sheet, row.number(), column, "REQUIRED", "Ô này không được để trống.");
             return null;
         }
         try {
             return Enum.valueOf(type, value);
         } catch (IllegalArgumentException unknown) {
-            add(sheet, row.number(), column, "INVALID_VALUE", "This value is not one the template allows.");
+            add(sheet, row.number(), column, "INVALID_VALUE", "Giá trị này không được mẫu nhập cho phép. Vui lòng chọn giá trị hợp lệ.");
             return null;
         }
     }

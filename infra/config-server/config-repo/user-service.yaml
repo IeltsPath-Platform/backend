@@ -4,6 +4,8 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD}
+      timeout: ${USER_REDIS_TIMEOUT:500ms}
+      connect-timeout: ${USER_REDIS_CONNECT_TIMEOUT:500ms}
   datasource:
     url: ${USER_DB_URL:jdbc:postgresql://localhost:5440/user_db}
     username: ${USER_DB_USERNAME:postgres}

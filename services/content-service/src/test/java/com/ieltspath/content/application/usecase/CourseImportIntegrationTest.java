@@ -180,6 +180,8 @@ class CourseImportIntegrationTest {
         assertThat(report.summary().questions()).isEqualTo(2);
         assertThat(report.summary().packages()).isEqualTo(4);
         assertThat(report.warnings()).extracting("code").contains("FEW_PRACTICE_SETS");
+        assertThat(report.warnings()).allSatisfy(issue ->
+                assertThat(issue.message()).containsPattern("[À-ỹ]"));
         assertNothingCreated();
     }
 

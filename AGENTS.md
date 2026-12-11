@@ -1,6 +1,7 @@
 # AGENTS.md - Quy tắc bắt buộc cho AI Agent
 
 - Phiên bản: 2.3
+- Cập nhật bổ sung: 2026-12-10 — mua hồi tim/bảo vệ streak lưu intent và kết quả bền, gửi lại không cấp quyền lợi lần nữa; lỗi Learning có thêm `message` cùng nội dung `detail` (§3.8).
 - Cập nhật bổ sung: 2026-12-10 — phí point, thế hệ gửi giáo viên, tự hủy/hết hạn hàng chung LESSON/PRACTICE và giữ ghi âm sau đóng bài (§3.8).
 - Cập nhật bổ sung: 2026-12-10 — trắc nghiệm KP Writing ghi mastery ngoài khối bài tập lesson; không sinh bài ôn thường từ câu sai, không backfill (§3.8).
 - Cập nhật lần cuối: 2026-12-05 (learning không giữ transaction hay khóa khi gọi service khác: `RemoteReads`, `RemoteCallGuard` ở mặc định FAIL của compose local); 2026-12-02 (báo cáo kết quả AI ở §3.8; sửa mô tả Mentor chữa essay: có thay bằng chứng Writing); 2026-11-27 (thêm `shared/common-test`: đóng Spring context sau mỗi lớp test; CI chia 4 job song song); 2026-11-26 (Learning topic catalog Redis cache; job dọn outbox chỉ xóa dòng đã phát quá `retention-days`, giữ pending và lỗi); 2026-11-18 (luật thang bài ôn, chẩn đoán dò ngược, giỏ ôn và nguồn điểm `ReviewReevaluation`; placement chia ba kho đề và cho làm lại, bỏ luật "chỉ làm một lần" ở §3.8); 2026-11-14 (bài ôn tiêu chí Writing ôn KP của mã lỗi gặp nhiều nhất); 2026-11-13 (khối `judgments` khi chấm Writing chỉ dùng KP của đề, `kpj3`); 2026-11-12 (ngoại lệ `chartFacts`: học viên nhận phát biểu đúng cho câu số liệu viết sai); 2026-11-11 (ghi chú gamification học từ vựng mobile ở §3.8; thêm common-llm); 2026-11-02 (thêm §3.9 và nhóm điều cấm "Pattern hệ thống" ở §5: resilience, outbox, idempotency, scheduler, storage; bổ sung Redis, Resilience4j, Micrometer/OpenTelemetry, Supabase vào stack và hai module shared mới); 2026-10-30 (Content gọi Library một chiều, Library không gọi Content; Notification đã có DB, listener và API; mặc định DB của config-repo là `localhost:5440`); 2026-10-26 (bốn queue thông báo chấm bài của Notification dùng helper trong `common-events`; 2026-10-19 bổ sung `common-events`); dữ kiện khác giữ mốc kiểm 2026-10-07 sau course path, placement recommendation và course gate
@@ -381,8 +382,12 @@ src/main/java/com/ieltspath/<service>
   `QuestionEventsAppended` (mang các câu MỚI của lần ghi, nên nộp lặp không cộng thêm); XP tuần của league và huy hiệu
   được gọi từ nơi phát sinh sự kiện, cùng transaction, và cấp đúng một lần nhờ khóa duy nhất. Mọi thưởng
   XP đi qua sổ `xp_ledger` có khóa duy nhất theo nguồn và tham chiếu; không có thưởng point, `reward_grants` chỉ còn dùng để hoàn point. Mua bằng điểm
-  (hồi tim, đóng băng streak) dùng `requestId` làm khóa idempotent của access; thiếu điểm trả `402 INSUFFICIENT_POINTS`,
-  access lỗi trả `503 ACCESS_UNAVAILABLE`.
+  (hồi tim, đóng băng streak) lưu intent `PENDING` trong `gamification_purchases` trước khi gọi Access, dùng `requestId` làm
+  khóa idempotent và ID lượt mua do server tạo làm tham chiếu; lưu quyền lợi cùng kết quả gốc trong một transaction.
+  Gửi lại mã đã xong trả kết quả gốc, không cấp thêm tim/vật phẩm đã dùng. Retry hoặc GET trạng thái đối soát lượt đang chờ;
+  thiếu điểm trả `402 INSUFFICIENT_POINTS`, Access lỗi trả `503 ACCESS_UNAVAILABLE` (chưa xác nhận thanh toán, không khẳng định
+  chưa trừ điểm). Mã khác khi còn lượt đang chờ trả `409 PURCHASE_IN_PROGRESS`; mã đã dùng trước cơ chế lưu lượt mua trả
+  `409 REQUEST_CONFLICT` khi Access phát hiện tham chiếu cũ; mua mới cần mã mới.
 - Báo cáo: `GET /api/learning/report` có khối `skills`, `focus`, `estimatedBand` (luôn là ước tính, band kỹ năng đạt khi
   ≥ 80% KP ở band đó `MAINTAIN`) và `target` (đọc từ user-service); bản chụp tuần/tháng do `SnapshotJob` ghi và
   `progress-snapshots-v1.md` mô tả. Cờ `INACTIVE` mở bằng job hằng ngày và tự đóng khi học viên trả lời lại.
