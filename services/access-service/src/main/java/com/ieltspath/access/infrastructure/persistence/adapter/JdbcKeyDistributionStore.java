@@ -401,6 +401,7 @@ public class JdbcKeyDistributionStore implements KeyDistributionStore {
         int revoked = jdbc.update("""
                 UPDATE activation_keys SET status = 'REVOKED', revoked_at = CURRENT_TIMESTAMP, note = :note
                 WHERE id IN (:ids) AND batch_code IS NOT NULL AND status = 'ACTIVE'
+                  AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
                 """, new MapSqlParameterSource("ids", ids).addValue("note", note));
         if (revoked > 0) audit("REVOKE", actor, null, null, revoked, "{\"requested\":" + ids.size() + "}");
         return new AllocationResult(revoked, ids.size() - revoked);
@@ -415,6 +416,7 @@ public class JdbcKeyDistributionStore implements KeyDistributionStore {
         int revoked = jdbc.update("""
                 UPDATE activation_keys SET status = 'REVOKED', revoked_at = CURRENT_TIMESTAMP, note = :note
                 WHERE batch_code = :batch AND status = 'ACTIVE'
+                  AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
                 """, new MapSqlParameterSource("batch", batchCode).addValue("note", note));
         if (revoked > 0) audit("REVOKE", actor, null, batchCode, revoked, "{}");
         return new AllocationResult(revoked, total - revoked);
