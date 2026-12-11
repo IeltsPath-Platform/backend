@@ -183,6 +183,56 @@ class NotificationReadIntegrationTest {
         org.junit.jupiter.api.Assertions.assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM notifications", Integer.class));
     }
 
+    @Test
+    void resultReadyCarriesAttemptIdAndGradingCancelledCarriesCopyWhileLegacyRowsRemainReadable() throws Exception {
+        UUID recipientId = UUID.randomUUID();
+        UUID attemptId = UUID.randomUUID();
+        UUID gradingJobId = UUID.randomUUID();
+        Instant t1 = Instant.parse("2026-12-10T10:00:00Z");
+        Instant t2 = Instant.parse("2026-12-10T10:01:00Z");
+        Instant t3 = Instant.parse("2026-12-10T10:02:00Z");
+
+        insert(recipientId, t1, null);
+
+        NotificationRepositoryAdapter repo = new NotificationRepositoryAdapter(jdbc);
+        NotificationPreferenceService prefs = new NotificationPreferenceService(new NotificationPreferenceRepositoryAdapter(jdbc));
+        var resultReadyUseCase = new com.ieltspath.notification.application.RecordAssessmentResultReadyUseCase(
+                repo, prefs, com.ieltspath.notification.application.EnqueueNotificationPushUseCase.disabled());
+        UUID resultEventId = UUID.randomUUID();
+        var completedEvent = new com.ieltspath.events.assessment.AssessmentCompletedV2(
+                resultEventId, com.ieltspath.events.assessment.AssessmentCompletedV2.EVENT_TYPE, t2,
+                com.ieltspath.events.assessment.AssessmentCompletedV2.SOURCE,
+                new com.ieltspath.events.assessment.AssessmentCompletedV2.Data(
+                        recipientId, null, UUID.randomUUID(), attemptId, UUID.randomUUID(),
+                        1, "MOCK", "COMPLETED", t2, null, java.util.List.of()));
+        resultReadyUseCase.execute(completedEvent, com.ieltspath.events.assessment.AssessmentMessaging.COMPLETED_ROUTING_KEY,
+                resultEventId.toString());
+
+        var expiryUseCase = new com.ieltspath.notification.application.RecordGradingExpiryUseCase(repo);
+        UUID expiryEventId = UUID.randomUUID();
+        var expiryEvent = new com.ieltspath.events.assessment.GradingExpiryV1(
+                expiryEventId, com.ieltspath.events.assessment.GradingExpiryV1.EVENT_TYPE, t3,
+                recipientId, UUID.randomUUID(), gradingJobId, UUID.randomUUID(), "WRITING");
+        expiryUseCase.execute(expiryEvent, com.ieltspath.events.assessment.GradingExpiryV1.EVENT_TYPE,
+                expiryEventId.toString());
+
+        var expectedCopy = com.ieltspath.notification.application.NotificationCopy.forEventType(
+                com.ieltspath.notification.application.NotificationEventTypes.GRADING_CANCELLED);
+
+        createMockMvc(recipientId).perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/notifications"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].eventType").value("assessment.grading-cancelled.v1"))
+                .andExpect(jsonPath("$[0].gradingJobId").value(gradingJobId.toString()))
+                .andExpect(jsonPath("$[0].title").value(expectedCopy.title()))
+                .andExpect(jsonPath("$[0].body").value(expectedCopy.body()))
+                .andExpect(jsonPath("$[0].data").doesNotExist())
+                .andExpect(jsonPath("$[1].eventType").value("assessment.result-ready.v1"))
+                .andExpect(jsonPath("$[1].data.attemptId").value(attemptId.toString()))
+                .andExpect(jsonPath("$[2].eventType").value("community.post-commented.v1"))
+                .andExpect(jsonPath("$[2].data").doesNotExist());
+    }
+
     private void insert(UUID recipientId, Instant createdAt, Instant readAt) {
         jdbc.update("INSERT INTO notifications(id, source_event_id, recipient_id, actor_id, event_type, created_at, read_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 UUID.randomUUID(), UUID.randomUUID(), recipientId, UUID.randomUUID(), "community.post-commented.v1",

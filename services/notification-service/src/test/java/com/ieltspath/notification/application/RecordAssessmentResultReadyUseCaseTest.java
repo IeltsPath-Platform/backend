@@ -35,10 +35,14 @@ class RecordAssessmentResultReadyUseCaseTest {
     void storesFirstPlacementAndMockResultsWhenEnabled() {
         when(preferences.isEnabled(user, NotificationEventTypes.RESULT_READY)).thenReturn(true);
         when(notifications.insertIfAbsent(any(), any())).thenReturn(true);
-        assertTrue(useCase.execute(event, AssessmentMessaging.COMPLETED_ROUTING_KEY, event.eventId().toString()).isPresent());
+        var stored = useCase.execute(event, AssessmentMessaging.COMPLETED_ROUTING_KEY, event.eventId().toString()).orElseThrow();
+        org.junit.jupiter.api.Assertions.assertNotNull(stored.data());
+        org.junit.jupiter.api.Assertions.assertEquals(event.data().attemptId(), stored.data().attemptId());
 
         var mockResult = event("MOCK", 1);
-        assertTrue(useCase.execute(mockResult, AssessmentMessaging.COMPLETED_ROUTING_KEY, mockResult.eventId().toString()).isPresent());
+        var storedMock = useCase.execute(mockResult, AssessmentMessaging.COMPLETED_ROUTING_KEY, mockResult.eventId().toString()).orElseThrow();
+        org.junit.jupiter.api.Assertions.assertNotNull(storedMock.data());
+        org.junit.jupiter.api.Assertions.assertEquals(mockResult.data().attemptId(), storedMock.data().attemptId());
     }
 
     @Test

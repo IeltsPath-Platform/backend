@@ -49,12 +49,14 @@ public class NotificationRepositoryAdapter implements NotificationRepository {
                 recipientId, size, offset);
     }
 
-    /** The reported result of a notice that has one; every other notice has no report id. */
+    /** Extra navigation data carried by a notice (report target or assessment attempt); null when none is stored. */
     static NotificationData dataOf(ResultSet rs) throws SQLException {
         UUID reportId = rs.getObject("report_id", UUID.class);
-        if (reportId == null) return null;
-        return new NotificationData(reportId, rs.getString("subject_type"), rs.getObject("subject_id", UUID.class),
-                rs.getObject("attempt_id", UUID.class));
+        String subjectType = rs.getString("subject_type");
+        UUID subjectId = rs.getObject("subject_id", UUID.class);
+        UUID attemptId = rs.getObject("attempt_id", UUID.class);
+        if (reportId == null && subjectType == null && subjectId == null && attemptId == null) return null;
+        return new NotificationData(reportId, subjectType, subjectId, attemptId);
     }
 
     @Override
