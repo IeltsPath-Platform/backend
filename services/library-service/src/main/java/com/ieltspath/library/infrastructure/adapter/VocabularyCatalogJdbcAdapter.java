@@ -493,6 +493,16 @@ public class VocabularyCatalogJdbcAdapter implements VocabularyCatalogStore {
      * {@code ids}. Only active meanings are returned; {@code activeOnly} also drops inactive words.
      */
     private List<CatalogItemResult> loadItems(List<UUID> ids, boolean activeOnly) {
+        return loadItems(ids, activeOnly, false);
+    }
+
+    /** Bounded admin search hydrates only IDs already selected by the database keyset. */
+    List<CatalogItemResult> loadAdminItems(List<UUID> ids) {
+        if (ids.size() > 50) throw new IllegalArgumentException("Chỉ được tải tối đa 50 từ mỗi lượt.");
+        return loadItems(ids, false, true);
+    }
+
+    private List<CatalogItemResult> loadItems(List<UUID> ids, boolean activeOnly, boolean includeInactiveSenses) {
         if (ids.isEmpty()) {
             return List.of();
         }
@@ -503,7 +513,7 @@ public class VocabularyCatalogJdbcAdapter implements VocabularyCatalogStore {
         List<SenseRow> senses = jdbc.query("SELECT id, vocabulary_item_id, part_of_speech, english_definition, vietnamese_meaning, "
                 + "example_sentence, image_url, sort_order, status, created_at, updated_at, cefr_level, topic_id, register, "
                 + "grammar_note, usage_note, example_translation FROM vocabulary_senses "
-                + "WHERE vocabulary_item_id IN (:ids) AND status='ACTIVE' ORDER BY vocabulary_item_id, sort_order, id", p, this::senseRow);
+                + "WHERE vocabulary_item_id IN (:ids)" + (includeInactiveSenses ? "" : " AND status='ACTIVE'") + " ORDER BY vocabulary_item_id, sort_order, id", p, this::senseRow);
         List<UUID> senseIds = senses.stream().map(SenseRow::id).toList();
         Map<UUID, VocabularyTopicResult> topics = topicsById(senses.stream().map(SenseRow::topicId).filter(Objects::nonNull).distinct().toList());
         Map<UUID, List<CollocationResult>> collocations = bySense(collocations(senseIds), CollocationResult::senseId);

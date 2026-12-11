@@ -35,6 +35,10 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    @ExceptionHandler(com.ieltspath.search.InvalidSearchException.class)
+    public ResponseEntity<ErrorResponse> invalidSearch(com.ieltspath.search.InvalidSearchException ex,HttpServletRequest request){
+        return buildResponse(HttpStatus.BAD_REQUEST,ex.getMessage(),request.getRequestURI(),Map.of("code",ex.code()));
+    }
 
     /** The client left before the response was written (reload, navigation, abort): there is nobody to answer. */
     @ExceptionHandler(AsyncRequestNotUsableException.class)
@@ -178,7 +182,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleAccessDeniedException(AccessDeniedException ex, HttpServletRequest request) {
         log.warn("Access denied: {}", ex.getMessage());
         return buildResponse(HttpStatus.FORBIDDEN,
-                messageForPath(request, "Forbidden", "Access denied"), request.getRequestURI(), null);
+                "Bạn không có quyền thực hiện thao tác này.", request.getRequestURI(), null);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
@@ -228,7 +232,7 @@ public class GlobalExceptionHandler {
                 LocalDateTime.now(),
                 status.value(),
                 status.getReasonPhrase(),
-                message,
+                com.ieltspath.commonsecurity.error.VietnameseErrorMessages.userFacing(status.value(), message),
                 path,
                 details
         );
