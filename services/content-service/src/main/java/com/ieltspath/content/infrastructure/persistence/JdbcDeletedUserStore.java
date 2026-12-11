@@ -74,10 +74,9 @@ public class JdbcDeletedUserStore implements DeletedUserStore {
                 rs.getInt("attempts")), leaseSeconds, maxAttempts, limit);
     }
 
-    /** Deletes author-specific AI usage and import drafts while keeping shared curriculum intact. */
+    /** Deletes author-specific AI usage while keeping shared curriculum intact. */
     public void deleteAuthorPersonalData(UUID userId) {
         jdbc.update("DELETE FROM ai_usage_daily WHERE user_id = ?", userId);
-        jdbc.update("DELETE FROM course_import_drafts WHERE author_id = ?", userId);
     }
 
     public void markJobDone(UUID eventId) {

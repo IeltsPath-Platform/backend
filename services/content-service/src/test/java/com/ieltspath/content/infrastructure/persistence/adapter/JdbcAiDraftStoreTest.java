@@ -189,17 +189,6 @@ class JdbcAiDraftStoreTest {
         assertEquals(0, drafts.deleteIfStatusIn(queued, Set.of()));
     }
 
-    @Test
-    void importAllowanceIsCountedSeparatelyFromGeneration() {
-        JdbcAiUsageQuota quota = new JdbcAiUsageQuota(jdbc);
-        UUID author = UUID.randomUUID();
-        LocalDate day = LocalDate.of(2026, 10, 23);
-
-        assertTrue(quota.tryConsume(author, day, AiUsageKind.AI, 1));
-        assertFalse(quota.tryConsume(author, day, AiUsageKind.AI, 1));
-        assertTrue(quota.tryConsume(author, day, AiUsageKind.IMPORT, 1));
-    }
-
     /**
      * The container is shared by the class, so other tests may leave queued drafts behind. The claim is checked
      * against this test's own drafts: every one is claimed exactly once, and none is claimed twice.
