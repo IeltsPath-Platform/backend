@@ -9,6 +9,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import java.time.*;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -21,11 +22,21 @@ class StudyTimeUseCaseTest {
     final Instant now=Instant.parse("2026-10-15T10:00:00Z");
     final Clock clock=Clock.fixed(now,ZoneOffset.UTC);
     final StudySessionRepository sessions=mock(StudySessionRepository.class);
-    final StudyTimezones timezones=id->ZoneId.of("Asia/Ho_Chi_Minh");
+    final StudyTimezones timezones=id->{
+        if(TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new AssertionError("Remote call inside a transaction: StudyTimezones#zoneOf");
+        }
+        return ZoneId.of("Asia/Ho_Chi_Minh");
+    };
     final ScheduleStudyGoalUseCase goalSchedule=mock(ScheduleStudyGoalUseCase.class);
     final StudySourceVerifier verifier=mock(StudySourceVerifier.class);
     final TransactionTemplate tx=new TransactionTemplate() {
-        @Override public <T> T execute(TransactionCallback<T> action) { return action.doInTransaction(new SimpleTransactionStatus()); }
+        @Override public <T> T execute(TransactionCallback<T> action) {
+            boolean previous=TransactionSynchronizationManager.isActualTransactionActive();
+            TransactionSynchronizationManager.setActualTransactionActive(true);
+            try { return action.doInTransaction(new SimpleTransactionStatus()); }
+            finally { TransactionSynchronizationManager.setActualTransactionActive(previous); }
+        }
     };
     @Test void startValidatesOutsideLockAndRefusesCompetingLease() {
         var active=StudySession.start(user,UUID.randomUUID(),"LESSON",source,null,"UTC",now);
@@ -46,7 +57,7 @@ class StudyTimeUseCaseTest {
         assertEquals(now,result.serverStartedAt());
         var order=inOrder(sessions,goalSchedule);
         order.verify(sessions).lockUser(user);
-        order.verify(goalSchedule).rescheduleIfTimezoneChanged(user);
+        order.verify(goalSchedule).rescheduleIfTimezoneChanged(user,ZoneId.of("Asia/Ho_Chi_Minh"));
         verify(sessions).save(active.closeAt(now));
     }
     @Test void startReplayNeverReopensClosedSessionOrCallsOwner() {

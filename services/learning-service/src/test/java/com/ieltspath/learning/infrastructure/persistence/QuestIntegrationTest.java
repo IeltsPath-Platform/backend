@@ -74,7 +74,7 @@ class QuestIntegrationTest {
 
     @Test
     void theDayStartsWithThreeQuestsAndALongerPracticeWhenNoPointIsWeak() {
-        GetQuestsUseCase.QuestsView view = inTransaction(() -> quests.view(UUID.randomUUID()));
+        GetQuestsUseCase.QuestsView view = quests.view(UUID.randomUUID());
 
         assertEquals(List.of("PRACTICE", "PRACTICE_PLUS", "STREAK"),
                 view.quests().stream().map(GetQuestsUseCase.Item::type).toList());
@@ -87,7 +87,7 @@ class QuestIntegrationTest {
         UUID user = UUID.randomUUID();
         profile(user, weakPoint, "PRIORITY", 0.3);
 
-        GetQuestsUseCase.QuestsView view = inTransaction(() -> quests.view(user));
+        GetQuestsUseCase.QuestsView view = quests.view(user);
 
         assertEquals(List.of("PRACTICE", "WEAKNESS", "STREAK"),
                 view.quests().stream().map(GetQuestsUseCase.Item::type).toList());
@@ -100,7 +100,7 @@ class QuestIntegrationTest {
         UUID user = UUID.randomUUID();
         profile(user, UUID.randomUUID(), "PRIORITY", 0.1);
 
-        GetQuestsUseCase.QuestsView view = inTransaction(() -> quests.view(user));
+        GetQuestsUseCase.QuestsView view = quests.view(user);
 
         assertEquals("PRACTICE_PLUS", view.quests().get(1).type());
     }
@@ -111,11 +111,11 @@ class QuestIntegrationTest {
         UUID reference = UUID.randomUUID();
         List<QuestionAttemptEvent> batch = answers(user, QuestionEventSource.LESSON_EXERCISE, reference, 5, List.of());
 
-        inTransaction(() -> quests.view(user));
+        quests.view(user);
         inTransaction(() -> { events.record(batch); return null; });
         inTransaction(() -> { events.record(batch); return null; });
 
-        GetQuestsUseCase.QuestsView view = inTransaction(() -> quests.view(user));
+        GetQuestsUseCase.QuestsView view = quests.view(user);
         assertEquals(List.of(true, false, true), view.quests().stream().map(GetQuestsUseCase.Item::completed).toList());
         assertEquals(30, gamification.progress(user).totalXp(), "20 for practice and 10 for the streak, once each");
         assertEquals(0, count("SELECT count(*) FROM reward_grants WHERE user_id = '" + user + "'"));
@@ -125,14 +125,14 @@ class QuestIntegrationTest {
     void threeAnswersOnTheTargetPointCompleteTheWeaknessQuest() {
         UUID user = UUID.randomUUID();
         profile(user, weakPoint, "CONSOLIDATE", 0.6);
-        inTransaction(() -> quests.view(user));
+        quests.view(user);
 
         inTransaction(() -> {
             events.record(answers(user, QuestionEventSource.FREE_PRACTICE, UUID.randomUUID(), 3, List.of(weakPoint)));
             return null;
         });
 
-        GetQuestsUseCase.QuestsView view = inTransaction(() -> quests.view(user));
+        GetQuestsUseCase.QuestsView view = quests.view(user);
         GetQuestsUseCase.Item weakness = view.quests().get(1);
         assertEquals("WEAKNESS", weakness.type());
         assertTrue(weakness.completed());
@@ -142,11 +142,11 @@ class QuestIntegrationTest {
     @Test
     void examAnswersCountNeitherAsPracticeNorAsActivity() {
         UUID user = UUID.randomUUID();
-        inTransaction(() -> quests.view(user));
+        quests.view(user);
 
         inTransaction(() -> { events.record(exam(user, 5)); return null; });
 
-        GetQuestsUseCase.QuestsView view = inTransaction(() -> quests.view(user));
+        GetQuestsUseCase.QuestsView view = quests.view(user);
         assertEquals(0, view.quests().get(0).progress());
         assertFalse(view.quests().get(2).completed(), "a result finalised by grading says nothing about today's study");
     }
@@ -167,7 +167,7 @@ class QuestIntegrationTest {
         timezones.save(early, "Pacific/Kiritimati");
         timezones.save(late, "Etc/GMT+12");
 
-        assertNotEquals(inTransaction(() -> quests.view(early)).date(), inTransaction(() -> quests.view(late)).date());
+        assertNotEquals(quests.view(early).date(), quests.view(late).date());
     }
 
     private static List<QuestionAttemptEvent> exam(UUID user, int count) {
