@@ -100,7 +100,10 @@ the examiner from `GET /api/users/examiners`, see [`user-internal-v1.md`](user-i
 The essay (lesson block or Practice) must be `GRADED`, or `AWAITING_EXAMINER` when it was sent straight to an examiner (no AI grade); any other status answers `409 NOT_REVIEWABLE`. Learning asks Access to consume one human-grading credit for the
 essay (idempotent by essay id), then asks Assessment for the review below. An active Premium subscription has a daily allowance
 of credits (4 per day for the 30-day package, 8 per day for the 90-day package; the day runs from 00:00 to 24:00 in
-`Asia/Ho_Chi_Minh` and the count starts over each day, nothing carries over); each accepted request spends one credit.
+`Asia/Ho_Chi_Minh` and the count starts over each day, unused allowance does not carry over); each accepted request spends one credit.
+A credit given back after the day it was spent on becomes a **bonus credit**: bonus credits are spent only when today's
+allowance is used up, have no upper limit, last as long as the subscription, survive an extension by another key and are not
+moved to a later subscription. A credit given back on the day it was spent returns to that day's allowance.
 Extending a subscription with another key adds days but keeps the larger daily allowance of the two. The counter is
 shared by every flow that asks a teacher to grade (lesson and Practice writing, free writing, Speaking, topic-test essays
 and mock tests). A credit is given back only when this call spent it (`charged: true` in the Access

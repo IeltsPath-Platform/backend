@@ -70,6 +70,9 @@ Current stays the way to resync after a reconnect.
   nobody asks; a background worker (`game.rocket.round-scan-ms`, default 500 ms) and every request settle due rounds.
 - The match ends with `ALL_ROUNDS_COMPLETED` after the last round or `NO_LIVES_LEFT` when lives reach zero (checked
   first). Player status becomes FINISHED or ELIMINATED; the room returns to WAITING.
+- In a room a player who runs out of lives is ELIMINATED and stays in the match as a watcher; the others play on to the
+  last round, even when only one of them still has lives. The match ends early only with `ALL_ELIMINATED` (nobody
+  has lives left) or when everyone else has left (`LAST_PLAYER_STANDING`, see Leaving).
 - Leaving forfeits the player (FORFEITED) and keeps points already won; the open round closes as `MATCH_ENDED` without
   costing a life. A solo match ends with `PLAYER_LEFT` and its room is closed. Leaving again, or after the match has
   ended, returns the stored outcome without changing the end reason.

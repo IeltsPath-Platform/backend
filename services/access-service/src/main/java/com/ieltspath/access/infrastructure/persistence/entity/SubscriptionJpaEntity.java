@@ -53,6 +53,9 @@ public class SubscriptionJpaEntity {
     @Column(name = "human_grading_credits_day")
     private LocalDate humanGradingCreditsDay;
 
+    @Column(name = "human_grading_bonus_credits", nullable = false)
+    private int humanGradingBonusCredits;
+
     @Column(name = "cancelled_at")
     private Instant cancelledAt;
 

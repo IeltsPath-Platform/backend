@@ -10,6 +10,7 @@ import com.ieltspath.access.domain.exception.InsufficientCreditsException;
 import com.ieltspath.access.domain.repository.HumanGradingCreditConsumptionRepository;
 import com.ieltspath.access.domain.repository.OutboxEventRepository;
 import com.ieltspath.access.domain.repository.SubscriptionRepository;
+import com.ieltspath.access.domain.vo.HumanGradingCreditSource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -61,7 +62,8 @@ public class ConsumeHumanGradingCreditUseCase {
             Debit debit = debit(command.userId());
             Subscription subscription = debit.subscription();
             int remaining = subscription.getRemainingCredits();
-            consumptionRepository.markReconsumed(command.submissionId(), subscription.getId(), remaining, debit.creditSpent());
+            consumptionRepository.markReconsumed(command.submissionId(), subscription.getId(), remaining, debit.creditSpent(),
+                    debit.source());
             recordConsumed(subscription, command, remaining);
             return new Consumption(remaining, debit.creditSpent());
         }
@@ -69,7 +71,7 @@ public class ConsumeHumanGradingCreditUseCase {
         Subscription subscription = debit.subscription();
         int remaining = subscription.getRemainingCredits();
         consumptionRepository.save(new HumanGradingCreditConsumption(command.submissionId(), command.userId(),
-                subscription.getId(), remaining, null, debit.creditSpent()));
+                subscription.getId(), remaining, null, debit.creditSpent(), debit.source()));
         recordConsumed(subscription, command, remaining);
         return new Consumption(remaining, debit.creditSpent());
     }
@@ -97,12 +99,12 @@ public class ConsumeHumanGradingCreditUseCase {
     private Debit debit(java.util.UUID userId) {
         Subscription subscription = subscriptionRepository.findActiveByUserId(userId)
                 .orElseThrow(() -> new InsufficientCreditsException(null, 0));
-        subscription.consumeHumanGradingCredit();
+        HumanGradingCreditSource source = subscription.consumeHumanGradingCredit();
         subscriptionRepository.save(subscription);
-        return new Debit(subscription, true);
+        return new Debit(subscription, true, source);
     }
 
-    private record Debit(Subscription subscription, boolean creditSpent) {}
+    private record Debit(Subscription subscription, boolean creditSpent, HumanGradingCreditSource source) {}
 
     private void recordConsumed(Subscription subscription, ConsumeHumanGradingCreditCommand command, int remaining) {
         outboxEventRepository.save(OutboxEvent.create(
@@ -135,10 +137,10 @@ public class ConsumeHumanGradingCreditUseCase {
         Subscription subscription = subscriptionRepository.findById(consumption.subscriptionId())
                 .orElseThrow(() -> new IllegalStateException("Consumed subscription no longer exists"));
         if (consumption.creditSpent()) {
-            // A credit spent on an earlier day was already replaced by that day's fresh allowance.
+            // The day of the debit decides whether the credit returns to the daily allowance or becomes a bonus credit.
             java.time.LocalDate consumedDay = Subscription.quotaDay(
                     consumptionRepository.consumedAt(command.submissionId()).orElseGet(java.time.Instant::now));
-            subscription.refundHumanGradingCredit(consumedDay);
+            subscription.refundHumanGradingCredit(consumption.creditSource(), consumedDay);
             subscriptionRepository.save(subscription);
         }
         int remaining = subscription.getRemainingCredits();

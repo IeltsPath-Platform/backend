@@ -449,6 +449,35 @@ class RocketGameplayPostgresTest {
         assertEquals("IN_PROGRESS", sql.queryForObject("SELECT status FROM game_matches WHERE id=?", String.class, match));
     }
 
+    @Test void anEliminatedPlayerWatchesWhileTheLastSurvivorFinishesEveryRound() {
+        List<UUID> guests = new java.util.ArrayList<>(java.util.Arrays.asList((UUID) null));
+        UUID match = startMultiplayer(guests);
+        UUID guest = guests.get(0);
+        for (int number = 1; number <= 4; number++) {
+            var round = gameplay.current(match, user).round();
+            now = now.plusSeconds(2);
+            gameplay.answer(match, round.roundId(), user, "h" + number, correct(match, round));
+            var ack = gameplay.answer(match, round.roundId(), guest, "g" + number, wrong(match, round));
+            assertNotNull(ack.roundResult());
+            assertFalse(ack.roundResult().matchFinished(), "round " + number + " must not end the match");
+            if (number == 4) {
+                assertEquals(0, ack.roundResult().livesRemaining());
+                assertEquals("ELIMINATED", ack.roundResult().status());
+            }
+            now = now.plusSeconds(3);
+            gameplay.advance(match);
+        }
+        assertEquals("IN_PROGRESS", sql.queryForObject("SELECT status FROM game_matches WHERE id=?", String.class, match));
+
+        var last = gameplay.current(match, user).round();
+        assertEquals(5, last.number());
+        now = now.plusSeconds(2);
+        var ack = gameplay.answer(match, last.roundId(), user, "h5", correct(match, last));
+        assertNotNull(ack.roundResult(), "the only player with lives closes the round alone");
+        assertTrue(ack.roundResult().matchFinished());
+        assertEquals(RocketEndReason.ALL_ROUNDS_COMPLETED, ack.roundResult().endReason());
+    }
+
     @Test void whenTheLastOpponentLeavesTheAnswerAlreadyGivenStillCounts() {
         var published = recordEvents();
         List<UUID> guests = new java.util.ArrayList<>(java.util.Arrays.asList((UUID) null));

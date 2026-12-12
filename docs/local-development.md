@@ -174,7 +174,7 @@ production đặt `false` (`scripts/production/render-env.py`). Ghi một lần:
 | `sale1@ielts.demo`, `sale2@ielts.demo` | SALES_STAFF | Phát key, chuyển key giữa hai sale |
 | `free@ielts.demo` | CUSTOMER | 0 điểm, không Premium: học viên mới, thiếu điểm phải nhập key |
 | `points@ielts.demo` | CUSTOMER | Ví 1000 điểm: chấm AI, mua mở khóa kỹ năng |
-| `premium@ielts.demo` | CUSTOMER | Premium 90 ngày, 12 lượt examiner chấm, ví 1000 điểm |
+| `premium@ielts.demo` | CUSTOMER | Premium 90 ngày, 8 lượt examiner chấm mỗi ngày, ví 1000 điểm |
 | `unverified@ielts.demo` | CUSTOMER | Chưa xác minh email |
 | `locked@ielts.demo` | CUSTOMER | `LOCKED`, không đăng nhập được |
 
