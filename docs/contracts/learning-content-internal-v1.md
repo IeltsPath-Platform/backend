@@ -462,7 +462,7 @@ The authoring routes require `CONTENT_AUTHOR`:
 | GET | `/api/content/admin/rubrics/versions?code=` | Every version of one rubric code, retired included, oldest first: `[{code, task, version, status}]`. Use it to pick the next draft number (highest existing + 1). |
 | POST | `/api/content/admin/rubrics` | Create a `DRAFT` (`201`). Body contains `code`, `task`, `version`, `sourceNote`, `criteria`, and optional `examples`. |
 | PUT | `/api/content/admin/rubrics/{code}/{version}` | Replace a draft's task, source note, criteria and examples. Active or retired versions cannot be edited. |
-| POST | `/api/content/admin/rubrics/{code}/{version}/activate` | Activate a complete draft and retire the existing active rubric for that task. |
+| POST | `/api/content/admin/rubrics/{code}/{version}/activate` | Activate a complete draft and retire the existing active rubric for that task. A Writing draft is complete when `TA` (Task 1) or `TR` (Task 2), `CC`, `LR` and `GRA` each describe every half band from 4.0 to 9.0; descriptors below 4.0 are allowed and kept. Otherwise `400`. |
 
 `GET /api/content/rubrics?task=TASK_1|TASK_2` is readable by `CONTENT_AUTHOR` and `EXAMINER` and returns a
 zero-or-one-element array containing the active rubric for that task. Invalid task or rubric data returns `400`;

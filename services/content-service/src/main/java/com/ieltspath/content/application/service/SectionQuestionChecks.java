@@ -52,12 +52,14 @@ public final class SectionQuestionChecks {
         if (longestCommonWords(stem, source) > maxCopiedWords) return "COPIED_FROM_SOURCE";
         KnownQuestion candidate = KnownQuestion.ofCandidate(item);
         for (int i = 0; i < existing.size(); i++) {
-            if (duplicate(candidate, existing.get(i), type, duplicateThreshold, sameAnswerThreshold)) {
+            if (QuestionDuplicates.ofSource(candidate, existing.get(i), type, duplicateThreshold, sameAnswerThreshold)) {
                 return "DUPLICATE_IN_SECTION:" + (i + 1);
             }
         }
         for (KnownQuestion previous : kept) {
-            if (duplicate(candidate, previous, type, duplicateThreshold, sameAnswerThreshold)) return "DUPLICATE_IN_DRAFT";
+            if (QuestionDuplicates.ofSource(candidate, previous, type, duplicateThreshold, sameAnswerThreshold)) {
+                return "DUPLICATE_IN_DRAFT";
+            }
         }
         return null;
     }
@@ -70,28 +72,6 @@ public final class SectionQuestionChecks {
             if (token.chars().anyMatch(Character::isDigit)) { hasNumber = true; break; }
         }
         return tokens.length - (hasNumber ? 1 : 0);
-    }
-
-    /**
-     * Almost the same stem, or a similar stem that asks for the same answer. A true/false/not-given question is left out
-     * of the second test: its answer is one of three fixed keys, so many questions share it.
-     */
-    private static boolean duplicate(KnownQuestion candidate, KnownQuestion other, QuestionType type,
-                                     double duplicateThreshold, double sameAnswerThreshold) {
-        double similarity = QuestionSimilarity.jaccard(candidate.stem(), other.stem());
-        if (similarity >= duplicateThreshold) return true;
-        return type != QuestionType.TRUE_FALSE_NOT_GIVEN && similarity >= sameAnswerThreshold
-                && sharesAnAnswer(candidate.answers(), other.answers());
-    }
-
-    private static boolean sharesAnAnswer(List<String> left, List<String> right) {
-        Set<String> known = new java.util.HashSet<>();
-        for (String answer : left) known.add(QuestionSimilarity.normalize(answer));
-        known.remove("");
-        for (String answer : right) {
-            if (known.contains(QuestionSimilarity.normalize(answer))) return true;
-        }
-        return false;
     }
 
     /** True when the phrase is in the text as whole words, whatever the letter case, punctuation and spacing. */

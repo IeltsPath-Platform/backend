@@ -72,11 +72,14 @@ class SectionQuestionDraftApprovalTest {
     private final AddSectionQuestionUseCase addToSection = mock(AddSectionQuestionUseCase.class);
     private final QuestionRepository questions = mock(QuestionRepository.class);
     private final SectionKnowledgePointReader points = mock(SectionKnowledgePointReader.class);
+    private final com.ieltspath.content.application.port.QuestionStemReader stems =
+            mock(com.ieltspath.content.application.port.QuestionStemReader.class);
     private UUID itemPoint;
     private final SectionQuestionDraftReviewUseCase useCase = new SectionQuestionDraftReviewUseCase(
             drafts, packages, content, createQuestion, addVersion, addToSection, questions, json,
             new SectionQuestionRules(80, 20_000, 10, .8, .5, 4, 12, 400, 20),
-            Clock.fixed(Instant.parse("2026-12-11T00:00:00Z"), ZoneOffset.UTC), points);
+            Clock.fixed(Instant.parse("2026-12-11T00:00:00Z"), ZoneOffset.UTC), points,
+            stems);
 
     // The last column is the purpose an older draft stored in its request; it must not decide anything any more.
     @ParameterizedTest
@@ -131,6 +134,23 @@ class SectionQuestionDraftApprovalTest {
                     assertThat(failure.code()).isEqualTo("INVALID_DRAFT_ITEM");
                     var items = (List<java.util.Map<String, Object>>) failure.details().get("items");
                     assertThat(items.get(0).get("reason")).isEqualTo("KNOWLEDGE_POINT_UNAVAILABLE");
+                });
+        verify(createQuestion, never()).execute(any());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aQuestionTheBankOfItsPointAlreadyAsksStopsTheApproval() {
+        UUID point = UUID.randomUUID();
+        itemPoint = point;
+        when(points.eligible(any(), any())).thenReturn(List.of(new SectionKnowledgePointReader.Point(point, "R_SKIM", "Skimming", null)));
+        when(stems.questionsOf(any())).thenReturn(List.of(new com.ieltspath.content.application.port.BankQuestion(point,
+                "Which service is by the gate?", "[{\"optionKey\":\"B\",\"content\":\"A small cafe\"}]", "{\"correct\":\"B\"}")));
+
+        assertThatThrownBy(() -> approveOne(PackageType.TOPIC_TEST, QuestionPurpose.LEARNING, "TOPIC_TEST"))
+                .isInstanceOfSatisfying(SectionDraftException.class, failure -> {
+                    var items = (List<java.util.Map<String, Object>>) failure.details().get("items");
+                    assertThat(items.get(0).get("reason")).isEqualTo("DUPLICATE_STEM");
                 });
         verify(createQuestion, never()).execute(any());
     }

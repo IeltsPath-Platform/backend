@@ -61,7 +61,7 @@ class LessonAuthoringAdminControllerTest {
     @Test @WithMockUser(roles="CONTENT_AUTHOR") void anAuthorPastesAPassageIntoALesson() throws Exception {
         LessonAuthoringResult result = new LessonAuthoringResult(lessonId, UUID.randomUUID(), "L", "Lesson", null,
                 null, null, 0, LessonStatus.DRAFT, Instant.now(), Instant.now(), List.of(), List.of());
-        when(authoring.addPassage(lessonId, "A passage to read.")).thenReturn(result);
+        when(authoring.addPassage(lessonId, "A passage to read.", null)).thenReturn(result);
 
         mvc.perform(post("/api/content/admin/lessons/{id}/passages", lessonId).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"text\":\"A passage to read.\"}"))
@@ -75,10 +75,28 @@ class LessonAuthoringAdminControllerTest {
         mvc.perform(post("/api/content/admin/lessons/{id}/passages", lessonId).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"text\":\"" + "x".repeat(50_001) + "\"}"))
                 .andExpect(status().isBadRequest());
-        verify(authoring, never()).addPassage(any(), any());
+        verify(authoring, never()).addPassage(any(), any(), any());
+    }
+
+    @Test @WithMockUser(roles="CONTENT_AUTHOR") void anAuthorAddsARecordingWithItsTranscriptToALesson() throws Exception {
+        LessonAuthoringResult result = new LessonAuthoringResult(lessonId, UUID.randomUUID(), "L", "Lesson", null,
+                null, null, 0, LessonStatus.DRAFT, Instant.now(), Instant.now(), List.of(), List.of());
+        UUID point = UUID.randomUUID();
+        when(authoring.addAudio(lessonId, "content-audio/a/b.mp3", 61, "My name is Lan.", List.of(point))).thenReturn(result);
+
+        mvc.perform(post("/api/content/admin/lessons/{id}/audio", lessonId).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"mediaReference\":\"content-audio/a/b.mp3\",\"durationSeconds\":61,\"transcript\":\"My name is Lan.\",\"knowledgePointIds\":[\"" + point + "\"]}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(lessonId.toString()));
+        mvc.perform(post("/api/content/admin/lessons/{id}/audio", lessonId).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"mediaReference\":\"content-audio/a/b.mp3\",\"durationSeconds\":61,\"transcript\":\" \"}"))
+                .andExpect(status().isBadRequest());
+        verify(authoring, times(1)).addAudio(any(), any(), anyInt(), any(), any());
     }
 
     @Test @WithMockUser(roles="CUSTOMER") void aCustomerCannotPasteAPassageOrReadTheSources() throws Exception {
+        mvc.perform(post("/api/content/admin/lessons/{id}/audio", lessonId).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"mediaReference\":\"a/b.mp3\",\"durationSeconds\":61,\"transcript\":\"Text\"}"))
+                .andExpect(status().isForbidden());
         mvc.perform(post("/api/content/admin/lessons/{id}/passages", lessonId).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"text\":\"A passage.\"}")).andExpect(status().isForbidden());
         mvc.perform(get("/api/content/admin/lessons/{id}/question-sources", lessonId)).andExpect(status().isForbidden());
@@ -91,14 +109,15 @@ class LessonAuthoringAdminControllerTest {
         UUID point = UUID.randomUUID();
         String text = "word ".repeat(100).strip();
         when(questionSources.execute(lessonId)).thenReturn(new LessonQuestionSourcesUseCase.Sources(
-                List.of(new LessonSourceStore.Source(asset, block, 2, "PASSAGE", text)),
-                List.of(new LessonQuestionSourcesUseCase.PointSource(point, "PASSAGE"), new LessonQuestionSourcesUseCase.PointSource(UUID.randomUUID(), null))));
+                List.of(new LessonSourceStore.Source(asset, block, 2, "PASSAGE", text, List.of(point))),
+                List.of(new LessonQuestionSourcesUseCase.PointSource(point, "PASSAGE", null), new LessonQuestionSourcesUseCase.PointSource(UUID.randomUUID(), null, null))));
 
         mvc.perform(get("/api/content/admin/lessons/{id}/question-sources", lessonId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sources[0].assetId").value(asset.toString()))
                 .andExpect(jsonPath("$.sources[0].type").value("PASSAGE"))
                 .andExpect(jsonPath("$.sources[0].words").value(100))
+                .andExpect(jsonPath("$.sources[0].knowledgePointIds[0]").value(point.toString()))
                 .andExpect(jsonPath("$.sources[0].excerpt").value(org.hamcrest.Matchers.endsWith("…")))
                 .andExpect(jsonPath("$.points[0].knowledgePointId").value(point.toString()))
                 .andExpect(jsonPath("$.points[0].sourceType").value("PASSAGE"))

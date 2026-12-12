@@ -48,8 +48,7 @@ public class LessonBlock {
         List<UUID> safePoints = points == null ? List.of() : List.copyOf(points);
         boolean valid = switch (type) {
             case TEXT -> text != null && asset == null && safeSenses.isEmpty() && safeQuestions.isEmpty();
-            case ASSET -> text == null && asset != null && safeSenses.isEmpty() && safeQuestions.isEmpty()
-                    && safePoints.isEmpty();
+            case ASSET -> text == null && asset != null && safeSenses.isEmpty() && safeQuestions.isEmpty();
             case VOCABULARY -> text == null && asset == null && !safeSenses.isEmpty() && safeQuestions.isEmpty()
                     && safePoints.isEmpty();
             case EXERCISE -> text == null && asset == null && !safeQuestions.isEmpty() && safeSenses.isEmpty()

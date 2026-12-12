@@ -48,7 +48,8 @@ class SectionQuestionDraftReviewUseCaseTest {
     private final SectionQuestionDraftReviewUseCase useCase = new SectionQuestionDraftReviewUseCase(
             drafts, packages, content, createQuestion, addVersion, addToSection, questions, json,
             new SectionQuestionRules(80, 20_000, 10, .8, .5, 4, 12, 400, 20),
-            Clock.fixed(Instant.parse("2026-11-25T00:00:00Z"), ZoneOffset.UTC), points);
+            Clock.fixed(Instant.parse("2026-11-25T00:00:00Z"), ZoneOffset.UTC), points,
+            mock(com.ieltspath.content.application.port.QuestionStemReader.class));
 
     @BeforeEach
     void setUp() {
@@ -166,6 +167,21 @@ class SectionQuestionDraftReviewUseCaseTest {
         useCase.editItem(author, draftId, itemId, 2, json.createObjectNode().put("explanation", "A clearer explanation."));
 
         assertEquals(point.toString(), json.readTree(draft.getResultJson()).path("items").get(0).path("knowledgePointId").asText());
+    }
+
+    @Test
+    void anEditReplacesTheErrorCodesOfTheWrongOptions() throws Exception {
+        AiDraft draft = readyDraft();
+        when(drafts.findByIdForUpdate(draftId)).thenReturn(Optional.of(draft));
+        String correct = json.readTree(draft.getResultJson()).path("items").get(0).path("answerSpec").path("correct").asText();
+        String wrong = "A".equals(correct) ? "B" : "A";
+
+        var codes = json.createObjectNode();
+        codes.putObject("distractors").put(wrong, "KEYWORD_MATCH_ONLY");
+        useCase.editItem(author, draftId, itemId, 1, codes);
+
+        assertEquals("KEYWORD_MATCH_ONLY", json.readTree(draft.getResultJson()).path("items").get(0).path("answerSpec")
+                .path("distractors").path(wrong).asText());
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.ieltspath.content.application.usecase;
 
+import com.ieltspath.content.application.service.ShortWritingDrafts;
 import com.ieltspath.content.application.port.LessonSourceStore;
 import com.ieltspath.content.application.service.QuestionSourcePolicy;
 import com.ieltspath.content.domain.aggregate.KnowledgePoint;
@@ -19,8 +20,11 @@ import java.util.UUID;
 @Service
 public class LessonQuestionSourcesUseCase {
 
-    /** {@code sourceType} is PASSAGE, TRANSCRIPT, or null when the point is not practised on a text. */
-    public record PointSource(UUID knowledgePointId, String sourceType) {
+    /**
+     * {@code sourceType} is PASSAGE, TRANSCRIPT, or null when the point is not practised on a text. {@code shortWriting}
+     * is the word range a short writing task of the point starts with, or null when the point cannot have one.
+     */
+    public record PointSource(UUID knowledgePointId, String sourceType, ShortWritingDrafts.WordRange shortWriting) {
     }
 
     public record Sources(List<LessonSourceStore.Source> sources, List<PointSource> points) {
@@ -41,7 +45,9 @@ public class LessonQuestionSourcesUseCase {
     public Sources execute(UUID lessonId) {
         var lesson = lessons.findSnapshotById(lessonId).orElseThrow(() -> new LessonNotFoundException(lessonId));
         List<PointSource> points = knowledgePoints.findByIds(lesson.knowledgePointIds()).stream()
-                .map(point -> new PointSource(point.getId(), QuestionSourcePolicy.sourceType(point))).toList();
+                .map(point -> new PointSource(point.getId(), QuestionSourcePolicy.sourceType(point),
+                        ShortWritingDrafts.allowedFor(point) ? ShortWritingDrafts.defaultRange(point.getCefrLevel()) : null))
+                .toList();
         return new Sources(sources.eligible(lessonId), points);
     }
 }

@@ -47,7 +47,7 @@ class LessonQuestionSourcesUseCaseTest {
         when(lessons.findSnapshotById(lessonId)).thenReturn(Optional.of(new LessonAuthoringSnapshot(lessonId, UUID.randomUUID(),
                 "L-1", "Lesson", null, null, 10, 0, LessonStatus.DRAFT, Instant.now(), Instant.now(), ids, List.of())));
         when(points.findByIds(ids)).thenReturn(List.of(reading, listening, grammar, readingVocabulary, all));
-        var source = new LessonSourceStore.Source(UUID.randomUUID(), UUID.randomUUID(), 1, "PASSAGE", "text");
+        var source = new LessonSourceStore.Source(UUID.randomUUID(), UUID.randomUUID(), 1, "PASSAGE", "text", List.of());
         when(sources.eligible(lessonId)).thenReturn(List.of(source));
 
         var found = useCase.execute(lessonId);

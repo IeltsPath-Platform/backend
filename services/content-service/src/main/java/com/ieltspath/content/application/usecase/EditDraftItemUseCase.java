@@ -13,8 +13,12 @@ import com.ieltspath.content.application.exception.SectionDraftException;
 import com.ieltspath.content.application.result.SectionQuestionRules;
 import com.ieltspath.content.application.service.KnownQuestion;
 import com.ieltspath.content.application.service.QuestionDraftItems;
+import com.ieltspath.content.application.service.QuestionDuplicates;
 import com.ieltspath.content.application.service.SectionQuestionChecks;
 import com.ieltspath.content.application.service.QuestionDraftValidator;
+import com.ieltspath.content.application.service.QuestionSimilarity;
+import com.ieltspath.content.application.service.ShortWritingDrafts;
+import com.ieltspath.content.domain.vo.QuestionType;
 import com.ieltspath.content.domain.aggregate.AiDraft;
 import com.ieltspath.content.domain.aggregate.ErrorType;
 import com.ieltspath.content.domain.exception.AiDraftNotFoundException;
@@ -112,7 +116,8 @@ public class EditDraftItemUseCase {
         QuestionDraftRequest request = request(draft);
         ObjectNode candidate = QuestionDraftItems.toCandidate(current);
         apply(candidate, patch);
-        String reason = request.source() != null ? reasonFromSource(request, candidate, items, index)
+        String reason = request.questionType() == QuestionType.ESSAY ? reasonOfShortWriting(request, candidate, items, index)
+                : request.source() != null ? reasonFromSource(request, candidate, items, index)
                 : reasonFromKnowledgePoint(request, candidate, items, index);
         if (reason != null) throw new InvalidDraftItemException(reason);
         ObjectNode replacement = QuestionDraftItems.toItem(candidate, request.questionType(), request.difficulty());
@@ -123,27 +128,57 @@ public class EditDraftItemUseCase {
         return drafts.save(draft);
     }
 
-    /** A question of the knowledge point alone: its shape and its stem against the stems the point and the draft hold. */
+    /** A question of the knowledge point alone: its shape, then whether the point or the draft already asks it. */
     private String reasonFromKnowledgePoint(QuestionDraftRequest request, ObjectNode candidate, ArrayNode items, int index) {
-        Set<String> known = stems.stemsOf(request.knowledgePointId()).stream().map(QuestionDraftItems::normalize)
-                .collect(Collectors.toCollection(HashSet::new));
-        for (int other = 0; other < items.size(); other++) if (other != index) known.add(QuestionDraftItems.normalize(items.get(other).path("stem").asText()));
-        Set<String> codes = errorTypes.findApprovedActive().stream().map(ErrorType::getCode).collect(Collectors.toSet());
-        return QuestionDraftValidator.rejectionReason(candidate, request.questionType(), codes, known);
+        String reason = QuestionDraftValidator.rejectionReason(candidate, request.questionType(), approvedCodes(), Set.of());
+        if (reason != null) return reason;
+        List<KnownQuestion> others = bankOf(request);
+        others.addAll(otherItems(items, index));
+        return QuestionDuplicates.inLesson(KnownQuestion.ofCandidate(candidate), others, request.questionType())
+                ? "DUPLICATE_STEM" : null;
     }
 
-    /** A question written from a source is held to the rules of a question of a section, against the text it was written from. */
-    private String reasonFromSource(QuestionDraftRequest request, ObjectNode candidate, ArrayNode items, int index) {
-        List<KnownQuestion> known = stems.stemsOf(request.knowledgePointId()).stream()
-                .map(stem -> new KnownQuestion(stem, List.of())).collect(Collectors.toCollection(ArrayList::new));
+    private List<KnownQuestion> bankOf(QuestionDraftRequest request) {
+        return QuestionDuplicates.known(stems.questionsOf(List.of(request.knowledgePointId())));
+    }
+
+    private static List<KnownQuestion> otherItems(ArrayNode items, int index) {
         List<KnownQuestion> others = new ArrayList<>();
         for (int other = 0; other < items.size(); other++) {
             if (other != index) others.add(KnownQuestion.ofCandidate(QuestionDraftItems.toCandidate(items.get(other))));
         }
-        String reason = SectionQuestionChecks.reason(candidate, request.questionType(), request.source().text(), known,
-                others, sourceRules.duplicateThreshold(), sourceRules.sameAnswerThreshold(), sourceRules.maxAnswerWords(),
+        return others;
+    }
+
+    /** An author may keep any number of checklist items, at least one. */
+    private String reasonOfShortWriting(QuestionDraftRequest request, ObjectNode candidate, ArrayNode items, int index) {
+        List<String> others = otherStems(ShortWritingDrafts.existingStems(stems, request), items, index);
+        String reason = ShortWritingDrafts.rejectionReason(candidate, request, Set.of(), 1, Integer.MAX_VALUE);
+        return reason != null ? reason : duplicateReason(candidate, others);
+    }
+
+    /** The stems of the bank and of the other items of the draft. */
+    private List<String> otherStems(List<String> bank, ArrayNode items, int index) {
+        List<String> others = new ArrayList<>(bank);
+        for (int other = 0; other < items.size(); other++) if (other != index) others.add(items.get(other).path("stem").asText());
+        return others;
+    }
+
+    private static String duplicateReason(ObjectNode candidate, List<String> others) {
+        return QuestionSimilarity.nearDuplicate(candidate.path("stem").asText(), others) ? "DUPLICATE_STEM" : null;
+    }
+
+    private Set<String> approvedCodes() {
+        return errorTypes.findApprovedActive().stream().map(ErrorType::getCode).collect(Collectors.toSet());
+    }
+
+    /** A question written from a source is held to the rules of a question of a section, against the text it was written from. */
+    private String reasonFromSource(QuestionDraftRequest request, ObjectNode candidate, ArrayNode items, int index) {
+        String reason = SectionQuestionChecks.reason(candidate, request.questionType(), request.source().text(),
+                bankOf(request), otherItems(items, index), sourceRules.duplicateThreshold(), sourceRules.sameAnswerThreshold(), sourceRules.maxAnswerWords(),
                 sourceRules.maxCopiedWords(), sourceRules.maxStemChars());
-        return reason == null || !reason.contains(":") ? reason : reason.substring(0, reason.indexOf(':'));
+        if (reason == null) return QuestionDraftValidator.hasUnknownCode(candidate, approvedCodes()) ? "UNKNOWN_ERROR_CODE" : null;
+        return reason.contains(":") ? reason.substring(0, reason.indexOf(':')) : reason;
     }
 
     private void ensureMetadata(AiDraft draft, ObjectNode result, ArrayNode items) {
@@ -187,6 +222,19 @@ public class EditDraftItemUseCase {
         if (patch.accepted() != null) {
             ArrayNode accepted = candidate.putArray("accepted");
             patch.accepted().forEach(accepted::add);
+        }
+        if (patch.hint() != null) candidate.put("hint", patch.hint());
+        if (patch.format() != null) candidate.put("format", patch.format());
+        if (patch.minWords() != null) candidate.put("minWords", patch.minWords());
+        if (patch.maxWords() != null) candidate.put("maxWords", patch.maxWords());
+        if (patch.chartFacts() != null) candidate.put("chartFacts", patch.chartFacts());
+        if (patch.checklist() != null) {
+            ArrayNode checklist = candidate.putArray("checklist");
+            patch.checklist().forEach(item -> {
+                ObjectNode entry = checklist.addObject().put("code", item.code() == null ? "" : item.code())
+                        .put("knowledgePointCode", item.knowledgePointCode()).put("criterion", item.criterion());
+                if (item.required() != null) entry.put("required", item.required().booleanValue());
+            });
         }
     }
 

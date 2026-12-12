@@ -9,18 +9,22 @@ import com.ieltspath.content.application.port.AiDraftGenerator;
 import com.ieltspath.content.application.port.ContentGenerationException;
 import com.ieltspath.content.application.port.ContentGenerationPort;
 import com.ieltspath.content.application.port.LearningContentReader;
+import com.ieltspath.content.application.port.QuestionStemReader;
 import com.ieltspath.content.application.port.SectionKnowledgePointReader;
 import com.ieltspath.content.application.result.GenerationOutcome;
 import com.ieltspath.content.application.result.PackageVersionContentResult;
 import com.ieltspath.content.application.result.SectionQuestionRules;
 import com.ieltspath.content.application.usecase.RequestSectionQuestionDraftUseCase;
 import com.ieltspath.content.domain.aggregate.AiDraft;
+import com.ieltspath.content.domain.aggregate.ErrorType;
+import com.ieltspath.content.domain.repository.ErrorTypeRepository;
 import com.ieltspath.content.domain.vo.DraftKind;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 /** Asks the model for questions on one Reading passage or Listening transcript of a test and keeps those that pass. */
 @Component
@@ -34,14 +38,19 @@ public class SectionQuestionDraftGenerator implements AiDraftGenerator {
     private final ObjectMapper json;
     private final SourceQuestionWriter writer;
     private final SectionKnowledgePointReader knowledgePoints;
+    private final ErrorTypeRepository errorTypes;
+    private final QuestionStemReader stems;
 
     public SectionQuestionDraftGenerator(ContentGenerationPort model, LearningContentReader content, ObjectMapper json,
-                                         SectionQuestionRules rules, SectionKnowledgePointReader knowledgePoints) {
+                                         SectionQuestionRules rules, SectionKnowledgePointReader knowledgePoints,
+                                         ErrorTypeRepository errorTypes, QuestionStemReader stems) {
         this.model = model;
         this.content = content;
         this.json = json;
         this.writer = new SourceQuestionWriter(json, rules);
         this.knowledgePoints = knowledgePoints;
+        this.errorTypes = errorTypes;
+        this.stems = stems;
     }
 
     @Override
@@ -68,11 +77,13 @@ public class SectionQuestionDraftGenerator implements AiDraftGenerator {
                 request.source().type(), request.source().text(), request.sectionInstructions(), request.instructions(),
                 request.skill(), request.questionType(), request.count(), null,
                 knowledgePoints.eligible(request.packageId(), request.skill()));
-        String prompt = SourceQuestionPromptBuilder.build(json, prompted, shown);
+        List<ErrorType> codes = WrongOptionCodes.offered(errorTypes, request.skill(), request.questionType());
+        String prompt = SourceQuestionPromptBuilder.build(json, prompted, shown, codes);
         var reply = model.generate(prompt);
         SourceQuestionWriter.Written written = writer.write(reply.text(), new SourceQuestionWriter.Context(
                 request.questionType(), request.skill(), request.source().text(), existing, request.count(),
-                prompted.points().stream().map(SectionKnowledgePointReader.Point::id).toList()));
+                prompted.points().stream().map(SectionKnowledgePointReader.Point::id).toList(),
+                codes.stream().map(ErrorType::getCode).collect(Collectors.toSet()), stems::questionsOf));
 
         // Only ids, counts and reason codes are logged: the source and the reply may carry what the author did not mean to share.
         log.info("Section question draft {} received {}, kept {}, rejected by reason {}", draft.getId(), written.received(),

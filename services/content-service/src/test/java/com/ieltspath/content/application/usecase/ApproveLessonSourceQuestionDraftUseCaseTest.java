@@ -84,7 +84,7 @@ class ApproveLessonSourceQuestionDraftUseCaseTest {
         when(lessons.courseTopicSkillForLesson(lessonId)).thenReturn(Optional.empty());
         when(sources.essayBlockIds(lessonId)).thenReturn(Set.of());
         when(sources.find(lessonId, assetId)).thenReturn(Optional.of(
-                new LessonSourceStore.Source(assetId, passage.getId(), 1, "PASSAGE", TEXT)));
+                new LessonSourceStore.Source(assetId, passage.getId(), 1, "PASSAGE", TEXT, List.of())));
         UUID questionId = UUID.randomUUID();
         when(create.execute(any())).thenReturn(new QuestionResult(questionId, QuestionType.MULTIPLE_CHOICE, null, null,
                 PublicationStatus.DRAFT, null, Instant.now(), Instant.now()));
@@ -127,7 +127,8 @@ class ApproveLessonSourceQuestionDraftUseCaseTest {
 
     private ApproveQuestionDraftUseCase approve() {
         return new ApproveQuestionDraftUseCase(drafts, create, addVersion, json,
-                Clock.fixed(Instant.parse("2026-12-11T00:00:00Z"), ZoneOffset.UTC), lessons, questions, stems, points, sources);
+                Clock.fixed(Instant.parse("2026-12-11T00:00:00Z"), ZoneOffset.UTC), lessons, questions, stems, points, sources,
+                new com.ieltspath.content.application.result.SectionQuestionRules(80, 20_000, 10, .8, .5, 3, 12, 400, 20));
     }
 
     private static List<UUID> orderOf(Lesson lesson) {

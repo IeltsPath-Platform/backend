@@ -57,8 +57,16 @@ be `ACTIVE`; an invalid set returns `422` with `details.code = LESSON_BLOCK_INVA
 it to the end of the lesson as an `ASSET` block in one step; it returns the lesson like `POST /blocks` (`201`). The text is 1 to
 50,000 characters, otherwise `400`; if the block cannot be added no asset is kept. It works on a published lesson too, as a text block does.
 
+`POST /api/content/admin/lessons/{lessonId}/audio` with `{ "mediaReference": "<key>", "durationSeconds": 61, "transcript": "<text>" }` does the
+same for a recording. The client first uploads the file with `POST /api/content/admin/media/audio` and sends the returned key. These three
+fields are required: the length is 1 to 7,200 seconds and the transcript 1 to 50,000 characters, otherwise `400`. The learner gets the
+transcript only after completing the lesson.
+
+Both accept an optional `knowledgePointIds`: the points of the lesson the source is meant for (a point the lesson does not have is refused
+with `422`). They are a hint for choosing a source when asking the AI for questions; they do not limit the choice and count for no learner result.
+
 `GET /api/content/admin/lessons/{lessonId}/question-sources` returns what an author needs to ask the AI for questions:
-`sources` (`assetId`, `blockId`, `sortOrder`, `type` `PASSAGE` or `TRANSCRIPT`, `words`, `excerpt` of 160 characters) for the
+`sources` (`assetId`, `blockId`, `sortOrder`, `type` `PASSAGE` or `TRANSCRIPT`, `words`, `excerpt` of 160 characters, `knowledgePointIds` it is tied to) for the
 passages with text and the audio with a transcript, in lesson order, and `points` (`knowledgePointId`, `sourceType`: `PASSAGE`,
 `TRANSCRIPT` or `null` when the point is not written from a text) for each knowledge point of the lesson.
 
@@ -74,7 +82,7 @@ Block request fields are selected by `blockType`:
 ```
 
 `ASSET` uses `assetId`; `VOCABULARY` uses `vocabularySenseIds`; `EXERCISE` uses `questionVersionIds`. Only `TEXT`
-accepts `knowledgePointIds`. A block must supply the field matching its type and no incompatible type-specific fields.
+and `ASSET` accept `knowledgePointIds`; those of an `ASSET` must be points of the lesson. A block must supply the field matching its type and no incompatible type-specific fields.
 Updating an exercise block may also include `expectedQuestionVersionIds`; if it differs from the saved list, the API
 returns `409 BLOCK_CHANGED` without saving.
 Invalid client block data returns `422` with `details.code = LESSON_BLOCK_INVALID`.

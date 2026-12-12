@@ -256,9 +256,14 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleInvalidDraftItem(InvalidDraftItemException ex,
                                                                 HttpServletRequest request) {
         return buildResponse(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), request.getRequestURI(),
-                Map.of("code", "INVALID_DRAFT_ITEM", "reason", ex.getReason()));
+                draftItemDetails(ex));
     }
 
+    private static Map<String, Object> draftItemDetails(InvalidDraftItemException ex) {
+        if (ex.getItemIds().isEmpty()) return Map.of("code", "INVALID_DRAFT_ITEM", "reason", ex.getReason());
+        return Map.of("code", "INVALID_DRAFT_ITEM", "reason", ex.getReason(), "items", ex.getItemIds().stream()
+                .map(id -> Map.of("itemId", id.toString(), "reason", ex.getReason())).toList());
+    }
     @ExceptionHandler(UnknownErrorCodeException.class)
     public ResponseEntity<ErrorResponse> handleUnknownErrorCode(UnknownErrorCodeException ex,
                                                                 HttpServletRequest request) {

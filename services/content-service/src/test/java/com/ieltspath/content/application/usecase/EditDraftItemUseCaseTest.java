@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ieltspath.content.application.command.QuestionDraftItemPatch;
 import com.ieltspath.content.application.command.QuestionDraftRequest;
-import com.ieltspath.content.application.port.QuestionStemReader;
 import com.ieltspath.content.application.result.SectionQuestionRules;
 import com.ieltspath.content.domain.aggregate.AiDraft;
 import com.ieltspath.content.domain.aggregate.ErrorType;
@@ -46,7 +45,8 @@ class EditDraftItemUseCaseTest {
     private final UUID kpId = UUID.randomUUID();
     private List<String> existingStems = List.of("The stem already in the bank");
 
-    private final QuestionStemReader stems = id -> existingStems;
+    private final com.ieltspath.content.application.port.FakeQuestionStemReader stems =
+            new com.ieltspath.content.application.port.FakeQuestionStemReader(id -> existingStems);
 
     @BeforeEach
     void setUp() {
@@ -150,6 +150,24 @@ class EditDraftItemUseCaseTest {
         assertEquals("DUPLICATE_IN_SECTION", failure.getReason());
     }
 
+    @Test
+    void theErrorCodeOfAWrongOptionOfASourceQuestionMustBeAnApprovedOne() throws Exception {
+        var source = new QuestionDraftRequest.Source("PASSAGE", SOURCE, "hash");
+        AiDraft draft = draft(QuestionType.MULTIPLE_CHOICE, DraftStatus.READY, CHOICE_ITEMS);
+        AiDraft fromSource = new AiDraft(draft.getId(), DraftKind.QUESTIONS, DraftStatus.READY, author,
+                json.writeValueAsString(new QuestionDraftRequest(kpId, QuestionType.MULTIPLE_CHOICE, 2, QuestionDifficulty.MEDIUM, null,
+                        UUID.randomUUID(), null, UUID.randomUUID(), source)), draft.getResultJson(), null, "m", "SOURCE-QUESTIONS-v4",
+                Instant.now(), Instant.now(), Instant.now(), null, null, null);
+        when(drafts.findByIdForUpdate(draft.getId())).thenReturn(Optional.of(fromSource));
+
+        assertEquals("UNKNOWN_ERROR_CODE", assertThrows(InvalidDraftItemException.class, () -> useCase().edit(author, draft.getId(), 0,
+                new QuestionDraftItemPatch(null, null, null, null, Map.of("B", "MADE_UP"), null))).getReason());
+        assertEquals("DISTRACTOR_NOT_A_WRONG_OPTION", assertThrows(InvalidDraftItemException.class, () -> useCase().edit(author, draft.getId(), 0,
+                new QuestionDraftItemPatch(null, null, null, null, Map.of("A", "PARAPHRASE_TRAP"), null))).getReason());
+        useCase().edit(author, draft.getId(), 0, new QuestionDraftItemPatch(null, null, null, "B", Map.of("A", "PARAPHRASE_TRAP"), null));
+        assertEquals("PARAPHRASE_TRAP", resultOf(fromSource).path("items").get(0).path("answerSpec").path("distractors").path("A").asText());
+    }
+
     private JsonNode resultOf(AiDraft draft) throws Exception {
         return json.readTree(draft.getResultJson());
     }
@@ -223,8 +241,12 @@ class EditDraftItemUseCaseTest {
         assertEquals("DUPLICATE_STEM", assertThrows(InvalidDraftItemException.class, () -> useCase().edit(author,
                 draft.getId(), 0, new QuestionDraftItemPatch("the stem  ALREADY in the bank", null, null, null, null,
                         null))).getReason());
+        // The other item answers "q": with that answer its stem repeats, with another one it asks something else.
         assertEquals("DUPLICATE_STEM", assertThrows(InvalidDraftItemException.class, () -> useCase().edit(author,
-                draft.getId(), 0, new QuestionDraftItemPatch(" second ", null, null, null, null, null))).getReason());
+                draft.getId(), 0, new QuestionDraftItemPatch(" second ", null, List.of(
+                        new QuestionDraftItemPatch.Option("A", "q"), new QuestionDraftItemPatch.Option("B", "y")),
+                        null, null, null))).getReason());
+        useCase().edit(author, draft.getId(), 0, new QuestionDraftItemPatch(" second ", null, null, null, null, null));
 
         useCase().edit(author, draft.getId(), 0, new QuestionDraftItemPatch("First", "Better explanation", null, null,
                 null, null));

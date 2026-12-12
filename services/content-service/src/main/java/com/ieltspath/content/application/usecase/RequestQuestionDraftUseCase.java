@@ -8,6 +8,8 @@ import com.ieltspath.content.application.port.LessonSourceStore;
 import com.ieltspath.content.application.port.QuestionDraftLimits;
 import com.ieltspath.content.application.result.LessonSourceRules;
 import com.ieltspath.content.application.service.QuestionDraftValidator;
+import com.ieltspath.content.application.service.ShortWritingDrafts;
+import com.ieltspath.content.domain.vo.Skill;
 import com.ieltspath.content.application.service.QuestionSourcePolicy;
 import com.ieltspath.content.application.service.SourceText;
 import com.ieltspath.content.domain.aggregate.AiDraft;
@@ -29,6 +31,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.Map;
 import java.util.UUID;
+import java.util.Objects;
+import java.util.List;
+import java.util.Comparator;
+import java.util.Collection;
 
 /** Validates an author's request for question drafts, then queues it against the author's allowance. */
 @Service
@@ -77,10 +83,16 @@ public class RequestQuestionDraftUseCase {
         if (point.getStatus() != ContentStatus.ACTIVE) {
             throw new InvalidContentStateException("Điểm kiến thức đang ngừng dùng");
         }
-        if (request.questionType() == null || !QuestionDraftValidator.supports(request.questionType())) {
+        boolean writing = request.questionType() == QuestionType.ESSAY;
+        if (request.questionType() == null || (!writing && !QuestionDraftValidator.supports(request.questionType()))) {
             throw new IllegalArgumentException("AI chưa viết được loại câu hỏi này");
         }
         QuestionDraftRequest.Source source = null;
+        QuestionDraftRequest.ShortWriting shortWriting = null;
+        Skill lessonSkill = null;
+        if (writing && request.lessonId() == null) {
+            throw new IllegalArgumentException("Đề viết ngắn chỉ sinh được trong một bài học.");
+        }
         if (request.lessonId() != null) {
             if (lessons == null) throw new IllegalArgumentException("Không thể sinh câu hỏi cho bài học.");
             var lesson = lessons.lockAndFindById(request.lessonId())
@@ -95,10 +107,13 @@ public class RequestQuestionDraftUseCase {
             if (open.isPresent()) throw new SectionDraftException(Kind.CONFLICT, "LESSON_DRAFT_OPEN",
                     "Bài học đã có một lượt sinh câu hỏi đang mở.", Map.of("draftId", open.get().getId()));
             source = sourceOf(point, request);
+            lessonSkill = lessons.courseTopicSkillForLesson(lesson.getId()).orElse(null);
+            if (writing) shortWriting = shortWriting(point, request, lesson.getKnowledgePointIds());
         } else if (request.blockId() != null) {
             throw new IllegalArgumentException("Cần chọn bài học cho khối bài tập.");
         }
-        int maxItems = source == null ? limits.maxItemsPerRequest() : sourceRules.maxCount();
+        int maxItems = writing ? ShortWritingDrafts.MAX_COUNT
+                : source == null ? limits.maxItemsPerRequest() : sourceRules.maxCount();
         if (request.count() < 1 || request.count() > maxItems) {
             throw new IllegalArgumentException("Số câu phải từ 1 đến " + maxItems);
         }
@@ -112,8 +127,31 @@ public class RequestQuestionDraftUseCase {
         }
         QuestionDraftRequest normalized = new QuestionDraftRequest(request.knowledgePointId(), request.questionType(),
                 request.count(), com.ieltspath.content.domain.vo.QuestionDifficulty.MEDIUM, request.instructions(),
-                request.lessonId(), request.blockId(), source == null ? null : request.sourceAssetId(), source);
+                request.lessonId(), request.blockId(), source == null ? null : request.sourceAssetId(), source,
+                shortWriting, lessonSkill);
         return start.execute(author, DraftKind.QUESTIONS, body(normalized), limits.dailyLimit());
+    }
+
+    /** The settings the author chose, with the active points of the lesson a checklist item may prove. */
+    private QuestionDraftRequest.ShortWriting shortWriting(KnowledgePoint point, QuestionDraftRequest request,
+                                                           Collection<UUID> lessonPointIds) {
+        if (!ShortWritingDrafts.allowedFor(point)) {
+            throw new IllegalArgumentException("Chỉ điểm kiến thức kỹ năng Viết (không phải ngữ pháp, từ vựng) mới sinh được đề viết ngắn.");
+        }
+        var chosen = request.shortWriting();
+        if (chosen == null || !ShortWritingDrafts.FORMATS.contains(Objects.toString(chosen.format(), ""))) {
+            throw new IllegalArgumentException("Cần chọn dạng bài viết ngắn.");
+        }
+        if (chosen.minWords() == null || chosen.maxWords() == null || chosen.minWords() < 1
+                || chosen.maxWords() < chosen.minWords()) {
+            throw new IllegalArgumentException("Số từ tối thiểu phải từ 1 và không lớn hơn số từ tối đa.");
+        }
+        List<QuestionDraftRequest.ShortWriting.Point> allowed = knowledgePoints.findByIds(lessonPointIds).stream()
+                .filter(known -> known.getStatus() == ContentStatus.ACTIVE)
+                .sorted(Comparator.comparing(KnowledgePoint::getCode))
+                .map(known -> new QuestionDraftRequest.ShortWriting.Point(known.getId(), known.getCode(), known.getName()))
+                .toList();
+        return new QuestionDraftRequest.ShortWriting(chosen.format(), chosen.minWords(), chosen.maxWords(), allowed);
     }
 
     /**

@@ -17,7 +17,11 @@ import java.util.UUID;
 public class JdbcLessonSourceStore implements LessonSourceStore {
 
     private static final String SOURCES = """
-            SELECT b.id AS block_id, b.sort_order, a.id AS asset_id, a.asset_type, a.text_content
+            SELECT b.id AS block_id, b.sort_order, a.id AS asset_id, a.asset_type, a.text_content,
+                   ARRAY(SELECT tied.knowledge_point_id FROM lesson_block_knowledge_points tied
+                         JOIN lesson_knowledge_points taught ON taught.knowledge_point_id = tied.knowledge_point_id
+                              AND taught.lesson_id = b.lesson_id
+                         WHERE tied.block_id = b.id ORDER BY tied.knowledge_point_id) AS knowledge_point_ids
             FROM lesson_blocks b
             JOIN content_assets a ON a.id = b.asset_id
             WHERE b.lesson_id = :lesson AND b.block_type = 'ASSET' AND a.asset_type IN ('PASSAGE', 'AUDIO')
@@ -65,9 +69,21 @@ public class JdbcLessonSourceStore implements LessonSourceStore {
         return id;
     }
 
+    @Override
+    public UUID createAudio(String mediaReference, int durationSeconds, String transcript) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO content_assets (id, asset_type, text_content, media_reference, duration_seconds,
+                                            validation_status)
+                VALUES (:id, 'AUDIO', :transcript, :reference, :duration, 'VALID')
+                """, new MapSqlParameterSource("id", id).addValue("transcript", transcript)
+                .addValue("reference", mediaReference).addValue("duration", durationSeconds));
+        return id;
+    }
+
     private static Source map(ResultSet rs, int row) throws SQLException {
         return new Source(rs.getObject("asset_id", UUID.class), rs.getObject("block_id", UUID.class),
                 rs.getInt("sort_order"), "AUDIO".equals(rs.getString("asset_type")) ? "TRANSCRIPT" : "PASSAGE",
-                rs.getString("text_content"));
+                rs.getString("text_content"), List.of((UUID[]) rs.getArray("knowledge_point_ids").getArray()));
     }
 }
