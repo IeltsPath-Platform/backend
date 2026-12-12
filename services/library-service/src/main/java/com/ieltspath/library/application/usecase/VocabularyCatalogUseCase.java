@@ -183,6 +183,25 @@ public class VocabularyCatalogUseCase {
         store.replaceSetItems(setId, members);
     }
 
+    @Transactional
+    public void addSetItem(UUID setId, UUID senseId) {
+        if (!store.lockSet(setId) || store.countExistingSenses(List.of(senseId)) != 1) {
+            throw new ResourceNotFoundException();
+        }
+        if (store.countSetItems(setId) >= CatalogLimits.MAX_SENSES_PER_SET) {
+            throw new InvalidDataException("Bộ từ đã đủ " + CatalogLimits.MAX_SENSES_PER_SET + " nghĩa, hãy xóa bớt trước khi thêm");
+        }
+        store.addSetItem(setId, senseId);
+    }
+
+    @Transactional
+    public void removeSetItem(UUID setId, UUID senseId) {
+        if (!store.lockSet(setId)) {
+            throw new ResourceNotFoundException();
+        }
+        store.removeSetItem(setId, senseId);
+    }
+
     private <T, R> List<R> replaceChildren(UUID senseId, List<T> values, Function<List<T>, List<R>> replace) {
         List<T> entries = CatalogLimits.requireChildren(values);
         if (!store.lockSense(senseId)) {

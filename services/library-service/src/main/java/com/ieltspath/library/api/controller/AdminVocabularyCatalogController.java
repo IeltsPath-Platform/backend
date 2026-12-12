@@ -195,4 +195,18 @@ public class AdminVocabularyCatalogController {
                                 @RequestBody @NotNull @Size(max = CatalogLimits.MAX_SENSES_PER_SET) List<@NotNull UUID> senseIds) {
         catalog.replaceSetItems(id, senseIds);
     }
+
+    /** Adds one meaning at the end of the set; adding a meaning already in the set changes nothing. */
+    @PostMapping("/sets/{id}/items/{senseId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void addSetItem(@PathVariable UUID id, @PathVariable UUID senseId) {
+        catalog.addSetItem(id, senseId);
+    }
+
+    /** Removes one meaning from the set and leaves every other member untouched. */
+    @DeleteMapping("/sets/{id}/items/{senseId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeSetItem(@PathVariable UUID id, @PathVariable UUID senseId) {
+        catalog.removeSetItem(id, senseId);
+    }
 }

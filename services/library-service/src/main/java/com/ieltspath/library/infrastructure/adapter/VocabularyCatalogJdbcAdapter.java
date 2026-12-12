@@ -484,6 +484,24 @@ public class VocabularyCatalogJdbcAdapter implements VocabularyCatalogStore {
     }
 
     @Override
+    public int countSetItems(UUID setId) {
+        Integer count = jdbc.queryForObject("SELECT count(*) FROM vocabulary_set_items WHERE set_id=:id", Map.of("id", setId), Integer.class);
+        return count == null ? 0 : count;
+    }
+
+    @Override
+    public boolean addSetItem(UUID setId, UUID senseId) {
+        return jdbc.update("INSERT INTO vocabulary_set_items(set_id, sense_id, sort_order) "
+                + "SELECT :id, :sense, coalesce(max(sort_order) + 1, 0) FROM vocabulary_set_items WHERE set_id=:id "
+                + "ON CONFLICT DO NOTHING", Map.of("id", setId, "sense", senseId)) > 0;
+    }
+
+    @Override
+    public void removeSetItem(UUID setId, UUID senseId) {
+        jdbc.update("DELETE FROM vocabulary_set_items WHERE set_id=:id AND sense_id=:sense", Map.of("id", setId, "sense", senseId));
+    }
+
+    @Override
     public void replaceSetItems(UUID setId, List<UUID> senseIds) {
         jdbc.update("DELETE FROM vocabulary_set_items WHERE set_id=:id", Map.of("id", setId));
         if (senseIds.isEmpty()) {
