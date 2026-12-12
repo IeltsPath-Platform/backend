@@ -4,6 +4,7 @@ import com.ieltspath.commonsecurity.currentuser.CurrentUserProvider;
 import com.ieltspath.content.api.dto.request.QuestionDraftRequests;
 import com.ieltspath.content.api.dto.response.AiDraftResponse;
 import com.ieltspath.content.application.command.QuestionDraftRequest;
+import com.ieltspath.content.domain.vo.QuestionType;
 import com.ieltspath.content.application.usecase.ApproveQuestionDraftUseCase;
 import com.ieltspath.content.application.usecase.EditDraftItemUseCase;
 import com.ieltspath.content.application.usecase.LessonQuestionDraftDetailUseCase;
@@ -53,7 +54,9 @@ public class QuestionDraftController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public AiDraftResponse requestQuestions(@Valid @RequestBody QuestionDraftRequests.Request body) {
         QuestionDraftRequest command = new QuestionDraftRequest(body.knowledgePointId(), body.questionType(),
-                body.count(), body.difficulty(), body.instructions(), body.lessonId(), body.blockId(), body.sourceAssetId(), null);
+                body.count(), body.difficulty(), body.instructions(), body.lessonId(), body.blockId(), body.sourceAssetId(), null,
+                body.questionType() != QuestionType.ESSAY ? null
+                        : new QuestionDraftRequest.ShortWriting(body.format(), body.minWords(), body.maxWords(), null), null);
         return AiDraftResponse.from(request.execute(currentUser.requireUserId(), command), json);
     }
 

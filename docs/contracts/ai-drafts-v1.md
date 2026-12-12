@@ -55,7 +55,11 @@ approved as before. A `COURSE` draft that was still `QUEUED` when the generator 
 
 Questions of a test section and questions of a Reading or Listening point of a lesson are written from a passage or a
 transcript. The model gets the text and the author's notes as one JSON data object, which the prompt names untrusted. Prompt
-version `SOURCE-QUESTIONS-v4` is stored with every such draft.
+version `SOURCE-QUESTIONS-v6` is stored with every such draft.
+
+Models tend to put every correct option first, so the service moves the correct option of a multiple choice question to
+spread the answers over the letters; its error codes move with their options. A question whose explanation names one of
+the two letters that would trade places, or with an option such as "None of the above", keeps the order it was written in.
 
 Rules a question must pass when it is written (a rejected one is listed in `result.rejected` with its reason):
 
@@ -64,7 +68,8 @@ Rules a question must pass when it is written (a rejected one is listed in `resu
 | `EVIDENCE_NOT_IN_SOURCE` | The `evidence` quote is missing, has fewer than 3 words, or is not in the source (letter case, punctuation and spacing do not matter). A `NOT_GIVEN` answer needs and keeps no quote. |
 | `BAD_OPTION_COUNT` | A multiple choice question has not 4 options (Reading) or 3 (Listening). |
 | `ANSWER_TOO_LONG` | A typed answer has more than `max-answer-words` words; one number does not count. |
-| `DUPLICATE_IN_SECTION:n`, `DUPLICATE_IN_DRAFT` | The stem is almost the same as question `n` of the section (or as an earlier question of this draft), or similar (`same-answer-threshold`) and with the same answer. A true/false/not-given question is only compared by stem. |
+| `DUPLICATE_IN_SECTION:n`, `DUPLICATE_IN_DRAFT` | The question repeats question `n` of the section, or an earlier question of this draft. A similar stem (`same-answer-threshold`) with the same answer repeats; so does an almost identical stem (`duplicate-threshold`), except for multiple choice, which also needs the same answer unless one side has none to read. A true/false/not-given question is only compared by stem, at `duplicate-threshold`. |
+| `DUPLICATE_STEM` | The bank of the knowledge point the question names already asks it: stem at `duplicate-threshold` **and** the same answer (true/false/not-given: stem only). A question without a knowledge point is not compared with the bank. A question removed from a section stays in the bank and still counts. |
 | `ANSWER_NOT_IN_SOURCE`, `ANSWER_IN_STEM`, `BAD_BLANK`, `COPIED_FROM_SOURCE`, `BAD_TFNG_OPTIONS`, `DUPLICATE_OPTIONS`, `DUPLICATE_ANSWER`, `BAD_STEM` | As before. |
 
 An item keeps `evidence` (the quote) and `knowledgePointId`. Editing an item re-runs the rules of the table except the evidence
@@ -122,7 +127,7 @@ The source must contain at least 80 words and at most 20,000 characters. An auth
 `409` with `details.code = "SECTION_DRAFT_OPEN"` and `details.draftId`. A request with an unsupported section or type returns `400`;
 missing/short/long sources return `422` with `SECTION_SOURCE_REQUIRED`, `SECTION_SOURCE_TOO_SHORT` or `SECTION_SOURCE_TOO_LONG`.
 Approving after a source change requires `acceptSourceChange: true`; deleted sources are always refused. Revision conflicts return `409 DRAFT_CHANGED`.
-Review validation errors return `422 INVALID_DRAFT_ITEM`; collisions with questions added after generation return `409 DRAFT_ITEMS_DUPLICATED`.
+Review validation errors return `422 INVALID_DRAFT_ITEM`; collisions with questions added after generation return `409 DRAFT_ITEMS_DUPLICATED`. A repeat of the bank is one of the `422` item reasons (`DUPLICATE_STEM`).
 
 ## Configuration
 

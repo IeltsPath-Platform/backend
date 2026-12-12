@@ -127,7 +127,8 @@ class ApproveLessonSourceQuestionDraftUseCaseTest {
 
     private ApproveQuestionDraftUseCase approve() {
         return new ApproveQuestionDraftUseCase(drafts, create, addVersion, json,
-                Clock.fixed(Instant.parse("2026-12-11T00:00:00Z"), ZoneOffset.UTC), lessons, questions, stems, points, sources);
+                Clock.fixed(Instant.parse("2026-12-11T00:00:00Z"), ZoneOffset.UTC), lessons, questions, stems, points, sources,
+                new com.ieltspath.content.application.result.SectionQuestionRules(80, 20_000, 10, .8, .5, 3, 12, 400, 20));
     }
 
     private static List<UUID> orderOf(Lesson lesson) {

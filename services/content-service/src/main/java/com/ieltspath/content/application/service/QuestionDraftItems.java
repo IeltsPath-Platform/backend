@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ieltspath.content.domain.vo.QuestionDifficulty;
 import com.ieltspath.content.domain.vo.QuestionType;
 
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -32,6 +33,13 @@ public final class QuestionDraftItems {
         item.put("stem", candidate.path("stem").asText().trim());
         item.put("explanation", candidate.path("explanation").asText().trim());
         item.put("difficulty", difficulty.name());
+        if (type == QuestionType.ESSAY) {
+            String hint = candidate.path("hint").asText("").trim();
+            if (!hint.isEmpty()) item.put("hint", hint);
+            item.set("options", NODES.arrayNode());
+            item.set("answerSpec", ShortWritingDrafts.spec(candidate));
+            return item;
+        }
         JsonNode point = candidate.get("knowledgePointId");
         if (point != null && point.isTextual() && !point.asText().isBlank()) item.put("knowledgePointId", point.asText());
         JsonNode evidence = candidate.get("evidence");
@@ -73,6 +81,10 @@ public final class QuestionDraftItems {
         if (answerSpec.has("correct")) candidate.set("correct", answerSpec.get("correct"));
         if (answerSpec.has("distractors")) candidate.set("distractors", answerSpec.get("distractors"));
         if (answerSpec.has("accepted")) candidate.set("accepted", answerSpec.get("accepted"));
+        if (item.path("hint").isTextual()) candidate.put("hint", item.get("hint").asText());
+        for (String field : List.of("format", "minWords", "maxWords", "chartFacts", "checklist")) {
+            if (answerSpec.has(field)) candidate.set(field, answerSpec.get(field).deepCopy());
+        }
         if (item.path("evidence").isTextual()) candidate.put("evidence", item.get("evidence").asText());
         if (item.path("knowledgePointId").isTextual()) candidate.put("knowledgePointId", item.get("knowledgePointId").asText());
         return candidate;

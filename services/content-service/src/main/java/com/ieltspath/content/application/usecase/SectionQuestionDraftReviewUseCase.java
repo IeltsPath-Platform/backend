@@ -9,6 +9,7 @@ import com.ieltspath.content.application.command.AddQuestionVersionCommand;
 import com.ieltspath.content.application.command.CreateQuestionCommand;
 import com.ieltspath.content.application.exception.SectionDraftException;
 import com.ieltspath.content.application.port.LearningContentReader;
+import com.ieltspath.content.application.port.QuestionStemReader;
 import com.ieltspath.content.application.result.PackageVersionContentResult;
 import com.ieltspath.content.application.result.QuestionResult;
 import com.ieltspath.content.application.result.SectionQuestionDraftDetail;
@@ -16,6 +17,7 @@ import com.ieltspath.content.application.result.SectionQuestionRules;
 import com.ieltspath.content.application.port.SectionKnowledgePointReader;
 import com.ieltspath.content.application.service.KnownQuestion;
 import com.ieltspath.content.application.service.QuestionDraftItems;
+import com.ieltspath.content.application.service.QuestionDuplicates;
 import com.ieltspath.content.application.service.SectionQuestionChecks;
 import com.ieltspath.content.domain.aggregate.AiDraft;
 import com.ieltspath.content.domain.aggregate.ContentPackage;
@@ -51,15 +53,18 @@ public class SectionQuestionDraftReviewUseCase {
     private final SectionQuestionRules rules;
     private final java.time.Clock clock;
     private final SectionKnowledgePointReader knowledgePoints;
+    private final QuestionStemReader stems;
 
     public SectionQuestionDraftReviewUseCase(AiDraftRepository drafts, ContentPackageRepository packages,
             LearningContentReader content, CreateQuestionUseCase createQuestion, AddQuestionVersionUseCase addVersion,
             AddSectionQuestionUseCase addToSection, QuestionRepository questions, ObjectMapper json,
-            SectionQuestionRules rules, java.time.Clock clock, SectionKnowledgePointReader knowledgePoints) {
+            SectionQuestionRules rules, java.time.Clock clock, SectionKnowledgePointReader knowledgePoints,
+            QuestionStemReader stems) {
         this.drafts = drafts; this.packages = packages; this.content = content; this.createQuestion = createQuestion;
         this.addVersion = addVersion; this.addToSection = addToSection; this.questions = questions;
         this.json = json; this.rules = rules; this.clock = clock;
         this.knowledgePoints = knowledgePoints;
+        this.stems = stems;
     }
 
     @Transactional(readOnly = true)
@@ -134,6 +139,12 @@ public class SectionQuestionDraftReviewUseCase {
         String reason = onlyThePoint ? null : SectionQuestionChecks.reason(candidate, request.questionType(), source,
                 currentSectionQuestions(request), others, rules.duplicateThreshold(), rules.sameAnswerThreshold(),
                 rules.maxAnswerWords(), rules.maxCopiedWords(), rules.maxStemChars());
+        String point = chosenPoint != null ? chosenPoint.toString()
+                : pointPatch != null ? "" : stored.path("knowledgePointId").asText("");
+        if (reason == null && !onlyThePoint && !point.isEmpty()
+                && repeatsBank(candidate, request, point, bankOf(Set.of(UUID.fromString(point))))) {
+            reason = "DUPLICATE_STEM";
+        }
         if (reason != null) throw sectionError(Kind.REJECTED, "INVALID_DRAFT_ITEM",
                 "Câu hỏi chưa hợp lệ.", Map.of("reason", cleanReason(reason)));
         copyCandidate(stored, candidate);
@@ -193,6 +204,9 @@ public class SectionQuestionDraftReviewUseCase {
         List<KnownQuestion> selectedQuestions = new ArrayList<>();
         Set<UUID> eligiblePoints = knowledgePoints.eligible(request.packageId(), request.skill()).stream()
                 .map(SectionKnowledgePointReader.Point::id).collect(Collectors.toSet());
+        Map<UUID, List<KnownQuestion>> banked = bankOf(itemIds.stream()
+                .map(itemId -> byId.get(itemId).path("knowledgePointId").asText("")).filter(point -> !point.isEmpty())
+                .map(UUID::fromString).collect(Collectors.toSet()));
         for (UUID itemId : itemIds) {
             JsonNode item = byId.get(itemId);
             JsonNode candidate = QuestionDraftItems.toCandidate(item);
@@ -201,6 +215,7 @@ public class SectionQuestionDraftReviewUseCase {
                     rules.maxCopiedWords(), rules.maxStemChars());
             String pointId = item.path("knowledgePointId").asText("");
             if (reason == null && !pointId.isEmpty() && !eligiblePoints.contains(UUID.fromString(pointId))) reason = "KNOWLEDGE_POINT_UNAVAILABLE";
+            if (reason == null && !pointId.isEmpty() && repeatsBank(candidate, request, pointId, banked)) reason = "DUPLICATE_STEM";
             if (reason != null && reason.startsWith("DUPLICATE_IN_SECTION:")) duplicateItems.add(Map.of("itemId", itemId, "with", Integer.parseInt(reason.substring(reason.indexOf(':') + 1))));
             else if (reason != null) invalidItems.add(Map.of("itemId", itemId, "reason", reason));
             else selectedQuestions.add(KnownQuestion.ofCandidate(candidate));
@@ -243,6 +258,17 @@ public class SectionQuestionDraftReviewUseCase {
             // falls through to the same refusal as a point that is not offered
         }
         throw sectionError(Kind.REJECTED, "INVALID_DRAFT_ITEM", "Câu hỏi chưa hợp lệ.", Map.of("reason", "KNOWLEDGE_POINT_UNAVAILABLE"));
+    }
+
+    private Map<UUID, List<KnownQuestion>> bankOf(Set<UUID> points) {
+        return points.isEmpty() ? Map.of() : QuestionDuplicates.knownByPoint(stems.questionsOf(points));
+    }
+
+    /** Whether the bank of the point the question practises already asks it. */
+    private boolean repeatsBank(JsonNode candidate, RequestSectionQuestionDraftUseCase.StoredRequest request,
+                                String point, Map<UUID, List<KnownQuestion>> banked) {
+        return QuestionDuplicates.inBank(KnownQuestion.ofCandidate(candidate),
+                banked.getOrDefault(UUID.fromString(point), List.of()), request.questionType(), rules.duplicateThreshold());
     }
 
     private AiDraft alreadyApproved(AiDraft draft, ObjectNode result, List<UUID> itemIds) {

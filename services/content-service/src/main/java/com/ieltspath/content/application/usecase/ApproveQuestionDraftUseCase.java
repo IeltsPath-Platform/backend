@@ -10,6 +10,10 @@ import com.ieltspath.content.application.command.AddQuestionVersionCommand;
 import com.ieltspath.content.application.command.CreateQuestionCommand;
 import com.ieltspath.content.application.command.QuestionDraftRequest;
 import com.ieltspath.content.application.port.LessonSourceStore;
+import com.ieltspath.content.application.result.SectionQuestionRules;
+import com.ieltspath.content.application.service.KnownQuestion;
+import com.ieltspath.content.application.service.QuestionDraftItems;
+import com.ieltspath.content.application.service.QuestionDuplicates;
 import com.ieltspath.content.application.result.QuestionResult;
 import com.ieltspath.content.application.service.SourceText;
 import com.ieltspath.content.domain.aggregate.AiDraft;
@@ -25,7 +29,11 @@ import com.ieltspath.content.application.exception.SectionDraftException;
 import com.ieltspath.content.domain.aggregate.Lesson;
 import com.ieltspath.content.domain.aggregate.LessonBlock;
 import com.ieltspath.content.domain.aggregate.Question;
+import com.ieltspath.content.application.service.QuestionSimilarity;
+import com.ieltspath.content.application.service.ShortWritingDrafts;
+import com.ieltspath.content.domain.exception.InvalidDraftItemException;
 import com.ieltspath.content.domain.vo.BlockType;
+import com.ieltspath.content.domain.vo.QuestionType;
 import com.ieltspath.content.domain.vo.LessonStatus;
 import com.ieltspath.content.domain.vo.Skill;
 import com.ieltspath.content.domain.vo.DraftKind;
@@ -61,13 +69,15 @@ public class ApproveQuestionDraftUseCase {
     private final com.ieltspath.content.application.port.QuestionStemReader stems;
     private final KnowledgePointRepository knowledgePoints;
     private final LessonSourceStore sources;
+    private final SectionQuestionRules sourceRules;
 
     @Autowired
     public ApproveQuestionDraftUseCase(AiDraftRepository drafts, CreateQuestionUseCase createQuestion,
                                        AddQuestionVersionUseCase addVersion, ObjectMapper json, Clock clock,
                                        LessonAuthoringRepository lessons, QuestionRepository questions,
                                        com.ieltspath.content.application.port.QuestionStemReader stems,
-                                       KnowledgePointRepository knowledgePoints, LessonSourceStore sources) {
+                                       KnowledgePointRepository knowledgePoints, LessonSourceStore sources,
+                                       SectionQuestionRules sourceRules) {
         this.drafts = drafts;
         this.createQuestion = createQuestion;
         this.addVersion = addVersion;
@@ -78,6 +88,7 @@ public class ApproveQuestionDraftUseCase {
         this.stems = stems;
         this.knowledgePoints = knowledgePoints;
         this.sources = sources;
+        this.sourceRules = sourceRules;
     }
 
     public ApproveQuestionDraftUseCase(AiDraftRepository drafts, CreateQuestionUseCase createQuestion,
@@ -85,12 +96,12 @@ public class ApproveQuestionDraftUseCase {
                                        LessonAuthoringRepository lessons, QuestionRepository questions,
                                        com.ieltspath.content.application.port.QuestionStemReader stems,
                                        KnowledgePointRepository knowledgePoints) {
-        this(drafts, createQuestion, addVersion, json, clock, lessons, questions, stems, knowledgePoints, null);
+        this(drafts, createQuestion, addVersion, json, clock, lessons, questions, stems, knowledgePoints, null, null);
     }
 
     public ApproveQuestionDraftUseCase(AiDraftRepository drafts, CreateQuestionUseCase createQuestion,
                                        AddQuestionVersionUseCase addVersion, ObjectMapper json, Clock clock) {
-        this(drafts, createQuestion, addVersion, json, clock, null, null, null, null, null);
+        this(drafts, createQuestion, addVersion, json, clock, null, null, null, null, null, null);
     }
 
     public AiDraft execute(UUID reviewer, UUID draftId, List<Integer> itemIndexes) {
@@ -159,6 +170,7 @@ public class ApproveQuestionDraftUseCase {
 
         QuestionDraftRequest request = readRequest(draft);
         if (lesson == null) {
+            requireNewQuestions(request, byId, itemIds);
             ObjectNode approved = json.createObjectNode();
             for (UUID itemId : itemIds) {
                 createFrom(byId.get(itemId), request, draftId, indexOfItem(items, itemId));
@@ -191,35 +203,38 @@ public class ApproveQuestionDraftUseCase {
         Skill skill = lessons.courseTopicSkillForLesson(lesson.getId()).orElse(null);
         if (skill == null || skill == Skill.ALL) skill = lessons.knowledgePointSkills(List.of(request.knowledgePointId())).get(request.knowledgePointId());
         if (skill == Skill.ALL) skill = null;
-        List<String> existingStems = stems.stemsOf(request.knowledgePointId());
-        for (UUID itemId : itemIds) {
-            JsonNode item = byId.get(itemId);
-            String stem = item.path("stem").asText();
-            if (existingStems.stream().anyMatch(existing -> com.ieltspath.content.application.service.QuestionSimilarity.jaccard(stem, existing) >= 0.78))
-                throw new InvalidContentStateException("Một số câu đã trùng với câu đang có tại điểm kiến thức.");
-            existingStems = new ArrayList<>(existingStems); existingStems.add(stem);
-        }
+        requireNewQuestions(request, byId, itemIds);
+        boolean writing = request.questionType() == QuestionType.ESSAY;
         List<UUID> versionIds = new ArrayList<>();
         for (UUID itemId : itemIds) {
             JsonNode item = byId.get(itemId);
             QuestionResult created = createQuestion.execute(new CreateQuestionCommand(request.questionType(), skill, null,
                     QuestionPurpose.LEARNING, "ai-" + draftId + "-" + itemId));
             addVersion.execute(new AddQuestionVersionCommand(created.id(), 1, item.path("stem").asText(), options(item),
-                    item.path("answerSpec").toString(), item.path("explanation").asText(), null, request.difficulty(),
-                    List.of(new AddQuestionVersionCommand.KnowledgePointInput(null, request.knowledgePointId(), BigDecimal.ONE))));
+                    item.path("answerSpec").toString(), item.path("explanation").asText(),
+                    item.path("hint").asText(null), request.difficulty(),
+                    writing ? checklistPoints(item, request, lesson)
+                            : List.of(new AddQuestionVersionCommand.KnowledgePointInput(null, request.knowledgePointId(), BigDecimal.ONE))));
             Question saved = questions.findById(created.id()).orElseThrow();
             versionIds.add(saved.getVersions().getLast().getId());
         }
-        List<UUID> allVersions = new ArrayList<>(target == null ? List.of() : target.getQuestionVersionIds());
-        allVersions.addAll(versionIds);
-        if (target == null) {
-            int order = lesson.getBlocks().stream().mapToInt(LessonBlock::getSortOrder).max().orElse(-1) + 1;
-            LessonBlock created = LessonBlock.create(lesson.getId(), BlockType.EXERCISE, order, null, null, List.of(), allVersions, List.of());
-            // Questions written from a source sit right below it: a learner reads a question beside the nearest asset above it.
-            if (source != null) lesson.addExerciseAfter(source.blockId(), created);
-            else lesson.addBlock(created);
+        if (writing) {
+            // A writing block holds exactly one question, so each prompt gets a block of its own.
+            target = null;
+            for (UUID versionId : versionIds) addExerciseBlock(lesson, List.of(versionId));
         } else {
-            target.update(null, null, null, List.of(), allVersions, List.of());
+            // Objective questions never join a writing block, which would leave the lesson unpublishable.
+            if (target != null && sources != null && sources.essayBlockIds(lesson.getId()).contains(target.getId())) target = null;
+            List<UUID> allVersions = new ArrayList<>(target == null ? List.of() : target.getQuestionVersionIds());
+            allVersions.addAll(versionIds);
+            if (target != null) {
+                target.update(null, null, null, List.of(), allVersions, List.of());
+            } else if (source != null) {
+                // Questions written from a source sit right below it: a learner reads a question beside the nearest asset above it.
+                lesson.addExerciseAfter(source.blockId(), exerciseBlock(lesson, allVersions));
+            } else {
+                addExerciseBlock(lesson, allVersions);
+            }
         }
         if (!lessons.questionVersionsOwnedElsewhere(target == null ? null : target.getId(), versionIds).isEmpty())
             throw new InvalidContentStateException("Một số câu hỏi đã được dùng ở nơi khác.");
@@ -230,6 +245,63 @@ public class ApproveQuestionDraftUseCase {
         draft.replaceResult(write(result));
         draft.approve(reviewer, clock.instant());
         return drafts.save(draft);
+    }
+
+    /**
+     * The bank may have gained the same question since the draft was written. Every chosen item that repeats one, or an
+     * item chosen before it, is named and nothing is created.
+     */
+    private void requireNewQuestions(QuestionDraftRequest request, java.util.Map<UUID, JsonNode> byId, List<UUID> itemIds) {
+        boolean writing = request.questionType() == QuestionType.ESSAY && request.shortWriting() != null;
+        List<String> writingStems = writing && stems != null
+                ? new ArrayList<>(ShortWritingDrafts.existingStems(stems, request)) : new ArrayList<>();
+        List<KnownQuestion> known = !writing && stems != null
+                ? QuestionDuplicates.known(stems.questionsOf(List.of(request.knowledgePointId()))) : new ArrayList<>();
+        List<UUID> repeated = new ArrayList<>();
+        for (UUID itemId : itemIds) {
+            JsonNode item = byId.get(itemId);
+            if (writing) {
+                String stem = item.path("stem").asText();
+                if (QuestionSimilarity.nearDuplicate(stem, writingStems)) repeated.add(itemId);
+                else writingStems.add(stem);
+            } else {
+                KnownQuestion asked = KnownQuestion.ofCandidate(QuestionDraftItems.toCandidate(item));
+                if (repeats(asked, known, request)) repeated.add(itemId);
+                else known.add(asked);
+            }
+        }
+        if (!repeated.isEmpty()) throw new InvalidDraftItemException("DUPLICATE_STEM", repeated);
+    }
+
+    private boolean repeats(KnownQuestion asked, List<KnownQuestion> known, QuestionDraftRequest request) {
+        if (request.source() == null) return QuestionDuplicates.inLesson(asked, known, request.questionType());
+        return known.stream().anyMatch(other -> QuestionDuplicates.ofSource(asked, other, request.questionType(),
+                sourceRules.duplicateThreshold(), sourceRules.sameAnswerThreshold()));
+    }
+
+    private LessonBlock exerciseBlock(Lesson lesson, List<UUID> versionIds) {
+        int order = lesson.getBlocks().stream().mapToInt(LessonBlock::getSortOrder).max().orElse(-1) + 1;
+        return LessonBlock.create(lesson.getId(), BlockType.EXERCISE, order, null, null, List.of(), versionIds, List.of());
+    }
+
+    private void addExerciseBlock(Lesson lesson, List<UUID> versionIds) {
+        lesson.addBlock(exerciseBlock(lesson, versionIds));
+    }
+
+    /** The points the checklist of a writing item proves, which the question version has to be linked to. */
+    private List<AddQuestionVersionCommand.KnowledgePointInput> checklistPoints(JsonNode item, QuestionDraftRequest request,
+                                                                                Lesson lesson) {
+        java.util.Set<String> codes = new java.util.LinkedHashSet<>();
+        item.path("answerSpec").path("checklist").forEach(entry -> codes.add(entry.path("knowledgePointCode").asText()));
+        return codes.stream().map(code -> {
+            UUID id = request.shortWriting().points().stream().filter(point -> point.code().equals(code))
+                    .map(QuestionDraftRequest.ShortWriting.Point::id).findFirst()
+                    .filter(found -> lesson.getKnowledgePointIds().contains(found))
+                    .orElseThrow(() -> new SectionDraftException(Kind.CONFLICT, "LESSON_CHANGED",
+                            "Điểm kiến thức trong checklist không còn thuộc bài học.",
+                            java.util.Map.of("reason", "KNOWLEDGE_POINT_CHANGED")));
+            return new AddQuestionVersionCommand.KnowledgePointInput(null, id, BigDecimal.ONE);
+        }).toList();
     }
 
     /** The source the questions were written from, as long as the lesson still holds that very text. */

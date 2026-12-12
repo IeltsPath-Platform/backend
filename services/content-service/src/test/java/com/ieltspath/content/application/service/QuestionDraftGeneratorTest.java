@@ -92,6 +92,24 @@ class QuestionDraftGeneratorTest {
     }
 
     @Test
+    void keepsTwoChoiceQuestionsWithTheSameStemWhenTheirCorrectOptionsDiffer() throws Exception {
+        String stem = "Which sentence is correct?";
+        String reply = "{\"items\":[" + sentence(stem, "She has gone.") + "," + sentence(stem, "They were late.") + ","
+                + sentence(stem, "she has gone") + "]}";
+
+        JsonNode result = json.readTree(generator(reply, stem.replace("sentence", "answer"))
+                .generate(draft(QuestionType.MULTIPLE_CHOICE, 5)).resultJson());
+
+        assertEquals(2, result.path("items").size());
+        assertEquals("DUPLICATE_STEM", result.path("rejected").get(0).path("reason").asText());
+    }
+
+    private static String sentence(String stem, String correct) {
+        return "{\"stem\":\"" + stem + "\",\"explanation\":\"E\",\"options\":[{\"optionKey\":\"A\",\"content\":\"" + correct
+                + "\"},{\"optionKey\":\"B\",\"content\":\"Wrong one\"}],\"correct\":\"A\"}";
+    }
+
+    @Test
     void aWrongOptionNamingAnUnknownCodeLosesTheLabelAndKeepsTheQuestion() throws Exception {
         String reply = "{\"items\":[{\"stem\":\"Q1\",\"explanation\":\"E\",\"options\":[{\"optionKey\":\"A\",\"content\":\"x\"},"
                 + "{\"optionKey\":\"B\",\"content\":\"y\"}],\"correct\":\"A\",\"distractors\":{\"B\":\"MADE_UP\"}}]}";
@@ -267,7 +285,8 @@ class QuestionDraftGeneratorTest {
         when(points.findByIds(linkedIds)).thenReturn(prerequisites);
         ErrorTypeRepository errorTypes = mock(ErrorTypeRepository.class);
         when(errorTypes.findApprovedActive()).thenReturn(codes);
-        com.ieltspath.content.application.port.QuestionStemReader stems = id -> List.of(existingStems);
+        com.ieltspath.content.application.port.QuestionStemReader stems =
+                new com.ieltspath.content.application.port.FakeQuestionStemReader(id -> List.of(existingStems));
         return new QuestionDraftGenerator(model, points, links, errorTypes, stems, json, new ContentAiProperties(),
                 new SectionQuestionRules(80, 20_000, 10, .8, .5, 3, 12, 400, 20));
     }

@@ -18,7 +18,7 @@ import java.util.stream.Collectors;
  */
 final class SourceQuestionPromptBuilder {
 
-    static final String VERSION = "SOURCE-QUESTIONS-v4";
+    static final String VERSION = "SOURCE-QUESTIONS-v6";
     private static final int MAX_POINTS = 60;
 
     /**
@@ -72,6 +72,8 @@ final class SourceQuestionPromptBuilder {
                 - Chỉ dùng nguồn. Mỗi câu kiểm tra một chi tiết riêng, khác các câu đã có, theo thứ tự xuất hiện trong nguồn.
                 - Viết câu hỏi và các phương án bằng tiếng Anh; viết explanation bằng tiếng Việt, dựa trên nguồn.
                 - Diễn đạt lại, không chép nguyên văn dài vào câu hỏi.
+                - Không ra câu chỉ kiểm tra chữ cái: không để trống hay hỏi riêng một vài chữ cái của một từ, kể cả khi
+                  nguồn đánh vần từng chữ (ví dụ G – R – E – E – N). Khi nguồn đánh vần, hỏi cả tên hoặc từ đó.
                 - Nếu DỮ LIỆU có focus, các câu hỏi phải luyện đúng kiến thức đó trên nguồn.
                 - Nếu DỮ LIỆU có knowledgePoints, knowledge là nhãn (K1, K2...) của MỘT kiến thức mà chính câu đó kiểm tra;
                   không có kiến thức phù hợp thì knowledge là null.
@@ -88,7 +90,9 @@ final class SourceQuestionPromptBuilder {
     private static String typeRules(Request request) {
         return switch (request.questionType()) {
             case MULTIPLE_CHOICE -> "- Trắc nghiệm: mỗi câu có đúng " + choiceOptionCount(request.skill())
-                    + " phương án, optionKey là các chữ cái liên tiếp từ A, và đúng một phương án đúng (correct).";
+                    + " phương án, optionKey là các chữ cái liên tiếp từ A, và đúng một phương án đúng (correct). "
+                    + "Trong explanation, nhắc phương án bằng nội dung của nó, không gọi bằng chữ cái; "
+                    + "không dùng phương án kiểu \"All of the above\".";
             case FILL_IN_BLANK -> "- Điền từ: mỗi câu có đúng một chỗ trống ______. accepted là từ chép đúng trong nguồn, "
                     + "tối đa 3 từ (được thêm một số), và không xuất hiện trong câu hỏi.";
             case SHORT_ANSWER -> "- Trả lời ngắn: accepted là từ chép đúng trong nguồn, tối đa 3 từ (được thêm một số), "

@@ -48,7 +48,8 @@ class SectionQuestionDraftReviewUseCaseTest {
     private final SectionQuestionDraftReviewUseCase useCase = new SectionQuestionDraftReviewUseCase(
             drafts, packages, content, createQuestion, addVersion, addToSection, questions, json,
             new SectionQuestionRules(80, 20_000, 10, .8, .5, 4, 12, 400, 20),
-            Clock.fixed(Instant.parse("2026-11-25T00:00:00Z"), ZoneOffset.UTC), points);
+            Clock.fixed(Instant.parse("2026-11-25T00:00:00Z"), ZoneOffset.UTC), points,
+            mock(com.ieltspath.content.application.port.QuestionStemReader.class));
 
     @BeforeEach
     void setUp() {

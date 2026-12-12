@@ -123,6 +123,19 @@ class QuestionDraftControllerTest {
     }
 
     @Test
+    void aRefusalThatNamesItemsListsEachWithTheReason() throws Exception {
+        when(edit.edit(eq(author), eq(id), eq(itemId), eq(0), any()))
+                .thenThrow(new InvalidDraftItemException("DUPLICATE_STEM", java.util.List.of(itemId)));
+
+        mockMvc.perform(patch("/api/content/admin/ai-drafts/{id}/items/{itemId}?revision=0", id, itemId)
+                        .contentType("application/json").content("{\"stem\":\"Same\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.details.reason").value("DUPLICATE_STEM"))
+                .andExpect(jsonPath("$.details.items[0].itemId").value(itemId.toString()))
+                .andExpect(jsonPath("$.details.items[0].reason").value("DUPLICATE_STEM"));
+    }
+
+    @Test
     void anOversizeEditIsBadRequestAndNothingIsEdited() throws Exception {
         mockMvc.perform(patch("/api/content/admin/ai-drafts/{id}/items/{itemId}?revision=0", id, itemId)
                         .contentType("application/json").content("{\"stem\":\"" + "s".repeat(4001) + "\"}"))

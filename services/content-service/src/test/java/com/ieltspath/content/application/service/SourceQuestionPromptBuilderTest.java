@@ -42,6 +42,14 @@ class SourceQuestionPromptBuilderTest {
     }
 
     @Test
+    void forbidsQuestionsThatOnlyCheckLettersEvenWhenTheSourceSpellsAWord() {
+        for (QuestionType type : List.of(QuestionType.FILL_IN_BLANK, QuestionType.SHORT_ANSWER, QuestionType.MULTIPLE_CHOICE)) {
+            assertThat(prompt(Skill.LISTENING, type, "A source.")).contains("Không ra câu chỉ kiểm tra chữ cái")
+                    .contains("hỏi cả tên hoặc từ đó");
+        }
+    }
+
+    @Test
     void namesTheNumberOfChoiceOptionsOfEachSkill() {
         assertThat(prompt(Skill.READING, QuestionType.MULTIPLE_CHOICE, "A source.")).contains("đúng 4 phương án");
         assertThat(prompt(Skill.LISTENING, QuestionType.MULTIPLE_CHOICE, "A source.")).contains("đúng 3 phương án");
@@ -105,6 +113,6 @@ class SourceQuestionPromptBuilderTest {
 
     @Test
     void carriesTheVersionStoredWithEveryDraft() {
-        assertThat(SourceQuestionPromptBuilder.VERSION).isEqualTo("SOURCE-QUESTIONS-v4");
+        assertThat(SourceQuestionPromptBuilder.VERSION).isEqualTo("SOURCE-QUESTIONS-v6");
     }
 }

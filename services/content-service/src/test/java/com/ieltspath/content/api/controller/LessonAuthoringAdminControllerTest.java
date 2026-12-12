@@ -110,7 +110,7 @@ class LessonAuthoringAdminControllerTest {
         String text = "word ".repeat(100).strip();
         when(questionSources.execute(lessonId)).thenReturn(new LessonQuestionSourcesUseCase.Sources(
                 List.of(new LessonSourceStore.Source(asset, block, 2, "PASSAGE", text, List.of(point))),
-                List.of(new LessonQuestionSourcesUseCase.PointSource(point, "PASSAGE"), new LessonQuestionSourcesUseCase.PointSource(UUID.randomUUID(), null))));
+                List.of(new LessonQuestionSourcesUseCase.PointSource(point, "PASSAGE", null), new LessonQuestionSourcesUseCase.PointSource(UUID.randomUUID(), null, null))));
 
         mvc.perform(get("/api/content/admin/lessons/{id}/question-sources", lessonId))
                 .andExpect(status().isOk())

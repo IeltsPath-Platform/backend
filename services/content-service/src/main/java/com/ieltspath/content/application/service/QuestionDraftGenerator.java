@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ieltspath.content.application.command.QuestionDraftRequest;
 import com.ieltspath.content.application.port.AiDraftGenerator;
+import com.ieltspath.content.application.port.BankQuestion;
 import com.ieltspath.content.application.port.ContentGenerationException;
 import com.ieltspath.content.application.port.ContentGenerationPort;
 import com.ieltspath.content.application.port.QuestionStemReader;
@@ -20,6 +21,7 @@ import com.ieltspath.content.domain.repository.KnowledgePointRepository;
 import com.ieltspath.content.domain.repository.KnowledgePrerequisiteRepository;
 import com.ieltspath.content.domain.aggregate.AiDraft;
 import com.ieltspath.content.domain.vo.ContentStatus;
+import com.ieltspath.content.domain.vo.QuestionType;
 import com.ieltspath.content.domain.vo.DraftKind;
 import com.ieltspath.content.application.port.QuestionDraftLimits;
 import org.slf4j.Logger;
@@ -82,19 +84,25 @@ public class QuestionDraftGenerator implements AiDraftGenerator {
                         "Điểm kiến thức không còn khả dụng"));
 
         if (request.source() != null) {
-            return generateFromSource(request, point, stems.stemsOf(point.getId()), draft);
+            return generateFromSource(request, point, draft);
+        }
+
+        if (request.questionType() == QuestionType.ESSAY) {
+            return generateShortWriting(request, point);
         }
 
         List<ErrorType> codes = errorTypes.findApprovedActive();
         Set<String> activeCodes = codes.stream().map(ErrorType::getCode).collect(Collectors.toSet());
-        // Stems the point already has, and then those kept from this reply, so neither is repeated.
         List<String> existingStems = stems.stemsOf(point.getId());
         GenerationReply reply = model.generate(QuestionDraftPromptBuilder.build(point, learnedBefore(point), request,
                 codes, existingStems));
         JsonNode candidates = candidates(reply.text());
-        Set<String> knownStems = existingStems.stream().map(QuestionDraftItems::normalize)
+        // The questions the point already has, and then those kept from this reply, so neither is repeated.
+        List<KnownQuestion> known = QuestionDuplicates.known(stems.questionsOf(List.of(point.getId())));
+        // A multiple choice stem may come back with other options; only the duplicate rule decides that.
+        boolean choice = request.questionType() == QuestionType.MULTIPLE_CHOICE;
+        Set<String> knownStems = choice ? new HashSet<>() : existingStems.stream().map(QuestionDraftItems::normalize)
                 .collect(Collectors.toCollection(HashSet::new));
-        List<String> allKnown = new java.util.ArrayList<>(existingStems);
 
         ArrayNode accepted = json.createArrayNode();
         ArrayNode rejected = json.createArrayNode();
@@ -104,13 +112,13 @@ public class QuestionDraftGenerator implements AiDraftGenerator {
             if (accepted.size() >= limit) {
                 break;
             }
-            String stem = candidate.path("stem").asText();
-            boolean nearDuplicate = allKnown.stream().anyMatch(existing -> QuestionSimilarity.jaccard(stem, existing) >= 0.78);
-            String reason = nearDuplicate ? "DUPLICATE_STEM" : QuestionDraftValidator.rejectionReason(candidate, request.questionType(), activeCodes,
-                    knownStems);
+            KnownQuestion asked = KnownQuestion.ofCandidate(candidate);
+            String reason = QuestionDuplicates.inLesson(asked, known, request.questionType()) ? "DUPLICATE_STEM"
+                    : QuestionDraftValidator.rejectionReason(candidate, request.questionType(), activeCodes,
+                    choice ? Set.of() : knownStems);
             if (reason == null) {
-                knownStems.add(QuestionDraftItems.normalize(stem));
-                allKnown.add(stem);
+                knownStems.add(QuestionDraftItems.normalize(asked.stem()));
+                known.add(asked);
                 ObjectNode acceptedItem = QuestionDraftItems.toItem(candidate, request.questionType(), request.difficulty());
                 acceptedItem.put("itemId", java.util.UUID.randomUUID().toString());
                 accepted.add(acceptedItem);
@@ -133,13 +141,60 @@ public class QuestionDraftGenerator implements AiDraftGenerator {
         return new GenerationOutcome(write(result), reply.model(), QuestionDraftPromptBuilder.VERSION);
     }
 
+    /** Short writing tasks: the model writes prompt, hint, model answer and checklist; the author chose the rest. */
+    private GenerationOutcome generateShortWriting(QuestionDraftRequest request, KnowledgePoint point) {
+        List<String> existingStems = ShortWritingDrafts.existingStems(stems, request);
+        List<KnowledgePoint> lessonPoints = knowledgePoints.findByIds(request.shortWriting().points().stream()
+                        .map(QuestionDraftRequest.ShortWriting.Point::id).toList()).stream()
+                .sorted(Comparator.comparing(KnowledgePoint::getCode)).toList();
+        GenerationReply reply = model.generate(ShortWritingPromptBuilder.build(point, learnedBefore(point), lessonPoints,
+                request, existingStems));
+        JsonNode candidates = candidates(reply.text());
+        List<String> allKnown = new java.util.ArrayList<>(existingStems);
+        ArrayNode accepted = json.createArrayNode();
+        ArrayNode rejected = json.createArrayNode();
+        int limit = Math.min(request.count(), ShortWritingDrafts.MAX_COUNT);
+        for (int index = 0; index < candidates.size() && accepted.size() < limit; index++) {
+            ObjectNode candidate = candidates.get(index).isObject()
+                    ? ((ObjectNode) candidates.get(index)).deepCopy() : json.createObjectNode();
+            // The format and word range are the author's choice, never the model's.
+            candidate.put("format", request.shortWriting().format());
+            candidate.put("minWords", request.shortWriting().minWords());
+            candidate.put("maxWords", request.shortWriting().maxWords());
+            String stem = candidate.path("stem").asText();
+            String reason = QuestionSimilarity.nearDuplicate(stem, allKnown) ? "DUPLICATE_STEM"
+                    : ShortWritingDrafts.rejectionReason(candidate, request, Set.of(),
+                    ShortWritingDrafts.MIN_GENERATED_ITEMS, ShortWritingDrafts.MAX_GENERATED_ITEMS);
+            if (reason == null) {
+                allKnown.add(stem);
+                ObjectNode item = QuestionDraftItems.toItem(candidate, request.questionType(), request.difficulty());
+                item.put("itemId", java.util.UUID.randomUUID().toString());
+                accepted.add(item);
+            } else {
+                rejected.add(json.createObjectNode().put("index", index).put("reason", reason));
+            }
+        }
+        log.info("Short writing draft for {}: {} items usable, {} rejected {}", point.getId(), accepted.size(),
+                rejected.size(), reasonCounts(rejected));
+        if (accepted.isEmpty()) {
+            throw new ContentGenerationException(ContentGenerationException.INVALID_REPLY,
+                    "Phản hồi của AI không có câu hỏi dùng được");
+        }
+        ObjectNode result = json.createObjectNode();
+        result.put("revision", 0);
+        result.set("items", accepted);
+        result.set("rejected", rejected);
+        return new GenerationOutcome(write(result), reply.model(), ShortWritingPromptBuilder.VERSION);
+    }
+
     /**
      * Questions written from a passage or transcript of the lesson: the source and the knowledge point to practise reach
      * the model, and every question is held to the rules of a question written from a source.
      */
-    private GenerationOutcome generateFromSource(QuestionDraftRequest request, KnowledgePoint point,
-                                                 List<String> existingStems, AiDraft draft) {
+    private GenerationOutcome generateFromSource(QuestionDraftRequest request, KnowledgePoint point, AiDraft draft) {
         var source = request.source();
+        List<String> existingStems = stems.stemsOf(point.getId());
+        List<BankQuestion> bank = stems.questionsOf(List.of(point.getId()));
         com.fasterxml.jackson.databind.node.ArrayNode shown = json.createArrayNode();
         existingStems.stream().limit(MAX_SHOWN_STEMS).forEach(stem -> shown.addObject().put("stem", stem));
         String description = point.getDescription() == null ? "" : point.getDescription().strip();
@@ -152,7 +207,7 @@ public class QuestionDraftGenerator implements AiDraftGenerator {
                         point.getSkill(), request.questionType(), count, focus, null), shown, codes));
         SourceQuestionWriter.Written written = sourceWriter.write(reply.text(), new SourceQuestionWriter.Context(
                 request.questionType(), point.getSkill(), source.text(),
-                existingStems.stream().map(stem -> new KnownQuestion(stem, List.of())).toList(), count, List.of(),
+                QuestionDuplicates.known(bank), count, List.of(),
                 codes.stream().map(ErrorType::getCode).collect(Collectors.toSet())));
         // Only ids, counts and reason codes are logged: the source and the reply may carry what the author did not mean to share.
         log.info("Lesson question draft {}: {} received, {} kept, rejected by reason {}", draft.getId(),

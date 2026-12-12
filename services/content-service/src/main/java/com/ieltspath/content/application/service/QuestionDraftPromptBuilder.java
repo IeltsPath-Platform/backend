@@ -3,6 +3,8 @@ package com.ieltspath.content.application.service;
 import com.ieltspath.content.application.command.QuestionDraftRequest;
 import com.ieltspath.content.domain.aggregate.ErrorType;
 import com.ieltspath.content.domain.aggregate.KnowledgePoint;
+import com.ieltspath.content.domain.vo.KnowledgePointKind;
+import com.ieltspath.content.domain.vo.Skill;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -16,7 +18,7 @@ import java.util.stream.Collectors;
  */
 final class QuestionDraftPromptBuilder {
 
-    static final String VERSION = "QUESTIONS-v4";
+    static final String VERSION = "QUESTIONS-v6";
 
     private QuestionDraftPromptBuilder() {
     }
@@ -54,7 +56,8 @@ final class QuestionDraftPromptBuilder {
                 - Với câu trắc nghiệm: optionKey là chữ cái, correct là khóa đáp án đúng, distractors nối khóa đáp án
                   sai với một mã lỗi trong danh mục trên (hoặc bỏ trống distractors).
                 - Với câu điền/ngắn: bỏ options và correct, thay bằng "accepted": ["đáp án chấp nhận được"].
-                - explanation luôn bắt buộc.
+                - explanation luôn bắt buộc.%s
+                - Viết câu hỏi và các phương án bằng tiếng Anh; viết explanation bằng tiếng Việt, từ hoặc câu tiếng Anh được trích thì giữ nguyên.
                 """.formatted(
                 hasLevel ? " Từ vựng và cấu trúc khác trong câu không được vượt quá trình độ đã ghi." : "",
                 point.getName(), point.getDescription() == null ? "" : point.getDescription(),
@@ -62,7 +65,20 @@ final class QuestionDraftPromptBuilder {
                 request.questionType(), request.count(), request.difficulty(), hasLevel ? " (so với trình độ trên)" : "",
                 request.instructions() == null ? "" : request.instructions(),
                 existingStems.stream().limit(30).map(stem -> stem.length() > 300 ? stem.substring(0, 300) : stem)
-                        .map(stem -> "- " + stem).collect(Collectors.joining("\n")), codeList(errorTypes));
+                        .map(stem -> "- " + stem).collect(Collectors.joining("\n")), codeList(errorTypes), writingRule(point, request));
+    }
+
+    /** Grammar practised in Writing is about building sentences, so its questions ask the learner to produce them. */
+    private static String writingRule(KnowledgePoint point, QuestionDraftRequest request) {
+        if (point.getKind() != KnowledgePointKind.GRAMMAR
+                || (point.getSkill() != Skill.WRITING && request.lessonSkill() != Skill.WRITING)) {
+            return "";
+        }
+        boolean choice = QuestionDraftValidator.isChoice(request.questionType());
+        return "\n- Đây là bài luyện Viết: ưu tiên câu buộc người học tạo câu đúng"
+                + (choice ? " (sắp xếp từ thành câu đúng, chọn cách viết lại giữ nguyên nghĩa, chọn câu viết đúng)"
+                : " (viết lại một phần câu theo cấu trúc, sắp xếp các từ cho sẵn, sửa chỗ sai; đáp án ngắn, liệt kê đủ cách viết đúng trong accepted)")
+                + "; tránh câu chỉ chọn hoặc điền một từ rời.";
     }
 
     /** The level, goal and scope of the point, one line each; what the point does not say is left out. */

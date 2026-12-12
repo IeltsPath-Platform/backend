@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -135,6 +136,27 @@ class SourceQuestionWriterTest {
     }
 
     @Test
+    void dropsAPackQuestionTheBankOfItsPointAlreadyAsksBeforeCountingItAgainstTheRequest() {
+        UUID point = UUID.randomUUID();
+        var reads = new java.util.concurrent.atomic.AtomicInteger();
+        String banked = fill("When does the cooking course start? ______", "June", "the cooking course starts in june")
+                .replaceFirst("\\{", "{\"knowledge\":\"K1\",");
+        String fresh = fill("How long does the course run? ______", "six weeks", "runs for six weeks")
+                .replaceFirst("\\{", "{\"knowledge\":\"K1\",");
+
+        var written = writer.write("{\"items\":[" + banked + "," + fresh + "]}", new SourceQuestionWriter.Context(
+                QuestionType.FILL_IN_BLANK, Skill.READING, SOURCE, List.of(), 1, List.of(point), Set.of(), points -> {
+                    reads.incrementAndGet();
+                    return List.of(new com.ieltspath.content.application.port.BankQuestion(point,
+                            "When does the cooking course start? ______", "[]", "{\"accepted\":[\"June\"]}"));
+                }));
+
+        assertThat(written.accepted()).hasSize(1);
+        assertThat(reasonOf(written)).isEqualTo("DUPLICATE_STEM");
+        assertThat(reads).hasValue(1);
+    }
+
+    @Test
     void keepsOnlyAsManyQuestionsAsRequestedAndRemovesWhatTheModelWasNotAskedFor() {
         var withDistractors = choice("What do lessons cost?", "lessons cost 24 pounds", 4, "B")
                 .replace("\"correct\"", "\"distractors\":{\"A\":\"SOME_CODE\"},\"correct\"");
@@ -156,7 +178,49 @@ class SourceQuestionWriterTest {
                 Skill.READING, SOURCE, List.of(), 1, List.of(), Set.of("KEYWORD_MATCH_ONLY")));
 
         assertThat(written.accepted()).hasSize(1);
-        assertThat(written.accepted().get(0).path("answerSpec").path("distractors").toString()).isEqualTo("{\"A\":\"KEYWORD_MATCH_ONLY\"}");
+        JsonNode stored = written.accepted().get(0);
+        // The option that was written as A keeps its code, wherever it now stands.
+        assertThat(stored.path("answerSpec").path("distractors")).hasSize(1);
+        assertThat(contentOf(stored, stored.path("answerSpec").path("distractors").fieldNames().next())).endsWith("-0");
+    }
+
+    private static String contentOf(JsonNode item, String key) {
+        for (JsonNode option : item.path("options")) {
+            if (key.equals(option.path("optionKey").asText())) return option.path("content").asText();
+        }
+        return "";
+    }
+
+    @Test
+    void spreadsTheCorrectAnswerOverTheLettersAndKeepsItsText() {
+        String[] stems = {"What do lessons cost?", "When does the course begin, according to the text?",
+                "How long does the whole course run?", "What is every student handed at the start?"};
+        StringBuilder items = new StringBuilder();
+        for (String stem : stems) {
+            items.append(items.isEmpty() ? "" : ",").append(choice(stem, "lessons cost 24 pounds", 4, "A"));
+        }
+
+        var written = write(items.toString(), QuestionType.MULTIPLE_CHOICE, Skill.READING, 4);
+
+        assertThat(written.accepted()).hasSize(4);
+        assertThat(written.accepted()).extracting(item -> item.path("answerSpec").path("correct").asText())
+                .containsExactlyInAnyOrder("A", "B", "C", "D");
+        written.accepted().forEach(item ->
+                assertThat(contentOf(item, item.path("answerSpec").path("correct").asText())).endsWith("-0"));
+    }
+
+    @Test
+    void leavesTheOrderWhenTheExplanationNamesTheLettersOrAnOptionDependsOnItsPlace() {
+        for (int attempt = 0; attempt < 6; attempt++) {
+            String named = choice("What do lessons cost" + "?".repeat(attempt + 1), "lessons cost 24 pounds", 4, "A")
+                    .replace("Nguồn nói rõ điều này.", "A đúng, còn B, C và D trái với bài.");
+            String bound = choice("What do lessons cost" + "?".repeat(attempt + 1), "lessons cost 24 pounds", 4, "A")
+                    .replaceFirst("option \\d+-3", "None of the above");
+            for (String question : new String[] {named, bound}) {
+                var written = write(question, QuestionType.MULTIPLE_CHOICE, Skill.READING, 1);
+                assertThat(written.accepted().get(0).path("answerSpec").path("correct").asText()).isEqualTo("A");
+            }
+        }
     }
 
     @Test
