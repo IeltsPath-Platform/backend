@@ -29,12 +29,15 @@ taken). An unknown value is refused with `400`.
 workers use service-subject tokens. The response contains only the boolean. Public clients cannot reach `/internal/**`.
 
 `POST /internal/access/human-grading/consume` and `/refund` are idempotent by `submissionId`. A consume spends one credit
-from the active subscription's daily allowance and records the consumption and outbox event; the response is
-`{ "submissionId", "remainingCredits", "charged": true }` where `remainingCredits` is what is left today. A repeat returns
-`charged: false` without spending again. Refunding a charged consumption restores one credit when it was spent on the
-current day (`Asia/Ho_Chi_Minh`); a credit spent on an earlier day is not restored, because that day's allowance has already
-been replaced. Without an active subscription or a remaining credit today, consume returns
+from the active subscription's daily allowance, or a bonus credit once the allowance of the day is used up, records which of
+the two (`DAILY` or `BONUS`) with the consumption and writes the outbox event; the response is
+`{ "submissionId", "remainingCredits", "charged": true }` where `remainingCredits` is what is left today plus the bonus
+credits. A repeat returns `charged: false` without spending again. Refunding a charged consumption puts a `DAILY` credit spent
+on the current day (`Asia/Ho_Chi_Minh`) back into the allowance; a `DAILY` credit spent on an earlier day, and any
+`BONUS` credit, is added to the bonus credits. Without an active subscription or a remaining credit, consume returns
 `402 HUMAN_GRADING_CREDIT_REQUIRED`.
+
+`GET /api/access/me/subscription` returns `remainingCredits` (bonus credits included) and `humanGradingBonusCredits`.
 
 ## Wallet limit
 

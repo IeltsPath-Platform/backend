@@ -1,6 +1,7 @@
 package com.ieltspath.access.domain.repository;
 
 import com.ieltspath.access.domain.entity.HumanGradingCreditConsumption;
+import com.ieltspath.access.domain.vo.HumanGradingCreditSource;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -14,7 +15,8 @@ public interface HumanGradingCreditConsumptionRepository {
     void save(HumanGradingCreditConsumption consumption);
     void markRefunded(UUID submissionId, int remainingCredits);
     /** Charges a submission whose earlier credit was refunded: clears the refund and records the new debit. */
-    void markReconsumed(UUID submissionId, UUID subscriptionId, int remainingCredits, boolean creditSpent);
+    void markReconsumed(UUID submissionId, UUID subscriptionId, int remainingCredits, boolean creditSpent,
+                        HumanGradingCreditSource creditSource);
 
     Optional<UUID> closedMockKeyOwner(UUID creditKey);
     /** Registers the owner, preserving a terminal close recorded by a concurrent request. */

@@ -7,6 +7,7 @@ import com.ieltspath.access.domain.exception.InsufficientCreditsException;
 import com.ieltspath.access.domain.repository.HumanGradingCreditConsumptionRepository;
 import com.ieltspath.access.domain.repository.OutboxEventRepository;
 import com.ieltspath.access.domain.repository.SubscriptionRepository;
+import com.ieltspath.access.domain.vo.HumanGradingCreditSource;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
@@ -38,7 +39,7 @@ class ConsumeHumanGradingCreditUseCaseTest {
         var first = useCase.consume(new ConsumeHumanGradingCreditCommand(userId, submissionId));
         when(consumptions.findBySubmissionId(submissionId)).thenReturn(Optional.of(
                 new com.ieltspath.access.domain.entity.HumanGradingCreditConsumption(submissionId, userId,
-                        subscriptionId, 2, null, true)));
+                        subscriptionId, 2, null, true, HumanGradingCreditSource.DAILY)));
         var repeat = useCase.consume(new ConsumeHumanGradingCreditCommand(userId, submissionId));
 
         assertTrue(first.charged());
@@ -58,12 +59,12 @@ class ConsumeHumanGradingCreditUseCaseTest {
         when(subscription.getRemainingCredits()).thenReturn(2);
         when(consumptions.findBySubmissionId(submissionId)).thenReturn(Optional.of(
                 new com.ieltspath.access.domain.entity.HumanGradingCreditConsumption(submissionId, userId,
-                        subscriptionId, 2, null, false)));
+                        subscriptionId, 2, null, false, HumanGradingCreditSource.DAILY)));
         when(subscriptions.findById(subscriptionId)).thenReturn(Optional.of(subscription));
 
         assertEquals(2, useCase.refund(new RefundHumanGradingCreditCommand(userId, submissionId)));
 
-        verify(subscription, never()).refundHumanGradingCredit(any(java.time.LocalDate.class));
+        verify(subscription, never()).refundHumanGradingCredit(any(), any());
         verify(subscriptions, never()).save(subscription);
         verify(consumptions).markRefunded(submissionId, 2);
     }
@@ -79,13 +80,13 @@ class ConsumeHumanGradingCreditUseCaseTest {
         when(subscription.getRemainingCredits()).thenReturn(4);
         when(consumptions.findBySubmissionId(submissionId)).thenReturn(Optional.of(
                 new com.ieltspath.access.domain.entity.HumanGradingCreditConsumption(submissionId, userId,
-                        subscriptionId, 3, null, true)));
+                        subscriptionId, 3, null, true, HumanGradingCreditSource.BONUS)));
         when(consumptions.consumedAt(submissionId)).thenReturn(Optional.of(consumedAt));
         when(subscriptions.findById(subscriptionId)).thenReturn(Optional.of(subscription));
 
         assertEquals(4, useCase.refund(new RefundHumanGradingCreditCommand(userId, submissionId)));
 
-        verify(subscription).refundHumanGradingCredit(Subscription.quotaDay(consumedAt));
+        verify(subscription).refundHumanGradingCredit(HumanGradingCreditSource.BONUS, Subscription.quotaDay(consumedAt));
         verify(consumptions).markRefunded(submissionId, 4);
     }
 

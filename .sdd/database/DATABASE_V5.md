@@ -254,8 +254,8 @@ Quy tắc đã chốt:
 
 - Key `POINTS` chỉ cộng point để dùng AI grading; kích hoạt point key **không** cấp Premium, không mở premium content/feature và không cấp human grading.
 - Key `PREMIUM` cấp Premium access và human grading credit; Premium **không** miễn point cho AI grading. Nếu user Premium muốn AI chấm thì vẫn phải có point.
-- `PREMIUM_30D` cấp 30 ngày Premium + 4 lượt Human Grading.
-- `PREMIUM_90D` cấp 90 ngày Premium + 12 lượt Human Grading.
+- `PREMIUM_30D` cấp 30 ngày Premium + 4 lượt Human Grading mỗi ngày.
+- `PREMIUM_90D` cấp 90 ngày Premium + 8 lượt Human Grading mỗi ngày.
 - Khi Premium hết hạn, user mất Premium access và mọi human grading credit chưa sử dụng của subscription đó không còn dùng được.
 - Point đã được cộng vào wallet không hết hạn theo thời gian.
 
@@ -306,14 +306,16 @@ Thuộc tính chính:
 | `ends_at?` | timestamptz | — | Thời điểm hết Premium. |
 | `source_type` | — | — | Nguồn cấp quyền, ví dụ `ACTIVATION_KEY`, `ADMIN`. |
 | `source_reference_id?` | uuid | Logical ref ↗ `Access.key_activations` | Activation đã tạo/cập nhật subscription. |
-| `human_grading_credits_total` | integer | CHECK `>= 0` | Tổng số lượt human grading được cấp cho subscription; không có chế độ unlimited. |
-| `human_grading_credits_used` | integer | — | Số lượt human grading đã sử dụng. |
+| `human_grading_credits_total` | integer | CHECK `>= 0` | Hạn mức human grading mỗi ngày của subscription; không có chế độ unlimited. |
+| `human_grading_credits_used` | integer | — | Số lượt đã dùng trong ngày `human_grading_credits_day`. |
+| `human_grading_credits_day?` | date | — | Ngày (`Asia/Ho_Chi_Minh`) mà bộ đếm đã dùng thuộc về. |
+| `human_grading_bonus_credits` | integer | DEFAULT 0, CHECK `>= 0` | Lượt bù: lượt được hoàn sau ngày đã dùng; dùng sau hạn mức ngày, hết hạn cùng subscription. |
 | `cancelled_at?` | timestamptz | — | Thời điểm hủy nếu có. |
 | `row_version` | bigint | — | Optimistic locking khi cộng thời hạn/credit hoặc tiêu thụ credit. |
 | `created_at` | timestamptz | — | Thời điểm tạo. |
 | `updated_at` | timestamptz | — | Thời điểm cập nhật gần nhất. |
 
-Khi user kích hoạt thêm Premium key trong lúc subscription vẫn còn hiệu lực, cộng thời hạn vào `ends_at` và cộng thêm human grading credit. Giá trị credit thực tế phải được snapshot từ key đã kích hoạt, không phụ thuộc vào việc cấu hình plan thay đổi về sau.
+Khi user kích hoạt thêm Premium key trong lúc subscription vẫn còn hiệu lực, cộng thời hạn vào `ends_at`, lấy hạn mức ngày cao hơn của hai gói và giữ nguyên lượt bù. Giá trị credit thực tế phải được snapshot từ key đã kích hoạt, không phụ thuộc vào việc cấu hình plan thay đổi về sau.
 
 Nếu subscription đã hết hạn rồi mới kích hoạt Premium key mới, tạo subscription mới để giữ lịch sử rõ ràng. Credit còn dư của subscription đã hết hạn không được chuyển sang subscription mới.
 
@@ -352,8 +354,8 @@ Baseline đã chốt:
 
 - `POINT_50` → +50 point, không cấp Premium, không cấp human grading.
 - `POINT_100` → +100 point, không cấp Premium, không cấp human grading.
-- `PREMIUM_30D` → +30 ngày Premium + 4 lượt Human Grading, không tự cộng AI point.
-- `PREMIUM_90D` → +90 ngày Premium + 12 lượt Human Grading, không tự cộng AI point.
+- `PREMIUM_30D` → +30 ngày Premium + 4 lượt Human Grading mỗi ngày, không tự cộng AI point.
+- `PREMIUM_90D` → +90 ngày Premium + 8 lượt Human Grading mỗi ngày, không tự cộng AI point.
 
 Số ngày/credit phải được cấu hình trong `key_products` và snapshot khi activation, không hard-code vào business service.
 
@@ -438,7 +440,8 @@ Ghi nhận một lần tiêu thụ credit chấm người thật và lần hoàn
 | `submission_id` | uuid | PK; logical reference → `Assessment.human_review_submissions` | Bài gửi chấm tương ứng; lặp consume/refund không tạo thêm bản ghi. |
 | `user_id` | uuid | Logical ref ↗ `Identity.users` | Learner sở hữu lượt chấm. |
 | `subscription_id` | uuid | FK → `subscriptions` ON DELETE RESTRICT | Gói Premium đã dùng credit. |
-| `remaining_credits` | integer | CHECK `>= 0` | Số lượt còn lại sau khi consume. |
+| `remaining_credits` | integer | CHECK `>= 0` | Số lượt còn lại sau khi consume, gồm cả lượt bù. |
+| `credit_source` | varchar(10) | DEFAULT `DAILY`, `DAILY` hoặc `BONUS` | Lượt đã trừ lấy từ hạn mức ngày hay lượt bù. |
 | `consumed_at` | timestamptz | DEFAULT CURRENT_TIMESTAMP | Thời điểm trừ credit. |
 | `refunded_at?` | timestamptz | NULL cho tới khi refund | Thời điểm hoàn credit bù. |
 

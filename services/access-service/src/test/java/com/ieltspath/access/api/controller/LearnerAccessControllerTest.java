@@ -90,7 +90,7 @@ class LearnerAccessControllerTest {
                 new SubscriptionResult(
                         subId, userId, planId, "PREMIUM", "Premium Plan", SubscriptionStatus.ACTIVE,
                         Instant.now(), Instant.now().plusSeconds(86400 * 30), 4, 1, 3,
-                        Instant.now(), Instant.now()
+                        Instant.now(), Instant.now(), 2
                 )
         ));
 
@@ -98,7 +98,8 @@ class LearnerAccessControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(subId.toString()))
                 .andExpect(jsonPath("$.planCode").value("PREMIUM"))
-                .andExpect(jsonPath("$.remainingCredits").value(3));
+                .andExpect(jsonPath("$.remainingCredits").value(3))
+                .andExpect(jsonPath("$.humanGradingBonusCredits").value(2));
     }
 
     @Test
