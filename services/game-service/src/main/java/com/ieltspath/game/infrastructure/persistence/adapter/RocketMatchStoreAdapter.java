@@ -10,6 +10,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -145,6 +146,12 @@ public class RocketMatchStoreAdapter implements RocketMatchStore {
     public void leaveRoom(UUID roomId, UUID userId, Instant at) {
         sql.update("UPDATE game_room_members SET status='LEFT', left_at=?, ready_at=NULL WHERE room_id=? AND user_id=? AND NOT is_delete",
                 Timestamp.from(at), roomId, userId);
+    }
+
+    @Override
+    public Set<UUID> usersWhoLeftRoom(UUID roomId) {
+        return Set.copyOf(sql.queryForList(
+                "SELECT user_id FROM game_room_members WHERE room_id=? AND status='LEFT' AND NOT is_delete", UUID.class, roomId));
     }
 
     @Override
