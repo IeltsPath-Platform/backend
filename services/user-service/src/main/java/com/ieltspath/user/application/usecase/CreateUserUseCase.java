@@ -1,5 +1,6 @@
 package com.ieltspath.user.application.usecase;
 
+import com.ieltspath.events.user.UserEmailVerificationStateV1;
 import com.ieltspath.user.application.command.CreateUserCommand;
 import com.ieltspath.user.domain.aggregate.Role;
 import com.ieltspath.user.domain.aggregate.User;
@@ -23,6 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ieltspath.user.domain.exception.UserManagementRuleViolationException;
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -39,9 +41,13 @@ public class CreateUserUseCase {
     private final PasswordPolicyService passwordPolicy;
 
     private AuthAuditSupport authAudit;
+    private UserNoticeOutbox notices;
 
     @Autowired
     void setAuthAudit(AuthAuditSupport authAudit) { this.authAudit = authAudit; }
+
+    @Autowired(required = false)
+    void setNotices(UserNoticeOutbox notices) { this.notices = notices; }
 
     /** Self registration passes no {@code actorId}; an administrator creating a staff account passes their own. */
     @Transactional
@@ -59,6 +65,12 @@ public class CreateUserUseCase {
                 passwordEncoder.encode(requirePassword(command.password(), email.value(), command.fullName(), phoneNumber.value())),
                 new FullName(command.fullName()).value(), phoneNumber, resolveRoles(command.roles(), command.actorId()));
         User savedUser = userRepository.save(user);
+        if (notices != null && savedUser.getEmail() != null) {
+            UUID stateId = UUID.randomUUID();
+            notices.enqueue(stateId, savedUser.getId(), UserEmailVerificationStateV1.EVENT_TYPE,
+                    new UserEmailVerificationStateV1(stateId, UserEmailVerificationStateV1.EVENT_TYPE, Instant.now(),
+                            savedUser.getId(), savedUser.isEmailVerified(), savedUser.getEmail().value(), savedUser.getFullName()));
+        }
         if (authAudit != null && command.actorId() != null) {
             authAudit.record("ADMIN_USER_CREATED", savedUser.getId(), null, Map.of("actorId", command.actorId(),
                     "role", savedUser.getRoles().iterator().next().getName().name()));
