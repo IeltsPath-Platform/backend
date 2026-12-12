@@ -6,6 +6,8 @@ public interface WordlyWordProvider {
     List<Word> catalog();
     List<Word> catalog(com.ieltspath.game.domain.vo.WordFilter filter);
     Filters filters();
+    /** Counts only words of that many letters, both ends included. */
+    Filters filters(int minLength,int maxLength);
     record Word(UUID sourceWordId,String answer,String meaning){}
     record Topic(UUID id,String slug,String name,String nameVi){}
     /** A null level or topic means the total across all of them. */
