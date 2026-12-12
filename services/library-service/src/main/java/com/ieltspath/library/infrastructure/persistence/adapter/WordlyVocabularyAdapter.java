@@ -29,6 +29,9 @@ public class WordlyVocabularyAdapter implements WordlyVocabularyRepository {
             (rs,n)->new Topic(rs.getObject("id",UUID.class),rs.getString("slug"),rs.getString("name"),rs.getString("name_vi")));
     }
     public List<Availability> availability() {
+        return availability(null,null);
+    }
+    public List<Availability> availability(Integer minLength,Integer maxLength) {
         // GROUPING tells a total row apart from words that have no level or topic, which belong to no cell.
         return jdbc.query("""
             SELECT s.cefr_level,s.topic_id,count(DISTINCT upper(btrim(v.lemma))) AS words
@@ -36,10 +39,12 @@ public class WordlyVocabularyAdapter implements WordlyVocabularyRepository {
             LEFT JOIN vocabulary_topics t ON t.id=s.topic_id
             WHERE v.status='ACTIVE' AND s.status='ACTIVE' AND btrim(v.lemma) ~ '^[A-Za-z]{1,100}$'
               AND length(btrim(s.vietnamese_meaning))>0 AND (s.topic_id IS NULL OR t.status='ACTIVE')
+              AND (?::int IS NULL OR length(btrim(v.lemma))>=?) AND (?::int IS NULL OR length(btrim(v.lemma))<=?)
             GROUP BY GROUPING SETS ((s.cefr_level,s.topic_id),(s.cefr_level),(s.topic_id),())
             HAVING (GROUPING(s.cefr_level)=1 OR s.cefr_level IS NOT NULL)
                AND (GROUPING(s.topic_id)=1 OR s.topic_id IS NOT NULL)
-            """,(rs,n)->new Availability(rs.getString("cefr_level"),rs.getObject("topic_id",UUID.class),rs.getInt("words")));
+            """,(rs,n)->new Availability(rs.getString("cefr_level"),rs.getObject("topic_id",UUID.class),rs.getInt("words")),
+            minLength,minLength,maxLength,maxLength);
     }
     public List<Word> random(int count) {
         return jdbc.query("""

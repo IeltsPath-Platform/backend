@@ -112,6 +112,10 @@ It uses the same ACTIVE/meaning/alphabetic filters as random and the same intern
 Game stores these pages as a shared immutable dictionary version for guess validation and endless progression.
 This endpoint is internal; it must not be exposed as a browser/Gateway route.
 
+GET `/internal/game-content/wordly/filters` returns the active topics and how many usable words each level and topic
+holds. Optional `minLength` and `maxLength` count only words of that many letters (both ends included); Game sends 3 and 7
+for Wordly.
+
 ## Chưa làm / Known gaps
 
 - **Dọn ảnh mồ côi (Orphaned images cleanup)**: Ảnh đã upload lên bucket nhưng người dùng hủy không tạo thẻ hoặc không lưu deck sẽ tồn tại trong bucket như rác. Cần một background job định kỳ (hoặc lifecycle rule trên bucket) để dọn dẹp các object không được tham chiếu trong DB.

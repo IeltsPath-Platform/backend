@@ -9,6 +9,8 @@ public interface WordlyVocabularyRepository {
     List<Topic> topics();
     /** Usable words per level and topic. A null level or topic on a row means the total across all of them. */
     List<Availability> availability();
+    /** The same counts for words of that many letters, both ends included; a null end is open. */
+    List<Availability> availability(Integer minLength,Integer maxLength);
     record Word(UUID sourceWordId, String answer, String meaning) {}
     record Topic(UUID id, String slug, String name, String nameVi) {}
     record Availability(String cefrLevel, UUID topicId, int words) {}

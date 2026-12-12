@@ -63,6 +63,9 @@ public class WordlyMatchStoreAdapter implements WordlyMatchStore {
     public void attachDictionary(UUID matchId,String version) {
         jdbc.update("UPDATE game_matches SET wordly_dictionary_version=? WHERE id=?",version,matchId);
     }
+    public void attachAnswerPool(UUID matchId,String version) {
+        jdbc.update("UPDATE game_matches SET wordly_answer_version=? WHERE id=?",version,matchId);
+    }
     private List<CurrentWordResult.Guess> guesses(UUID playerWordId) {
         return jdbc.query("SELECT attempt_number,guess,letter_results::text FROM game_guesses WHERE player_word_id=? AND NOT is_delete ORDER BY attempt_number",
             (rs,n)->{
