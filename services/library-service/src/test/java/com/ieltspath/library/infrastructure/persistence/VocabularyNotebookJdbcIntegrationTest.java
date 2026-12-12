@@ -400,6 +400,13 @@ class VocabularyNotebookJdbcIntegrationTest {
         assertEquals(1,mapDue.get("B1").needsReview());
         assertEquals(0,mapDue.get("B1").learned());
         assertEquals(0,mapDue.get("B1").learning());
+
+        // A word just saved has no schedule yet; the notebook lists it as due now, so the map must too.
+        jdbc.update("update flashcards set next_review_at=null where user_id=? and vocabulary_sense_id=?",user,habitat);
+        var mapNew=progress.vocabularyMap(user,now).stream().collect(java.util.stream.Collectors.toMap(
+                com.ieltspath.library.application.port.VocabularyProgressReader.BandCounts::cefr,x->x));
+        assertEquals(1,mapNew.get("B2").needsReview());
+        assertEquals(1,mapNew.get("B2").learning());
     }
 
     private UUID insertCardWithNextReview(UUID user,UUID sense,int box,int reviewCount,Instant createdAt,Instant nextReviewAt) {
