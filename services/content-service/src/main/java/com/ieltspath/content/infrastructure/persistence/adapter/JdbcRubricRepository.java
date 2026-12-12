@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -167,15 +168,16 @@ public class JdbcRubricRepository implements RubricRepository {
             throw new IllegalArgumentException("Rubric " + rubric.task() + " cần các tiêu chí " + expectedCriteria);
         }
         double lowestBand = "SPEAKING".equals(rubric.task()) ? 0.0 : 4.0;
-        List<Double> expectedBands = java.util.stream.IntStream.rangeClosed(0,
+        List<Double> requiredBands = java.util.stream.IntStream.rangeClosed(0,
                         "SPEAKING".equals(rubric.task()) ? 18 : 10)
                 .mapToDouble(step -> lowestBand + step * 0.5).boxed().toList();
         for (Rubric.Criterion criterion : rubric.criteria()) {
-            List<Double> actualBands = criterion.bandDescriptors().stream().map(Rubric.BandDescriptor::band)
-                    .sorted().toList();
-            if (!expectedBands.equals(actualBands)) {
+            List<Double> bands = criterion.bandDescriptors().stream().map(Rubric.BandDescriptor::band).toList();
+            Set<Double> distinct = new HashSet<>(bands);
+            // A Writing rubric may also describe bands below 4.0, so that a weak response can be graded below it.
+            if (distinct.size() != bands.size() || !distinct.containsAll(requiredBands)) {
                 throw new IllegalArgumentException("Tiêu chí " + criterion.code()
-                        + " phải có một mô tả cho mỗi mức band từ 4.0 đến 9.0, bước 0.5");
+                        + " phải có một mô tả cho mỗi mức band từ " + lowestBand + " đến 9.0, bước 0.5");
             }
         }
     }
