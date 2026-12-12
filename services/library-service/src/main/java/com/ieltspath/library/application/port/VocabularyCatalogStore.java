@@ -99,4 +99,11 @@ public interface VocabularyCatalogStore {
     int countExistingSenses(List<UUID> senseIds);
 
     void replaceSetItems(UUID setId, List<UUID> senseIds);
+
+    int countSetItems(UUID setId);
+
+    /** Appends the sense after the last member; returns false when it is already a member. */
+    boolean addSetItem(UUID setId, UUID senseId);
+
+    void removeSetItem(UUID setId, UUID senseId);
 }

@@ -96,4 +96,37 @@ WHERE '${demoData}' = 'true'
   AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = u.id AND r.name = 'ADMIN')
   AND NOT EXISTS (SELECT 1 FROM users other WHERE other.root_admin);
 
+-- Publish contact details of seeded demo accounts (including examiners) through the outbox once so
+-- notification-service can address digest and learning emails to them.
+INSERT INTO outbox_events (id, aggregate_type, aggregate_id, event_type, payload, status, retry_count, created_at)
+SELECT seeded.event_id,
+       'User',
+       seeded.id,
+       'user.email-verification-state.v1',
+       jsonb_build_object(
+               'eventId', seeded.event_id,
+               'eventType', 'user.email-verification-state.v1',
+               'occurredAt', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+               'userId', seeded.id,
+               'verified', seeded.email_verified_at IS NOT NULL,
+               'email', seeded.email,
+               'displayName', seeded.full_name
+       )::text,
+       'PENDING',
+       0,
+       now()
+FROM (
+    SELECT u.id, u.email, u.full_name, u.email_verified_at, gen_random_uuid() AS event_id
+    FROM demo_accounts d
+    JOIN users u ON u.id = d.id AND lower(u.email) = d.email
+    WHERE '${demoData}' = 'true'
+      AND u.deleted_at IS NULL
+) seeded
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM outbox_events oe
+    WHERE oe.aggregate_id = seeded.id
+      AND oe.event_type = 'user.email-verification-state.v1'
+);
+
 DROP TABLE demo_accounts;
