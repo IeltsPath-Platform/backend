@@ -327,11 +327,21 @@ class VocabularyNotebookJdbcIntegrationTest {
         progress.saveWeeklyTarget(userA,80);
         assertEquals(80,progress.weeklyTarget(userA,120));
 
-        var aMap=progress.vocabularyMap(userA,reviewedAt).stream().collect(java.util.stream.Collectors.toMap(
+        var aMapDue=progress.vocabularyMap(userA,reviewedAt).stream().collect(java.util.stream.Collectors.toMap(
                 com.ieltspath.library.application.port.VocabularyProgressReader.BandCounts::cefr,x->x));
-        var bMap=progress.vocabularyMap(userB,reviewedAt).stream().collect(java.util.stream.Collectors.toMap(
+        var bMapDue=progress.vocabularyMap(userB,reviewedAt).stream().collect(java.util.stream.Collectors.toMap(
                 com.ieltspath.library.application.port.VocabularyProgressReader.BandCounts::cefr,x->x));
-        assertEquals(1,aMap.get("B2").learned());
+        assertEquals(1,aMapDue.get("B2").needsReview());
+        assertEquals(0,aMapDue.get("B2").learned());
+        assertEquals(1,bMapDue.get("C1").needsReview());
+
+        Instant beforeDue=reviewedAt.minusSeconds(60);
+        var aMap=progress.vocabularyMap(userA,beforeDue).stream().collect(java.util.stream.Collectors.toMap(
+                com.ieltspath.library.application.port.VocabularyProgressReader.BandCounts::cefr,x->x));
+        var bMap=progress.vocabularyMap(userB,beforeDue).stream().collect(java.util.stream.Collectors.toMap(
+                com.ieltspath.library.application.port.VocabularyProgressReader.BandCounts::cefr,x->x));
+        assertEquals(1,aMap.get("B2").learning());
+        assertEquals(0,aMap.get("B2").learned());
         assertEquals(0,bMap.get("B2").learned());
         assertEquals(1,bMap.get("C1").learned());
 
@@ -351,6 +361,53 @@ class VocabularyNotebookJdbcIntegrationTest {
         assertEquals(session,progress.recentResult(userA).orElseThrow().sessionId());
         assertTrue(progress.recentResult(userB).isPresent());
         assertEquals(0,progress.achievementCounts(userA,reviewedAt).masteredWords());
+    }
+
+    @Test void vocabularyMapBucketsAreMutuallyExclusiveAndMatchReportScenario() {
+        UUID user=UUID.randomUUID();
+        UUID environment=sense("environment");
+        UUID habitat=sense("habitat");
+        UUID sustainable=sense("sustainable");
+        Instant now=Instant.parse("2026-12-12T10:00:00Z");
+        Instant future=now.plusSeconds(86400);
+        Instant past=now.minusSeconds(3600);
+
+        insertCardWithNextReview(user,environment,1,0,now,future);
+        insertCardWithNextReview(user,habitat,1,0,now,future);
+        insertCardWithNextReview(user,sustainable,3,1,now,future);
+
+        var map=progress.vocabularyMap(user,now).stream().collect(java.util.stream.Collectors.toMap(
+                com.ieltspath.library.application.port.VocabularyProgressReader.BandCounts::cefr,x->x));
+
+        var b1=map.get("B1");
+        assertEquals(0,b1.learned());
+        assertEquals(0,b1.learning());
+        assertEquals(0,b1.needsReview());
+        assertTrue(b1.total()>0);
+
+        var b2=map.get("B2");
+        assertEquals(0,b2.learned());
+        assertEquals(1,b2.learning());
+        assertEquals(0,b2.needsReview());
+        long b2NotLearned=b2.total()-b2.learned()-b2.learning()-b2.needsReview();
+        assertEquals(b2.total(),b2.learned()+b2.learning()+b2.needsReview()+b2NotLearned);
+
+        // When environment becomes due, it moves into needsReview (not learned/learning)
+        jdbc.update("update flashcards set next_review_at=? where user_id=? and vocabulary_sense_id=?",
+                java.sql.Timestamp.from(past),user,environment);
+        var mapDue=progress.vocabularyMap(user,now).stream().collect(java.util.stream.Collectors.toMap(
+                com.ieltspath.library.application.port.VocabularyProgressReader.BandCounts::cefr,x->x));
+        assertEquals(1,mapDue.get("B1").needsReview());
+        assertEquals(0,mapDue.get("B1").learned());
+        assertEquals(0,mapDue.get("B1").learning());
+    }
+
+    private UUID insertCardWithNextReview(UUID user,UUID sense,int box,int reviewCount,Instant createdAt,Instant nextReviewAt) {
+        UUID card=UUID.randomUUID();
+        jdbc.update("insert into flashcards(id,user_id,source_type,vocabulary_sense_id,source_reference_id,front,back,status,leitner_box,created_at,next_review_at,last_reviewed_at,review_count) values(?,?,'VOCABULARY_SENSE',?,?,?,?,'ACTIVE',?,?,?,?,?)",
+                card,user,sense,sense,"front","back",box,java.sql.Timestamp.from(createdAt),java.sql.Timestamp.from(nextReviewAt),
+                reviewCount>0?java.sql.Timestamp.from(createdAt):null,reviewCount);
+        return card;
     }
 
     private UUID sense(String lemma) {

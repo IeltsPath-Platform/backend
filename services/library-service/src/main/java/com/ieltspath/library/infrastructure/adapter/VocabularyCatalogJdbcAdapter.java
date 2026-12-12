@@ -375,8 +375,11 @@ public class VocabularyCatalogJdbcAdapter implements VocabularyCatalogStore {
 
     @Override
     public List<VocabularyTopicResult> allTopics() {
-        return jdbc.query("SELECT " + TOPIC_COLUMNS + " FROM vocabulary_topics t ORDER BY t.sort_order, t.name",
-                Map.of(), (rs, n) -> topic(rs, null, true));
+        return jdbc.query("SELECT " + TOPIC_COLUMNS + ", count(DISTINCT CASE WHEN i.status='ACTIVE' THEN s.id END) AS word_count "
+                        + "FROM vocabulary_topics t LEFT JOIN vocabulary_senses s ON s.topic_id=t.id AND s.status='ACTIVE' "
+                        + "LEFT JOIN vocabulary_items i ON i.id=s.vocabulary_item_id "
+                        + "GROUP BY t.id ORDER BY t.sort_order, t.name",
+                Map.of(), (rs, n) -> topic(rs, rs.getLong("word_count"), true));
     }
 
     @Override
@@ -422,9 +425,14 @@ public class VocabularyCatalogJdbcAdapter implements VocabularyCatalogStore {
 
     @Override
     public List<VocabularySetResult> allSets() {
-        return jdbc.query("SELECT " + SET_COLUMNS + ", t.name AS topic_name, t.name_vi AS topic_name_vi "
-                        + "FROM vocabulary_sets s LEFT JOIN vocabulary_topics t ON t.id=s.topic_id ORDER BY s.sort_order, s.title",
-                Map.of(), (rs, n) -> set(rs, null, null, null, true));
+        return jdbc.query("SELECT " + SET_COLUMNS + ", t.name AS topic_name, t.name_vi AS topic_name_vi, "
+                        + "count(DISTINCT CASE WHEN st.status='ACTIVE' AND i.status='ACTIVE' THEN si.sense_id END) AS word_count "
+                        + "FROM vocabulary_sets s LEFT JOIN vocabulary_topics t ON t.id=s.topic_id "
+                        + "LEFT JOIN vocabulary_set_items si ON si.set_id=s.id "
+                        + "LEFT JOIN vocabulary_senses st ON st.id=si.sense_id "
+                        + "LEFT JOIN vocabulary_items i ON i.id=st.vocabulary_item_id "
+                        + "GROUP BY s.id, t.name, t.name_vi ORDER BY s.sort_order, s.title",
+                Map.of(), (rs, n) -> set(rs, null, rs.getLong("word_count"), null, true));
     }
 
     @Override
