@@ -1,6 +1,7 @@
 package com.ieltspath.access.domain.aggregate;
 
 import com.ieltspath.access.domain.exception.InsufficientCreditsException;
+import com.ieltspath.access.domain.vo.HumanGradingCreditSource;
 import com.ieltspath.access.domain.vo.SubscriptionSourceType;
 import com.ieltspath.access.domain.vo.SubscriptionStatus;
 
@@ -14,6 +15,8 @@ import java.util.UUID;
  * A premium subscription. The human grading credits are a daily allowance: {@code humanGradingCreditsTotal}
  * is the number of credits available each calendar day (in {@link #QUOTA_ZONE}) and {@code humanGradingCreditsUsed}
  * counts the ones spent on {@code humanGradingCreditsDay}. Once the day changes the counter starts over.
+ * {@code humanGradingBonusCredits} holds the credits given back after their day had passed: they are spent after the
+ * daily allowance and last as long as the subscription.
  */
 public class Subscription {
 
@@ -30,6 +33,7 @@ public class Subscription {
     private int humanGradingCreditsTotal;
     private int humanGradingCreditsUsed;
     private LocalDate humanGradingCreditsDay;
+    private int humanGradingBonusCredits;
     private Instant cancelledAt;
     private long rowVersion;
     private final Instant createdAt;
@@ -55,6 +59,11 @@ public class Subscription {
         this.rowVersion = rowVersion;
         this.createdAt = createdAt != null ? createdAt : Instant.now();
         this.updatedAt = updatedAt != null ? updatedAt : Instant.now();
+    }
+
+    public Subscription(UUID id, UUID userId, UUID planId, SubscriptionStatus status, Instant startsAt, Instant endsAt, SubscriptionSourceType sourceType, UUID sourceReferenceId, int humanGradingCreditsTotal, int humanGradingCreditsUsed, LocalDate humanGradingCreditsDay, int humanGradingBonusCredits, Instant cancelledAt, long rowVersion, Instant createdAt, Instant updatedAt) {
+        this(id, userId, planId, status, startsAt, endsAt, sourceType, sourceReferenceId, humanGradingCreditsTotal, humanGradingCreditsUsed, humanGradingCreditsDay, cancelledAt, rowVersion, createdAt, updatedAt);
+        this.humanGradingBonusCredits = humanGradingBonusCredits;
     }
 
     public static Subscription create(UUID userId, UUID planId, SubscriptionSourceType sourceType, UUID sourceReferenceId, int durationDays, int humanGradingCredits) {
@@ -108,6 +117,10 @@ public class Subscription {
         return humanGradingCreditsDay;
     }
 
+    public int getHumanGradingBonusCredits() {
+        return humanGradingBonusCredits;
+    }
+
     public Instant getCancelledAt() {
         return cancelledAt;
     }
@@ -137,8 +150,12 @@ public class Subscription {
         return today().equals(humanGradingCreditsDay) ? humanGradingCreditsUsed : 0;
     }
 
-    /** Credits still available today. */
+    /** Credits still available now: what is left of today's allowance plus the bonus credits. */
     public int getRemainingCredits() {
+        return dailyCreditsLeft() + humanGradingBonusCredits;
+    }
+
+    private int dailyCreditsLeft() {
         return Math.max(0, humanGradingCreditsTotal - getCreditsUsedToday());
     }
 
@@ -164,12 +181,18 @@ public class Subscription {
         this.updatedAt = Instant.now();
     }
 
-    public void consumeHumanGradingCredit() {
+    /** Spends today's allowance first, because it is lost at midnight while a bonus credit is not. */
+    public HumanGradingCreditSource consumeHumanGradingCredit() {
         if (!isActive()) {
             throw new IllegalStateException("Cannot consume credit on inactive subscription");
         }
         if (getRemainingCredits() <= 0) {
             throw new InsufficientCreditsException(id, getRemainingCredits());
+        }
+        if (dailyCreditsLeft() == 0) {
+            this.humanGradingBonusCredits--;
+            this.updatedAt = Instant.now();
+            return HumanGradingCreditSource.BONUS;
         }
         LocalDate today = today();
         if (!today.equals(humanGradingCreditsDay)) {
@@ -178,24 +201,23 @@ public class Subscription {
         }
         this.humanGradingCreditsUsed++;
         this.updatedAt = Instant.now();
-    }
-
-    public void refundHumanGradingCredit() {
-        refundHumanGradingCredit(today());
+        return HumanGradingCreditSource.DAILY;
     }
 
     /**
-     * Gives back a credit spent on {@code consumedDay}. A credit spent on an earlier day has already
-     * been replaced by the new day's allowance, so there is nothing to give back.
+     * Gives back a credit spent on {@code consumedDay}. Today's allowance takes back a credit it gave today;
+     * any other credit becomes a bonus credit, because its day is over.
      */
-    public void refundHumanGradingCredit(LocalDate consumedDay) {
-        if (humanGradingCreditsDay == null || !humanGradingCreditsDay.equals(consumedDay)) {
-            return;
+    public void refundHumanGradingCredit(HumanGradingCreditSource source, LocalDate consumedDay) {
+        LocalDate today = today();
+        if (source == HumanGradingCreditSource.DAILY && today.equals(consumedDay) && today.equals(humanGradingCreditsDay)) {
+            if (humanGradingCreditsUsed <= 0) {
+                throw new IllegalStateException("No consumed human grading credit to refund");
+            }
+            this.humanGradingCreditsUsed--;
+        } else {
+            this.humanGradingBonusCredits++;
         }
-        if (humanGradingCreditsUsed <= 0) {
-            throw new IllegalStateException("No consumed human grading credit to refund");
-        }
-        this.humanGradingCreditsUsed--;
         this.updatedAt = Instant.now();
     }
 

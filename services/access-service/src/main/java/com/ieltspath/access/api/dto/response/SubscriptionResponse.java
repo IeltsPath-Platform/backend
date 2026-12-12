@@ -19,7 +19,8 @@ public record SubscriptionResponse(
         int humanGradingCreditsUsed,
         int remainingCredits,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        int humanGradingBonusCredits
         ) {
 
     public static SubscriptionResponse from(SubscriptionResult r) {
@@ -36,7 +37,8 @@ public record SubscriptionResponse(
                 r.humanGradingCreditsUsed(),
                 r.remainingCredits(),
                 r.createdAt(),
-                r.updatedAt()
+                r.updatedAt(),
+                r.humanGradingBonusCredits()
         );
     }
 }

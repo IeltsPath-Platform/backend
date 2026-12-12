@@ -134,25 +134,76 @@ class HumanGradingCreditConsumptionIntegrationTest {
     }
 
     @Test
-    void refundOfACreditSpentOnAnEarlierDayDoesNotTakeFromTodaysAllowance() {
+    void refundOfACreditSpentOnAnEarlierDayBecomesABonusCredit() {
         UUID user = UUID.randomUUID();
         UUID subscription = activePremiumSubscription(user, 4);
-        UUID spentEarlier = UUID.randomUUID();
-        UUID spentToday = UUID.randomUUID();
-
-        credits.consume(new ConsumeHumanGradingCreditCommand(user, spentEarlier));
-        credits.consume(new ConsumeHumanGradingCreditCommand(user, spentToday));
+        UUID submission = UUID.randomUUID();
+        credits.consume(new ConsumeHumanGradingCreditCommand(user, submission));
         entityManager.flush();
-        jdbc.update("UPDATE human_grading_credit_consumptions SET consumed_at = consumed_at - interval '2 days' WHERE submission_id = ?",
-                spentEarlier);
+        spendItTwoDaysAgo(submission);
 
-        credits.refund(new RefundHumanGradingCreditCommand(user, spentEarlier));
+        assertEquals(4, credits.refund(new RefundHumanGradingCreditCommand(user, submission)));
+        assertEquals(4, credits.refund(new RefundHumanGradingCreditCommand(user, submission)));
         entityManager.flush();
-        assertEquals(2, usedCredits(subscription));
 
-        assertEquals(3, credits.refund(new RefundHumanGradingCreditCommand(user, spentToday)));
+        assertEquals(1, bonusCredits(subscription), "the same submission is given back once");
+        assertEquals(1, usedCredits(subscription), "today's counter is left alone");
+    }
+
+    @Test
+    void aBonusCreditIsSpentAfterTheAllowanceAndReturnsAsABonusCredit() {
+        UUID user = UUID.randomUUID();
+        UUID subscription = activePremiumSubscription(user, 1);
+        jdbc.update("UPDATE subscriptions SET human_grading_bonus_credits = 1 WHERE id = ?", subscription);
+        UUID daily = UUID.randomUUID();
+        UUID bonus = UUID.randomUUID();
+
+        credits.consume(new ConsumeHumanGradingCreditCommand(user, daily));
+        assertEquals(0, credits.execute(new ConsumeHumanGradingCreditCommand(user, bonus)));
         entityManager.flush();
+        assertEquals("DAILY", creditSource(daily));
+        assertEquals("BONUS", creditSource(bonus));
+        assertEquals(0, bonusCredits(subscription));
+
+        assertEquals(1, credits.refund(new RefundHumanGradingCreditCommand(user, bonus)));
+        entityManager.flush();
+        assertEquals(1, bonusCredits(subscription));
         assertEquals(1, usedCredits(subscription));
+    }
+
+    @Test
+    void chargingARefundedSubmissionAgainRecordsTheNewSource() {
+        UUID user = UUID.randomUUID();
+        UUID subscription = activePremiumSubscription(user, 1);
+        UUID submission = UUID.randomUUID();
+        credits.consume(new ConsumeHumanGradingCreditCommand(user, submission));
+        entityManager.flush();
+        spendItTwoDaysAgo(submission);
+        credits.refund(new RefundHumanGradingCreditCommand(user, submission));
+        entityManager.flush();
+
+        assertTrue(credits.consume(new ConsumeHumanGradingCreditCommand(user, submission)).charged());
+        entityManager.flush();
+
+        assertEquals("BONUS", creditSource(submission), "today's only credit is already used");
+        assertEquals(0, bonusCredits(subscription));
+        assertEquals(1, count("SELECT count(*) FROM human_grading_credit_consumptions "
+                + "WHERE refunded_at IS NULL AND consumed_at > CURRENT_TIMESTAMP - interval '1 day'"));
+    }
+
+    private void spendItTwoDaysAgo(UUID submission) {
+        jdbc.update("UPDATE human_grading_credit_consumptions SET consumed_at = consumed_at - interval '2 days' WHERE submission_id = ?",
+                submission);
+    }
+
+    private int bonusCredits(UUID subscription) {
+        return jdbc.queryForObject("SELECT human_grading_bonus_credits FROM subscriptions WHERE id=?", Integer.class,
+                subscription);
+    }
+
+    private String creditSource(UUID submission) {
+        return jdbc.queryForObject("SELECT credit_source FROM human_grading_credit_consumptions WHERE submission_id=?",
+                String.class, submission);
     }
 
     private UUID activeSubscription(UUID user, int total) {

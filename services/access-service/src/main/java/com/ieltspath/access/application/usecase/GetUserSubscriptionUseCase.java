@@ -46,7 +46,8 @@ public class GetUserSubscriptionUseCase {
                 sub.getCreditsUsedToday(),
                 sub.getRemainingCredits(),
                 sub.getCreatedAt(),
-                sub.getUpdatedAt()
+                sub.getUpdatedAt(),
+                sub.getHumanGradingBonusCredits()
         );
     }
 }

@@ -1,6 +1,7 @@
 package com.ieltspath.access.domain.aggregate;
 
 import com.ieltspath.access.domain.exception.InsufficientCreditsException;
+import com.ieltspath.access.domain.vo.HumanGradingCreditSource;
 import com.ieltspath.access.domain.vo.SubscriptionSourceType;
 import com.ieltspath.access.domain.vo.SubscriptionStatus;
 import org.junit.jupiter.api.DisplayName;
@@ -85,14 +86,67 @@ class SubscriptionTest {
     }
 
     @Test
-    @DisplayName("Refunding a credit spent on an earlier day changes nothing")
-    void shouldIgnoreRefundOfAnEarlierDay() {
+    @DisplayName("A credit of an earlier day comes back as a bonus credit and leaves today's counter alone")
+    void shouldTurnAnEarlierDayRefundIntoABonusCredit() {
         LocalDate today = Subscription.quotaDay(Instant.now());
         Subscription sub = subscriptionWithUsage(4, 2, today);
 
-        sub.refundHumanGradingCredit(today.minusDays(1));
+        sub.refundHumanGradingCredit(HumanGradingCreditSource.DAILY, today.minusDays(1));
 
         assertThat(sub.getCreditsUsedToday()).isEqualTo(2);
+        assertThat(sub.getHumanGradingBonusCredits()).isEqualTo(1);
+        assertThat(sub.getRemainingCredits()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("The earlier day refund also counts when nothing was spent today yet")
+    void shouldGiveABonusCreditWhenTheCounterStillBelongsToAnEarlierDay() {
+        LocalDate yesterday = Subscription.quotaDay(Instant.now()).minusDays(1);
+        Subscription sub = subscriptionWithUsage(4, 1, yesterday);
+
+        sub.refundHumanGradingCredit(HumanGradingCreditSource.DAILY, yesterday);
+
+        assertThat(sub.getHumanGradingBonusCredits()).isEqualTo(1);
+        assertThat(sub.getRemainingCredits()).isEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("Today's allowance is spent before the bonus credits")
+    void shouldSpendTheDailyAllowanceFirst() {
+        Subscription sub = subscriptionWithBonus(2, 1, Subscription.quotaDay(Instant.now()), 1);
+
+        assertThat(sub.consumeHumanGradingCredit()).isEqualTo(HumanGradingCreditSource.DAILY);
+        assertThat(sub.getHumanGradingBonusCredits()).isEqualTo(1);
+
+        assertThat(sub.consumeHumanGradingCredit()).isEqualTo(HumanGradingCreditSource.BONUS);
+        assertThat(sub.getHumanGradingBonusCredits()).isZero();
+        assertThat(sub.getCreditsUsedToday()).isEqualTo(2);
+
+        assertThatThrownBy(sub::consumeHumanGradingCredit).isInstanceOf(InsufficientCreditsException.class);
+    }
+
+    @Test
+    @DisplayName("A refunded bonus credit is a bonus credit again, whenever it was spent")
+    void shouldReturnABonusCreditToTheBonus() {
+        LocalDate today = Subscription.quotaDay(Instant.now());
+        Subscription sub = subscriptionWithBonus(4, 4, today, 0);
+
+        sub.refundHumanGradingCredit(HumanGradingCreditSource.BONUS, today);
+        sub.refundHumanGradingCredit(HumanGradingCreditSource.BONUS, today.minusDays(3));
+
+        assertThat(sub.getHumanGradingBonusCredits()).isEqualTo(2);
+        assertThat(sub.getCreditsUsedToday()).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("Extending keeps the bonus credits, and a new day adds them to the full allowance")
+    void shouldKeepBonusCreditsAcrossDaysAndExtensions() {
+        Subscription sub = subscriptionWithBonus(4, 4, Subscription.quotaDay(Instant.now()).minusDays(1), 2);
+
+        sub.extend(30, 4);
+
+        assertThat(sub.getHumanGradingBonusCredits()).isEqualTo(2);
+        assertThat(sub.getRemainingCredits()).isEqualTo(6);
     }
 
     @Test
@@ -101,10 +155,18 @@ class SubscriptionTest {
         LocalDate today = Subscription.quotaDay(Instant.now());
         Subscription sub = subscriptionWithUsage(4, 2, today);
 
-        sub.refundHumanGradingCredit(today);
+        sub.refundHumanGradingCredit(HumanGradingCreditSource.DAILY, today);
 
         assertThat(sub.getCreditsUsedToday()).isEqualTo(1);
+        assertThat(sub.getHumanGradingBonusCredits()).isZero();
         assertThat(sub.getRemainingCredits()).isEqualTo(3);
+    }
+
+    private static Subscription subscriptionWithBonus(int daily, int used, LocalDate day, int bonus) {
+        Instant now = Instant.now();
+        return new Subscription(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), SubscriptionStatus.ACTIVE,
+                now.minus(5, ChronoUnit.DAYS), now.plus(25, ChronoUnit.DAYS), SubscriptionSourceType.ACTIVATION_KEY,
+                UUID.randomUUID(), daily, used, day, bonus, null, 0, null, null);
     }
 
     private static Subscription subscriptionWithUsage(int daily, int used, LocalDate day) {
@@ -207,10 +269,11 @@ class SubscriptionTest {
     @DisplayName("A credit cannot be refunded when none was used today")
     void shouldRefuseRefundWithoutUsedCredit() {
         Subscription sub = Subscription.create(UUID.randomUUID(), UUID.randomUUID(), SubscriptionSourceType.ACTIVATION_KEY, UUID.randomUUID(), 30, 2);
+        LocalDate today = Subscription.quotaDay(Instant.now());
         sub.consumeHumanGradingCredit();
-        sub.refundHumanGradingCredit();
+        sub.refundHumanGradingCredit(HumanGradingCreditSource.DAILY, today);
 
-        assertThatThrownBy(sub::refundHumanGradingCredit)
+        assertThatThrownBy(() -> sub.refundHumanGradingCredit(HumanGradingCreditSource.DAILY, today))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("No consumed human grading credit to refund");
         assertThat(sub.getHumanGradingCreditsUsed()).isZero();
