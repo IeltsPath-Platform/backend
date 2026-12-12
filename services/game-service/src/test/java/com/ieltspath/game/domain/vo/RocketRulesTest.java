@@ -50,16 +50,27 @@ class RocketRulesTest {
     }
 
     @Test
-    void multiplayerEndsWhenOneOrNoPlayerSurvives() {
+    void multiplayerEndsWhenNobodySurvivesOrEveryoneElseLeft() {
         var alive = new RocketPlayerProgress(1, 100, 4, 1, 0);
         var dead = new RocketPlayerProgress(0, 50, 4, 1, 0);
         assertEquals(Optional.empty(), RocketRules.endReason(false, 3, List.of(alive, alive, dead), 4, 10));
         assertEquals(Optional.of(RocketEndReason.LAST_PLAYER_STANDING),
-                RocketRules.endReason(false, 3, List.of(alive, dead, dead), 4, 10));
+                RocketRules.endReason(false, 3, List.of(alive), 4, 10));
         assertEquals(Optional.of(RocketEndReason.ALL_ELIMINATED), RocketRules.endReason(false, 2, List.of(dead, dead), 4, 10));
         assertEquals(Optional.of(RocketEndReason.ALL_PLAYERS_LEFT), RocketRules.endReason(false, 2, List.of(), 4, 10));
         assertEquals(Optional.of(RocketEndReason.ALL_ROUNDS_COMPLETED),
                 RocketRules.endReason(false, 2, List.of(alive, alive), 10, 10));
+    }
+
+    @Test
+    void eliminatedPlayersWatchWhileTheLastSurvivorPlaysOn() {
+        var alive = new RocketPlayerProgress(2, 400, 4, 4, 0);
+        var dead = new RocketPlayerProgress(0, 0, 4, 0, 0);
+        assertEquals(Optional.empty(), RocketRules.endReason(false, 2, List.of(alive, dead), 4, 8));
+        assertEquals(Optional.empty(), RocketRules.endReason(false, 3, List.of(alive, dead, dead), 4, 8));
+        assertEquals(Optional.of(RocketEndReason.ALL_ROUNDS_COMPLETED),
+                RocketRules.endReason(false, 2, List.of(alive, dead), 8, 8));
+        assertEquals(Optional.of(RocketEndReason.ALL_ELIMINATED), RocketRules.endReason(false, 2, List.of(dead, dead), 6, 8));
     }
 
     @Test
