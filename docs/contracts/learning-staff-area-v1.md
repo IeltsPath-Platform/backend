@@ -34,16 +34,13 @@ records the reviewer. `422 INVALID_FLAG_STATUS` for `OPEN`, `404` when unknown.
 
 `GET /api/learning/admin/work-items?queue=&status=&kind=&q=&page=&size=`: the `EXAMINER` queue (`queue`, when given, can only be
 `EXAMINER`; any other value is rejected), one status (`OPEN`, `IN_PROGRESS`, `DONE`, or `ACTIVE` for any unfinished item) and one kind (a value of the table below,
-otherwise `400`). `page` is zero-based; `size` defaults to 25 and must be 1–100. The response is `{ "content": [...], "page": 0, "size": 25, "totalElements": 0, "totalPages": 0 }`. Rows and matching totals are filtered in the database and ordered by `created_at`, then `id`. Invalid pagination parameters return HTTP 400 with a Vietnamese message. Listing first adds items for new
-work, and a scheduled round does the same every 3 hours (`learning.work-items.sync-interval`, first run after
-`sync-initial-delay`, off with `sync-enabled=false`); only one service instance runs a round at a time. Each source becomes
-at most one item (`UNIQUE (kind, subject)`) and finished work is never reopened.
+otherwise `400`). `page` is zero-based; `size` defaults to 25 and must be 1–100. The response is `{ "content": [...], "page": 0, "size": 25, "totalElements": 0, "totalPages": 0 }`. Rows and matching totals are filtered in the database and ordered by `created_at`, then `id`. Invalid pagination parameters return HTTP 400 with a Vietnamese message. Listing only reads: an item is
+written where its cause happens, and each source becomes at most one item (`UNIQUE (kind, subject)`).
 
 | Kind | Queue | Source |
 | --- | --- | --- |
-| `MID_COURSE_REMEDIATION`, `POST_COURSE_REMEDIATION` | EXAMINER | remediation flags with reviews still pending |
-| `LEARNER_FLAG` | EXAMINER | open learner flags |
-| `AI_RESULT_REPORT` | EXAMINER | a learner's report of an AI grading result ([ai-result-report-v1](ai-result-report-v1.md)) |
+| `AI_RESULT_REPORT` | EXAMINER | a learner's report of an AI grading result ([ai-result-report-v1](ai-result-report-v1.md)), written when the report is sent |
+| `MID_COURSE_REMEDIATION`, `POST_COURSE_REMEDIATION`, `LEARNER_FLAG` | EXAMINER | no longer created. Remediation runs on the learner's own reviews and learner flags are handled through `/admin/flags`; rows written before this change are still listed and can be finished |
 
 `q` optionally matches a literal substring of the work-item ID or `subjectRef` (report ID), ignoring surrounding whitespace and case. The database applies it to both rows and totals before pagination, together with queue/status/kind. It does not search learner identifiers or report contents. Blank `q` leaves the existing list unchanged.
 

@@ -471,7 +471,6 @@ Bảng dưới liệt kê các job nền và cách mỗi job tránh xử lý tr�
 | learning | `SpeakingRecordingRetentionJob` | Khóa học viên và kiểm lại hạn bằng `FOR UPDATE SKIP LOCKED`, ghi intent `speaking_recording_purges` rồi bỏ tham chiếu ghi âm; worker claim intent với lease 10 phút và SKIP LOCKED. Fallback đang chờ giữ ghi âm; sau đóng giữ tới max(tạo + 90 ngày, đóng lần cuối + `learning.speaking.fallback-closed-retention-hours`), mặc định 96 giờ, env `LEARNING_SPEAKING_FALLBACK_CLOSED_RETENTION_HOURS`. Bài fallback đã kết thúc được xóa cả dòng khi hết hạn giữ; lỗi chuẩn bị một bài không chặn các bài còn lại; bài tự chọn giữ luật cũ | Xóa qua ObjectStorage ngoài transaction; chỉ xóa intent khi thành công, lỗi/crash thử lại sau lease |
 | access | `WalletReconciliationScheduler` | Chỉ đọc và đối chiếu số dư với sổ cái; mặc định tắt (`access.points.reconciliation.enabled`) | Không |
 | learning | `MasteryDecayJob` | Session advisory lock; các batch ghi theo transaction riêng | Không |
-| learning | `WorkItemSyncJob` | Đọc nguồn của Learning trước; transaction ngắn lấy advisory lock rồi ghi snapshot; unique key loại mục trùng | Không gọi HTTP |
 | user | `LoginHistoryRetentionScheduler` | Xóa theo cutoff thời gian; chạy lặp an toàn | Không |
 | user | `AuthAuditPurgeScheduler` | Xóa từng lô bằng `FOR UPDATE SKIP LOCKED`; giữ dữ liệu 365 ngày theo mặc định | Không |
 | user | `RefreshTokenCleanupJob` | Xóa tối đa 1000 token hết hạn hoặc đã thu hồi quá 30 ngày bằng `FOR UPDATE SKIP LOCKED`; nhiều instance không giữ cùng hàng | Không |
@@ -479,7 +478,7 @@ Bảng dưới liệt kê các job nền và cách mỗi job tránh xử lý tr�
 | learning, assessment, library, access, notification, game, community, content | `UserDeletionJobWorker` | Claim job từ `user_deletion_jobs` bằng `FOR UPDATE SKIP LOCKED` với lease, tối đa 10 lần rồi `FAILED`; job crash ở lần cuối thành `FAILED` khi hết lease; xóa/ẩn danh theo lô | Xóa file Supabase Storage (`speaking-recordings`, `flashcards`) ngoài transaction |
 | user | `AvatarDeletionJob` | Claim `pending_avatar_deletions` bằng `FOR UPDATE SKIP LOCKED` với lease; xóa hàng khi storage xác nhận (404 chỉ được tính khi kiểm tra tồn tại xác nhận bucket còn dùng được); lỗi thì thử lại với độ trễ gấp đôi, tối đa 6 giờ, không bỏ cuộc, từ lần thứ 10 ghi `log.error` | Xóa ảnh đại diện trên Supabase Storage ngoài transaction |
 
-Game không cần thêm claim riêng: hàng trận được khóa trước khi cập nhật và trạng thái được kiểm lại. Relay dùng row claim để instance khác có thể xử lý các hàng còn lại. Việc đọc nguồn của `WorkItemSyncJob` có thể chạy đồng thời; phần ghi được tuần tự hóa và repository bỏ qua work item đã tồn tại.
+Game không cần thêm claim riêng: hàng trận được khóa trước khi cập nhật và trạng thái được kiểm lại. Relay dùng row claim để instance khác có thể xử lý các hàng còn lại.
 
 Redis pub/sub của `game.room-events` và `notification.push` là kênh đẩy không bền; API/DB vẫn là nguồn dữ liệu. Vé WebSocket game lưu với TTL dưới `game:ws-ticket:*`. Compose cho phép scale service ứng dụng bằng `--scale` vì không gán `container_name` và không bind các cổng nội bộ ra host; gateway vẫn chạy một instance.
 

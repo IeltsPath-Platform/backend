@@ -220,7 +220,7 @@ src/main/java/com/ieltspath/<service>
   Game chọn snapshot `VOCABULARY` từ library và `GRAMMAR` từ content; trong Compose các base URL trỏ theo tên service.
   Chi tiết: `docs/local-development.md`, `docs/system-architecture.md` §7.
 - Nhóm cấu hình nghiệp vụ: `learning.mastery.*` (ngưỡng mastery, lịch ôn; Admin ghi đè ở `learning_rule_configs`),
-  `learning.flags.*` (ngưỡng cờ bất thường), `content.ai.*` (bản nháp AI và hạn mức của khu author), `learning.work-items.*` (chu kỳ đồng bộ hàng việc), `learning.writing.*` (hạn mức chấm essay), `learning.free-practice.*`
+  `learning.flags.*` (ngưỡng cờ bất thường), `content.ai.*` (bản nháp AI và hạn mức của khu author), `learning.writing.*` (hạn mức chấm essay), `learning.free-practice.*`
   (số gói dự trữ cho bài ôn), `learning.gamification.*` (múi giờ mặc định, XP, tim, nhiệm vụ), `learning.rewards.*` (gửi
   point hoàn sang access, relay chạy mỗi 5 giây), `learning.snapshots.*` (bản chụp tuần/tháng, giữ 12 tuần/36 tháng), `learning.league.*` (chốt
   tuần), `learning.user.base-url` (gọi user-service), `assessment.qa.*` (tỷ lệ lấy mẫu QA
@@ -306,7 +306,7 @@ src/main/java/com/ieltspath/<service>
   `INSUFFICIENT` bằng `decayed_from_tier`; chỉ ghi từ lúc triển khai, không backfill. Giỏ ôn có tối đa 10 KP decay cũ nhất.
   Mọi câu trả lời ghi một dòng vào `question_attempt_events` (thời gian, mã lỗi). Báo cáo `GET /api/learning/report`.
 - Khu quản trị: cờ bất thường (`learner_flags`, `FlagDetector` chạy sau commit, transaction riêng), hàng việc của giám khảo
-  (`work_items`, `WorkItemSync` đồng bộ khi mở danh sách và mỗi 3 giờ qua `WorkItemSyncJob`, khóa advisory để chỉ một instance chạy; không còn hàng việc của content author, thống kê câu hay chất lượng cây; `learning-staff-area-v1.md`).
+  (`work_items`, chỉ được ghi nơi phát sinh, hiện là báo cáo kết quả AI; mở danh sách chỉ đọc, không còn đồng bộ bài ôn khắc phục hay cờ bất thường vào hàng việc; không còn hàng việc của content author, thống kê câu hay chất lượng cây; `learning-staff-area-v1.md`).
 - Essay: sửa và nộp lại essay lesson tối đa 3 lần, chỉ từ bản mới nhất (`essay-revision-v1.md`); học viên có tín dụng
   nhờ Mentor chữa essay lesson/Practice đã chấm (`human-review-v1.md`): kết quả của giám khảo thay bằng chứng Writing do AI ghi
   (`lesson_writing`, `practice_set`) cho KP tiêu chí và KP của đề, dựng lại hồ sơ mastery và đóng bài ôn tùy chọn
