@@ -137,6 +137,9 @@ is not blocked. `GET /api/learning/free-writing/examiner-submissions/pending?que
 true, "submissionId": "…" }` or `{ "pending": false }` so the screen can say so before the learner writes; when Assessment
 cannot be reached it answers `false` and the send checks again.
 
+An essay or Speaking answer already sent to an examiner in place of a failed AI grade, and still waiting, takes no second
+request: the examiner request answers `409 EXAMINER_REVIEW_PENDING` with its `submissionId`, and no credit is spent.
+
 `POST /api/learning/practice-attempts/{attemptId}/essays/{questionVersionId}/examiner-submissions` — sends an essay of
 an open practice attempt of a lesson to an examiner **instead of the AI grader**. Body `{ "requestId", "essayText",
 "examinerId" }` (`examinerId` required, `422` without it); `200` with the submission, status `AWAITING_EXAMINER`. The

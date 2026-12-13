@@ -439,7 +439,8 @@ Body `{message, detail, code}`, as in `lesson-learning-v1`. Both text fields con
 | 400 | `EXAMINER_REQUIRED` | `…/examiner-submissions` without `examinerId` |
 | 409 | `REQUEST_CONFLICT` | `requestId` already used for another learner, lesson or block; a free Writing AI retry changes the question or essay text; or an examiner resend whose essay is not waiting for an examiner |
 | 409 | `GRADING_IN_PROGRESS` | The block already has a recent `GRADING` submission |
-| 409 | `ESSAY_PAYMENT_PENDING` | The block has a graded essay still `PAYMENT_PENDING`; the body names it in `submissionId`. Reading that essay retries the debit |
+| 409 | `ESSAY_PAYMENT_PENDING` | The block, the question of the practice attempt, or the free writing prompt has a graded essay still `PAYMENT_PENDING`; the body names it in `submissionId`. Reading that essay retries the debit |
+| 503 | `ENTITLEMENT_UNAVAILABLE` | Sending an essay to the AI when Access cannot say whether the learner has Premium: nothing stored, no charge. It is not treated as "no Premium", which would charge a Premium learner points |
 | 409 | `NOT_REVIEWABLE` | `…/human-review` request for an essay that is neither graded nor waiting for an examiner, or a short answer whose prompt has no checklist (before any credit is spent) |
 | 409 | `REVIEW_ESSAY_AI_ONLY` | `…/human-review` request for the essay of a Writing criterion review: the AI alone grades it (before any credit is spent) |
 | 503 | `ESSAY_PROMPT_UNIDENTIFIED` | Content sent no question id for the prompt: nothing stored, no charge |

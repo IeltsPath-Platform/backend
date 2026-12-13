@@ -483,7 +483,8 @@ Practice-triggered review insertion uses the attempt's own score, not mastery: t
 
 **Implemented 2026-10-01** as described below. Errors use Assessment's `ErrorResponse`
 (`timestamp,status,error,message,path,details`) plus a `code` key on these cases: `409 ATTEMPT_EXPIRED` (submit at or
-after `expiresAt`; the attempt is left `EXPIRED`), `422 PACKAGE_NOT_ATTEMPTABLE` (`PRACTICE_SET`, `LESSON`, or a version
+after `expiresAt`; the attempt is left `EXPIRED`. A practice test, `OFFICIAL_PRACTICE`, is the exception: a late submit
+grades the answers saved in time and records `submittedAt = expiresAt`), `422 PACKAGE_NOT_ATTEMPTABLE` (`PRACTICE_SET`, `LESSON`, or a version
 with an empty section), `503 CONTENT_UNAVAILABLE` (Content failed or returned an unusable version). An unknown or
 unpublished `packageVersionId` is `404`; a result not yet `COMPLETED` is `404` on `GET /attempts/{attemptId}/result`.
 `knowledgeSnapshot` is `[{knowledgePointId, weight}]`. A stored `answer` that is not a JSON string scores zero.
