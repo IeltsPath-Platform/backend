@@ -127,22 +127,16 @@ class ExaminerControllerSecurityTest {
     }
 
     @Test
-    void onlyAnAdministratorSetsTheCapacity() throws Exception {
+    void noRoleCanChangeTheDailyLimitOfAnExaminer() throws Exception {
         UUID examiner = UUID.randomUUID();
-        mvc.perform(put("/api/users/{id}/examiner-profile/capacity", examiner)
-                        .header(HttpHeaders.AUTHORIZATION, token(examiner, "EXAMINER"))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"dailyLimit\":20}"))
-                .andExpect(status().isForbidden());
-        when(useCase.setCapacity(examiner, 20)).thenReturn(result(examiner, true));
-        mvc.perform(put("/api/users/{id}/examiner-profile/capacity", examiner)
-                        .header(HttpHeaders.AUTHORIZATION, token(UUID.randomUUID(), "ADMIN"))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"dailyLimit\":20}"))
-                .andExpect(status().isOk());
-        for (String body : List.of("{\"dailyLimit\":0}", "{\"dailyLimit\":51}", "{}")) {
+        for (String role : List.of("ADMIN", "EXAMINER")) {
             mvc.perform(put("/api/users/{id}/examiner-profile/capacity", examiner)
-                    .header(HttpHeaders.AUTHORIZATION, token(UUID.randomUUID(), "ADMIN"))
-                    .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
+                            .header(HttpHeaders.AUTHORIZATION, token(UUID.randomUUID(), role))
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"dailyLimit\":20}"))
+                    .andExpect(result -> org.junit.jupiter.api.Assertions.assertTrue(result.getResponse().getStatus() >= 400,
+                            "the daily limit has no endpoint to change it"));
         }
+        org.mockito.Mockito.verifyNoInteractions(useCase);
     }
 
     @Test

@@ -57,6 +57,9 @@ app:
   user:
     avatar:
       bucket: ${USER_AVATAR_BUCKET:avatars}
+    examiner:
+      # New submissions one examiner takes a day, the same for every examiner. No role can change it.
+      daily-limit: ${USER_EXAMINER_DAILY_LIMIT:30}
   auth:
     password:
       min-length: ${APP_AUTH_PASSWORD_MIN_LENGTH:8}

@@ -392,7 +392,7 @@ plus eligible pool jobs (unassigned, held by the caller, or with an unfinished c
 learner identity. The chosen-examiner restriction does not apply to pool jobs. Only the examiner who claimed it can submit the grade. Sampled quality-check jobs (reason
 `QA_SAMPLE`) have no chosen examiner and keep their separate rule: any examiner may claim one after it has waited 24 hours.
 
-An examiner takes at most `dailyLimit` new submissions a day (default 30, between 1 and 50, set by an administrator).
+An examiner takes at most `dailyLimit` new submissions a day (30 by default, the same for every examiner: `app.user.examiner.daily-limit` of User Service; no role can change it).
 The limit is one number for all of the examiner's work, Writing and Speaking together: 20 Writing jobs leave room for 10
 Speaking jobs, and neither kind has a quota of its own. A day runs from midnight to midnight in `Asia/Ho_Chi_Minh` (`assessment.examiner.day-timezone`). Every human job handed to
 the examiner that day counts, finished or not, from the moment the learner chose them (a job given to someone else
