@@ -3,7 +3,6 @@ package com.ieltspath.content.application.usecase;
 import com.ieltspath.content.domain.aggregate.ContentPackage;
 import com.ieltspath.content.domain.entity.ContentPackageVersion;
 import com.ieltspath.content.domain.exception.ContentPackageNotFoundException;
-import com.ieltspath.content.domain.exception.PackageArchiveNotSupportedException;
 import com.ieltspath.content.domain.exception.PlacementPoolLastPublishedException;
 import com.ieltspath.content.domain.repository.ContentPackageRepository;
 import com.ieltspath.content.domain.vo.PackageType;
@@ -89,10 +88,13 @@ class ChangePackageVisibilityUseCaseTest {
     }
 
     @Test
-    void otherTypesAreRefused() {
-        ContentPackage mock = published(PackageType.PRACTICE_SET, null);
+    void topicTestsAndPracticeSetsAreHiddenAndBroughtBackToPublished() {
+        for (PackageType type : java.util.List.of(PackageType.TOPIC_TEST, PackageType.PRACTICE_SET)) {
+            ContentPackage pkg = published(type, null);
 
-        assertThatThrownBy(() -> useCase.archive(mock.getId())).isInstanceOf(PackageArchiveNotSupportedException.class);
+            assertThat(useCase.archive(pkg.getId()).status()).isEqualTo(PublicationStatus.ARCHIVED);
+            assertThat(useCase.restore(pkg.getId()).status()).isEqualTo(PublicationStatus.PUBLISHED);
+        }
     }
 
     @Test

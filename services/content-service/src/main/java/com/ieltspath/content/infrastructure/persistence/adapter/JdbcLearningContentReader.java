@@ -25,6 +25,7 @@ import com.ieltspath.content.domain.vo.UnpublishedPackageQuestion;
 import com.ieltspath.content.domain.vo.QuestionPurpose;
 import com.ieltspath.content.domain.vo.QuestionDifficulty;
 import com.ieltspath.content.domain.vo.Skill;
+import com.ieltspath.content.domain.vo.SkillMismatch;
 import com.ieltspath.content.domain.vo.ContentStatus;
 import com.ieltspath.content.domain.vo.KnowledgePointKind;
 import com.ieltspath.content.domain.vo.CefrLevel;
@@ -235,7 +236,7 @@ public class JdbcLearningContentReader implements LearningContentReader {
                 JOIN courses c ON c.id = t.course_id
                 WHERE t.status = 'ACTIVE' AND c.status = 'ACTIVE'
                   AND EXISTS (SELECT 1 FROM lessons l WHERE l.topic_id = t.id AND l.status = 'PUBLISHED')
-                ORDER BY t.skill, c.band_level, t.sort_order, t.id
+                ORDER BY t.skill, c.band_level, c.id, t.sort_order, t.id
                 """.formatted(topicDescription, LESSON_SKILLS, coverImageUrl, courseDescription, comboUnlockPoints,
                         bannerImageUrl),
                 Map.of(), (rs, i) -> new TopicRow(uuid(rs, "id"), rs.getString("code"), rs.getString("name"),
@@ -688,6 +689,21 @@ public class JdbcLearningContentReader implements LearningContentReader {
                 """.formatted(LESSON_SKILLS), Map.of("versionId", packageVersionId, "lessonId", lessonId), Boolean.class));
     }
 
+    @Override
+    public List<SkillMismatch> questionsOutsideLessonSkills(UUID packageVersionId, UUID lessonId) {
+        return jdbc.query("""
+                SELECT DISTINCT q.code, q.skill FROM content_sections s
+                JOIN section_questions sq ON sq.section_id = s.id
+                JOIN question_versions qv ON qv.id = sq.question_version_id
+                JOIN questions q ON q.id = qv.question_id
+                JOIN lessons l ON l.id = :lessonId
+                WHERE s.package_version_id = :versionId AND (q.skill IS NULL OR q.skill NOT IN (%s))
+                ORDER BY q.code
+                """.formatted(LESSON_SKILLS), Map.of("versionId", packageVersionId, "lessonId", lessonId),
+                (rs, i) -> new SkillMismatch(rs.getString("code"),
+                        rs.getString("skill") == null ? null : Skill.valueOf(rs.getString("skill"))));
+    }
+
     private static List<Skill> skills(ResultSet rs) throws SQLException {
         return skills(rs, "skills");
     }
@@ -713,15 +729,17 @@ public class JdbcLearningContentReader implements LearningContentReader {
                     JOIN question_versions qv ON qv.id = sq.question_version_id
                     WHERE v.id = :versionId
                 )
-                SELECT tq.question_id, 'LESSON' AS owner_type, l.code AS owner_code
+                SELECT tq.question_id, 'LESSON' AS owner_type, l.code AS owner_code, q.code AS question_code
                 FROM target_questions tq
+                JOIN questions q ON q.id = tq.question_id
                 JOIN question_versions qv ON qv.question_id = tq.question_id
                 JOIN lesson_block_questions bq ON bq.question_version_id = qv.id
                 JOIN lesson_blocks b ON b.id = bq.block_id
                 JOIN lessons l ON l.id = b.lesson_id
                 UNION
-                SELECT tq.question_id, 'PACKAGE' AS owner_type, p.code AS owner_code
+                SELECT tq.question_id, 'PACKAGE' AS owner_type, p.code AS owner_code, q.code AS question_code
                 FROM target_questions tq
+                JOIN questions q ON q.id = tq.question_id
                 JOIN question_versions qv ON qv.question_id = tq.question_id
                 JOIN section_questions sq ON sq.question_version_id = qv.id
                 JOIN content_sections s ON s.id = sq.section_id
@@ -732,7 +750,7 @@ public class JdbcLearningContentReader implements LearningContentReader {
                 ORDER BY question_id, owner_type, owner_code
                 """, Map.of("versionId", packageVersionId), (rs, i) -> new QuestionUsageConflict(
                 uuid(rs, "question_id"), QuestionUsageConflict.OwnerType.valueOf(rs.getString("owner_type")),
-                rs.getString("owner_code")));
+                rs.getString("owner_code"), rs.getString("question_code")));
     }
 
     @Override
@@ -751,12 +769,13 @@ public class JdbcLearningContentReader implements LearningContentReader {
     @Override
     public List<UnpublishedPackageQuestion> unpublishedQuestions(UUID packageVersionId) {
         return jdbc.query("""
-                SELECT DISTINCT q.id, q.code, s.title AS section, qv.status
+                SELECT DISTINCT q.id, q.code, s.title AS section,
+                       CASE WHEN q.status = 'ARCHIVED' THEN 'ARCHIVED' ELSE qv.status END AS status
                 FROM content_sections s
                 JOIN section_questions sq ON sq.section_id = s.id
                 JOIN question_versions qv ON qv.id = sq.question_version_id
                 JOIN questions q ON q.id = qv.question_id
-                WHERE s.package_version_id = :versionId AND qv.status <> 'PUBLISHED'
+                WHERE s.package_version_id = :versionId AND (qv.status <> 'PUBLISHED' OR q.status = 'ARCHIVED')
                 ORDER BY q.id, s.title
                 """, Map.of("versionId", packageVersionId),
                 (rs, row) -> new UnpublishedPackageQuestion(uuid(rs, "id"), rs.getString("code"),
@@ -764,16 +783,16 @@ public class JdbcLearningContentReader implements LearningContentReader {
     }
 
     @Override
-    public List<UUID> questionsWithWrongPurpose(UUID packageVersionId, QuestionPurpose requiredPurpose) {
+    public List<String> questionsWithWrongPurpose(UUID packageVersionId, QuestionPurpose requiredPurpose) {
         return jdbc.query("""
-                SELECT DISTINCT q.id FROM content_sections s
+                SELECT DISTINCT q.code FROM content_sections s
                 JOIN section_questions sq ON sq.section_id = s.id
                 JOIN question_versions qv ON qv.id = sq.question_version_id
                 JOIN questions q ON q.id = qv.question_id
                 WHERE s.package_version_id = :versionId AND q.purpose <> :purpose
-                ORDER BY q.id
+                ORDER BY q.code
                 """, Map.of("versionId", packageVersionId, "purpose", requiredPurpose.name()),
-                (rs, i) -> uuid(rs, "id"));
+                (rs, i) -> rs.getString("code"));
     }
 
     @Override
@@ -1041,9 +1060,10 @@ public class JdbcLearningContentReader implements LearningContentReader {
                         WHERE al.section_id = s.id AND a.asset_type = 'PASSAGE'
                         ORDER BY al.sort_order, a.id LIMIT 1) AS passage,
                        audio.id AS audio_id, audio.media_reference AS audio_reference,
-                       audio.duration_seconds AS audio_duration, audio.text_content AS audio_transcript
+                       audio.duration_seconds AS audio_duration, audio.text_content AS audio_transcript,
+                       audio.access_tier AS audio_tier
                 FROM content_sections s
-                LEFT JOIN LATERAL (SELECT a.id, a.media_reference, a.duration_seconds, a.text_content
+                LEFT JOIN LATERAL (SELECT a.id, a.media_reference, a.duration_seconds, a.text_content, a.access_tier
                                    FROM content_asset_links al JOIN content_assets a ON a.id = al.asset_id
                                    WHERE al.section_id = s.id AND a.asset_type = 'AUDIO'
                                    ORDER BY al.sort_order, a.id LIMIT 1) audio ON TRUE
@@ -1057,7 +1077,8 @@ public class JdbcLearningContentReader implements LearningContentReader {
                     rs.getString("passage"),
                     rs.getObject("audio_id") == null ? null : new PackageVersionContentResult.SectionAudio(
                             uuid(rs, "audio_id"), rs.getString("audio_reference"), null,
-                            (Integer) rs.getObject("audio_duration"), rs.getString("audio_transcript")),
+                            (Integer) rs.getObject("audio_duration"), rs.getString("audio_transcript"),
+                            AccessTier.valueOf(rs.getString("audio_tier")), null),
                     groupsBySection.getOrDefault(sectionId, List.of()),
                     itemsBySection.getOrDefault(sectionId, List.of()));
         });
@@ -1069,32 +1090,25 @@ public class JdbcLearningContentReader implements LearningContentReader {
 
     @Override
     public List<String> practiceTestPublishIssues(UUID packageVersionId) {
-        record Validation(int sections, int distinctParts, int validSkills, int distinctSkills, int groupedSections,
-                          int ungroupedQuestions, int multiAnswerGroups) {}
+        record Validation(int sections, int distinctParts, int validSkills, int distinctSkills, int multiAnswerGroups) {}
         List<Validation> rows = jdbc.query("""
                 SELECT (SELECT COUNT(*)::int FROM content_sections s WHERE s.package_version_id = :versionId) sections,
                        (SELECT COUNT(DISTINCT s.part_no)::int FROM content_sections s WHERE s.package_version_id = :versionId) distinct_parts,
                        (SELECT COUNT(*)::int FROM content_sections s WHERE s.package_version_id = :versionId
                          AND s.part_no BETWEEN 1 AND 4 AND s.skill IN ('READING', 'LISTENING', 'WRITING')) valid_skills,
                        (SELECT COUNT(DISTINCT s.skill)::int FROM content_sections s WHERE s.package_version_id = :versionId) distinct_skills,
-                       (SELECT COUNT(DISTINCT g.section_id)::int FROM section_question_groups g
-                        JOIN content_sections s ON s.id = g.section_id WHERE s.package_version_id = :versionId) grouped_sections,
-                       (SELECT COUNT(*)::int FROM section_questions sq JOIN content_sections s ON s.id = sq.section_id
-                        WHERE s.package_version_id = :versionId AND sq.group_id IS NULL) ungrouped_questions,
                        (SELECT COUNT(*)::int FROM section_question_groups g JOIN content_sections s ON s.id = g.section_id
                         WHERE s.package_version_id = :versionId AND g.format_code = 'MULTIPLE_CHOICE_MANY') multi_answer_groups
                 """, Map.of("versionId", packageVersionId), (rs, row) -> new Validation(rs.getInt("sections"),
-                rs.getInt("distinct_parts"), rs.getInt("valid_skills"), rs.getInt("distinct_skills"), rs.getInt("grouped_sections"),
-                rs.getInt("ungrouped_questions"), rs.getInt("multi_answer_groups")));
-        if (rows.isEmpty()) return List.of("Practice test version has no sections");
+                rs.getInt("distinct_parts"), rs.getInt("valid_skills"), rs.getInt("distinct_skills"),
+                rs.getInt("multi_answer_groups")));
+        if (rows.isEmpty()) return List.of("Đề chưa có phần thi nào");
         Validation value = rows.getFirst();
         List<String> issues = new ArrayList<>();
         if (value.sections() == 0 || value.sections() != value.distinctParts() || value.sections() != value.validSkills()
                 || value.distinctSkills() != 1)
-            issues.add("Practice tests require unique part numbers and one supported skill per section");
-        if (value.sections() != value.groupedSections() || value.ungroupedQuestions() > 0)
-            issues.add("Every practice test section and question must belong to a question group");
-        if (value.multiAnswerGroups() > 0) issues.add("Multiple-answer groups are not supported for practice tests");
+            issues.add("Mỗi phần cần số Part riêng từ 1 đến 4, và cả đề chỉ gồm một kỹ năng Đọc, Nghe hoặc Viết");
+        if (value.multiAnswerGroups() > 0) issues.add("Đề luyện chưa hỗ trợ nhóm câu chọn nhiều đáp án");
         return List.copyOf(issues);
     }
 

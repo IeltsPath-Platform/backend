@@ -189,7 +189,7 @@ class ContentPackageControllerTest {
         when(publishContentPackageUseCase.execute(any()))
                 .thenThrow(new QuestionAlreadyUsedException(List.of(
                         new QuestionUsageConflict(questionId, QuestionUsageConflict.OwnerType.LESSON, "L1"))))
-                .thenThrow(new QuestionPurposeMismatchException(QuestionPurpose.EXAM, List.of(questionId)));
+                .thenThrow(new QuestionPurposeMismatchException(QuestionPurpose.EXAM, List.of("Q-1")));
         String path = "/api/content/packages/" + UUID.randomUUID() + "/publish";
         String request = "{\"versionId\":\"" + UUID.randomUUID() + "\"}";
         mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(request))
@@ -214,7 +214,8 @@ class ContentPackageControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"versionId\":\"" + UUID.randomUUID() + "\"}"))
                 .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.message").value("Đề còn 1 câu hỏi chưa xuất bản. Xuất bản các câu đó trước."))
+                .andExpect(jsonPath("$.message").value(
+                        "Đề còn 1 câu hỏi chưa xuất bản. Xuất bản các câu đó trước. Câu cần xử lý: Q-DRAFT."))
                 .andExpect(jsonPath("$.details.code").value("QUESTION_NOT_PUBLISHED"))
                 .andExpect(jsonPath("$.details.questions[0].id").value(questionId.toString()))
                 .andExpect(jsonPath("$.details.questions[0].code").value("Q-DRAFT"))

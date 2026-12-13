@@ -110,7 +110,7 @@ class UploadContentAudioUseCaseTest {
 
         StoredMediaResult result = premiumUpload.execute(userId, "audio/mpeg", mp3(), AccessTier.PREMIUM);
 
-        assertTrue(result.key().startsWith("content-audio/" + userId + "/"));
+        assertTrue(result.key().startsWith("content-audio-premium/" + userId + "/"));
         verify(bucketStorage).store(eq("media-premium"), eq(result.key()), any(), eq("audio/mpeg"));
     }
 }

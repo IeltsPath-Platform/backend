@@ -98,5 +98,6 @@ Failures leave the version in `DRAFT` and store a safe code in `lastPublishError
 publication clears that error. A failure that breaks a publishing rule (`QUESTION_ALREADY_USED`,
 `QUESTION_PURPOSE_MISMATCH`, `INVALID_PACKAGE_LESSON`, `INVALID_CONTENT_STATE`) also clears `publishAt`: the same
 attempt would fail again until an author changes the package, and retrying would publish it unannounced weeks
-later. The author reads the code in the publication schedules, fixes the package and schedules it again. Only
+later. When several checks fail, `lastPublishError` holds the code of the first one; `PACKAGE_PUBLISH_BLOCKED`
+is never stored. The author reads the code in the publication schedules, fixes the package and schedules it again. Only
 `PUBLISH_FAILED` (a cause the job cannot tell, possibly temporary) keeps `publishAt`, so the next minute retries it.

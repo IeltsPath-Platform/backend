@@ -37,7 +37,7 @@ public class CreateTopicUseCase {
                     .orElseThrow(() -> new CourseNotFoundException(command.courseId()));
             requireCourseSkill(command.skill());
         }
-        TopicSortOrders.requireFree(topicRepository, command.parentTopicId(), command.sortOrder(), null);
+        TopicSortOrders.requireFree(topicRepository, command.parentTopicId(), command.courseId(), command.sortOrder(), null);
 
         Topic topic = Topic.create(
                 command.parentTopicId(),

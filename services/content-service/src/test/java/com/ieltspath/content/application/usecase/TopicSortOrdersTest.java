@@ -22,7 +22,7 @@ class TopicSortOrdersTest {
         when(topics.findByParentTopicId(parent)).thenReturn(List.of(topic(parent, 3)));
 
         assertThrows(TopicSortOrderTakenException.class,
-                () -> TopicSortOrders.requireFree(topics, parent, 3, null));
+                () -> TopicSortOrders.requireFree(topics, parent, null, 3, null));
     }
 
     @Test
@@ -30,7 +30,7 @@ class TopicSortOrdersTest {
         when(topics.findByParentTopicId(parent)).thenReturn(List.of());
         when(topics.findByParentTopicId(UUID.randomUUID())).thenReturn(List.of(topic(UUID.randomUUID(), 3)));
 
-        assertDoesNotThrow(() -> TopicSortOrders.requireFree(topics, parent, 3, null));
+        assertDoesNotThrow(() -> TopicSortOrders.requireFree(topics, parent, null, 3, null));
     }
 
     @Test
@@ -38,14 +38,19 @@ class TopicSortOrdersTest {
         var self = topic(parent, 3);
         when(topics.findByParentTopicId(parent)).thenReturn(List.of(self));
 
-        assertDoesNotThrow(() -> TopicSortOrders.requireFree(topics, parent, 3, self.getId()));
+        assertDoesNotThrow(() -> TopicSortOrders.requireFree(topics, parent, null, 3, self.getId()));
     }
 
     @Test
-    void rootTopicsShareOneGroup() {
-        when(topics.findRootTopics()).thenReturn(List.of(topic(UUID.randomUUID(), 1)));
+    void rootTopicsOfOneCourseShareOneGroup() {
+        UUID course = UUID.randomUUID();
+        var root = topic(null, 1);
+        root.assignCourse(course);
+        when(topics.findRootTopics()).thenReturn(List.of(root));
 
-        assertThrows(TopicSortOrderTakenException.class, () -> TopicSortOrders.requireFree(topics, null, 1, null));
+        assertThrows(TopicSortOrderTakenException.class, () -> TopicSortOrders.requireFree(topics, null, course, 1, null));
+        assertDoesNotThrow(() -> TopicSortOrders.requireFree(topics, null, UUID.randomUUID(), 1, null));
+        assertDoesNotThrow(() -> TopicSortOrders.requireFree(topics, null, null, 1, null));
     }
 
     private static com.ieltspath.content.domain.aggregate.Topic topic(UUID parentId, int sortOrder) {

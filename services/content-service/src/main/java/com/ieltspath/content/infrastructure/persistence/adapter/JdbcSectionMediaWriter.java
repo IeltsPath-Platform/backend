@@ -1,6 +1,7 @@
 package com.ieltspath.content.infrastructure.persistence.adapter;
 
 import com.ieltspath.content.application.port.SectionMediaWriter;
+import com.ieltspath.content.domain.vo.AudioKeys;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -36,12 +37,17 @@ public class JdbcSectionMediaWriter implements SectionMediaWriter {
     public UUID setAudio(UUID sectionId, String mediaReference, int durationSeconds, String transcript) {
         unlink(sectionId, "AUDIO");
         UUID assetId = UUID.randomUUID();
+        // A recording already held as Premium stays Premium when a section is saved again with its reference.
         jdbc.update("""
                 INSERT INTO content_assets (id, asset_type, text_content, media_reference, duration_seconds,
-                                            validation_status)
-                VALUES (:id, 'AUDIO', :transcript, :reference, :duration, 'VALID')
+                                            validation_status, access_tier)
+                VALUES (:id, 'AUDIO', :transcript, :reference, :duration, 'VALID',
+                        CASE WHEN :premium OR EXISTS (SELECT 1 FROM content_assets
+                                                      WHERE media_reference = :reference AND access_tier = 'PREMIUM')
+                             THEN 'PREMIUM' ELSE 'PUBLIC' END)
                 """, new MapSqlParameterSource("id", assetId).addValue("transcript", transcript)
-                .addValue("reference", mediaReference).addValue("duration", durationSeconds));
+                .addValue("reference", mediaReference).addValue("duration", durationSeconds)
+                .addValue("premium", AudioKeys.isPremium(mediaReference)));
         link(sectionId, assetId);
         return assetId;
     }

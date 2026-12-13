@@ -4,6 +4,8 @@ import com.ieltspath.content.application.command.PublishContentPackageCommand;
 import com.ieltspath.content.application.port.LearningContentReader;
 import com.ieltspath.content.application.result.ContentPackageResult;
 import com.ieltspath.content.application.result.PackageQuestionSpec;
+import com.ieltspath.content.application.result.PackageVersionContentResult;
+import com.ieltspath.content.domain.vo.AccessTier;
 import com.ieltspath.content.domain.aggregate.ContentPackage;
 import com.ieltspath.content.domain.entity.ContentPackageVersion;
 import com.ieltspath.content.domain.exception.ContentPackageNotFoundException;
@@ -12,6 +14,8 @@ import com.ieltspath.content.domain.exception.InvalidPackageLessonException;
 import com.ieltspath.content.domain.exception.QuestionAlreadyUsedException;
 import com.ieltspath.content.domain.exception.QuestionPurposeMismatchException;
 import com.ieltspath.content.domain.exception.QuestionNotPublishedException;
+import com.ieltspath.content.domain.exception.PackagePublishBlockedException;
+import com.ieltspath.content.domain.vo.SkillMismatch;
 import com.ieltspath.content.domain.repository.ContentPackageRepository;
 import com.ieltspath.content.domain.vo.PackageType;
 import com.ieltspath.content.domain.vo.QuestionType;
@@ -71,6 +75,68 @@ class PublishContentPackageUseCaseTest {
         contentPackage.addVersion(version);
     }
 
+    /** Every refusal behind an error, whether publishing raised one or several. */
+    private static List<Throwable> refusals(Throwable error) {
+        return error instanceof PackagePublishBlockedException blocked
+                ? List.copyOf(blocked.causes()) : List.of(error);
+    }
+
+    private void hasOneReadingQuestion(UUID versionId) {
+        when(lessons.packageQuestionSpecs(versionId)).thenReturn(List.of(new PackageQuestionSpec(
+                UUID.randomUUID(), QuestionType.MULTIPLE_CHOICE, com.ieltspath.content.domain.vo.Skill.READING,
+                "{\"type\":\"CHOICE\",\"correct\":\"A\"}")));
+    }
+
+    @Test
+    void severalProblemsAreReportedTogether() {
+        UUID questionId = UUID.randomUUID();
+        when(contentPackageRepository.findById(contentPackage.getId())).thenReturn(Optional.of(contentPackage));
+        hasOneReadingQuestion(versionId);
+        when(lessons.unpublishedQuestions(versionId)).thenReturn(List.of(
+                new UnpublishedPackageQuestion(questionId, "Q-OLD", "Reading 1", "ARCHIVED")));
+        when(lessons.questionsUsedElsewhere(versionId)).thenReturn(List.of(new QuestionUsageConflict(
+                questionId, QuestionUsageConflict.OwnerType.PACKAGE, "PK-1", "Q-USED")));
+        when(lessons.questionsWithWrongPurpose(versionId, QuestionPurpose.LEARNING)).thenReturn(List.of("Q-EXAM"));
+
+        assertThatThrownBy(() -> publishContentPackageUseCase.execute(
+                new PublishContentPackageCommand(contentPackage.getId(), versionId, userId)))
+                .isInstanceOf(PackagePublishBlockedException.class)
+                .hasMessageContaining("còn 3 lỗi")
+                .hasMessageContaining("đã lưu trữ").hasMessageContaining("Q-OLD")
+                .hasMessageContaining("Q-USED; ").hasMessageNotContaining("PK-1")
+                .hasMessageNotContaining(".;")
+                .hasMessageContaining("mục đích Bài học").hasMessageContaining("Q-EXAM");
+        verify(contentPackageRepository, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"PUBLIC,true", "PREMIUM,false"})
+    void premiumPackagePublishesOnlyWithPrivatelyStoredAudio(AccessTier tier, boolean refused) {
+        ContentPackage premium = ContentPackage.create("PKG_P", "Premium set", PackageType.PRACTICE_SET, "PREMIUM");
+        ContentPackageVersion draft = ContentPackageVersion.create(premium.getId(), 1, "{}");
+        premium.addVersion(draft);
+        when(contentPackageRepository.findById(premium.getId())).thenReturn(Optional.of(premium));
+        hasOneReadingQuestion(draft.getId());
+        var audio = new PackageVersionContentResult.SectionAudio(UUID.randomUUID(), "listening/s1.mp3", null, 60,
+                null, tier, null);
+        when(lessons.packageVersionContent(draft.getId())).thenReturn(Optional.of(new PackageVersionContentResult(
+                draft.getId(), premium.getId(), PackageType.PRACTICE_SET, null, "{}",
+                List.of(new PackageVersionContentResult.Section(UUID.randomUUID(), "Part 1",
+                        com.ieltspath.content.domain.vo.Skill.LISTENING, null, 1, null, audio, List.of())))));
+        var command = new PublishContentPackageCommand(premium.getId(), draft.getId(), userId);
+
+        if (refused) {
+            assertThatThrownBy(() -> publishContentPackageUseCase.execute(command))
+                    .isInstanceOf(InvalidContentStateException.class)
+                    .hasMessageContaining("file nghe công khai ở: Part 1");
+            verify(contentPackageRepository, never()).save(any());
+        } else {
+            when(contentPackageRepository.save(premium)).thenReturn(premium);
+            publishContentPackageUseCase.execute(command);
+            verify(contentPackageRepository).save(premium);
+        }
+    }
+
     @Test
     void placementWithoutPoolCannotPublish() {
         var pkg = ContentPackage.create("OLD", "Legacy placement", PackageType.PLACEMENT_TEST, null);
@@ -128,6 +194,7 @@ class PublishContentPackageUseCaseTest {
     void questionsOwnedElsewherePreventPublishingWithoutChangingTheDraft() {
         UUID questionId = UUID.randomUUID();
         when(contentPackageRepository.findById(contentPackage.getId())).thenReturn(Optional.of(contentPackage));
+        hasOneReadingQuestion(versionId);
         when(lessons.questionsUsedElsewhere(versionId)).thenReturn(List.of(
                 new QuestionUsageConflict(questionId, QuestionUsageConflict.OwnerType.LESSON, "L1")));
 
@@ -164,13 +231,13 @@ class PublishContentPackageUseCaseTest {
 
         assertThatThrownBy(() -> publishContentPackageUseCase.execute(
                 new PublishContentPackageCommand(pkg.getId(), draft.getId(), userId)))
-                .isInstanceOf(QuestionNotPublishedException.class)
-                .hasMessage("Đề còn 1 câu hỏi chưa xuất bản. Xuất bản các câu đó trước.");
+                .satisfies(error -> assertThat(refusals(error)).anySatisfy(refusal -> assertThat(refusal)
+                        .isInstanceOf(QuestionNotPublishedException.class)
+                        .hasMessage("Đề còn 1 câu hỏi chưa xuất bản. Xuất bản các câu đó trước. Câu cần xử lý: Q-DRAFT.")));
         verify(contentPackageRepository, never()).save(any());
         InOrder checks = inOrder(lessons);
         checks.verify(lessons).lockQuestionsForPublishing(draft.getId());
         checks.verify(lessons).unpublishedQuestions(draft.getId());
-        verify(lessons, never()).questionsUsedElsewhere(draft.getId());
     }
 
     @Test
@@ -185,7 +252,7 @@ class PublishContentPackageUseCaseTest {
 
         assertThatThrownBy(() -> publishContentPackageUseCase.execute(
                 new PublishContentPackageCommand(pkg.getId(), draft.getId(), userId)))
-                .isInstanceOf(InvalidContentStateException.class)
+                .isInstanceOf(PackagePublishBlockedException.class)
                 .hasMessageContaining("thiếu phần Nghe").hasMessageContaining("thiếu phần Nói");
         verify(contentPackageRepository, never()).save(any());
         assertThat(pkg.getStatus()).isEqualTo(PublicationStatus.DRAFT);
@@ -199,10 +266,14 @@ class PublishContentPackageUseCaseTest {
         practice.addVersion(practiceVersion);
         when(contentPackageRepository.findById(practice.getId())).thenReturn(Optional.of(practice));
         when(lessons.packageVersionLeavesLessonSkills(practiceVersion.getId(), lessonId)).thenReturn(true);
+        when(lessons.questionsOutsideLessonSkills(practiceVersion.getId(), lessonId)).thenReturn(List.of(
+                new SkillMismatch("Q-LISTEN", com.ieltspath.content.domain.vo.Skill.LISTENING)));
+        hasOneReadingQuestion(practiceVersion.getId());
 
         assertThatThrownBy(() -> publishContentPackageUseCase.execute(
                 new PublishContentPackageCommand(practice.getId(), practiceVersion.getId(), userId)))
-                .isInstanceOf(InvalidPackageLessonException.class);
+                .isInstanceOf(InvalidPackageLessonException.class)
+                .hasMessageContaining("Câu sai kỹ năng: Q-LISTEN (Nghe)");
         verify(contentPackageRepository, never()).save(any());
         assertThat(practice.getStatus()).isEqualTo(PublicationStatus.DRAFT);
     }
@@ -214,14 +285,15 @@ class PublishContentPackageUseCaseTest {
                 type == PackageType.PLACEMENT_TEST ? com.ieltspath.content.domain.vo.PlacementPool.BAND_5_9 : null);
         ContentPackageVersion draft = ContentPackageVersion.create(pkg.getId(), 1, "{}");
         pkg.addVersion(draft);
-        UUID questionId = UUID.randomUUID();
         when(contentPackageRepository.findById(pkg.getId())).thenReturn(Optional.of(pkg));
-        when(lessons.questionsWithWrongPurpose(draft.getId(), requiredPurpose)).thenReturn(List.of(questionId));
+        when(lessons.questionsWithWrongPurpose(draft.getId(), requiredPurpose)).thenReturn(List.of("Q-WRONG"));
 
         assertThatThrownBy(() -> publishContentPackageUseCase.execute(
                 new PublishContentPackageCommand(pkg.getId(), draft.getId(), userId)))
-                .isInstanceOf(QuestionPurposeMismatchException.class)
-                .hasMessageContaining(requiredPurpose.name()).hasMessageContaining(questionId.toString());
+                .satisfies(error -> assertThat(refusals(error)).anySatisfy(refusal -> assertThat(refusal)
+                        .isInstanceOf(QuestionPurposeMismatchException.class)
+                        .hasMessageContaining("Q-WRONG")
+                        .hasMessageNotContaining(requiredPurpose.name())));
         verify(contentPackageRepository, never()).save(any());
         assertThat(pkg.getStatus()).isEqualTo(PublicationStatus.DRAFT);
         assertThat(draft.getStatus()).isEqualTo(PublicationStatus.DRAFT);
@@ -260,6 +332,7 @@ class PublishContentPackageUseCaseTest {
     void aPracticeTestWithAnUnknownSourceCannotBePublished() {
         ContentPackage practice = practiceTest("UNKNOWN_SOURCE");
         when(contentPackageRepository.findById(practice.getId())).thenReturn(Optional.of(practice));
+        hasOneReadingQuestion(practice.getVersions().getFirst().getId());
 
         assertThatThrownBy(() -> publishContentPackageUseCase.execute(new PublishContentPackageCommand(
                 practice.getId(), practice.getVersions().getFirst().getId(), userId)))
@@ -291,38 +364,37 @@ class PublishContentPackageUseCaseTest {
     void practiceTestQuestionsMustHaveExamPurpose() {
         ContentPackage practice = practiceTest("IELTS_SPACE_PRO");
         ContentPackageVersion draft = practice.getVersions().getFirst();
-        UUID questionId = UUID.randomUUID();
         when(contentPackageRepository.findById(practice.getId())).thenReturn(Optional.of(practice));
         when(lessons.practiceTestPublishIssues(draft.getId())).thenReturn(List.of());
         when(lessons.questionsUsedElsewhere(draft.getId())).thenReturn(List.of());
-        when(lessons.questionsWithWrongPurpose(draft.getId(), QuestionPurpose.EXAM)).thenReturn(List.of(questionId));
+        when(lessons.questionsWithWrongPurpose(draft.getId(), QuestionPurpose.EXAM)).thenReturn(List.of("Q-LEARN"));
+        hasOneReadingQuestion(draft.getId());
 
         assertThatThrownBy(() -> publishContentPackageUseCase.execute(
                 new PublishContentPackageCommand(practice.getId(), draft.getId(), userId)))
                 .isInstanceOf(QuestionPurposeMismatchException.class)
-                .hasMessageContaining(QuestionPurpose.EXAM.name())
-                .hasMessageContaining(questionId.toString());
+                .hasMessageContaining("Bài thi")
+                .hasMessageContaining("Q-LEARN");
         verify(lessons).questionsWithWrongPurpose(draft.getId(), QuestionPurpose.EXAM);
         verify(contentPackageRepository, never()).save(any());
     }
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "Practice tests require unique part numbers and one supported skill per section",
-            "Every practice test section and question must belong to a question group",
-            "Multiple-answer groups are not supported for practice tests"
+            "Mỗi phần cần số Part riêng từ 1 đến 4, và cả đề chỉ gồm một kỹ năng Đọc, Nghe hoặc Viết",
+            "Đề luyện chưa hỗ trợ nhóm câu chọn nhiều đáp án"
     })
     void practiceTestStructureIssuesBlockPublishing(String issue) {
         ContentPackage practice = practiceTest("C10_C20");
         ContentPackageVersion draft = practice.getVersions().getFirst();
         when(contentPackageRepository.findById(practice.getId())).thenReturn(Optional.of(practice));
         when(lessons.practiceTestPublishIssues(draft.getId())).thenReturn(List.of(issue));
+        hasOneReadingQuestion(draft.getId());
 
         assertThatThrownBy(() -> publishContentPackageUseCase.execute(
                 new PublishContentPackageCommand(practice.getId(), draft.getId(), userId)))
                 .isInstanceOf(InvalidContentStateException.class)
                 .hasMessageContaining(issue);
-        verify(lessons, never()).lockQuestionsForPublishing(draft.getId());
         verify(contentPackageRepository, never()).save(any());
     }
 
@@ -415,6 +487,7 @@ class PublishContentPackageUseCaseTest {
         ContentPackage practice = practiceTest("IELTS_SPACE_PRO");
         ContentPackageVersion draft = practice.getVersions().getFirst();
         when(contentPackageRepository.findById(practice.getId())).thenReturn(Optional.of(practice));
+        hasOneReadingQuestion(draft.getId());
         when(lessons.questionsUsedElsewhere(draft.getId())).thenReturn(List.of(
                 new QuestionUsageConflict(UUID.randomUUID(), QuestionUsageConflict.OwnerType.LESSON, "L1")));
 
@@ -447,6 +520,7 @@ class PublishContentPackageUseCaseTest {
             eleven.add(new QuestionUsageConflict(UUID.randomUUID(), QuestionUsageConflict.OwnerType.LESSON, "L" + i));
         }
         when(lessons.questionsUsedElsewhere(versionId)).thenReturn(eleven);
+        hasOneReadingQuestion(versionId);
 
         assertThatThrownBy(() -> publishContentPackageUseCase.execute(
                 new PublishContentPackageCommand(contentPackage.getId(), versionId, userId)))
@@ -562,6 +636,7 @@ class PublishContentPackageUseCaseTest {
         ContentPackageVersion second = ContentPackageVersion.create(contentPackage.getId(), 2, "{}");
         contentPackage.addVersion(second);
         when(contentPackageRepository.findById(contentPackage.getId())).thenReturn(Optional.of(contentPackage));
+        hasOneReadingQuestion(second.getId());
         when(lessons.questionsUsedElsewhere(second.getId())).thenReturn(List.of(
                 new QuestionUsageConflict(UUID.randomUUID(), QuestionUsageConflict.OwnerType.LESSON, "L1")));
 
@@ -596,7 +671,7 @@ class PublishContentPackageUseCaseTest {
     }
 
     @Test
-    void aFailedLessonSkillCheckStopsBeforeAnyQuestionIsLocked() {
+    void aWrongSkillDoesNotHideTheOtherChecks() {
         UUID lessonId = UUID.randomUUID();
         ContentPackage practice = ContentPackage.create("PS-SKILL", "Practice", PackageType.PRACTICE_SET, null, lessonId);
         ContentPackageVersion draft = ContentPackageVersion.create(practice.getId(), 1, "{}");
@@ -606,9 +681,10 @@ class PublishContentPackageUseCaseTest {
 
         assertThatThrownBy(() -> publishContentPackageUseCase.execute(
                 new PublishContentPackageCommand(practice.getId(), draft.getId(), userId)))
-                .isInstanceOf(InvalidPackageLessonException.class);
-        verify(lessons, never()).lockQuestionsForPublishing(any());
-        verify(lessons, never()).questionsUsedElsewhere(any());
+                .satisfies(error -> assertThat(refusals(error))
+                        .anySatisfy(refusal -> assertThat(refusal).isInstanceOf(InvalidPackageLessonException.class)));
+        verify(lessons).lockQuestionsForPublishing(draft.getId());
+        verify(lessons).questionsUsedElsewhere(draft.getId());
         verify(contentPackageRepository, never()).save(any());
     }
 }

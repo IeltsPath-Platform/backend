@@ -140,10 +140,10 @@ public class JdbcAuthorPackageReader implements AuthorPackageReader {
                         WHERE al.section_id = s.id AND a.asset_type = 'PASSAGE'
                         ORDER BY al.sort_order, a.id LIMIT 1) AS passage,
                        audio.id AS audio_id, audio.media_reference, audio.duration_seconds,
-                       audio.text_content AS transcript
+                       audio.text_content AS transcript, audio.access_tier
                 FROM content_sections s
                 JOIN content_package_versions v ON v.id = s.package_version_id
-                LEFT JOIN LATERAL (SELECT a.id, a.media_reference, a.duration_seconds, a.text_content
+                LEFT JOIN LATERAL (SELECT a.id, a.media_reference, a.duration_seconds, a.text_content, a.access_tier
                                    FROM content_asset_links al JOIN content_assets a ON a.id = al.asset_id
                                    WHERE al.section_id = s.id AND a.asset_type = 'AUDIO'
                                    ORDER BY al.sort_order, a.id LIMIT 1) audio ON TRUE
@@ -152,7 +152,8 @@ public class JdbcAuthorPackageReader implements AuthorPackageReader {
             UUID audioId = uuid(rs, "audio_id");
             AuthorPackageExtras.Audio audio = audioId == null ? null : new AuthorPackageExtras.Audio(audioId,
                     rs.getString("media_reference"), null, (Integer) rs.getObject("duration_seconds"),
-                    rs.getString("transcript"));
+                    rs.getString("transcript"),
+                    com.ieltspath.content.domain.vo.AccessTier.valueOf(rs.getString("access_tier")));
             sections.put(uuid(rs, "section_id"), new AuthorPackageExtras.SectionMedia(rs.getString("passage"), audio));
         });
 
