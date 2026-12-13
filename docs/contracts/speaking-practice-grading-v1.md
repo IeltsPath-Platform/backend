@@ -201,6 +201,13 @@ writes evidence or reviews.
 
 Creating a Speaking submission for a tagged free practice test requires an active Premium subscription before a submission or upload is opened. A missing subscription returns HTTP 403 PREMIUM_REQUIRED; an unavailable entitlement lookup returns HTTP 503 ENTITLEMENT_UNAVAILABLE. Both responses contain details.code and a Vietnamese user message. Existing submission uploads, grading and settlement do not repeat the check.
 
+Any other Speaking submission graded by the AI also answers `503 ENTITLEMENT_UNAVAILABLE` when Access cannot say whether the
+learner has Premium, so that a Premium learner is never charged points.
+
+A new submission replaces at once an earlier one that is still `UPLOADING` for the same practice attempt (or, outside an
+attempt, for free practice): the earlier one becomes `ABANDONED`. Any other active submission answers
+`409 SPEAKING_SUBMISSION_IN_PROGRESS` with its `submissionId`.
+
 ## Grading by an examiner
 
 A learner with an active Premium subscription can have a practice answer graded by the examiner they choose instead of the
