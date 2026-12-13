@@ -85,7 +85,9 @@ class GlobalExceptionHandlerTest {
         var unavailable = handler.handleLoginLimiterUnavailable(new LoginLimiterUnavailableException(null), request);
         assertThat(limited.getStatusCode().value()).isEqualTo(429);
         assertThat(limited.getHeaders().getFirst("Retry-After")).isEqualTo("12");
-        assertThat(limited.getBody().message()).contains("đăng nhập");
+        assertThat(limited.getBody().message()).contains("đăng nhập").endsWith("Vui lòng thử lại sau 12 giây.");
+        assertThat(new LoginRateLimitedException(Duration.ofSeconds(899)).getMessage()).endsWith("sau 15 phút.");
+        assertThat(new LoginRateLimitedException(Duration.ZERO).getMessage()).endsWith("sau 1 giây.");
         assertThat(limited.getBody().code()).isEqualTo("LOGIN_RATE_LIMITED");
         assertThat(unavailable.getStatusCode().value()).isEqualTo(503);
         assertThat(unavailable.getBody().message()).contains("Đăng nhập tạm thời");

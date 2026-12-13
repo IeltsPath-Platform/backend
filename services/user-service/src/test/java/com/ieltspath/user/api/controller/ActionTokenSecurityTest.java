@@ -154,7 +154,7 @@ class ActionTokenSecurityTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"idToken\":\"signed-id-token\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Login successful"))
+                .andExpect(jsonPath("$.message").value("Đăng nhập thành công"))
                 .andExpect(jsonPath("$.accessToken").value("access"))
                 .andExpect(jsonPath("$.refreshToken").value("refresh"))
                 .andExpect(jsonPath("$.tokenType").value("Bearer"));
