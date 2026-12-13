@@ -30,7 +30,7 @@ Returns the available exam count for each pool, the Learning assignment limit, t
 }
 ```
 
-`openAssignment`, when present, contains `{assignmentId, pool, packageId, packageVersionId, retakesLeft, nextRetakeAt}`. It is the learner's newest incomplete, unreleased assignment, including an assignment older than the 15-minute reuse window.
+`openAssignment`, when present, contains `{assignmentId, pool, packageId, packageVersionId, retakesLeft, nextRetakeAt}`. It is the learner's newest incomplete, unreleased assignment assigned within the 15-minute reuse window (2026-12-13; SRS UC-12 step 3): picking its pool again continues that test, while an older assignment is not offered and picking a pool gives a new test.
 
 ### `POST /api/learning/placement-test/assignments`
 
