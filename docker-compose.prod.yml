@@ -34,6 +34,7 @@ services:
       API_DOCS_ENABLED: "false"
       GATEWAY_BEHIND_PROXY: "true"
       GATEWAY_RATE_LIMIT_TRUSTED_PROXIES: 172.28.0.2/32
+      GATEWAY_METRICS_PORT: 9464
     ports: !reset []
     restart: unless-stopped
     mem_limit: 512m

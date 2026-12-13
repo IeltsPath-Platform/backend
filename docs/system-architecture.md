@@ -210,7 +210,10 @@ Tracing dùng Micrometer Tracing với OpenTelemetry và gửi OTLP. Mặc đị
 - Trace context của event qua outbox được lưu trong cột `trace_context` cạnh `correlation_id` (Access V9, Assessment V22, Community V10, Learning V42), rồi đi qua RabbitMQ bằng header W3C `traceparent`.
 - Hạ tầng nằm trong `docker-compose.observability.yml`, chạy cùng `docker-compose.yml` với profile `observability`. Cần `GRAFANA_ADMIN_PASSWORD` trong `.env`. Chỉ Grafana publish cổng, và chỉ trên `127.0.0.1:3000`; Loki, Tempo và Alloy không mở ra host.
 
-Các service Java mở `/actuator/prometheus` trong mạng nội bộ; Gateway không route actuator. Metric
+Các service Java mở `/actuator/prometheus` trong mạng nội bộ; Gateway không route actuator của service khác. Cổng 8080
+của Gateway là cổng public nên không phát metric ở đó: Gateway phục vụ `/actuator/prometheus` trên cổng riêng
+`GATEWAY_METRICS_PORT` (9464 trong Compose, không publish ra ngoài; không đặt biến thì không mở cổng), gồm cả
+`rate_limit_rejected_total`, `rate_limit_backend_errors_total` và `gateway_auth_revocation_errors_total`. Metric
 `dead_letter_messages{queue}` là gauge độ sâu DLQ hiện tại ở mọi service có consumer RabbitMQ. Nếu broker
 không trả được số lượng, gauge trả `NaN` để biểu thị trạng thái chưa biết. `infra/prometheus/rules/dead-letters.yml` cảnh
 báo khi một DLQ còn tin hoặc không đọc được quá 10 phút; cảnh báo chỉ tồn tại khi chạy profile `observability` và repo
