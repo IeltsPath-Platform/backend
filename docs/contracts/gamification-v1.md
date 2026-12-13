@@ -185,7 +185,9 @@ goal. Both lists are sorted by `userId`.
 ### `GET /me/quests`
 
 Three quests per local day, made on first use of the day in the learner's own request (choosing the weakness target
-reads Content with that request's token, so a message consumer never makes them):
+reads Content with that request's token, so a message consumer never makes them). Content is never called inside a
+transaction: `GET /me/quests` asks it between transactions, while quests first made by a submission consider only what
+the topic cache already holds, so on a cache miss only a point with a pending blocking review can be the target:
 
 | Type | Done when | Reward |
 | --- | --- | --- |

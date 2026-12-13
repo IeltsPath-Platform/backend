@@ -19,4 +19,7 @@ Assessment publishes this event through its transactional outbox when a placemen
 }
 ```
 
+`question` is read from the question frozen on the attempt item when the attempt started; nothing the learner sends with a
+recording can change it. `object_key` points to a WAV recording, the only format Assessment accepts for upload.
+
 The consumer deduplicates by `event_id` and `attempt_id`. It retries transient delivery failures and sends invalid or exhausted messages to its dead-letter queue. Correlation and trace context travel in AMQP headers; they are persisted on outbox rows, not duplicated in this payload.
