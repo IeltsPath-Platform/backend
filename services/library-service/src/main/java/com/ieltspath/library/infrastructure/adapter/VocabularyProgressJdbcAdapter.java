@@ -61,13 +61,20 @@ public class VocabularyProgressJdbcAdapter implements VocabularyProgressReader {
     @Override
     public List<BandCounts> vocabularyMap(UUID userId, Instant now) {
         String sql = "with levels(cefr,ord) as (values ('A1',1),('A2',2),('B1',3),('B2',4),('C1',5),('C2',6)), "
-                + "catalog as (select s.id,s.cefr_level,f.leitner_box,f.review_count,f.next_review_at from vocabulary_senses s "
+                + "catalog as (select s.id,s.cefr_level,"
+                + "case "
+                + "when f.id is not null and (f.next_review_at is null or f.next_review_at<=:now) then 'NEEDS_REVIEW' "
+                + "when f.id is not null and f.leitner_box>=4 then 'LEARNED' "
+                + "when f.id is not null and (f.leitner_box in (2,3) or coalesce(f.review_count,0)>0) then 'LEARNING' "
+                + "else 'NOT_LEARNED' end as bucket "
+                + "from vocabulary_senses s "
                 + "join vocabulary_items i on i.id=s.vocabulary_item_id and i.status='ACTIVE' and s.status='ACTIVE' "
                 + "left join flashcards f on f.vocabulary_sense_id=s.id and f.user_id=:user and f.source_type='VOCABULARY_SENSE' and f.status='ACTIVE' "
                 + "where s.cefr_level is not null) "
-                + "select l.cefr,count(c.id) total,count(c.id) filter(where coalesce(c.review_count,0)>0 or coalesce(c.leitner_box,1)>=2) learned, "
-                + "count(c.id) filter(where c.leitner_box in (2,3)) learning, "
-                + "count(c.id) filter(where c.next_review_at is not null and c.next_review_at<=:now) needs_review "
+                + "select l.cefr,count(c.id) total,"
+                + "count(c.id) filter(where c.bucket='LEARNED') learned, "
+                + "count(c.id) filter(where c.bucket='LEARNING') learning, "
+                + "count(c.id) filter(where c.bucket='NEEDS_REVIEW') needs_review "
                 + "from levels l left join catalog c on c.cefr_level=l.cefr group by l.cefr,l.ord order by l.ord";
         return jdbc.query(sql, new MapSqlParameterSource().addValue("user", userId).addValue("now", Timestamp.from(now)),
                 (rs, row) -> new BandCounts(rs.getString("cefr"), rs.getLong("total"), rs.getLong("learned"),
@@ -115,7 +122,7 @@ public class VocabularyProgressJdbcAdapter implements VocabularyProgressReader {
     @Override
     public Optional<SetProgressResult> setProgress(UUID userId, UUID setId, Instant now) {
         String sql = "select st.id,count(i.id) total,count(i.id) filter(where coalesce(f.review_count,0)>0 or coalesce(f.leitner_box,1)>=2) learned, "
-                + "count(i.id) filter(where f.leitner_box in (2,3)) learning,count(i.id) filter(where f.next_review_at is not null and f.next_review_at<=:now) needs_review "
+                + "count(i.id) filter(where f.leitner_box in (2,3)) learning,count(i.id) filter(where f.id is not null and (f.next_review_at is null or f.next_review_at<=:now)) needs_review "
                 + "from vocabulary_sets st left join vocabulary_set_items si on si.set_id=st.id "
                 + "left join vocabulary_senses s on s.id=si.sense_id and s.status='ACTIVE' "
                 + "left join vocabulary_items i on i.id=s.vocabulary_item_id and i.status='ACTIVE' "

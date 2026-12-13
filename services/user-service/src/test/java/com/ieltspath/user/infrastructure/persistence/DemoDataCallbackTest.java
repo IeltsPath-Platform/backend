@@ -1,5 +1,8 @@
 package com.ieltspath.user.infrastructure.persistence;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.ieltspath.events.user.UserEmailVerificationStateV1;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -51,6 +54,41 @@ class DemoDataCallbackTest {
             // The demo administrator is the one root administrator.
             assertEquals(1, count(postgres, "SELECT count(*) FROM users WHERE root_admin"));
             assertEquals(1, count(postgres, "SELECT count(*) FROM users WHERE root_admin AND email = 'admin@ielts.demo'"));
+
+            // Every seeded demo account (including examiners) gets one contact outbox event, idempotently.
+            assertEquals(12, count(postgres, "SELECT count(*) FROM outbox_events WHERE event_type = 'user.email-verification-state.v1' AND status = 'PENDING'"));
+            String examinerPayload = queryString(postgres,
+                    "SELECT payload FROM outbox_events WHERE aggregate_id = '00000000-0000-0000-0000-000000001003' AND event_type = 'user.email-verification-state.v1'");
+            ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
+            UserEmailVerificationStateV1 event = mapper.readValue(examinerPayload, UserEmailVerificationStateV1.class);
+            assertEquals("examiner1@ielts.demo", event.email());
+            assertEquals("Giám khảo Lan Phương", event.displayName());
+            assertEquals(true, event.verified());
+        }
+    }
+
+    @Test
+    void v32BackfillEnqueuesExistingExaminerAccountsIntoOutbox() throws Exception {
+        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:15-alpine")) {
+            postgres.start();
+            Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                    .locations("classpath:db/migration").target("31").load().migrate();
+            try (Connection connection = connection(postgres); Statement statement = connection.createStatement()) {
+                statement.executeUpdate("INSERT INTO users (id, email, full_name, password_hash, status, email_verified_at) VALUES "
+                        + "('00000000-0000-0000-0000-000000009999', 'st-examiner2@ielts.demo', 'Examiner Two', 'x', 'ACTIVE', now())");
+            }
+
+            Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                    .locations("classpath:db/migration").load().migrate();
+
+            assertEquals(1, count(postgres,
+                    "SELECT count(*) FROM outbox_events WHERE aggregate_id = '00000000-0000-0000-0000-000000009999' AND event_type = 'user.email-verification-state.v1'"));
+            String payload = queryString(postgres,
+                    "SELECT payload FROM outbox_events WHERE aggregate_id = '00000000-0000-0000-0000-000000009999' AND event_type = 'user.email-verification-state.v1'");
+            ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
+            UserEmailVerificationStateV1 event = mapper.readValue(payload, UserEmailVerificationStateV1.class);
+            assertEquals("st-examiner2@ielts.demo", event.email());
+            assertEquals("Examiner Two", event.displayName());
         }
     }
 
@@ -84,6 +122,15 @@ class DemoDataCallbackTest {
              ResultSet row = statement.executeQuery(sql)) {
             row.next();
             return row.getLong(1);
+        }
+    }
+
+    private static String queryString(PostgreSQLContainer<?> postgres, String sql) throws SQLException {
+        try (Connection connection = connection(postgres);
+             Statement statement = connection.createStatement();
+             ResultSet row = statement.executeQuery(sql)) {
+            row.next();
+            return row.getString(1);
         }
     }
 

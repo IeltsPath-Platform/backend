@@ -139,7 +139,9 @@ public class VocabularyController {
                 request.vietnameseMeaning(),
                 request.exampleSentence(),
                 request.imageUrl(),
-                request.sortOrder()
+                request.sortOrder(),
+                request.cefr(),
+                request.topicUuid()
         ));
         return VocabularyItemResponse.from(result);
     }

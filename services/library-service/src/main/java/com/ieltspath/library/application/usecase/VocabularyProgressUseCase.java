@@ -51,8 +51,9 @@ public class VocabularyProgressUseCase {
         var bands = counts.stream().map(count -> {
             CefrLevel cefr = CefrLevel.valueOf(count.cefr());
             IeltsBandRange range = cefr.bandRange();
+            long notLearned = Math.max(0L, count.total() - count.learned() - count.learning() - count.needsReview());
             return new VocabularyMapResult.Band(range.min() + "–" + range.max(), cefr.name(), count.total(), count.learned(),
-                    count.learning(), count.needsReview(), count.total() - count.learned());
+                    count.learning(), count.needsReview(), notLearned);
         }).toList();
         List<VocabularyProgressPolicy.BandCount> policyCounts = counts.stream()
                 .map(count -> new VocabularyProgressPolicy.BandCount(count.cefr(), count.learning(), count.needsReview())).toList();

@@ -52,10 +52,14 @@ public final class VocabularyProgressPolicy {
         if (target < 10 || target > 1000) throw new IllegalArgumentException("targetWords must be between 10 and 1000");
     }
 
+    /**
+     * The level the learner is actively studying: most words in progress, counting both words being learned and
+     * words due for review, since a word moves between those two groups as its review date passes.
+     */
     public static CefrLevel currentBand(List<BandCount> bands) {
-        return bands.stream().max(Comparator.comparingLong(BandCount::learning)
+        return bands.stream().max(Comparator.comparingLong(BandCount::studying)
                         .thenComparingInt(band -> -CefrLevel.valueOf(band.cefr()).ordinal()))
-                .filter(band -> band.learning() > 0)
+                .filter(band -> band.studying() > 0)
                 .map(band -> CefrLevel.valueOf(band.cefr())).orElse(null);
     }
 
@@ -67,5 +71,7 @@ public final class VocabularyProgressPolicy {
 
     public record WeekWindow(LocalDate start, LocalDate endExclusive, ZoneId timezone) {}
     public record Achievement(String code, boolean achieved, long progress, long target) {}
-    public record BandCount(String cefr, long learning, long needsReview) {}
+    public record BandCount(String cefr, long learning, long needsReview) {
+        long studying() { return learning + needsReview; }
+    }
 }

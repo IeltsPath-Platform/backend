@@ -69,6 +69,7 @@ public class AdminVocabularyController {
     @PreAuthorize("hasRole('CONTENT_AUTHOR')")
     public VocabularyItemResponse addSense(@PathVariable UUID id, @Valid @RequestBody AddVocabularySenseRequest request) {
         return VocabularyItemResponse.from(addSense.execute(new AddVocabularySenseCommand(id, request.partOfSpeech(),
-                request.englishDefinition(), request.vietnameseMeaning(), request.exampleSentence(), request.imageUrl(), request.sortOrder())));
+                request.englishDefinition(), request.vietnameseMeaning(), request.exampleSentence(), request.imageUrl(),
+                request.sortOrder(), request.cefr(), request.topicUuid())));
     }
 }
