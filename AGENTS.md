@@ -291,9 +291,9 @@ src/main/java/com/ieltspath/<service>
   bài; trạng thái topic suy ra khi đọc. `GET /topics/{id}/lessons` của topic `LOCKED` vẫn trả danh sách bài, mọi bài
   `LOCKED` (để xem trước lộ trình); mở bài của topic đó vẫn `403 TOPIC_LOCKED`.
 - Điểm và kết quả khóa: lần thi topic test đầu tiên (điểm nào cũng được) hoàn tất topic (`COMPLETED` dưới 70%, `PASSED`
-  từ 70%) và mở topic sau; course test mở khi mọi topic đã thi. Đạt khóa theo điểm tổng có trọng số (Process, giữa khóa,
-  cuối khóa; Admin chỉnh ở `course_score_configs`), không theo course test riêng lẻ: dưới ngưỡng thì `REMEDIATION`, làm
-  xong bài ôn thì thi lại (`CourseScoreCalculator`, `CourseOutcomeService`; contract `docs/contracts/course-score-v1.md`).
+  từ 70%) và mở topic sau; course test mở khi mọi topic đã thi. Course test quyết định khóa như topic test: đạt từ 70% thì
+  `PASSED`, dưới 70% thì `REMEDIATION`, làm xong bài ôn thì thi lại; điểm tổng có trọng số (Process, giữa khóa, cuối khóa;
+  Admin chỉnh ở `course_score_configs`) vẫn được tính và lưu làm điểm thành phần, không quyết định đạt khóa (`CourseScoreCalculator`, `CourseOutcomeService`; contract `docs/contracts/course-score-v1.md`).
 - Chẩn đoán dò ngược: sau set trượt thứ hai hoặc khi hết package, GET bài ôn kế tiếp chuẩn bị và mở phiên cho KP tiên
   quyết (tối đa 3 tầng, 6 probe). Phiên chỉ được chẩn đoán một lần trên mỗi bài ôn gốc; KP gốc chỉ nhận bài ôn chặn
   `DIAGNOSTIC` khi có kết luận tìm thấy KP hổng, và bài ôn gốc chờ các bài đó (`PrerequisiteDiagnosis`, `DiagnosticFlow`).
@@ -402,7 +402,8 @@ src/main/java/com/ieltspath/<service>
 - Học viên không bao giờ nhận `answerSpec` hay `chartFacts` nguyên văn. Ngoại lệ có chủ đích: sau khi bài Task 1 được
   chấm, học viên nhận phát biểu đúng cho từng câu số liệu họ viết sai (`dataChecks[].expected`, một câu ngắn do model
   viết, tối đa 200 ký tự); không bao giờ trả cả bảng dữ kiện. `explanation` và transcript chỉ có sau khi đạt, **trừ**
-  practice attempt, set ôn và quick-check của bài ôn: có ngay sau khi nộp. Essay trong practice attempt còn mang
+  khối bài tập lesson (đáp án và `explanation` trả ở mọi lần nộp, đạt hay không), practice attempt, set ôn và quick-check
+  của bài ôn: có ngay sau khi nộp. Essay trong practice attempt còn mang
   `sampleAnswer` (lấy từ `explanation`) ngay khi mở bài, để học viên bật xem bài mẫu trong lúc viết; essay của lesson thì
   vẫn chỉ có sau khi block đạt. Package đã nộp ở Practice hoặc đã giao trong
   bài ôn không bao giờ được giao lại làm set ôn cho chính học viên đó (hết package thì bài ôn `SKIPPED`).
