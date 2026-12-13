@@ -72,8 +72,9 @@ Provisional feedback and comparison fields stay outside this event. See
 | `assessment_type` | string | `PLACEMENT`, `OFFICIAL_PRACTICE`, `MOCK`, `TOPIC_GATE`, `COURSE_GATE` |
 | `status` | string | Always `COMPLETED`. |
 | `completed_at` | ISO-8601 instant | Later examiner results retain the first version's timestamp so delayed grading does not make an older attempt newer. |
+| `submitted_at` | ISO-8601 instant; key absent when unknown | When the learner handed the attempt in; the same on every version of an attempt. Optional, added after v2 shipped. Learning orders placement attempts by it, falling back to `completed_at` when absent: an older attempt graded later does not replace the band of a newer one. |
 | `overall_band` | number or null | The grader's band for this version (0.0–9.0, half-band steps); `null` when none was recorded. Optional on older events. Placement no longer writes mastery or tests out KPs; the field remains for compatibility. |
-| `partial` | boolean, absent unless true | For TOPIC_GATE and OFFICIAL_PRACTICE, some essays await an examiner; completed items are available immediately. Missing means false. Existing MOCK behavior is unchanged: Learning refunds the start fee for its terminal partial outcome (`mock-exam-v1.md`). |
+| `partial` | boolean, absent unless true | For TOPIC_GATE and OFFICIAL_PRACTICE, some essays await an examiner; completed items are available immediately. Missing means false. Existing MOCK behavior is unchanged: Learning refunds the start fee for its terminal partial outcome (`mock-exam-v1.md`). For PLACEMENT, true while an examiner still grades a skill (a review not yet done); the version that completes the last review has no `partial`. Learning writes no placement band from a partial version (the complete one writes it) but still finishes the matching assignment. Notification announces a placement result (inbox and mail) only at a version without `partial`, opening `/learn/placement/results/{attemptId}`. |
 | `item_results[]` | array | One entry per graded item; may be empty for a partial topic or milestone test containing only pending essays. |
 
 Each `item_results[]` entry:
@@ -110,9 +111,9 @@ Each `knowledge_point_mappings[]` entry:
 The event carries no correct answers, expected answers or examiner reasoning.
 
 For a `PLACEMENT` result, Assessment stores and emits the overall band after applying the package pool ceiling
-(`BAND_0_3` → 3.0, `BAND_3_5` → 5.0, `BAND_5_9` → 9.0). The event schema is unchanged. Learning uses the
-completed timestamp and package version to match an open placement assignment on a best-effort basis; this match
-does not affect placement-band persistence or event acknowledgement.
+(`BAND_0_3` → 3.0, `BAND_3_5` → 5.0, `BAND_5_9` → 9.0). Learning uses the
+submission time (`submitted_at`, else `completed_at`) and package version to match an open placement assignment on a
+best-effort basis; this match does not affect placement-band persistence or event acknowledgement.
 
 Example for seed code `X1`, with Q15 answered wrongly. The seed assigns codes but not UUIDs, so UUIDs and timestamps below illustrate the envelope and relationships:
 

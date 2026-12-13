@@ -1,6 +1,6 @@
 # Placement assignment and retake v1
 
-Updated: 2026-11-29 (essay band in the placement report); 2026-11-28 (placement history); 2026-11-18. This contract covers Learning's pool-based exam assignment and Assessment's independent started-attempt limit. Placement is optional: it informs the learner's diagnostic band and course recommendation but does not gate courses, topics or lessons.
+Updated: 2026-12-14 (resume an unfinished attempt, submission checks, WAV-only recordings); 2026-11-29 (essay band in the placement report); 2026-11-28 (placement history); 2026-11-18. This contract covers Learning's pool-based exam assignment and Assessment's independent started-attempt limit. Placement is optional: it informs the learner's diagnostic band and course recommendation but does not gate courses, topics or lessons.
 
 ## Learning routes
 
@@ -42,11 +42,17 @@ Assignment reads the published catalogue of every pool in one call to Content (`
 
 ### `POST /api/learning/placement-test/assignments/{assignmentId}/release`
 
-Releases any owned, incomplete assignment and returns `204 No Content`. Use it when an assignment cannot be used to start its exam. A released assignment no longer appears as open, consumes no Learning quota and does not count in package rotation. Completed or unowned assignments return 404 `PLACEMENT_ASSIGNMENT_NOT_FOUND`.
+Releases an owned, incomplete assignment whose exam has not been submitted and returns `204 No Content`. Use it when an assignment cannot be used to start its exam. Before releasing, Learning asks Assessment for the learner's latest placement attempt (`GET /api/assessments/attempts/placement/current`, outside the transaction): when that attempt is `SUBMITTED`, has the assignment's package version and was submitted after the assignment was made, the route returns 409 `PLACEMENT_ALREADY_SUBMITTED` and the assignment stays, to be finished by the result. When Assessment cannot answer, the route returns 503 `ASSESSMENT_UNAVAILABLE` and nothing is released. A released assignment no longer appears as open, consumes no Learning quota and does not count in package rotation. Completed or unowned assignments return 404 `PLACEMENT_ASSIGNMENT_NOT_FOUND`.
 
 ## Assessment attempt limit and grading
 
 Assessment independently allows three started `PLACEMENT` attempts per learner in a rolling 24-hour window. A fourth start returns HTTP 429 `PLACEMENT_LIMIT_REACHED`. Cancellation is available only to the owner of an in-progress placement attempt through `POST /api/assessments/attempts/{id}/cancel`; **a cancelled attempt is not counted**, the same way a released assignment is not counted by Learning. This Assessment limit applies even when an attempt was started without a Learning assignment.
+
+Since 2026-12-14, `POST /api/assessments/attempts` for a placement package version returns the caller's existing `IN_PROGRESS` placement attempt of that same version instead of creating one. It takes no further slot of the limit and works when the limit is already reached. A submitted, expired or cancelled attempt is never returned; the start then creates a new attempt under the limit.
+
+`POST /api/assessments/submissions` takes a placement essay or recording only while the attempt is `IN_PROGRESS`, and the submitted `skill` must be the skill of the item's section (the same skill rule applies to mock exams). Otherwise it answers `400` with a Vietnamese message. A repeat of a submission already taken (same `submissionKey`) is still answered.
+
+`POST /api/assessments/speaking-recordings` accepts WAV only (`audio/wav` and its usual aliases, at most 5 MB), the only format the Speaking grader reads; any other type is `400`. The question sent to the grader always comes from the question frozen on the attempt item, never from the learner's `promptSnapshot`.
 
 Every skill band stays inside what the chosen exam can show (since 2026-11-29; the pool ceilings are `BAND_0_3` → 3.0, `BAND_3_5` → 5.0, `BAND_5_9` → 9.0):
 
@@ -61,11 +67,15 @@ Each Writing essay in `sections[].essays[]` is `{task, band, submitted, feedback
 
 Since 2026-12-09, each essay and `speakingFeedback` (`{summary, criteria, gradedBy}` when present) carries `gradedBy`: `AI` when the displayed score/comments come from automatic grading, `EXAMINER` when they come from an examiner, and null when unscored or not submitted. This is additive; the existing fields retain their meaning. Source is per essay, so Writing tasks can have different sources. Clients show the automatic-grading reference note once per scored automatic result, never for examiner results, and must not infer the source by comparing summary text. While awaiting an examiner, late automatic detail must not replace the waiting state. `speakingFeedback` itself remains null when no feedback is available.
 
+Since 2026-12-13, an essay with `gradedBy: EXAMINER` and `speakingFeedback` with `gradedBy: EXAMINER` also carry `examiner`: `{essayText, annotations, errorCodes, speakingDetail, questions}`, what the examiner stored beyond the bands. Writing fills `essayText` (the frozen essay the examiner graded), `annotations` (`[{excerpt, start, end, errorCode, suggestion}]`, offsets into `essayText`) and `errorCodes`; Speaking fills `speakingDetail` (`{notes[{recordingIndex, atMs, category, note, suggestion}], questions[{recordingIndex, comment, modelAnswerAudio}], summary{strengths, fixFirst, nextBand}}`), `errorCodes` and `questions` (the question of every recorded answer, in recording order, so clients list each answer including those without notes; storage keys are never returned). The field is absent on AI-graded skills and while the review is open. Error codes are returned as stored; clients show only codes of the approved error-type catalogue.
+
+To play the audio beside the examiner's Speaking notes, the owner of the attempt asks `GET /api/assessments/attempts/{attemptId}/placement-result/recordings/{index}/url` (their own answer at `recordingIndex`) or `.../model-answers/{index}/url` (the examiner's recorded model answer for that question). Both answer `200 {url, expiresInSeconds}` with a short-lived signed URL, only once the attempt's Speaking review is done. `404` when there is no finished Speaking review of the caller's attempt, no answer at that index, a key that is not the caller's exam recording, a recording past its retention, or no model answer for the question. URLs are never stored or logged.
+
 Speaking technical failures `NOT_CONFIGURED`, `SPEECH_FAILED`, `RUBRIC_UNAVAILABLE`, `TRANSCRIPT_TOO_LONG`, `LLM_FAILED`, `GRADING_FAILED`, `INVALID_RESULT` and `TIMEOUT` enter the pool as one review containing the owned recordings. Missing recordings, `RECORDING_UNAVAILABLE` and `NO_SPEECH` never create examiner work and have no Speaking band. Learners are informed before recording that an examiner may listen if automatic grading fails. Recordings with an open examiner review are retained beyond the usual 90 days.
 
-Once all reviews of a skill are complete, Assessment publishes a new result version, using the same task weights, skill rounding and pool ceilings. Teacher scores use source `HUMAN`; the other skills are retained. Every version keeps the first result's `completedAt`. Learning updates the band and course recommendation for the latest placement attempt; a late result of an older attempt cannot replace a newer attempt. Refreshing the report reloads the updated recommendation.
+Once all reviews of a skill are complete, Assessment publishes a new result version, using the same task weights, skill rounding and pool ceilings. Teacher scores use source `HUMAN`; the other skills are retained. Every version keeps the first result's `completedAt`. Learning updates the band and course recommendation for the latest placement attempt, taken from the complete version only: a `partial` result still waiting for an examiner writes no band, so `currentBand` keeps its earlier value (or null) until then. Attempts are ordered by submission time (`submitted_at` of the event), so a late result of an older attempt cannot replace a newer attempt. Refreshing the report reloads the updated recommendation.
 
-Learning consumes completed Assessment events. For a placement result it best-effort matches the newest open assignment owned by the learner with the same package version and an assignment time no later than `completedAt`; on a match it records the assignment's completion time and attempt id. An assignment match failure is logged and does not roll back the learner's stored placement band.
+Learning consumes completed Assessment events. For a placement result it best-effort matches the newest open assignment owned by the learner with the same package version and an assignment time no later than the attempt's submission time (`completedAt` when the event carries none); on a match it records the assignment's completion time and attempt id. A later version of an attempt already matched changes no assignment. An assignment match failure is logged and does not roll back the learner's stored placement band.
 
 ## Placement history
 
@@ -91,6 +101,8 @@ Learning consumes completed Assessment events. For a placement result it best-ef
 | 400 | `INVALID_PLACEMENT_POOL` | Assignment request has a pool outside the supported enum. |
 | 404 | `NO_PLACEMENT_TEST` | No published package is available in the requested pool. |
 | 404 | `PLACEMENT_ASSIGNMENT_NOT_FOUND` | Assignment is not open and owned by the learner. |
+| 409 | `PLACEMENT_ALREADY_SUBMITTED` | Release of an assignment whose attempt is already submitted. |
+| 503 | `ASSESSMENT_UNAVAILABLE` | Release could not check the attempt with Assessment. |
 | 429 | `PLACEMENT_LIMIT_REACHED` | Learning assignment quota or Assessment started-attempt quota is exhausted. |
 
 Content provides the internal published catalogue in [learning-content-internal-v1](learning-content-internal-v1.md) and retains `placementPool` in the package-version response. Assessment grading details are in [assessment-grading-v1](assessment-grading-v1.md); the event shape is defined by [assessment-completed-v2](assessment-completed-v2.md).

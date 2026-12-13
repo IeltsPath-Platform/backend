@@ -50,7 +50,7 @@ The exam uses the ordinary attempt routes: `GET /api/assessments/attempts/{id}`,
 - The server enforces the deadline lazily on every read (`structure`, `GET attempt`, saving a response) and by a sweep (`assessment.mock.sweep-ms`, 15 s). It waits `assessment.mock.grace-seconds` (10 s) past the deadline so a client that hands in on time is not refused for latency. Reloading or losing the connection never stops a clock.
 - When the last skill ends, the attempt is submitted and graded. The web client warns at 10 and 5 minutes left and hands the skill in by itself at zero.
 
-- An essay or a recording sent for a mock exam's item after its skill ended (handed in, locked by the clock, or the exam over) is refused with `InvalidAssessmentState` on `POST /api/assessments/submissions`. A repeat of a submission already taken (same `submissionKey`) is still answered.
+- An essay or a recording sent for a mock exam's item after its skill ended (handed in, locked by the clock, or the exam over) is refused with `InvalidAssessmentState` on `POST /api/assessments/submissions`. The submitted `skill` must be the skill of the item's section, otherwise it is refused the same way. A repeat of a submission already taken (same `submissionKey`) is still answered. Speaking recordings are WAV only (`POST /api/assessments/speaking-recordings`).
 
 ### `GET /api/assessments/mock-exams/allowance`
 
@@ -113,6 +113,8 @@ Both return the existing credit response shape `{submissionId, remainingCredits,
 | `GET /internal/learning-content/mock-packages` | Content | Published mock exams: `[{packageId, packageVersionId, code, title, premiumOnly}]`. |
 
 ## Result grading source
+
+Since 2026-12-14, a skill an examiner graded also carries `examiner` (`{essayText, annotations, errorCodes, speakingDetail, questions}`) on its essays and on `speakingFeedback`, with the shape in [`placement-retake-v1.md`](placement-retake-v1.md). The learner plays their answers and the examiner's model answers with `GET .../mock-result/recordings/{index}/url` and `.../mock-result/model-answers/{index}/url`, under the same rules as the placement endpoints.
 
 Since 2026-12-09, `GET /api/assessments/attempts/{attemptId}/mock-result` adds `gradedBy`
 to each `sections[].essays[]` item and to `speakingFeedback` when present, with the same semantics as

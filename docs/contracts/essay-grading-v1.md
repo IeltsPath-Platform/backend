@@ -10,7 +10,8 @@ and served the placement test only; they were renamed before any deployment.
 
 ## Flow
 
-1. On submit, Assessment queues an AI job per sent essay (`grading_jobs`, key `gate-essay:<attemptItemId>:ai`) as before, marks
+1. On submit, Assessment queues an AI job per sent essay (`grading_jobs`, key `gate-essay:<attemptItemId>:ai`) as before (an essay
+   of only whitespace counts as not sent: it gets no job, is not sent to Learning and earns zero), marks
    those jobs `PROCESSING` (remembering the request id and that it was sent once) and writes `EssayGradingRequested.v1` to
    `outbox_events` in the same transaction. An essay whose prompt Learning cannot use (no stem or task, Task 1 without chart
    facts; Content does not publish such questions, so only old data) is moved on at once by the rule in step 4 and nothing is

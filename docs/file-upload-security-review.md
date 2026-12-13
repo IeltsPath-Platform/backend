@@ -37,7 +37,7 @@ Không thấy lỗ hổng cho phép thực thi mã, path traversal, ghi đè fil
 | `POST /api/users/me/avatar` | đã đăng nhập | 2 MB | png, jpeg, webp | `avatars` (công khai) | Redis, theo user | `upload` |
 | `POST /api/community/media/images` | đã đăng nhập | 5 MB | png, jpeg, webp, gif | `community` (công khai) | Redis, theo user | `upload` |
 | `POST /api/learning-support/flashcards/images` | đã đăng nhập | 2 MB | png, jpeg, webp | `flashcards` (công khai) | không | `upload` |
-| `POST /api/assessments/speaking-recordings` | `CUSTOMER` | 5 MB | webm, mp4, ogg, mpeg, wav | `speaking-recordings` (riêng tư) | không | `upload` |
+| `POST /api/assessments/speaking-recordings` | `CUSTOMER` | 5 MB | wav | `speaking-recordings` (riêng tư) | không | `upload` |
 | `PUT /api/learning/speaking-practice/submissions/{id}/recordings/{q}` (PR #148) | `CUSTOMER` | 10 MB | wav 16 kHz mono | `speaking-recordings` (riêng tư) | không | `upload` |
 | `POST /api/content/admin/media/audio` | `CONTENT_AUTHOR` | 25 MB | mpeg, mp4, wav, ogg | `media` hoặc `media-premium` | không | `upload` |
 | `POST /api/content/admin/media/image` | `CONTENT_AUTHOR` | 2 MB | png, jpeg, webp | `media` | không | `upload` |
