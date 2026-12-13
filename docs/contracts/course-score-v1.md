@@ -1,6 +1,6 @@
 # Course score and outcome v1
 
-A course is passed by a weighted total, not by the course test alone. FE: course score page, topic status, Admin score
+A course is passed by its course test at 70% or more, as a topic test is; the weighted total is the outcome's component score. FE: course score page, topic status, Admin score
 configuration screen.
 
 ## Rules
@@ -23,7 +23,9 @@ configuration screen.
   - final = the newest course test.
   - A component the learner has not done is 0. A component the course does not have is left out and its weight shared out
     among the others, inside Process and in the total.
-- **Decision.** After each course test: total >= `passThreshold` (default 0.70) -> `PASSED` (final; the course is passed).
+- **Decision.** After each course test: the course test at 70% or more -> `PASSED` (final; the course is passed); below
+  70% -> `REMEDIATION`, whatever the total (2026-12-13; SRS v1: the course test works in the same way as a topic test).
+  The total is computed and stored with the outcome as its component scores; `passThreshold` no longer decides the course.
   Otherwise `REMEDIATION`: a `POST_COURSE` flag, the most frequent error codes of the test, and the blocking reviews already
   made for its wrong knowledge points. When those reviews are no longer `PENDING` the status reads `RETEST_READY` and the
   learner takes the course test again with another code. A retest replaces the final component.
@@ -34,7 +36,7 @@ configuration screen.
 - A course with a counted first topic test or milestone awaiting an examiner defers its decision. Its final-test
   assignment is still consumed, and the learner may retake it. When the missing scores arrive, the same transaction
   decides the course using its latest final test and that test's wrong knowledge points. REMEDIATION may upgrade to
-  PASSED when the new total qualifies; PASSED is never downgraded.
+  PASSED when the latest course test reaches 70%; PASSED is never downgraded.
 
 ## `GET /api/learning/courses/{courseId}/score`
 
