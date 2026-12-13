@@ -34,6 +34,7 @@ class CourseSeedTest {
         jdbc = new NamedParameterJdbcTemplate(source);
         // Keep the seed fixture at its intended migration snapshot while satisfying the current reader projection.
         jdbc.getJdbcTemplate().execute("ALTER TABLE content_assets ADD COLUMN access_tier VARCHAR(16) NOT NULL DEFAULT 'PUBLIC'");
+        jdbc.getJdbcTemplate().execute("ALTER TABLE questions ADD COLUMN code VARCHAR(40)");
         reader = new JdbcLearningContentReader(jdbc);
     }
 
