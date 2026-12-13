@@ -20,7 +20,7 @@ public record AuthorPackageExtras(Map<UUID, SectionMedia> sections, Map<UUID, Qu
         return questions.get(sectionQuestionId);
     }
 
-    public AuthorPackageExtras withAudioUrls(java.util.function.Function<String, String> resolver) {
+    public AuthorPackageExtras withAudioUrls(java.util.function.Function<Audio, String> resolver) {
         Map<UUID, SectionMedia> resolved = new java.util.LinkedHashMap<>();
         sections.forEach((id, media) -> resolved.put(id, media.withAudioUrl(resolver)));
         return new AuthorPackageExtras(resolved, questions);
@@ -29,21 +29,21 @@ public record AuthorPackageExtras(Map<UUID, SectionMedia> sections, Map<UUID, Qu
     public record SectionMedia(String passage, Audio audio) {
         public static final SectionMedia NONE = new SectionMedia(null, null);
 
-        SectionMedia withAudioUrl(java.util.function.Function<String, String> resolver) {
+        SectionMedia withAudioUrl(java.util.function.Function<Audio, String> resolver) {
             return audio == null ? this : new SectionMedia(passage, audio.withMediaUrl(resolver));
         }
     }
 
     public record Audio(UUID assetId, String mediaReference, String mediaUrl, Integer durationSeconds,
-                        String transcript) {
-        Audio withMediaUrl(java.util.function.Function<String, String> resolver) {
+                        String transcript, com.ieltspath.content.domain.vo.AccessTier accessTier) {
+        Audio withMediaUrl(java.util.function.Function<Audio, String> resolver) {
             String url;
             try {
-                url = resolver.apply(mediaReference);
+                url = resolver.apply(this);
             } catch (RuntimeException unresolvable) {
                 url = null;
             }
-            return new Audio(assetId, mediaReference, url, durationSeconds, transcript);
+            return new Audio(assetId, mediaReference, url, durationSeconds, transcript, accessTier);
         }
     }
 

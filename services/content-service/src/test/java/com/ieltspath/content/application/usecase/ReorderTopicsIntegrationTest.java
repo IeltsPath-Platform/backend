@@ -18,6 +18,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -78,28 +79,42 @@ class ReorderTopicsIntegrationTest {
                 .isEqualTo(10);
     }
 
+    private List<UUID> rootsOf(UUID course) {
+        return jdbc.queryForList(
+                "SELECT id FROM topics WHERE parent_topic_id IS NULL AND course_id = ? ORDER BY sort_order",
+                UUID.class, course);
+    }
+
+    private List<Map<String, Object>> rootOrdersOutside(UUID course) {
+        return jdbc.queryForList("SELECT id, sort_order FROM topics "
+                + "WHERE parent_topic_id IS NULL AND course_id IS DISTINCT FROM ? ORDER BY id", course);
+    }
+
     @Test
-    void theTopLevelGroupCanBeReversedAndRestored() {
-        List<UUID> before = jdbc.queryForList("SELECT id FROM topics WHERE parent_topic_id IS NULL ORDER BY sort_order",
-                UUID.class);
+    void theTopLevelTopicsOfOneCourseCanBeReversedAndRestored() {
+        UUID course = jdbc.queryForObject("""
+                SELECT course_id FROM topics WHERE parent_topic_id IS NULL AND course_id IS NOT NULL
+                GROUP BY course_id ORDER BY count(*) DESC, course_id LIMIT 1
+                """, UUID.class);
+        List<UUID> before = rootsOf(course);
         assertThat(before).hasSizeGreaterThan(2);
         List<UUID> reversed = new ArrayList<>(before);
         Collections.reverse(reversed);
+        var others = rootOrdersOutside(course);
+        assertThat(others).isNotEmpty();
 
-        // The seeded top-level topics share some sort orders, so this also clears those ties.
         reorder.execute(null, reversed);
         entityManager.flush();
 
-        assertThat(jdbc.queryForList("SELECT id FROM topics WHERE parent_topic_id IS NULL ORDER BY sort_order",
-                UUID.class)).containsExactlyElementsOf(reversed);
-        assertThat(jdbc.queryForList("SELECT sort_order FROM topics WHERE parent_topic_id IS NULL",
-                Integer.class)).doesNotHaveDuplicates();
+        assertThat(rootsOf(course)).containsExactlyElementsOf(reversed);
+        assertThat(jdbc.queryForList("SELECT sort_order FROM topics WHERE parent_topic_id IS NULL AND course_id = ?",
+                Integer.class, course)).doesNotHaveDuplicates();
+        assertThat(rootOrdersOutside(course)).isEqualTo(others);
 
         reorder.execute(null, before);
         entityManager.flush();
 
-        assertThat(jdbc.queryForList("SELECT id FROM topics WHERE parent_topic_id IS NULL ORDER BY sort_order",
-                UUID.class)).containsExactlyElementsOf(before);
+        assertThat(rootsOf(course)).containsExactlyElementsOf(before);
     }
 
     @Test

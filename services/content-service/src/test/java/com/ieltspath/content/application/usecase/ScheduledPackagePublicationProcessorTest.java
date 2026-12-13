@@ -4,6 +4,7 @@ import com.ieltspath.content.application.command.PublishContentPackageCommand;
 import com.ieltspath.content.application.port.LearningContentReader;
 import com.ieltspath.content.domain.aggregate.ContentPackage;
 import com.ieltspath.content.domain.entity.ContentPackageVersion;
+import com.ieltspath.content.domain.exception.PackagePublishBlockedException;
 import com.ieltspath.content.domain.exception.QuestionAlreadyUsedException;
 import com.ieltspath.content.domain.repository.ContentPackageRepository;
 import com.ieltspath.content.domain.vo.PackageType;
@@ -55,7 +56,9 @@ class ScheduledPackagePublicationProcessorTest {
                 new QuestionUsageConflict(UUID.randomUUID(), QuestionUsageConflict.OwnerType.PACKAGE, "OTHER")));
 
         assertThatThrownBy(() -> new ScheduledPackagePublicationProcessor(new PublishContentPackageUseCase(packages, reader))
-                .publish(pkg.getId(), version.getId())).isInstanceOf(QuestionAlreadyUsedException.class);
+                .publish(pkg.getId(), version.getId()))
+                .isInstanceOfSatisfying(PackagePublishBlockedException.class, blocked -> assertThat(blocked.causes())
+                        .hasAtLeastOneElementOfType(QuestionAlreadyUsedException.class));
         assertThat(version.getStatus()).isEqualTo(PublicationStatus.DRAFT);
         verify(packages, never()).save(any());
     }

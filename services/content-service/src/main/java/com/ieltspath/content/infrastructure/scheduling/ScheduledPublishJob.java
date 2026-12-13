@@ -4,6 +4,7 @@ import com.ieltspath.content.application.usecase.RecordScheduledPublicationFailu
 import com.ieltspath.content.application.usecase.ScheduledPackagePublicationProcessor;
 import com.ieltspath.content.domain.exception.InvalidContentStateException;
 import com.ieltspath.content.domain.exception.InvalidPackageLessonException;
+import com.ieltspath.content.domain.exception.PackagePublishBlockedException;
 import com.ieltspath.content.domain.exception.QuestionAlreadyUsedException;
 import com.ieltspath.content.domain.exception.QuestionPurposeMismatchException;
 import com.ieltspath.content.domain.exception.QuestionNotPublishedException;
@@ -68,6 +69,7 @@ public class ScheduledPublishJob {
     }
 
     private static String safeErrorCode(RuntimeException failure) {
+        if (failure instanceof PackagePublishBlockedException blocked) return safeErrorCode(blocked.causes().getFirst());
         if (failure instanceof QuestionAlreadyUsedException) return "QUESTION_ALREADY_USED";
         if (failure instanceof QuestionPurposeMismatchException) return "QUESTION_PURPOSE_MISMATCH";
         if (failure instanceof QuestionNotPublishedException) return "QUESTION_NOT_PUBLISHED";

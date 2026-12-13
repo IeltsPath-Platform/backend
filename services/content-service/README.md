@@ -122,16 +122,18 @@ clears the range.
   `content.media.base-url` (env `CONTENT_MEDIA_BASE_URL`, an https prefix; blank means keys cannot resolve and the
   read fails with `INVALID_MEDIA_REFERENCE`). `PREMIUM` lesson audio is signed from the private
   `content.media.premium-bucket` (`CONTENT_PREMIUM_MEDIA_BUCKET`, default `media-premium`) with a 900-second TTL.
-  Learning requests signed URLs only after its lesson gate allows access; assessment tests, package previews and author
-  reads keep the public media behavior.
+  Learning requests signed URLs only after its lesson gate allows access. `PREMIUM` section audio of an exam package is
+  signed the same way for the internal package-version read, the author package detail and the version preview; the
+  links are made outside database transactions.
 - Audio keys contain ASCII letters/digits, `.`, `_`, `-` and `/` between path segments; they cannot start with `/`
   or contain `..`. A full `https://` reference works without a base URL. Learning Service and Assessment forward
   the resolved URL; they do not build it themselves.
 - Seed audio keys are stored in `media` or `media-premium` according to the asset's `accessTier`; Placement keeps its
   public key `listening/placement/placement-ls1.mp3`. The public copy of `listening/demo/ls1.mp3` remains until its
   removal is approved. Authors uploading through `POST /api/content/admin/media/audio` (`CONTENT_AUTHOR`, 25 MB) may
-  choose `tier=PREMIUM`; the generated key under `content-audio/{userId}/` is returned for creating a lesson asset with
-  the matching `accessTier`. Keep audio binaries out of Git; the media host must serve `audio/mpeg` and support range
+  choose `tier=PREMIUM`; the file goes to the premium bucket under `content-audio-premium/{userId}/` (public uploads stay
+  under `content-audio/{userId}/`). A section given such a key stores its audio as `PREMIUM`, and a package with a
+  `required_feature_key` publishes only when all its section audio is `PREMIUM`. Keep audio binaries out of Git; the media host must serve `audio/mpeg` and support range
   requests for playback. Signed URLs expire after 900 seconds and must not be stored or logged.
 - Audio `text_content` is the transcript. Learning reveals it only after lesson completion or a passed review set
   (≥ 70%); Assessment keeps it out of attempt structure and returns it in `sectionSolutions` only at ≥ 70%.

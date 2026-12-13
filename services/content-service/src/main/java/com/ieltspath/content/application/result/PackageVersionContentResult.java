@@ -1,5 +1,6 @@
 package com.ieltspath.content.application.result;
 
+import com.ieltspath.content.domain.vo.AccessTier;
 import com.ieltspath.content.domain.vo.PlacementPool;
 import com.ieltspath.content.domain.vo.PackageType;
 import com.ieltspath.content.domain.vo.Skill;
@@ -77,11 +78,21 @@ public record PackageVersionContentResult(
 
     public record QuestionGroup(UUID groupId, int sortOrder, String formatCode, String instructions) {}
 
-    /** {@code mediaUrl} is set once the use case has checked the stored reference; the transcript is an answer. */
+    /**
+     * {@code mediaUrl} is set once the use case has checked the stored reference; it is what a player loads now and, for
+     * Premium audio, expires. {@code stableUrl} never expires and is the only one a consumer may keep. The transcript is
+     * an answer.
+     */
     public record SectionAudio(UUID assetId, String mediaReference, String mediaUrl, Integer durationSeconds,
-                               String transcript) {
-        public SectionAudio withMediaUrl(String url) {
-            return new SectionAudio(assetId, mediaReference, url, durationSeconds, transcript);
+                               String transcript, AccessTier accessTier, String stableUrl) {
+        public SectionAudio(UUID assetId, String mediaReference, String mediaUrl, Integer durationSeconds,
+                            String transcript) {
+            this(assetId, mediaReference, mediaUrl, durationSeconds, transcript, AccessTier.PUBLIC, null);
+        }
+
+        public SectionAudio withUrls(String mediaUrl, String stableUrl) {
+            return new SectionAudio(assetId, mediaReference, mediaUrl, durationSeconds, transcript, accessTier,
+                    stableUrl);
         }
     }
 

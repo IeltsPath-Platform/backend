@@ -421,6 +421,8 @@ Request: `{reviewSetId, requestId, answers}` with the same answer array shape as
 
 Only blocking pending reviews of the topic's skill or a legacy null skill block assignment. A topic with `hasTopicTest=false` returns `409 NO_TOPIC_TEST` and passes when all its published lessons are completed.
 
+An unconsumed assignment whose version is no longer offered moves to the currently published version of the same package, or to another published package when its own is gone, and keeps its `assignmentId` (changed 2026-12-13); an attempt started on an earlier version of the same assignment still consumes it. With nothing published the call returns `409 TEST_UNAVAILABLE` and keeps the assignment. The course test assignment follows the same rule.
+
 Requires the topic to be `IN_PROGRESS`, all lessons completed, all lessons practice-cleared, and no pending review of its skill or a legacy null skill. A pending review returns `403 REVIEW_REQUIRED` first; incomplete practice returns `409 PRACTICE_REQUIRED` with `lessonIds`; other locked conditions return `403 TEST_LOCKED`. Empty body. Repeated POSTs return the same unconsumed assignment. After consumption, choose a `packageId` not yet used by this learner/topic; when exhausted, reuse the least recently consumed package with its currently PUBLISHED version. With no available code, return `409 TEST_UNAVAILABLE`. Assignment alone does not submit an assessment or pass the topic.
 
 For `DEMO_READING` the first assignment can be seed code `X1`:

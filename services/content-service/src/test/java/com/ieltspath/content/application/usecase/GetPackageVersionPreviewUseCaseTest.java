@@ -6,7 +6,10 @@ import com.ieltspath.content.domain.aggregate.ContentPackage;
 import com.ieltspath.content.domain.entity.ContentPackageVersion;
 import com.ieltspath.content.domain.exception.InvalidContentStateException;
 import com.ieltspath.content.domain.repository.ContentPackageRepository;
+import com.ieltspath.commonstorage.ObjectStorage;
 import com.ieltspath.content.domain.vo.MediaReferencePolicy;
+import org.springframework.transaction.PlatformTransactionManager;
+import java.time.Duration;
 import com.ieltspath.content.domain.vo.PackageType;
 import com.ieltspath.content.domain.vo.Skill;
 import org.junit.jupiter.api.Test;
@@ -24,7 +27,9 @@ class GetPackageVersionPreviewUseCaseTest {
     private final ContentPackageRepository packages = mock(ContentPackageRepository.class);
     private final LearningContentReader reader = mock(LearningContentReader.class);
     private final GetPackageVersionPreviewUseCase useCase = new GetPackageVersionPreviewUseCase(packages, reader,
-            new MediaReferencePolicy("https://media.example.test/ieltspath"));
+            new MediaUrlResolver(new MediaReferencePolicy("https://media.example.test/ieltspath"),
+                    mock(ObjectStorage.class), "media-premium", Duration.ofMinutes(15)),
+            mock(PlatformTransactionManager.class));
     private final ContentPackage pkg = ContentPackage.create("MOCK-PREVIEW", "Mock", PackageType.MOCK_TEST, null);
     private final ContentPackageVersion draft = ContentPackageVersion.create(pkg.getId(), 1, "{}");
     private final UUID questionVersion = UUID.randomUUID();

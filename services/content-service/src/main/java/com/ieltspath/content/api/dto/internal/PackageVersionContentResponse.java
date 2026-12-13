@@ -40,7 +40,8 @@ public record PackageVersionContentResponse(
                           @JsonInclude(JsonInclude.Include.NON_NULL) Audio audio,
                           List<PackageVersionContentResult.QuestionGroup> groups, List<Item> items) {}
 
-    public record Audio(UUID assetId, String mediaUrl, Integer durationSeconds, String transcript) {}
+    /** {@code mediaUrl} may expire (Premium); {@code stableUrl} is the one a consumer may keep. */
+    public record Audio(UUID assetId, String mediaUrl, Integer durationSeconds, String transcript, String stableUrl) {}
 
     public record Item(
             UUID questionVersionId,
@@ -70,7 +71,7 @@ public record PackageVersionContentResponse(
                                 s.partNo(), s.timeLimitSeconds(),
                                 s.passage(),
                                 s.audio() == null ? null : new Audio(s.audio().assetId(), s.audio().mediaUrl(),
-                                        s.audio().durationSeconds(), s.audio().transcript()), s.groups(),
+                                        s.audio().durationSeconds(), s.audio().transcript(), s.audio().stableUrl()), s.groups(),
                                 s.items().stream()
                                 .map(i -> new Item(i.questionVersionId(), i.sortOrder(), i.stem(), i.optionsJson(),
                                         i.answerSpecJson(), i.explanation(), i.hint(), i.maxScore(), i.groupId(),

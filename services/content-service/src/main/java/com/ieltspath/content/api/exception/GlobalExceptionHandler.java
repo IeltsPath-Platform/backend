@@ -199,13 +199,6 @@ public class GlobalExceptionHandler {
                 Map.of("code", "PLACEMENT_POOL_LAST_PUBLISHED"));
     }
 
-    @ExceptionHandler(com.ieltspath.content.domain.exception.PackageArchiveNotSupportedException.class)
-    public ResponseEntity<ErrorResponse> handlePackageArchiveNotSupported(
-            com.ieltspath.content.domain.exception.PackageArchiveNotSupportedException ex, HttpServletRequest request) {
-        return buildResponse(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI(),
-                Map.of("code", "PACKAGE_ARCHIVE_NOT_SUPPORTED"));
-    }
-
     @ExceptionHandler(DraftVersionExistsException.class)
     public ResponseEntity<ErrorResponse> handleDraftVersionExists(DraftVersionExistsException ex,
                                                                   HttpServletRequest request) {
@@ -270,6 +263,16 @@ public class GlobalExceptionHandler {
         log.warn("Unknown error code refused: {}", ex.getMessage());
         return buildResponse(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), request.getRequestURI(),
                 Map.of("code", "UNKNOWN_ERROR_CODE"));
+    }
+
+    @ExceptionHandler(PackagePublishBlockedException.class)
+    public ResponseEntity<ErrorResponse> handlePackagePublishBlocked(PackagePublishBlockedException ex,
+                                                                     HttpServletRequest request) {
+        log.warn("Package publication refused: {}", ex.getMessage());
+        return buildResponse(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), request.getRequestURI(),
+                Map.of("code", "PACKAGE_PUBLISH_BLOCKED", "issues", ex.causes().stream()
+                        .map(cause -> Map.of("code", PackagePublishBlockedException.codeOf(cause),
+                                "message", cause.getMessage())).toList()));
     }
 
     @ExceptionHandler(InvalidPackageLessonException.class)

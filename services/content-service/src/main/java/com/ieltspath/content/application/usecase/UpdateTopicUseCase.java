@@ -48,10 +48,13 @@ public class UpdateTopicUseCase {
             }
         }
 
+        var targetCourseId = command.courseId() != null ? command.courseId() : topic.getCourseId();
         boolean moved = !java.util.Objects.equals(command.parentTopicId(), topic.getParentTopicId())
+                || !java.util.Objects.equals(targetCourseId, topic.getCourseId())
                 || command.sortOrder() != topic.getSortOrder();
         if (moved) {
-            TopicSortOrders.requireFree(topicRepository, command.parentTopicId(), command.sortOrder(), topic.getId());
+            TopicSortOrders.requireFree(topicRepository, command.parentTopicId(), targetCourseId, command.sortOrder(),
+                    topic.getId());
         }
 
         topic.update(command.parentTopicId(), command.name(), command.sortOrder(), command.status(),
