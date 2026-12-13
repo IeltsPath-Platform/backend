@@ -66,8 +66,9 @@ an `ACTIVE` user with the `EXAMINER` role. Name, photo and introduction come fro
   `{ "ieltsBand": 8.5, "certificates": [...], "acceptingSubmissions": true }`. `ieltsBand` is optional, a half-band from
   0.0 to 9.0; at most 10 certificates, `name` required (150 characters), `issuer` 150, `year` 1950–2100, `score` 20.
   `acceptingSubmissions` is required. An invalid body is refused.
-- `PUT /api/users/{id}/examiner-profile/capacity` — role `ADMIN`: `{ "dailyLimit": 30 }`, 1 through 50 (default 30): how many new
-  submissions the examiner takes a day, Writing and Speaking together (counted by Assessment). The number is never shown to learners.
+- There is no endpoint to change `dailyLimit`. It is how many new submissions an examiner takes a day, Writing and Speaking
+  together (counted by Assessment), the same for every examiner: `app.user.examiner.daily-limit` (default 30) in the
+  User Service configuration. No role can change it. The number is never shown to learners.
 
 `avatarUrl` is the stored picture address only when it is an `http` or `https` URL without credentials, otherwise `null`.
 The responses never contain email addresses.

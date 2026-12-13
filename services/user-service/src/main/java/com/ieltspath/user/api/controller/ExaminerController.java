@@ -1,7 +1,6 @@
 package com.ieltspath.user.api.controller;
 
 import com.ieltspath.commonsecurity.currentuser.CurrentUserProvider;
-import com.ieltspath.user.api.dto.request.SetExaminerCapacityRequest;
 import com.ieltspath.user.api.dto.request.UpdateExaminerProfileRequest;
 import com.ieltspath.user.api.dto.response.ExaminerAvailabilityResponse;
 import com.ieltspath.user.api.dto.response.ExaminerResponse;
@@ -51,12 +50,6 @@ public class ExaminerController {
     @PreAuthorize("hasRole('EXAMINER')")
     public ExaminerResponse updateOwn(@Valid @RequestBody UpdateExaminerProfileRequest request) {
         return ExaminerResponse.from(examiners.updateOwn(currentUserProvider.requireUserId(), request.toCommand()));
-    }
-
-    @PutMapping("/api/users/{id}/examiner-profile/capacity")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ExaminerResponse setCapacity(@PathVariable("id") UUID id, @Valid @RequestBody SetExaminerCapacityRequest request) {
-        return ExaminerResponse.from(examiners.setCapacity(id, request.dailyLimit()));
     }
 
     /**

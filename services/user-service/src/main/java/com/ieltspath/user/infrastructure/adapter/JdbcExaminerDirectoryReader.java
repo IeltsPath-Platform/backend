@@ -25,8 +25,7 @@ public class JdbcExaminerDirectoryReader implements ExaminerDirectoryReader {
                    COALESCE(NULLIF(BTRIM(lp.display_name), ''), u.full_name) AS display_name,
                    lp.avatar_reference, lp.bio, ep.ielts_band,
                    COALESCE(ep.certificates, '[]'::jsonb)::text AS certificates,
-                   COALESCE(ep.accepting_submissions, TRUE) AS accepting_submissions,
-                   COALESCE(ep.daily_limit, 30) AS daily_limit
+                   COALESCE(ep.accepting_submissions, TRUE) AS accepting_submissions
             FROM users u
             JOIN user_roles ur ON ur.user_id = u.id
             JOIN roles r ON r.id = ur.role_id AND r.name = 'EXAMINER'
@@ -83,20 +82,9 @@ public class JdbcExaminerDirectoryReader implements ExaminerDirectoryReader {
                 .addValue("certificates", certificatesJson).addValue("accepting", acceptingSubmissions));
     }
 
-    @Override
-    @Transactional
-    public boolean saveCapacity(UUID userId, int dailyLimit) {
-        if (findActive(userId).isEmpty()) return false;
-        jdbc.update("""
-                INSERT INTO examiner_profiles(user_id, daily_limit) VALUES (:id, :max)
-                ON CONFLICT (user_id) DO UPDATE SET daily_limit = EXCLUDED.daily_limit, updated_at = CURRENT_TIMESTAMP
-                """, new MapSqlParameterSource("id", userId).addValue("max", dailyLimit));
-        return true;
-    }
-
     private static Examiner examiner(ResultSet row, int index) throws SQLException {
         return new Examiner(row.getObject("id", UUID.class), row.getString("display_name"),
                 row.getString("avatar_reference"), row.getString("bio"), row.getBigDecimal("ielts_band"),
-                row.getString("certificates"), row.getBoolean("accepting_submissions"), row.getInt("daily_limit"));
+                row.getString("certificates"), row.getBoolean("accepting_submissions"));
     }
 }
