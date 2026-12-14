@@ -13,7 +13,6 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -63,17 +62,6 @@ class VideoDeckAndNoteRulesTest {
         saved.replace(60000, 60, new BigDecimal("100"), VideoProgressStatus.COMPLETED, null, done, done);
         assertEquals(VideoProgressStatus.COMPLETED, saved.getStatus());
         assertEquals(60000, saved.getLastPositionMs());
-    }
-
-    @Test
-    void aSavedSegmentNeedsTheVideoTheSegmentAndATranscript() {
-        var saved = SavedVideoSegment.create(user, video, UUID.randomUUID(), "She goes to school.", null);
-        assertEquals("She goes to school.", saved.getTranscriptSnapshot());
-        assertNull(saved.getNote());
-        var missing = assertThrows(InvalidDataException.class, () -> SavedVideoSegment.create(user, video, null, "text", null));
-        assertEquals("saved segment không hợp lệ", missing.getMessage());
-        var blank = assertThrows(InvalidDataException.class, () -> SavedVideoSegment.create(user, video, UUID.randomUUID(), " ", null));
-        assertEquals("transcriptSnapshot không hợp lệ", blank.getMessage());
     }
 
     @Test

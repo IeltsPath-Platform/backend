@@ -37,7 +37,7 @@ Reactor gồm 21 module: 3 infra, 9 shared, 9 business. Chín module shared là 
 | `shared/common-observability` | Java lib (`correlationId`, metric outbox/DLQ, trace context) | — | — | — |
 | `services/user-service` | Java | 8085 | `user_db` (Compose PostgreSQL host 5440) | `/auth/**`, `/api/users/**` (trừ goal và study-time đã chuyển sang learning) |
 | `services/content-service` | Java | 8082 | `content_db` (Compose PostgreSQL host 5440) | `/api/content/**` trừ ba nhóm catalog chuyển tới library |
-| `services/library-service` | Java | 8081 | `library_db` (Compose PostgreSQL host 5440) | `/api/content/{videos,vocabulary}/**`, `/api/content/admin/vocabulary/**`, `/api/learning-support/{flashcards,decks,notes,video-progress,saved-segments}/**` |
+| `services/library-service` | Java | 8081 | `library_db` (Compose PostgreSQL host 5440) | `/api/content/{videos,vocabulary}/**`, `/api/content/admin/vocabulary/**`, `/api/learning-support/{flashcards,decks,notes,video-progress}/**` |
 | `services/assessment-service` | Java | 8083 | `assessment_db` (Compose PostgreSQL host 5440) | `/api/assessments/**` |
 | `services/access-service` | Java | 8084 | `access_db` (Compose PostgreSQL host 5440) | `/api/access/**` |
 | `services/game-service` | Java | 8087 | `game_db` (Compose PostgreSQL host 5440) | `/api/games/**`, ws `/ws/games/**` |
