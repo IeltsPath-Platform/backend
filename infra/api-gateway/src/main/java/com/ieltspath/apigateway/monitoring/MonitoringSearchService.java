@@ -34,6 +34,9 @@ public class MonitoringSearchService {
                     for(var service:result.services()) {
                         if(service.status()==HealthStatus.UNKNOWN || service.instances().stream().anyMatch(instance->instance.status()==HealthStatus.UNKNOWN))
                             unavailable.put(service.serviceId(),"Chưa xác định được trạng thái của một hoặc nhiều bản chạy.");
+                        // Without the registry the list comes from the gateway's own copy, which may be out of date.
+                        if("EUREKA-SERVER".equals(service.serviceId()) && service.status()!=HealthStatus.UP)
+                            unavailable.put(service.serviceId(),"Không tải được trạng thái dịch vụ. Danh sách đang hiện có thể đã cũ.");
                     }
                     return new MonitoringSnapshots.Snapshot(UUID.randomUUID().toString(),result.checkedAt(),result.services(),List.of(),unavailable,Map.of());
                 })
