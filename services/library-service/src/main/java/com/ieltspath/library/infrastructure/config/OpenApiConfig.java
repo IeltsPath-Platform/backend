@@ -15,7 +15,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 @OpenAPIDefinition(
         info = @Info(title = "Library Service", version = "v1",
-                description = "Vocabulary and video catalog; notes, flashcards, decks, video progress and saved segments."),
+                description = "Vocabulary and video catalog; notes, flashcards, decks and video progress."),
         servers = @Server(url = "/", description = "API Gateway"),
         security = @SecurityRequirement(name = "bearer"))
 @SecurityScheme(name = "bearer", type = SecuritySchemeType.HTTP, scheme = "bearer", bearerFormat = "JWT")

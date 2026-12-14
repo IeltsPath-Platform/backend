@@ -136,7 +136,7 @@ trong `.env`. Notification chỉ biết email của học viên qua event xác m
 `SMTP_PORT=587`, `SMTP_AUTH=true`, `SMTP_STARTTLS=true`, App Password qua `SMTP_PASSWORD` và `MAIL_FROM` đúng tài khoản.
 
 Gateway giữ path công khai: `/api/content/videos/**`, `/api/content/vocabulary/**` và
-`/api/content/admin/vocabulary/**` tới library; `/api/learning-support/{flashcards,decks,notes,video-progress,saved-segments}/**`
+`/api/content/admin/vocabulary/**` tới library; `/api/learning-support/{flashcards,decks,notes,video-progress}/**`
 tới library; `/api/learning/**` tới learning, cùng goal (`/api/users/me/learning-goals/**`), study-time
 (`/api/users/me/study-sessions/**`, `/api/users/me/statistics/study-time`) và activity (`/api/learning-support/activities/**`)
 mà Gateway viết lại sang learning. `POST /api/learning/practice-sessions` đi thẳng tới learning-service và dùng tier rate limit `default` từ `default-filters`. Gateway chặn
