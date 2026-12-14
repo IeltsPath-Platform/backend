@@ -50,12 +50,15 @@ public class AiDraftController {
     @GetMapping
     public List<AiDraftResponse> list(@RequestParam(value = "kind", required = false) List<DraftKind> kinds,
                                       @RequestParam(value = "status", required = false) DraftStatus status,
+                                      @RequestParam(value = "q", required = false) String query,
                                       @RequestParam(value = "page", defaultValue = "0") int page,
                                       @RequestParam(value = "size", defaultValue = "20") int size) {
         int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         int safePage = Math.max(page, 0);
         List<DraftKind> safeKinds = kinds == null ? List.of() : kinds;
-        List<com.ieltspath.content.domain.aggregate.AiDraft> pageRows = drafts.list(currentUser.requireUserId(), safeKinds, status, safePage, safeSize);
+        List<com.ieltspath.content.domain.aggregate.AiDraft> pageRows = query == null || query.isBlank()
+                ? drafts.list(currentUser.requireUserId(), safeKinds, status, safePage, safeSize)
+                : drafts.list(currentUser.requireUserId(), safeKinds, status, safePage, safeSize, query.trim());
         var originRows = origins == null ? java.util.Map.<UUID, com.ieltspath.content.application.result.AiDraftOrigin>of() : origins.findOrigins(pageRows);
         return pageRows.stream()
                 .map(draft -> AiDraftResponse.summary(draft, json, originRows.get(draft.getId())))

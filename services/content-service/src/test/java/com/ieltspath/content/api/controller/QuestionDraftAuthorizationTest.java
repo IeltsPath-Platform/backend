@@ -47,6 +47,7 @@ class QuestionDraftAuthorizationTest {
     @MockitoBean RequestQuestionDraftUseCase request;
     @MockitoBean ApproveQuestionDraftUseCase approve;
     @MockitoBean EditDraftItemUseCase edit;
+    @MockitoBean com.ieltspath.content.application.usecase.LessonQuestionDraftDetailUseCase detail;
     @MockitoBean CurrentUserProvider currentUser;
 
     @Test

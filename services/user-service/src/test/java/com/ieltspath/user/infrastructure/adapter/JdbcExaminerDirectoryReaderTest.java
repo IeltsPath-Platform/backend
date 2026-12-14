@@ -43,7 +43,6 @@ class JdbcExaminerDirectoryReaderTest {
 
         assertEquals("Account name", found.displayName());
         assertTrue(found.acceptingSubmissions());
-        assertEquals(30, found.dailyLimit());
         assertNull(found.ieltsBand());
         assertEquals("[]", found.certificatesJson());
         assertTrue(reader.findAccepting().stream().anyMatch(examiner -> examiner.id().equals(id)));
@@ -73,7 +72,6 @@ class JdbcExaminerDirectoryReaderTest {
         assertTrue(reader.findActive(inactive).isEmpty());
         assertTrue(reader.findAccepting().stream().noneMatch(e -> e.id().equals(learner) || e.id().equals(locked)
                 || e.id().equals(inactive)));
-        assertFalse(reader.saveCapacity(learner, 5));
     }
 
     @Test
@@ -122,19 +120,6 @@ class JdbcExaminerDirectoryReaderTest {
         reader.saveProfile(id, null, "[]", true);
         assertTrue(reader.findAccepting().stream().anyMatch(e -> e.id().equals(id)));
         assertNull(reader.findActive(id).orElseThrow().ieltsBand());
-    }
-
-    @Test
-    void theCapacityIsKeptApartFromTheRestOfTheProfile() {
-        UUID id = user("ACTIVE", "EXAMINER");
-        reader.saveProfile(id, new BigDecimal("7.0"), "[]", true);
-
-        assertTrue(reader.saveCapacity(id, 4));
-        var found = reader.findActive(id).orElseThrow();
-        assertEquals(4, found.dailyLimit());
-        assertEquals(new BigDecimal("7.0"), found.ieltsBand());
-        assertThrows(DataIntegrityViolationException.class, () -> reader.saveCapacity(id, 51));
-        assertThrows(DataIntegrityViolationException.class, () -> reader.saveCapacity(id, 0));
     }
 
     @Test

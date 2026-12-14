@@ -6,7 +6,9 @@ import com.ieltspath.user.application.port.ExaminerDirectoryReader;
 import com.ieltspath.user.application.result.ExaminerResult;
 import com.ieltspath.user.domain.exception.InvalidDataException;
 import com.ieltspath.user.domain.exception.ResourceNotFoundException;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.util.Collections;
@@ -32,9 +34,14 @@ class ExaminerProfilesUseCaseTest {
     private final ExaminerProfilesUseCase useCase = new ExaminerProfilesUseCase(directory, new ObjectMapper());
     private final UUID id = UUID.randomUUID();
 
+    @BeforeEach
+    void configuredLimit() {
+        ReflectionTestUtils.setField(useCase, "dailyLimit", 30);
+    }
+
     private ExaminerDirectoryReader.Examiner stored(String avatar, boolean accepting) {
         return new ExaminerDirectoryReader.Examiner(id, "Ms Lan", avatar, "Bio", new BigDecimal("8.0"),
-                "[{\"name\":\"CELTA\",\"issuer\":\"Cambridge\",\"year\":2018,\"score\":\"A\"}]", accepting, 10);
+                "[{\"name\":\"CELTA\",\"issuer\":\"Cambridge\",\"year\":2018,\"score\":\"A\"}]", accepting);
     }
 
     @Test
@@ -43,7 +50,7 @@ class ExaminerProfilesUseCaseTest {
         var shown = useCase.get(id);
         assertEquals("https://images.test/lan.png", shown.avatarUrl());
         assertEquals(new ExaminerResult.Certificate("CELTA", "Cambridge", 2018, "A"), shown.certificates().getFirst());
-        assertEquals(10, shown.dailyLimit());
+        assertEquals(30, shown.dailyLimit());
 
         for (String unsafe : List.of("javascript:alert(1)", "https://user:secret@images.test/a.png", "not a url", "  ")) {
             when(directory.findActive(id)).thenReturn(Optional.of(stored(unsafe, true)));
@@ -60,7 +67,7 @@ class ExaminerProfilesUseCaseTest {
 
         assertEquals(1, shown.size());
         assertEquals(id, shown.getFirst().id());
-        assertEquals(10, shown.getFirst().dailyLimit());
+        assertEquals(30, shown.getFirst().dailyLimit());
         verify(directory).findActive(List.of(id, other));
         verify(directory, never()).findActive(any(UUID.class));
     }
@@ -69,7 +76,6 @@ class ExaminerProfilesUseCaseTest {
     void anUnknownOrInactiveExaminerIsNotFound() {
         when(directory.findActive(id)).thenReturn(Optional.empty());
         assertThrows(ResourceNotFoundException.class, () -> useCase.get(id));
-        assertThrows(ResourceNotFoundException.class, () -> useCase.setCapacity(id, 5));
         assertThrows(ResourceNotFoundException.class, () -> useCase.updateOwn(id, command(null, List.of())));
         verify(directory, never()).saveProfile(any(), any(), anyString(), anyBoolean());
     }
@@ -103,16 +109,6 @@ class ExaminerProfilesUseCaseTest {
         assertThrows(InvalidDataException.class,
                 () -> useCase.updateOwn(id, command(null, Collections.singletonList(null))));
         verify(directory, never()).saveProfile(any(), any(), anyString(), anyBoolean());
-    }
-
-    @Test
-    void theCapacityMustBeBetweenOneAndFifty() {
-        when(directory.saveCapacity(id, 5)).thenReturn(true);
-        when(directory.findActive(id)).thenReturn(Optional.of(stored(null, true)));
-        useCase.setCapacity(id, 5);
-        verify(directory).saveCapacity(id, 5);
-        assertThrows(InvalidDataException.class, () -> useCase.setCapacity(id, 0));
-        assertThrows(InvalidDataException.class, () -> useCase.setCapacity(id, 51));
     }
 
     private static UpdateExaminerProfileCommand command(BigDecimal band, List<ExaminerResult.Certificate> certificates) {

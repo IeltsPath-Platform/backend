@@ -306,6 +306,28 @@ class SoloGameplayPostgresTest {
     }
 
     @Test
+    void endlessWithAnAnswerPoolNeverLeavesItAndStillAcceptsOtherGuesses() {
+        sql.update("UPDATE game_matches SET play_mode='ENDLESS',word_limit=NULL WHERE id=?", match);
+        var answers = new ArrayList<>(sql.query("SELECT source_word_id,answer,meaning FROM game_match_words WHERE match_id=?",
+            (rs, n) -> new WordlyWordProvider.Word(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3)), match));
+        answers.add(new WordlyWordProvider.Word(UUID.randomUUID(), "TIGER", "Tiger"));
+        words.attachAnswerPool(match, words.prepareDictionary(answers));
+        Set<String> pool = answers.stream().map(WordlyWordProvider.Word::answer).collect(java.util.stream.Collectors.toSet());
+        List<String> seen = new ArrayList<>();
+        for (int i = 0; i < 14; i++) {
+            var current = words.current(match, user).orElseThrow();
+            String answer = sql.queryForObject("SELECT w.answer FROM game_player_words pw JOIN game_match_words w ON w.id=pw.match_word_id WHERE pw.id=?",
+                String.class, current.playerWordId());
+            seen.add(answer);
+            assertEquals(200, game.submit(match, current.playerWordId(), user, UUID.randomUUID(), answer).status());
+        }
+        assertTrue(pool.containsAll(seen), seen.toString());
+        assertEquals("TIGER", seen.get(5), "the pool continues after the first words");
+        assertEquals(pool, new HashSet<>(seen.subList(6, 12)), "then a whole cycle of the pool");
+        assertTrue(store.valid(match, "EAR"), "a word outside the pool is still a valid guess");
+    }
+
+    @Test
     void workerRecoversPendingReceiptAfterMatchFinished() {
         var current = words.current(match, user).orElseThrow();
         game.leave(match, user);

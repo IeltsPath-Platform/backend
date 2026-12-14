@@ -64,10 +64,16 @@ content:
       max-count: 10
       duplicate-threshold: 0.8
       same-answer-threshold: 0.5
-      max-answer-words: 4
+      max-answer-words: 3
       max-copied-words: 12
       max-stem-chars: 400
       ready-ttl: P14D
+    lesson-sources:
+      min-source-words: 40
+      short-source-words: 80
+      short-source-max-count: 3
+      max-count: 10
+      max-source-chars: 20000
 
 app:
   storage:

@@ -40,6 +40,9 @@ class CourseSequenceIntegrationTest {
         new ResourceDatabasePopulator(new ClassPathResource("db/migration/V137__placement_pool.sql"))
                 .execute(dataSource);
         try (Connection connection = dataSource.getConnection(); var statement = connection.createStatement()) {
+            // Keep the seed fixture at its intended migration snapshot while satisfying the current reader projection.
+            statement.executeUpdate("ALTER TABLE content_assets ADD COLUMN access_tier VARCHAR(16) NOT NULL DEFAULT 'PUBLIC'");
+            statement.executeUpdate("ALTER TABLE questions ADD COLUMN code VARCHAR(40)");
             statement.executeUpdate("DELETE FROM course_practice_test_milestones");
             statement.executeUpdate("DELETE FROM content_packages WHERE course_id IN (SELECT id FROM courses)");
             statement.executeUpdate("UPDATE topics SET course_id = NULL WHERE course_id IN (SELECT id FROM courses)");

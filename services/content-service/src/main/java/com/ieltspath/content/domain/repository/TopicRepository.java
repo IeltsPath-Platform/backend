@@ -12,6 +12,8 @@ public interface TopicRepository {
     Optional<Topic> findById(UUID id);
     Optional<Topic> findByCode(String code);
     List<Topic> findAll();
+    List<Topic> findAllVisibleToLearners();
+    Optional<Topic> findVisibleToLearnersById(UUID id);
 
     List<Topic> findAllByIds(Collection<UUID> ids);
     List<Topic> findRootTopics();

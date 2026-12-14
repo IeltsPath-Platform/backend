@@ -56,6 +56,7 @@ public class StartGameMatchUseCase {
         var settings=preview.wordlySettings();
         List<com.ieltspath.game.application.port.WordlyWordProvider.Word> words=List.of();
         String dictionary=null;
+        String answerPool=null;
         if(settings!=null) {
             var catalog=wordProvider.catalog();
             var unique=new java.util.TreeMap<String,com.ieltspath.game.application.port.WordlyWordProvider.Word>();
@@ -65,33 +66,37 @@ public class StartGameMatchUseCase {
                 unique.putIfAbsent(w.answer(),w);
             }
             var candidates=new java.util.ArrayList<>(unique.values());
-            // Only the answers follow the level and topic; any word in the catalog stays a valid guess.
+            // Only the answers follow the level, topic and length; any word in the catalog stays a valid guess.
             if(!settings.wordFilter().isAny()) {
                 var answers=new java.util.TreeMap<String,com.ieltspath.game.application.port.WordlyWordProvider.Word>();
                 for(var w:wordProvider.catalog(settings.wordFilter())) if(unique.containsKey(w.answer())) answers.putIfAbsent(w.answer(),w);
                 candidates=new java.util.ArrayList<>(answers.values());
             }
+            candidates.removeIf(w->!com.ieltspath.game.domain.vo.WordlyAnswerLength.allows(w.answer()));
             if(candidates.size()<settings.requiredWords())
                 throw new com.ieltspath.game.domain.exception.NotEnoughWordsException(candidates.size());
             int count=settings.wordLimit()==null?Math.min(10,candidates.size()):settings.wordLimit();
             java.util.Collections.shuffle(candidates);
             words=List.copyOf(candidates.subList(0,count));
             dictionary=wordStore.prepareDictionary(List.copyOf(unique.values()));
+            // An endless match outlives its first words, so it keeps every answer it may continue with.
+            if(settings.wordLimit()==null) answerPool=wordStore.prepareDictionary(List.copyOf(candidates));
         }
         var preparedWords=words;
         var preparedDictionary=dictionary;
+        var preparedAnswerPool=answerPool;
         return tx.execute(status -> {
             GameRoom room=roomRepository.findForUpdate(roomId).orElseThrow(()->new GameRoomNotFoundException(roomId));
             if(!java.util.Objects.equals(settings,room.wordlySettings()))
                 throw new com.ieltspath.game.domain.exception.InvalidGameRoomStateException("Cài đặt phòng vừa thay đổi, hãy bấm bắt đầu lại");
             Instant now=clock.instant();
             room.startMatch(hostUserId,now);
-            return start(room,hostUserId,preparedWords,preparedDictionary,now);
+            return start(room,hostUserId,preparedWords,preparedDictionary,preparedAnswerPool,now);
         });
     }
 
     private GameMatchResult start(GameRoom room, UUID hostUserId,
-            List<com.ieltspath.game.application.port.WordlyWordProvider.Word> words,String dictionary,Instant now) {
+            List<com.ieltspath.game.application.port.WordlyWordProvider.Word> words,String dictionary,String answerPool,Instant now) {
         UUID roomId=room.id();
         roomRepository.save(room);
         UUID matchId=UUID.randomUUID();
@@ -127,6 +132,7 @@ public class StartGameMatchUseCase {
         }
         if(room.wordlySettings()!=null) wordStore.initialize(matchId,words,playerIds,now,room.wordlySettings().timeEnabled());
         if(dictionary!=null)wordStore.attachDictionary(matchId,dictionary);
+        if(answerPool!=null)wordStore.attachAnswerPool(matchId,answerPool);
         events.publishEvent(new com.ieltspath.game.application.result.MatchStartedEvent(roomId, matchId));
         return result(match,hostUserId);
     }

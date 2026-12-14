@@ -88,6 +88,48 @@ class StartWordlyMultiplayerTest {
         assertEquals("WAITING",room.status().name());
         verify(store,never()).initialize(any(),any(),any(),any(),anyBoolean());
     }
+    private List<WordlyWordProvider.Word> withLongAndShortWords() {
+        var all=new ArrayList<>(words);
+        for(String answer:List.of("TV","EDUCATED","ENVIRONMENT"))all.add(new WordlyWordProvider.Word(UUID.randomUUID(),answer,"Meaning "+answer));
+        return all;
+    }
+    @Test void answersHaveThreeToSevenLettersWhileLongerWordsStayInTheDictionary() {
+        var all=withLongAndShortWords();
+        when(provider.catalog()).thenReturn(all);
+        var result=start.execute(roomId,host);
+        verify(store).initialize(eq(result.matchId()),argThat(w->new HashSet<>(w).equals(new HashSet<>(words))),any(),any(),eq(true));
+        verify(store).prepareDictionary(argThat(w->new HashSet<>(w).equals(new HashSet<>(all))));
+        verify(store,never()).attachAnswerPool(any(),any());
+    }
+    @Test void theLengthAlsoAppliesWithAFilterAndReportsOnlyUsableWords() {
+        chooseWords();
+        var all=withLongAndShortWords();
+        when(provider.catalog()).thenReturn(all);
+        when(provider.catalog(filter)).thenReturn(all.subList(2,all.size()));
+        var error=assertThrows(com.ieltspath.game.domain.exception.NotEnoughWordsException.class,()->start.execute(roomId,host));
+        assertEquals(3,error.available());
+    }
+    @Test void anEndlessMatchKeepsItsFilteredAnswersApartFromTheGuessDictionary() {
+        filter=new com.ieltspath.game.domain.vo.WordFilter("A1",UUID.randomUUID());
+        var endless=GameRoom.wordly(roomId,"ABC123",host,new WordlyRoomSettings(
+            WordlyRoomSettings.PlayerMode.SOLO,4,WordlyRoomSettings.PlayMode.ENDLESS,null,true,filter),clock.instant());
+        endless.setReady(host,true,clock.instant());
+        when(rooms.findById(roomId)).thenReturn(Optional.of(endless));
+        // The use case validates one copy before the lock and starts the locked one.
+        var locked=GameRoom.wordly(roomId,"ABC123",host,endless.wordlySettings(),clock.instant());
+        locked.setReady(host,true,clock.instant());
+        doReturn(Optional.of(locked)).when(rooms).findForUpdate(roomId);
+        var all=withLongAndShortWords();
+        var zebra=new WordlyWordProvider.Word(UUID.randomUUID(),"ZEBRA","Meaning ZEBRA");all.add(zebra);
+        when(provider.catalog()).thenReturn(all);
+        when(provider.catalog(filter)).thenReturn(all.subList(0,all.size()-1));
+        when(store.prepareDictionary(argThat(w->w!=null && w.contains(zebra)))).thenReturn("everything");
+        when(store.prepareDictionary(argThat(w->w!=null && !w.contains(zebra)))).thenReturn("answers");
+        var result=start.execute(roomId,host);
+        verify(store).prepareDictionary(argThat(w->new HashSet<>(w).equals(new HashSet<>(words))));
+        verify(store).attachDictionary(result.matchId(),"everything");
+        verify(store).attachAnswerPool(result.matchId(),"answers");
+    }
     @Test void loadsVocabularyOutsideLockAndStartsOnceUsingInjectedClock() {
         var result=start.execute(roomId,host);
         assertEquals(2,result.players().size());assertEquals("IN_MATCH",room.status().name());

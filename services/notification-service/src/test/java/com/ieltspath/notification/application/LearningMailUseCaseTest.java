@@ -1,5 +1,6 @@
 package com.ieltspath.notification.application;
 
+import com.ieltspath.events.user.UserEmailVerificationStateV1;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -63,6 +64,25 @@ class LearningMailUseCaseTest {
     }
 
     @Test
+    void examinerContactSyncedFromUserEventAllowsDigestMailToBeSent() {
+        UUID examiner = UUID.fromString("00000000-0000-0000-0000-000000001003");
+        Instant occurredAt = Instant.parse("2026-12-12T00:00:00Z");
+        UserEmailVerificationStateV1 contactEvent = new UserEmailVerificationStateV1(
+                UUID.randomUUID(), UserEmailVerificationStateV1.EVENT_TYPE, occurredAt,
+                examiner, true, "examiner1@ielts.demo", "Giám khảo Lan Phương");
+
+        useCase.recordContact(contactEvent);
+        verify(repository).upsertContact(examiner, "examiner1@ielts.demo", "Giám khảo Lan Phương", occurredAt);
+
+        when(repository.examinersWithPendingJobs()).thenReturn(List.of(examiner));
+        when(repository.claimPendingExaminerJobs(examiner)).thenReturn(List.of(UUID.randomUUID(), UUID.randomUUID()));
+        when(repository.findContact(examiner)).thenReturn(Optional.of(new LearningMailRepository.Contact("examiner1@ielts.demo", "Giám khảo Lan Phương")));
+
+        assertEquals(1, useCase.flushExaminerDigests(Instant.parse("2026-12-12T01:08:00Z")));
+        verify(sender).send(eq("examiner1@ielts.demo"), eq(RENDERED));
+    }
+
+    @Test
     void examinerDigestKeepsTheJobsWhenTheDailyCapHoldsTheMail() {
         UUID examiner = UUID.randomUUID();
         List<UUID> jobs = List.of(UUID.randomUUID(), UUID.randomUUID());
@@ -99,7 +119,7 @@ class LearningMailUseCaseTest {
         when(repository.findContact(learner)).thenReturn(Optional.of(new LearningMailRepository.Contact("learner@example.test", "An")));
         org.mockito.Mockito.doThrow(new IllegalStateException("db down")).when(deliveries).recordSent(any(), any(), any());
 
-        useCase.gradingCompleted(eventId, learner);
+        useCase.gradingCompleted(eventId, learner, UUID.randomUUID());
 
         verify(sender).send(eq("learner@example.test"), eq(RENDERED));
         verify(deliveries, never()).releaseDailyNonSecuritySlot(any(), any(), any(), any());
@@ -113,7 +133,7 @@ class LearningMailUseCaseTest {
         when(repository.findContact(learner)).thenReturn(Optional.of(new LearningMailRepository.Contact("learner@example.test", "An")));
         when(repository.learningEnabled(learner)).thenReturn(false);
 
-        useCase.gradingCompleted(eventId, learner);
+        useCase.gradingCompleted(eventId, learner, UUID.randomUUID());
 
         verify(sender, never()).send(any(), any());
         verify(deliveries, never()).recordSent(any(), any(), any());
@@ -126,7 +146,7 @@ class LearningMailUseCaseTest {
         when(deliveries.exists(eventId, "essay-graded")).thenReturn(false);
         when(repository.findContact(learner)).thenReturn(Optional.of(new LearningMailRepository.Contact("learner@example.test", "An")));
 
-        useCase.gradingCompleted(eventId, learner);
+        useCase.gradingCompleted(eventId, learner, UUID.randomUUID());
 
         verify(renderer).render(eq(MailTemplate.ESSAY_GRADED), argThatUnsubscribeStartsWith("https://api.example.test/mail/unsubscribe?token="));
         verify(sender).send(eq("learner@example.test"), eq(RENDERED));
@@ -140,7 +160,7 @@ class LearningMailUseCaseTest {
         when(deliveries.exists(eventId, "essay-graded")).thenReturn(false);
         when(repository.findContact(learner)).thenReturn(Optional.empty());
 
-        useCase.gradingCompleted(eventId, learner);
+        useCase.gradingCompleted(eventId, learner, UUID.randomUUID());
 
         verify(sender, never()).send(any(), any());
     }
@@ -154,7 +174,7 @@ class LearningMailUseCaseTest {
         when(deliveries.reserveDailyNonSecuritySlot(eq(learner), any(LocalDate.class), eq(eventId),
                 eq("essay-graded"), any())).thenReturn(false);
 
-        useCase.gradingCompleted(eventId, learner);
+        useCase.gradingCompleted(eventId, learner, UUID.randomUUID());
 
         verify(sender, never()).send(any(), any());
         verify(deliveries, never()).recordSent(any(), any(), any());

@@ -137,6 +137,46 @@ class VocabularyCatalogUseCaseTest {
     }
 
     @Test
+    void addingOneSenseAppendsItWithoutTouchingOtherMembers() {
+        UUID set = UUID.randomUUID();
+        UUID sense = UUID.randomUUID();
+        when(store.lockSet(set)).thenReturn(true);
+        when(store.countExistingSenses(List.of(sense))).thenReturn(1);
+        when(store.countSetItems(set)).thenReturn(3);
+
+        useCase.addSetItem(set, sense);
+
+        verify(store).addSetItem(set, sense);
+        verify(store, never()).replaceSetItems(any(), any());
+    }
+
+    @Test
+    void addingToAFullSetIsRejected() {
+        UUID set = UUID.randomUUID();
+        UUID sense = UUID.randomUUID();
+        when(store.lockSet(set)).thenReturn(true);
+        when(store.countExistingSenses(List.of(sense))).thenReturn(1);
+        when(store.countSetItems(set)).thenReturn(com.ieltspath.library.domain.catalog.CatalogLimits.MAX_SENSES_PER_SET);
+
+        assertThrows(InvalidDataException.class, () -> useCase.addSetItem(set, sense));
+        verify(store, never()).addSetItem(any(), any());
+    }
+
+    @Test
+    void addingAnUnknownSenseOrRemovingFromAnUnknownSetIsNotFound() {
+        UUID set = UUID.randomUUID();
+        UUID sense = UUID.randomUUID();
+        when(store.lockSet(set)).thenReturn(true);
+        when(store.countExistingSenses(List.of(sense))).thenReturn(0);
+        assertThrows(ResourceNotFoundException.class, () -> useCase.addSetItem(set, sense));
+
+        UUID missingSet = UUID.randomUUID();
+        when(store.lockSet(missingSet)).thenReturn(false);
+        assertThrows(ResourceNotFoundException.class, () -> useCase.removeSetItem(missingSet, sense));
+        verify(store, never()).removeSetItem(any(), any());
+    }
+
+    @Test
     void replacingTheItemsOfAnUnknownSetWritesNothing() {
         UUID set = UUID.randomUUID();
         when(store.lockSet(set)).thenReturn(false);

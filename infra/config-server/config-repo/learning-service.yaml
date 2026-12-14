@@ -122,6 +122,9 @@ learning:
   mock-exam:
     # Points a Free learner pays to start a mock exam; Premium pays nothing. Taken before the exam opens.
     free-point-cost: ${LEARNING_MOCK_EXAM_FREE_POINT_COST:12}
+  examiner-fallback:
+    daily-limit: 2
+    premium-daily-limit: 4
   writing:
     point-cost: ${LEARNING_WRITING_POINT_COST:3}
     # LLM gradings per learner and calendar day in quota-timezone.
@@ -194,6 +197,7 @@ learning:
     max-recording-bytes: 10485760
     upload-stale-seconds: 1800
     retention-days: ${LEARNING_SPEAKING_RETENTION_DAYS:90}
+    fallback-closed-retention-hours: ${LEARNING_SPEAKING_FALLBACK_CLOSED_RETENTION_HOURS:96}
     timezone: Asia/Ho_Chi_Minh
     daily-grading-limit: ${LEARNING_SPEAKING_DAILY_LIMIT:5}
     premium-daily-grading-limit: ${LEARNING_SPEAKING_PREMIUM_DAILY_LIMIT:10}

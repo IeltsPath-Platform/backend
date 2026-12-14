@@ -40,15 +40,13 @@ subset; add sets through the Content API when a step answers `NO_UNREVEALED_SET`
 the next action (`REVIEW_REQUIRED`, `DIAGNOSING`, `CONSOLIDATE`, `MAINTAIN_DUE`). Then `GET /api/learning/review-basket` and
 `GET /api/learning/suggestions` for optional work.
 
-## 4. A topic test of 50% opens the next topic and raises a task for the Examiner
+## 4. A topic test of 50% opens the next topic
 
-`CUSTOMER`, then `EXAMINER`. Contract: [course-score-v1](../contracts/course-score-v1.md).
+`CUSTOMER`. Contract: [course-score-v1](../contracts/course-score-v1.md).
 
 1. `POST /api/learning/topics/{id}/test-assignments`, take the test through Assessment and score 50%.
-2. `GET /api/learning/topics` — the topic is `COMPLETED`, the next one `IN_PROGRESS`.
-3. `EXAMINER`: `GET /api/learning/admin/work-items?queue=EXAMINER` — a `MID_COURSE_REMEDIATION` item; take it with
-   `PATCH /api/learning/admin/work-items/{id}` (`status: IN_PROGRESS`, `action: "..."`), later `DONE` with a `result` and,
-   if wanted, a note shown to the learner. The learner reads it at `GET /api/learning/notes`.
+2. `GET /api/learning/topics` — the topic is `COMPLETED`, the next one `IN_PROGRESS`. The remediation runs on the
+   learner's own reviews; it no longer creates an item in the Examiner work queue.
 
 ## 5. Course test, examiner grading, total score, remediation, retest, pass
 

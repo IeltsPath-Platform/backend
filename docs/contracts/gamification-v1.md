@@ -4,7 +4,8 @@ Learning Service keeps the learner's XP and level, hearts, streak, daily quests,
 Access Service; Learning gives no points as a reward (see [Points](#points)). FE: the dashboard (level, hearts, streak, quests), the badges screen and the league tab.
 
 All routes are under `/api/learning`, role `CUSTOMER` unless stated, and act on the verified caller only. Errors use the
-body `{ "detail": string, "code": string }`.
+body `{ "message": string, "detail": string, "code": string }`. `message` and `detail` contain the same Vietnamese
+text; `detail` is retained for existing clients.
 
 ## XP and levels
 
@@ -59,14 +60,17 @@ may finish with zero hearts; the next start or submission of a heart-costing kin
 
 ### `POST /me/hearts/refill`
 
-Request `{ "requestId": "<uuid>" }`. Fills the hearts for `refillCost` points, taken from Access under `requestId` as its
-idempotency key: a repeat of the same request costs nothing more. Response: the same body as `GET /me/hearts`.
+Request `{ "requestId": "<uuid>" }`. Fills the hearts for `refillCost` points. Response: the same body as `GET /me/hearts`.
+A completed request replays its original response, even after hearts have been consumed; it neither charges nor refills
+again. A new purchase needs a new `requestId`. See [purchase recovery](#purchase-idempotency-and-recovery).
 
 | HTTP | Code | When |
 | --- | --- | --- |
-| 409 | `HEARTS_FULL` | Nothing to refill |
+| 409 | `HEARTS_FULL` | A new request has nothing to refill |
+| 409 | `REQUEST_CONFLICT` | The key belongs to another learner, another purchase kind, or a legacy debit |
+| 409 | `PURCHASE_IN_PROGRESS` | Another refill request is still pending; refresh state to reconcile it |
 | 402 | `INSUFFICIENT_POINTS` | The balance cannot cover `refillCost` |
-| 503 | `ACCESS_UNAVAILABLE` | Access could not be reached; nothing was charged |
+| 503 | `ACCESS_UNAVAILABLE` | Payment could not be confirmed; retry the same request or refresh state |
 
 ### `403 HEARTS_DEPLETED`
 
@@ -97,15 +101,40 @@ when no freeze was ever used. Only the latest run is kept, so an older run is re
 Request `{ "requestId": "<uuid>" }`. Buys a freeze with points. A freeze covers the next empty day from the day it is bought:
 today if today is still empty when it is judged, otherwise the first empty day after. At most one freeze is owned. The price
 is 10 points times the consecutive frozen days counting this one (10, 20, 30, 40, 50); a sixth consecutive freeze is refused.
-Response: the same body as `GET /me/streak`.
+Response: the same body as `GET /me/streak`. Replaying a completed `requestId` returns the original response and never
+grants another freeze, even if the item was consumed or the price of the next freeze changed.
 
 | HTTP | Code | When |
 | --- | --- | --- |
-| 409 | `FREEZE_ALREADY_OWNED` | A freeze is already owned |
+| 409 | `FREEZE_ALREADY_OWNED` | A new request is made while a freeze is already owned |
 | 409 | `NO_STREAK_TO_PROTECT` | The current streak is 0 |
 | 409 | `FREEZE_LIMIT` | More than 5 consecutive frozen days |
+| 409 | `REQUEST_CONFLICT` | The key belongs to another learner, another purchase kind, or a legacy debit |
+| 409 | `PURCHASE_IN_PROGRESS` | Another freeze request is still pending; refresh state to reconcile it |
 | 402 | `INSUFFICIENT_POINTS` | The balance cannot cover `nextFreezeCost` |
-| 503 | `ACCESS_UNAVAILABLE` | Access could not be reached; nothing was charged |
+| 503 | `ACCESS_UNAVAILABLE` | Payment could not be confirmed; retry the same request or refresh state |
+
+### Purchase idempotency and recovery
+
+Learning commits a `gamification_purchases` intent (`PENDING`) before calling Access. It freezes the point cost and, for
+hearts, the maximum to refill. The debit uses the client `requestId` as its idempotency key and the server purchase ID as
+its reference. No transaction or learner lock is held during the Access call. Under the learner lock, the benefit and
+its original JSON response are committed together (`COMPLETED`). Concurrent retries may repeat the same idempotent debit,
+but only one transaction grants the benefit.
+
+An uncertain Access response, or a failure to save after payment, keeps the intent pending. Retrying the same request or
+reading `/me/hearts` or `/me/streak` reconciles the corresponding pending purchase with the same price, reference and key.
+The state read remains available during Access outages. Only one pending purchase per learner and kind is allowed.
+Each payment attempt is recorded before the remote call. A confirmed insufficient balance is stored as `DECLINED` only
+when no other payment is unresolved: replay returns 402 without another debit; after topping up, use a new request ID.
+A timeout, interrupted attempt or failed local save keeps the purchase pending, even if another attempt reports an
+insufficient balance. It remains recoverable by retry or a state read. A confirmed successful debit takes precedence
+over a racing insufficient-balance response and clears the unresolved attempts.
+
+Keys used before durable purchase records existed cannot safely reconstruct their original benefit. Access rejects
+their old client-ID reference when the new purchase uses a server-ID reference; Learning returns `409 REQUEST_CONFLICT`
+without granting a benefit. The client must use a new key for a new purchase. Existing receipts are not backfilled.
+Account deletion removes the learner's purchase records through the existing user-deletion worker.
 
 ### What counts as a study day
 

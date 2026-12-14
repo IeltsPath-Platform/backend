@@ -27,7 +27,6 @@ import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -96,10 +95,10 @@ class KnowledgeTreeControllerTest {
 
     @Test
     @WithMockUser(roles = "EXAMINER")
-    void examinerCanReadKnowledgeTree() throws Exception {
-        when(getKnowledgeTree.execute(null, null, false)).thenReturn(tree(UUID.randomUUID(), ContentStatus.ACTIVE));
-
-        mockMvc.perform(get("/api/content/knowledge-tree")).andExpect(status().isOk());
+    void examinerCannotReadKnowledgeTree() throws Exception {
+        mockMvc.perform(get("/api/content/knowledge-tree")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/content/knowledge-tree/health")).andExpect(status().isForbidden());
+        verifyNoInteractions(getKnowledgeTree, getKnowledgeTreeHealth);
     }
 
     @Test
@@ -109,19 +108,15 @@ class KnowledgeTreeControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = "EXAMINER")
-    void examinerCannotSeeInactiveNodesEvenWhenRequestingThem() throws Exception {
-        UUID activeId = UUID.randomUUID();
-        when(getKnowledgeTree.execute(null, null, false)).thenReturn(tree(activeId, ContentStatus.ACTIVE));
-        when(getKnowledgeTree.execute(null, null, true)).thenReturn(tree(UUID.randomUUID(), ContentStatus.INACTIVE));
+    @WithMockUser(roles = "CONTENT_AUTHOR")
+    void contentAuthorCanSeeInactiveNodesWhenRequestingThem() throws Exception {
+        UUID inactiveId = UUID.randomUUID();
+        when(getKnowledgeTree.execute(null, null, true)).thenReturn(tree(inactiveId, ContentStatus.INACTIVE));
 
         mockMvc.perform(get("/api/content/knowledge-tree").param("includeInactive", "true"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.nodes.length()").value(1))
-                .andExpect(jsonPath("$.nodes[0].id").value(activeId.toString()))
-                .andExpect(jsonPath("$.nodes[0].status").value("ACTIVE"));
-
-        verify(getKnowledgeTree).execute(null, null, false);
+                .andExpect(jsonPath("$.nodes[0].id").value(inactiveId.toString()))
+                .andExpect(jsonPath("$.nodes[0].status").value("INACTIVE"));
     }
 
     private KnowledgeTreeResult tree(UUID id, ContentStatus status) {

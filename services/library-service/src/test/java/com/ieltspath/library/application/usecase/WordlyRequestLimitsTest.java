@@ -20,6 +20,13 @@ class WordlyRequestLimitsTest {
             assertFalse(factory.getValidator().validate(new InternalWordlyController.Request(101)).isEmpty());
             assertTrue(factory.getValidator().validate(new InternalWordlyController.Request(100)).isEmpty());
         }
+        useCase.availability(3,7);
+        verify(repository).availability(3,7);
+        useCase.availability(null,null);
+        verify(repository).availability(null,null);
+        for(Integer[] range:new Integer[][]{{0,7},{3,0},{8,7}})
+            assertThrows(IllegalArgumentException.class,()->useCase.availability(range[0],range[1]));
+        verifyNoMoreInteractions(repository);
         assertEquals("Page limit must be 1-500",assertThrows(IllegalArgumentException.class,()->useCase.page("",501)).getMessage());
     }
 }

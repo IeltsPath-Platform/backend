@@ -83,6 +83,13 @@ public class JdbcDeletedUserStore implements DeletedUserStore {
     public void anonymizeAndDeleteCommunityData(UUID userId) {
         // Notifications addressed to the deleted user have no one left to reach.
         jdbc.update("DELETE FROM outbox_events WHERE payload->>'recipientId' = ?", userId.toString());
+        // Achievement share cards carry personal milestones with an empty body; retiring them before anonymizing
+        // avoids unique-index collisions when multiple deleted accounts shared the same achievement.
+        jdbc.update("""
+                UPDATE posts
+                SET status = 'DELETED', updated_at = CURRENT_TIMESTAMP
+                WHERE author_id = ? AND kind = 'TEMPLATE' AND status <> 'DELETED'
+                """, userId);
         jdbc.update("UPDATE posts SET author_id = ? WHERE author_id = ?", DELETED_AUTHOR_ID, userId);
         jdbc.update("UPDATE comments SET author_id = ? WHERE author_id = ?", DELETED_AUTHOR_ID, userId);
         jdbc.update("DELETE FROM post_bookmarks WHERE user_id = ?", userId);

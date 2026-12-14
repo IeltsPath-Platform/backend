@@ -11,7 +11,9 @@ import java.util.UUID;
 
 public interface PracticeAttemptRepository {
     Optional<PracticeAttempt> findOwned(UUID userId, UUID attemptId);
-    Optional<PracticeAttempt> findOpen(UUID userId, UUID packageId);
+    /** The open attempt of the set for that origin: a lesson and free practice each keep their own. */
+    Optional<PracticeAttempt> findOpen(UUID userId, UUID packageId,
+                                       com.ieltspath.learning.domain.practice.vo.PracticeOrigin origin);
     Optional<PracticeAttempt> findByRequestId(UUID requestId);
     List<PracticeAttempt> findByLessons(UUID userId, Collection<UUID> lessonIds);
     TopicAttempts findForTopic(UUID userId, Collection<UUID> lessonIds, Collection<UUID> packageIds);
@@ -21,10 +23,17 @@ public interface PracticeAttemptRepository {
     void insert(PracticeAttempt attempt);
     void saveResult(PracticeAttempt attempt);
 
-    /** A counted first submission of a lesson set, passed or not; {@code passedSkills} lists the skills it passed. */
-    record FirstPass(UUID lessonId, UUID packageId, boolean passed, Set<LearningSkill> passedSkills) {
+    /**
+     * A submission of a lesson set, passed or not; {@code passedSkills} lists the skills it passed. {@code counted} marks
+     * the first submission, the one that is mastery evidence; a later retry is listed too, because reaching the pass
+     * mark on it also clears the Practice.
+     */
+    record FirstPass(UUID lessonId, UUID packageId, boolean passed, Set<LearningSkill> passedSkills, boolean counted) {
+        public FirstPass(UUID lessonId, UUID packageId, boolean passed, Set<LearningSkill> passedSkills) {
+            this(lessonId, packageId, passed, passedSkills, true);
+        }
         public FirstPass(UUID lessonId, UUID packageId) {
-            this(lessonId, packageId, true, Set.of());
+            this(lessonId, packageId, true, Set.of(), true);
         }
     }
     record TopicAttempts(List<FirstPass> firstPasses, Set<UUID> revealedPackageIds) {}

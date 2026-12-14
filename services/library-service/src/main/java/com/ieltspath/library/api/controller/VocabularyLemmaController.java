@@ -36,7 +36,7 @@ public class VocabularyLemmaController {
         List<String> names = Arrays.stream(lemmas.split(",", -1)).map(String::trim).filter(name -> !name.isEmpty())
                 .toList();
         if (names.isEmpty() || names.size() > MAX_LEMMAS || names.stream().anyMatch(name -> name.length() > 255)) {
-            throw new IllegalArgumentException("lemmas must contain between 1 and " + MAX_LEMMAS + " words");
+            throw new IllegalArgumentException("Danh sách từ gốc phải có từ 1 đến " + MAX_LEMMAS + " từ");
         }
         return findByLemmas.execute(names).stream().map(VocabularyItemResponse::from).toList();
     }

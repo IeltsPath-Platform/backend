@@ -110,7 +110,7 @@ public class JdbcSuggestionCandidateRepository implements SuggestionCandidateRep
                               JOIN topics kt ON kt.id = kp.topic_id AND kt.status = 'ACTIVE'
                               JOIN courses kc ON kc.id = kt.course_id AND kc.status = 'ACTIVE'
                               WHERE lkp.lesson_id = l.id AND lkp.knowledge_point_id IN (:knowledgePointIds))
-                ORDER BY c.band_level, t.sort_order, l.sort_order, l.id
+                ORDER BY c.band_level, c.id, t.sort_order, l.sort_order, l.id
                 """.formatted(JdbcLearningContentReader.RANKED_COURSE_LESSONS, JdbcLearningContentReader.LESSON_SKILLS),
                 parameters(knowledgePointIds, maxBand), (rs, row) ->
                 new SuggestionCandidatesResult.LessonCandidate(uuid(rs, "lesson_id"), uuid(rs, "topic_id"),

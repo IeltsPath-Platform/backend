@@ -108,6 +108,25 @@ class ReorderTopicsUseCaseTest {
     }
 
     @Test
+    void reorderingTheRootsOfOneCourseLeavesTheOtherCoursesAlone() {
+        UUID course = UUID.randomUUID();
+        Topic a = topic(null, "A", 1);
+        Topic b = topic(null, "B", 2);
+        Topic other = topic(null, "O", 1);
+        a.assignCourse(course);
+        b.assignCourse(course);
+        other.assignCourse(UUID.randomUUID());
+        when(topics.findRootTopics()).thenReturn(List.of(a, other, b));
+
+        useCase.execute(null, ids(b, a));
+
+        assertEquals(1, b.getSortOrder());
+        assertEquals(2, a.getSortOrder());
+        verify(topics, never()).save(other);
+        assertThrows(IllegalArgumentException.class, () -> useCase.execute(null, ids(a, b, other)));
+    }
+
+    @Test
     void aTopicOfAnotherParentIsRefused() {
         Topic parent = topic(null, "P", 1);
         Topic child = topic(parent.getId(), "X", 1);

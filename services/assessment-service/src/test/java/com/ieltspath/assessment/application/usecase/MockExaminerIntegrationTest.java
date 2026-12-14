@@ -82,11 +82,14 @@ class MockExaminerIntegrationTest extends ExaminerIntegrationSupport {
                     .andExpect(jsonPath("$.skills[0].reviews.length()").value(2));
         }
         verify(credits, times(2)).consumeMock(any(), any());
+        mvc.perform(get("/api/assessments/attempts/{id}/mock-result", attempt).header("Authorization", learnerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.overallBand").value(5.5))
+                .andExpect(jsonPath("$.pendingExaminerSkills").isEmpty());
 
-        grade(jobOf("TASK_1"), 7.0, "TA");
+        grade(jobOf("TASK_1"), 7.0);
         // One of two essays graded: the result is not touched yet.
         assertEquals(1, count("SELECT count(*) FROM assessment_results WHERE attempt_id=?", attempt));
-        grade(jobOf("TASK_2"), 7.0, "TA");
+        grade(jobOf("TASK_2"), 7.0);
 
         assertEquals(new BigDecimal("7.0"), latestBand("WRITING"));
         assertEquals("HUMAN", latestSource("WRITING"));
@@ -130,9 +133,9 @@ class MockExaminerIntegrationTest extends ExaminerIntegrationSupport {
                         + "WHERE m.attempt_id=? AND h.task=?", UUID.class, attempt, task);
     }
 
-    private void grade(UUID job, double band, String firstCriterion) throws Exception {
+    private void grade(UUID job, double band) throws Exception {
         claim(job);
-        complete(job, band, "\"" + firstCriterion + "\",\"CC\",\"LR\",\"GRA\"");
+        complete(job, band, "\"taskResponse\",\"coherence\",\"lexical\",\"grammar\"");
     }
 
     private void claim(UUID job) throws Exception {

@@ -9,14 +9,15 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Puts all topics of one parent (the roots when there is none) in a new order in one transaction, so an author can
- * move a topic without the intermediate states a swap of two saves would show or refuse.
+ * Puts all topics of one parent (the roots of one course when there is none) in a new order in one transaction, so an
+ * author can move a topic without the intermediate states a swap of two saves would show or refuse.
  *
  * <p>The list must name every sibling exactly once. The group keeps the sort orders it already uses, handed out in
  * the new sequence, so other groups and the gaps between numbers are left alone. A group whose sort orders were not
@@ -43,7 +44,9 @@ public class ReorderTopicsUseCase {
             topics.findById(parentTopicId).orElseThrow(() -> new TopicNotFoundException(parentTopicId));
         }
 
-        List<Topic> siblings = parentTopicId == null ? topics.findRootTopics() : topics.findByParentTopicId(parentTopicId);
+        List<Topic> siblings = parentTopicId == null
+                ? rootsBeside(orderedTopicIds.getFirst())
+                : topics.findByParentTopicId(parentTopicId);
         Map<UUID, Topic> byId = siblings.stream().collect(Collectors.toMap(Topic::getId, Function.identity()));
         Set<UUID> requested = new HashSet<>(orderedTopicIds);
         if (!requested.equals(byId.keySet())) {
@@ -59,6 +62,15 @@ public class ReorderTopicsUseCase {
                 topics.save(topic);
             }
         }
+    }
+
+    /** Root topics are ordered inside their course, so the first one named decides which course is being sorted. */
+    private List<Topic> rootsBeside(UUID topicId) {
+        List<Topic> roots = topics.findRootTopics();
+        // An unknown id leaves the group of topics without a course, which the list then fails to match.
+        UUID courseId = roots.stream().filter(topic -> topic.getId().equals(topicId)).findFirst()
+                .map(Topic::getCourseId).orElse(null);
+        return roots.stream().filter(topic -> Objects.equals(topic.getCourseId(), courseId)).toList();
     }
 
     /** The sort orders to hand out, ascending: the group's own when distinct, else consecutive from the smallest. */

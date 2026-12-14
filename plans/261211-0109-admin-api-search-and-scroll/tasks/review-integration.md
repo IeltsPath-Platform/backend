@@ -1,0 +1,16 @@
+You are the independent code reviewer for an APPROVED implementation. Workspace C:/Users/Admin/OneDrive/Desktop/capstone-fall26. Read backend/plans/261211-0109-admin-api-search-and-scroll/plan.md, reports/api-review.md, reports/coordinator-review-findings.md, reports/*implementation.md when present, and docs/contracts/admin-search-v1.md. Follow repository AGENTS/CLAUDE rules and graphify discovery. Do not spawn agents. No commit/push/deploy.
+
+Scope: server search and cursor scrolling for ALL staff administration pages, including pickers. Review new shared/common-search, shared FE cursorPage/useCursorList/nav/sentinel, and all new search APIs/clients in Content, Library, User, Access, Assessment, Learning, Gateway. Existing unrelated uncommitted work must be preserved and must not be treated as a new defect without evidence.
+
+READ ONLY for source code and tests. You may write ONLY plans/261211-0109-admin-api-search-and-scroll/reports/integration-review.md (in backend). Primary owns integration fixes. Do not run frontend tests/build. Do not run broad test/lint/typecheck commands or graphify update concurrently with primary. You may inspect fresh test reports; report their timestamps and distinguish commands run by others. Never claim a command you did not run.
+
+Verify concrete acceptance criteria:
+- Every dynamic route/picker in approved API matrix actually calls server q/filter/sort/cursor, never merely changes text or filters a loaded prefix; dashboard static aggregates are exempt, dynamic children are not.
+- Real keyset, stable tie-breaker/nulls, matching totals/facets, no hidden post-page filters, scopes survive roles/ownership, malformed/stale cursors recover, size+1 probe bounded, ID lookups bounded and selections persist.
+- Query projection matches FE Zod row schema, does not leak essay/prompts/recordings/full keys/internal config. Exact enum/sort/filter semantics match callers; multi-value filters are not silently reduced to the first value.
+- Preserve existing course band/skills, prerequisite warnings, reorder completeness, catalog standalone/full/part semantics, QA blindness and self-review exclusions, private histories, sales ownership, claim/grade/points/issuance. Check selected options beyond page 1, empty/unlevelled items, events out of order/deletion, failures/retry.
+- Shared MessageRetry/publisher confirm/outbox/correlation/resilience patterns; HTTP never under transactions/locks; background leases/fencing/multi-instance. New migrations only, correct consecutive service version, no old migration edits.
+- All allowed sorts use DB fields present for that resource; first/last/duplicate-key/null boundary and >50 record coverage. No findAll/in-memory unbounded business lists or N+1.
+- New source follows existing local patterns, no new lint/type/architecture defects, docs match actual implementation, old endpoints preserved. Identify obsolete FE fixtures due API conversion (do not run FE tests).
+
+Report only reproducible actionable findings with severity, exact file/line, scenario and fix direction. Reject abstract concerns with evidence. Separate confirmed defects from missing verification; no speculative redesign. Read current source before reporting earlier coordinator findings as still open. End with Status: DONE | DONE_WITH_CONCERNS | BLOCKED and a concise summary.

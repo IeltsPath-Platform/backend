@@ -57,6 +57,8 @@ assessment:
   essay-grading:
     stuck-after: ${ASSESSMENT_ESSAY_GRADING_STUCK_AFTER:PT10M}
     resend-limit: ${ASSESSMENT_ESSAY_GRADING_RESEND_LIMIT:2}
+  grading-pool:
+    expiry-hours: ${ASSESSMENT_GRADING_POOL_EXPIRY_HOURS:96}
   speaking:
     bucket: ${ASSESSMENT_SPEAKING_BUCKET:speaking-recordings}
     retention-days: ${ASSESSMENT_SPEAKING_RETENTION_DAYS:90}

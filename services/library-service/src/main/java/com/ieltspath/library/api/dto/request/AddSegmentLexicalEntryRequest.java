@@ -6,10 +6,10 @@ import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
 
 public record AddSegmentLexicalEntryRequest(
-        @NotNull(message = "vocabularySenseId is required")
+        @NotNull(message = "Mã nghĩa từ không được để trống")
         UUID vocabularySenseId,
 
-        @NotBlank(message = "surfaceText is required")
+        @NotBlank(message = "Từ hiển thị không được để trống")
         String surfaceText,
 
         int startChar,

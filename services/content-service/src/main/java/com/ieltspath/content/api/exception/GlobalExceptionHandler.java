@@ -36,6 +36,11 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(com.ieltspath.search.InvalidSearchException.class)
+    public ResponseEntity<ErrorResponse> invalidSearch(com.ieltspath.search.InvalidSearchException ex, HttpServletRequest request) {
+        return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI(), Map.of("code", ex.code()));
+    }
+
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
     private static final String PUBLISHED_VERSION_LOCK_MESSAGE = "published_version_content_locked";
 
@@ -74,7 +79,6 @@ public class GlobalExceptionHandler {
             ContentSectionNotFoundException.class,
             SectionQuestionNotFoundException.class,
             AiDraftNotFoundException.class,
-            com.ieltspath.content.domain.exception.CourseImportDraftNotFoundException.class,
             DraftItemNotFoundException.class,
             RubricNotFoundException.class
     })
@@ -110,12 +114,25 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException ex,
                                                                        HttpServletRequest request) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof org.hibernate.exception.ConstraintViolationException violation
+                    && "uq_question_versions".equals(violation.getConstraintName())) {
+                return handleQuestionVersionConflict(new QuestionVersionConflictException(), request);
+            }
+        }
         if (hasCauseMessage(ex, PUBLISHED_VERSION_LOCK_MESSAGE)) {
             return buildResponse(HttpStatus.CONFLICT,
                     "Không thể chỉnh sửa nội dung của phiên bản đã xuất bản", request.getRequestURI(),
                     Map.of("code", "PUBLISHED_VERSION_LOCKED"));
         }
         return handleGenericException(ex, request);
+    }
+
+    @ExceptionHandler(QuestionVersionConflictException.class)
+    public ResponseEntity<ErrorResponse> handleQuestionVersionConflict(QuestionVersionConflictException ex,
+                                                                       HttpServletRequest request) {
+        return buildResponse(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI(),
+                Map.of("code", "QUESTION_VERSION_CONFLICT"));
     }
 
     private static boolean hasCauseMessage(Throwable exception, String expectedMessage) {
@@ -182,13 +199,6 @@ public class GlobalExceptionHandler {
                 Map.of("code", "PLACEMENT_POOL_LAST_PUBLISHED"));
     }
 
-    @ExceptionHandler(com.ieltspath.content.domain.exception.PackageArchiveNotSupportedException.class)
-    public ResponseEntity<ErrorResponse> handlePackageArchiveNotSupported(
-            com.ieltspath.content.domain.exception.PackageArchiveNotSupportedException ex, HttpServletRequest request) {
-        return buildResponse(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI(),
-                Map.of("code", "PACKAGE_ARCHIVE_NOT_SUPPORTED"));
-    }
-
     @ExceptionHandler(DraftVersionExistsException.class)
     public ResponseEntity<ErrorResponse> handleDraftVersionExists(DraftVersionExistsException ex,
                                                                   HttpServletRequest request) {
@@ -235,44 +245,34 @@ public class GlobalExceptionHandler {
                         Map.of("code", "COURSE_DRAFT_INVALID", "errors", ex.getIssues()));
     }
 
-    @ExceptionHandler(ImportFileRejectedException.class)
-    public ResponseEntity<ErrorResponse> handleImportFileRejected(ImportFileRejectedException ex,
-                                                                  HttpServletRequest request) {
-        HttpStatus status = ImportFileRejectedException.FILE_TOO_LARGE.equals(ex.getCode())
-                ? HttpStatus.PAYLOAD_TOO_LARGE : HttpStatus.BAD_REQUEST;
-        return buildResponse(status, ex.getMessage(), request.getRequestURI(), Map.of("code", ex.getCode()));
-    }
-
-    @ExceptionHandler(CourseImportInvalidException.class)
-    public ResponseEntity<ErrorResponse> handleCourseImportInvalid(CourseImportInvalidException ex,
-                                                                   HttpServletRequest request) {
-        return buildResponse(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), request.getRequestURI(),
-                Map.of("code", "COURSE_IMPORT_INVALID", "valid", false,
-                        "errors", ex.getErrors().stream()
-                                .map(com.ieltspath.content.api.dto.response.CourseImportResponses.IssueResponse::from).toList(),
-                        "warnings", ex.getWarnings().stream()
-                                .map(com.ieltspath.content.api.dto.response.CourseImportResponses.IssueResponse::from).toList()));
-    }
-
-    @ExceptionHandler(ImportQuotaExceededException.class)
-    public ResponseEntity<ErrorResponse> handleImportQuota(ImportQuotaExceededException ex, HttpServletRequest request) {
-        return buildResponse(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), request.getRequestURI(),
-                Map.of("code", "IMPORT_QUOTA_EXCEEDED"));
-    }
-
     @ExceptionHandler(InvalidDraftItemException.class)
     public ResponseEntity<ErrorResponse> handleInvalidDraftItem(InvalidDraftItemException ex,
                                                                 HttpServletRequest request) {
         return buildResponse(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), request.getRequestURI(),
-                Map.of("code", "INVALID_DRAFT_ITEM", "reason", ex.getReason()));
+                draftItemDetails(ex));
     }
 
+    private static Map<String, Object> draftItemDetails(InvalidDraftItemException ex) {
+        if (ex.getItemIds().isEmpty()) return Map.of("code", "INVALID_DRAFT_ITEM", "reason", ex.getReason());
+        return Map.of("code", "INVALID_DRAFT_ITEM", "reason", ex.getReason(), "items", ex.getItemIds().stream()
+                .map(id -> Map.of("itemId", id.toString(), "reason", ex.getReason())).toList());
+    }
     @ExceptionHandler(UnknownErrorCodeException.class)
     public ResponseEntity<ErrorResponse> handleUnknownErrorCode(UnknownErrorCodeException ex,
                                                                 HttpServletRequest request) {
         log.warn("Unknown error code refused: {}", ex.getMessage());
         return buildResponse(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), request.getRequestURI(),
                 Map.of("code", "UNKNOWN_ERROR_CODE"));
+    }
+
+    @ExceptionHandler(PackagePublishBlockedException.class)
+    public ResponseEntity<ErrorResponse> handlePackagePublishBlocked(PackagePublishBlockedException ex,
+                                                                     HttpServletRequest request) {
+        log.warn("Package publication refused: {}", ex.getMessage());
+        return buildResponse(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), request.getRequestURI(),
+                Map.of("code", "PACKAGE_PUBLISH_BLOCKED", "issues", ex.causes().stream()
+                        .map(cause -> Map.of("code", PackagePublishBlockedException.codeOf(cause),
+                                "message", cause.getMessage())).toList()));
     }
 
     @ExceptionHandler(InvalidPackageLessonException.class)
@@ -288,7 +288,7 @@ public class GlobalExceptionHandler {
                                                                   HttpServletRequest request) {
         log.warn("Package question usage refused: {}", ex.getMessage());
         return buildResponse(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), request.getRequestURI(),
-                Map.of("code", "QUESTION_ALREADY_USED"));
+                Map.of("code", "QUESTION_ALREADY_USED", "conflicts", ex.getConflicts()));
     }
 
     @ExceptionHandler(QuestionPurposeMismatchException.class)
@@ -521,8 +521,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleMaxUploadSize(MaxUploadSizeExceededException ex,
                                                              HttpServletRequest request) {
         String uri = request.getRequestURI();
-        String code = uri.contains("/course-import") ? ImportFileRejectedException.FILE_TOO_LARGE
-                : uri.endsWith("/media/document") ? "DOCUMENT_TOO_LARGE" : "AUDIO_TOO_LARGE";
+        String code = uri.endsWith("/media/document") ? "DOCUMENT_TOO_LARGE" : "AUDIO_TOO_LARGE";
         return buildResponse(HttpStatus.PAYLOAD_TOO_LARGE, "Tệp lớn hơn giới hạn cho phép",
                 request.getRequestURI(), Map.of("code", code));
     }

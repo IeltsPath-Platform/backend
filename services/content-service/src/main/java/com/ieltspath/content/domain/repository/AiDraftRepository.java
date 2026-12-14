@@ -37,6 +37,10 @@ public interface AiDraftRepository {
         throw new UnsupportedOperationException("Filtering by multiple draft kinds is not supported by this repository");
     }
 
+    default List<AiDraft> findByRequester(UUID requestedBy, List<DraftKind> kinds, DraftStatus status, int page, int size, String query) {
+        throw new UnsupportedOperationException("Draft search is not supported by this repository");
+    }
+
     /**
      * Moves up to {@code limit} queued drafts to GENERATING in one step and returns their ids. Two workers never
      * receive the same draft.

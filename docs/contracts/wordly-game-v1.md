@@ -1,6 +1,6 @@
 # Wordly Game API and WebSocket v1
 
-Updated: 2026-10-22. Source of truth: Game controllers, response DTOs and GameWebSocketHandler.
+Updated: 2026-12-12. Source of truth: Game controllers, response DTOs and GameWebSocketHandler.
 Client routes use the Gateway; `/internal/**` is never a browser route. UUIDs and timestamps
 below are schematic; timestamps use ISO-8601 UTC. REST requires `Authorization: Bearer <access-token>`.
 Gateway validates it and forwards an internal JWT. Identity always comes from the verified token.
@@ -62,8 +62,14 @@ Word filter (Wordly and Rocket): `cefrLevel` is A1, A2, B1, B2, C1 or C2 and `to
 field clears the choice, unlike the other fields of Rocket rooms. Wordly filters the answers only: any catalog word is
 still a valid guess. A word with several meanings shows a meaning that matches the filter.
 
-`GET /api/games/word-filters` returns `{topics:[{id,slug,name,nameVi}], availability:[{cefrLevel,topicId,words}]}`. A null
-`cefrLevel` or `topicId` on a row is the total across all of them, so `{null,null}` counts every word. It returns 503
+Wordly answers have 3 to 7 letters, in every mode. The level, topic and length hold for every word of a match, including
+the words an ENDLESS match adds later. Matches started before this rule keep their old words, so clients must draw the
+board from `columns` and not assume 7.
+
+`GET /api/games/word-filters?gameType=WORDLY|ROCKET` returns `{topics:[{id,slug,name,nameVi}], availability:[{cefrLevel,topicId,words}]}`. A null
+`cefrLevel` or `topicId` on a row is the total across all of them, so `{null,null}` counts every word. With
+`gameType=WORDLY` only words of 3 to 7 letters count; `ROCKET` or no `gameType` counts all lengths, and another value is 400.
+Wordly clients should send it, or a choice may look playable and still be refused at the start. It returns 503
 `WORD_FILTERS_UNAVAILABLE` when Library cannot answer; the rooms still work.
 
 Starting with too few words returns 409 `NOT_ENOUGH_WORDS` with `details.available`, and the room stays in the lobby. The
@@ -205,7 +211,8 @@ word order without writing a dictionary-sized permutation for each match.
 V9 adds game_wordly_dictionaries, game_wordly_dictionary_words and match dictionary version/initial-count fields.
 Dictionary rows are immutable references retained for match replay; legacy pools are retained
 for older matches. New matches insert no game_match_word_pool rows. Endless progression uses
-the pinned dictionary, excluding initial answers until the first cycle is exhausted, then cycles
+the answer pool pinned in `wordly_answer_version` (V16: the answers allowed by length, level and topic, stored as a shared
+version; null on older matches, which use the whole pinned dictionary), excluding initial answers until the first cycle is exhausted, then cycles
 entries in the version's stable shuffled order; shared per-match sequence rows are stored only as players reach them.
 
 The accepted-guess dictionary currently contains the Library catalog, not a comprehensive

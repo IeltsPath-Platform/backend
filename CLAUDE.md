@@ -1,5 +1,6 @@
 # CLAUDE.md — IELTSPath backend
 
+- Cập nhật bổ sung: 2026-12-11 — thêm `common-search` và đồng bộ danh sách module với reactor.
 - Cập nhật lần cuối: 2026-11-27 (thêm `common-test`; CI chia 4 job song song); 2026-11-11 (thêm common-llm); 2026-11-02 (thêm hai module shared, trỏ tới pattern bắt buộc ở `AGENTS.md` §3.9, sửa trạng thái relay outbox); 2026-10-30 (Content gọi Library một chiều, Library không gọi Content; Notification đã có DB, listener và API; mặc định DB của config-repo là `localhost:5440`); 2026-10-26 (bốn queue thông báo chấm bài của Notification dùng helper trong `common-events`; 2026-10-19 bổ sung `common-events`); thay đổi URL service giữ mốc 2026-10-15; dữ kiện kiến trúc khác đã kiểm ngày 2026-10-07 sau course path, placement recommendation và course gate. Về dữ kiện, code là nguồn đúng khi tài
   liệu lệch; về quy tắc, xem thứ tự ưu tiên đầu `AGENTS.md`.
 - Quy tắc bắt buộc (stack, layer, bảo mật, điều cấm, quy trình) nằm trong `AGENTS.md`, được nạp ngay dưới đây.
@@ -18,7 +19,7 @@ và DLQ). Mỗi service sở hữu một PostgreSQL DB.
 
 ## 2. Module
 
-Reactor gồm 20 module: 3 infra, 8 shared, 9 business. Tám module shared là thư viện, không deploy độc lập.
+Reactor gồm 21 module: 3 infra, 9 shared, 9 business. Chín module shared là thư viện, không deploy độc lập.
 
 | Module | Ngôn ngữ | Cổng | DB (nơi chạy) | Route Gateway |
 | --- | --- | --- | --- | --- |
@@ -26,6 +27,7 @@ Reactor gồm 20 module: 3 infra, 8 shared, 9 business. Tám module shared là t
 | `infra/eureka-server` | Java | 8761 | — | — |
 | `infra/api-gateway` | Java (WebFlux) | 8080 | — | — |
 | `shared/common-security` | Java lib | — | — | — |
+| `shared/common-search` | Java lib (tham số search, JSON danh sách và cursor ký theo phạm vi) | — | — | — |
 | `shared/common-events` | Java lib (tên/hình dạng event, `MessageRetry`, `RetryTopology`, `DeadLetterParking`, `UserDeletedMessageHandler`) | — | — | — |
 | `shared/common-storage` | Java lib | — | — | — |
 | `shared/common-llm` | Java lib (client LLM, metric thời gian/token) | — | — | — |
@@ -35,7 +37,7 @@ Reactor gồm 20 module: 3 infra, 8 shared, 9 business. Tám module shared là t
 | `shared/common-observability` | Java lib (`correlationId`, metric outbox/DLQ, trace context) | — | — | — |
 | `services/user-service` | Java | 8085 | `user_db` (Compose PostgreSQL host 5440) | `/auth/**`, `/api/users/**` (trừ goal và study-time đã chuyển sang learning) |
 | `services/content-service` | Java | 8082 | `content_db` (Compose PostgreSQL host 5440) | `/api/content/**` trừ ba nhóm catalog chuyển tới library |
-| `services/library-service` | Java | 8081 | `library_db` (Compose PostgreSQL host 5440) | `/api/content/{videos,vocabulary}/**`, `/api/content/admin/vocabulary/**`, `/api/learning-support/{flashcards,decks,notes,video-progress,saved-segments}/**` |
+| `services/library-service` | Java | 8081 | `library_db` (Compose PostgreSQL host 5440) | `/api/content/{videos,vocabulary}/**`, `/api/content/admin/vocabulary/**`, `/api/learning-support/{flashcards,decks,notes,video-progress}/**` |
 | `services/assessment-service` | Java | 8083 | `assessment_db` (Compose PostgreSQL host 5440) | `/api/assessments/**` |
 | `services/access-service` | Java | 8084 | `access_db` (Compose PostgreSQL host 5440) | `/api/access/**` |
 | `services/game-service` | Java | 8087 | `game_db` (Compose PostgreSQL host 5440) | `/api/games/**`, ws `/ws/games/**` |
@@ -61,7 +63,7 @@ Nguồn: `application.yml` từng module (`SERVER_PORT`), `infra/config-server/c
   Compose cần `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`, `EXTERNAL_JWT_SECRET`,
   `GATEWAY_INTERNAL_JWT_SECRET`. Learning Service chấm bài luận cần `LEARNING_LLM_BASE_URL`, `LEARNING_LLM_API_KEY`,
   `LEARNING_LLM_MODEL` (thiếu thì nộp bài luận trả 503, phần khác vẫn chạy); essay trong các bài thi của Assessment cũng do
-  Learning chấm (Assessment không có biến LLM; thiếu cấu hình thì essay chuyển EXAMINER) và access-service đang chạy
+  Learning chấm (Assessment không có biến LLM; thi chủ đề/đề luyện thiếu cấu hình chuyển nguồn `TEST` vào hàng chung, thi cuối luôn chờ giáo viên) và access-service đang chạy
   (`ACCESS_SERVICE_URL`, mặc định `http://localhost:8084`); content cần `CONTENT_MEDIA_BASE_URL` (https của bucket mp3) cho bài Listening.
 - `docker compose up -d --build` chạy toàn stack. Khi chạy service Java từ IDE, khởi động database và broker bằng
   `docker compose up -d postgres rabbitmq redis`, rồi đặt các `*_DB_URL` thành `jdbc:postgresql://localhost:5440/<service>_db`
@@ -129,7 +131,8 @@ CI (`.github/workflows/ci.yml`) chạy `mvn -B -ntp verify` trên 4 job song son
 - Assessment phát `COURSE_GATE` cho bài thi `COURSE_TEST`; Learning phải được cập nhật để nhận type này trước khi Assessment
   phát event. Nếu event đến Learning bản cũ, nó vào DLQ; restart Learning rồi replay theo quy trình trong contract.
 - Essay đã nộp trong `TOPIC_GATE`/`COURSE_GATE` được Learning chấm miễn phí điểm (hạn mức ngày riêng, 20 và Premium 40); thiếu cấu hình,
-  LLM lỗi hoặc hết quota ngày thì chuyển ngay sang hàng chờ EXAMINER. Essay không được nộp qua `/api/assessments/submissions` sẽ nhận 0 điểm và không tạo job.
+  thi chủ đề/đề luyện lỗi hoặc hết quota thì gửi bài độc lập nguồn `TEST` vào hàng chung và trả kết quả tạm; đủ điểm thì phát version mới giữ `completedAt`.
+  Thi cuối luôn chờ giáo viên; AI chỉ xem trước. Essay trống nhận 0, không tạo job. Kết quả có `awaitingExaminer` và nhận xét giáo viên.
   `MOCK` vẫn do EXAMINER chấm.
 - Content và game không còn bảng outbox (đã xóa). User, access, assessment, community, library và learning (`placement_speaking_outbox`) dùng relay chung `common-outbox`; learning còn `reward_grants` với job gửi riêng.
 - Role chuẩn là `ADMIN`, `CUSTOMER`, `CONTENT_AUTHOR`, `EXAMINER`, `SALES_STAFF` (`LEARNER` cũ đã đổi thành `CUSTOMER`).

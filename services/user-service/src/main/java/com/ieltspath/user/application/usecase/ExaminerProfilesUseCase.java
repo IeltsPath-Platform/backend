@@ -9,6 +9,7 @@ import com.ieltspath.user.application.result.ExaminerResult;
 import com.ieltspath.user.domain.exception.InvalidDataException;
 import com.ieltspath.user.domain.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +28,13 @@ public class ExaminerProfilesUseCase {
 
     private final ExaminerDirectoryReader directory;
     private final ObjectMapper json;
+
+    /**
+     * New submissions one examiner takes a day. The same for every examiner and fixed by the system: no role can change
+     * it, so grading load is not an administration task.
+     */
+    @Value("${app.user.examiner.daily-limit:30}")
+    private int dailyLimit;
 
     /** The examiners currently accepting submissions. */
     @Transactional(readOnly = true)
@@ -77,14 +85,6 @@ public class ExaminerProfilesUseCase {
         return get(userId);
     }
 
-    /** The most open submissions an examiner takes at once. */
-    @Transactional
-    public ExaminerResult setCapacity(UUID examinerId, int dailyLimit) {
-        if (dailyLimit < 1 || dailyLimit > 50) throw new InvalidDataException("dailyLimit must be from 1 to 50");
-        if (!directory.saveCapacity(Objects.requireNonNull(examinerId), dailyLimit)) throw new ResourceNotFoundException();
-        return get(examinerId);
-    }
-
     private static void requireHalfBand(BigDecimal band) {
         if (band == null) return;
         if (band.signum() < 0 || band.compareTo(BigDecimal.valueOf(9)) > 0
@@ -96,7 +96,7 @@ public class ExaminerProfilesUseCase {
     private ExaminerResult result(ExaminerDirectoryReader.Examiner examiner) {
         return new ExaminerResult(examiner.id(), examiner.displayName(), avatarUrl(examiner.avatarReference()),
                 examiner.bio(), examiner.ieltsBand(), certificates(examiner.certificatesJson()),
-                examiner.acceptingSubmissions(), examiner.dailyLimit());
+                examiner.acceptingSubmissions(), dailyLimit);
     }
 
     private List<ExaminerResult.Certificate> certificates(String stored) {

@@ -7,11 +7,18 @@ import java.util.UUID;
 
 /**
  * A completed result version from {@code AssessmentCompleted.v2}, already checked against the contract. {@code partial}
- * is true when a skill of a mock exam could not be graded, so the result has no overall band.
+ * also marks topic and milestone results still waiting for examiner grades; their item list can be empty.
  */
 public record AssessmentResult(UUID eventId, UUID userId, UUID packageVersionId, UUID attemptId, UUID resultId,
                                int resultVersion, String assessmentType, Instant completedAt,
-                               List<ItemResult> items, BigDecimal overallBand, boolean partial) {
+                               List<ItemResult> items, BigDecimal overallBand, boolean partial, Instant submittedAt) {
+    public AssessmentResult(UUID eventId, UUID userId, UUID packageVersionId, UUID attemptId, UUID resultId,
+                            int resultVersion, String assessmentType, Instant completedAt, List<ItemResult> items,
+                            BigDecimal overallBand, boolean partial) {
+        this(eventId, userId, packageVersionId, attemptId, resultId, resultVersion, assessmentType, completedAt,
+                items, overallBand, partial, null);
+    }
+
     public AssessmentResult(UUID eventId, UUID userId, UUID packageVersionId, UUID attemptId, UUID resultId,
                             int resultVersion, String assessmentType, Instant completedAt, List<ItemResult> items,
                             BigDecimal overallBand) {

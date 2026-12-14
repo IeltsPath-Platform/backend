@@ -29,6 +29,16 @@ class GameWordSeedPostgresTest {
         assertTrue(total.get(0).words()>=840);
         assertEquals(6,availability.stream().filter(a->a.cefrLevel()!=null&&a.topicId()==null).count());
         assertEquals(7,availability.stream().filter(a->a.cefrLevel()==null&&a.topicId()!=null).count());
+        // Wordly only uses answers of 3 to 7 letters, and its usual match has 10 words.
+        var wordly=adapter.availability(3,7);
+        var wordlyCells=wordly.stream().filter(a->a.cefrLevel()!=null&&a.topicId()!=null).toList();
+        assertEquals(42,wordlyCells.size());
+        assertTrue(wordlyCells.stream().allMatch(a->a.words()>=10),()->wordlyCells.stream().filter(a->a.words()<10).toList().toString());
+        for(var count:wordlyCells) {
+            var usable=adapter.page("",500,count.cefrLevel(),count.topicId()).stream()
+                .filter(w->w.answer().length()>=3&&w.answer().length()<=7).count();
+            assertEquals(count.words(),usable);
+        }
         // The count has to agree with what a game actually receives.
         var cell=cells.get(0);
         var words=adapter.page("",500,cell.cefrLevel(),cell.topicId());

@@ -37,13 +37,13 @@ class GetPlacementTestOptionsUseCaseTest {
         when(assignments.oldestSince(eq(user), any())).thenReturn(Optional.empty());
         when(assignments.findOpen(user)).thenReturn(Optional.of(open));
         when(placements.find(user)).thenReturn(Optional.of(LearnerPlacement.create(user,
-                new BandLevel(new BigDecimal("5.5")), UUID.randomUUID(), now.minusSeconds(300))));
+                new BandLevel(new BigDecimal("5.5")), UUID.randomUUID(), null, now.minusSeconds(300))));
         when(content.getPlacementPackages()).thenReturn(List.of(new LearningContentClient.PlacementPackage(
                 UUID.randomUUID(), UUID.randomUUID(), "test", PlacementPool.BAND_3_5)));
         var catalog = new PlacementCatalog(content, Clock.fixed(now, ZoneOffset.UTC), 30);
 
         var result = new GetPlacementTestOptionsUseCase(assignments, placements, catalog,
-                Clock.fixed(now, ZoneOffset.UTC), 3).execute(user);
+                Clock.fixed(now, ZoneOffset.UTC), 3, 15).execute(user);
 
         assertThat(result.pools()).containsExactly(
                 new com.ieltspath.learning.application.assessment.result.PlacementTestOptionsResult.PoolOption(PlacementPool.BAND_0_3, 0),
@@ -54,5 +54,22 @@ class GetPlacementTestOptionsUseCaseTest {
         assertThat(result.hasPlacement()).isTrue();
         assertThat(result.currentBand()).isEqualTo(5.5);
         assertThat(result.openAssignment().assignmentId()).isEqualTo(open.id());
+    }
+
+    @Test
+    void aTestStartedBeforeTheReuseWindowIsNotOfferedAgain() {
+        var stale = PlacementAssignment.assign(UUID.randomUUID(), user, UUID.randomUUID(), UUID.randomUUID(),
+                PlacementPool.BAND_3_5, now.minusSeconds(16 * 60));
+        when(assignments.countSince(eq(user), any())).thenReturn(1);
+        when(assignments.oldestSince(eq(user), any())).thenReturn(Optional.empty());
+        when(assignments.findOpen(user)).thenReturn(Optional.of(stale));
+        when(placements.find(user)).thenReturn(Optional.empty());
+        when(content.getPlacementPackages()).thenReturn(List.of());
+        var catalog = new PlacementCatalog(content, Clock.fixed(now, ZoneOffset.UTC), 30);
+
+        var result = new GetPlacementTestOptionsUseCase(assignments, placements, catalog,
+                Clock.fixed(now, ZoneOffset.UTC), 3, 15).execute(user);
+
+        assertThat(result.openAssignment()).isNull();
     }
 }

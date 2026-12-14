@@ -28,6 +28,7 @@ public class SectionQuestionDraftReviewController {
         com.fasterxml.jackson.databind.node.ObjectNode response = json.valueToTree(AiDraftResponse.from(detail.draft(), json));
         response.put("sourceChanged", detail.sourceChanged());
         response.put("sectionState", detail.sectionState());
+        response.set("knowledgePointOptions", json.valueToTree(detail.knowledgePointOptions()));
         return response;
     }
     @PatchMapping("/items/{itemId}")

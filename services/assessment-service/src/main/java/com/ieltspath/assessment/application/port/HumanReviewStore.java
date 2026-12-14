@@ -24,7 +24,16 @@ public interface HumanReviewStore {
      * {@code checklist} judgments instead; every other review has a null {@code checklist}.
      */
     Optional<Completed> complete(UUID jobId, UUID examinerId, BigDecimal band, JsonNode criteria, List<String> errorCodes,
-                                 String feedback, JsonNode annotations, JsonNode speakingDetail, JsonNode checklist);
+                                 String feedback, JsonNode annotations, JsonNode speakingDetail, JsonNode checklist,
+                                 JsonNode taskPoints);
+
+    default Optional<Completed> complete(UUID jobId, UUID examinerId, BigDecimal band, JsonNode criteria,
+                                         List<String> errorCodes, String feedback, JsonNode annotations,
+                                         JsonNode speakingDetail, JsonNode checklist) {
+        return complete(jobId, examinerId, band, criteria, errorCodes, feedback, annotations, speakingDetail, checklist, null);
+    }
+
+    Optional<List<String>> taskPointCodesOf(UUID jobId);
 
     /**
      * The codes of the checklist items of a short writing review job, in the order they were requested; empty when the job
@@ -63,10 +72,17 @@ public interface HumanReviewStore {
      * {@code {partNo, questionNo, question, objectKey, durationMs}}).
      */
     record CreateReview(UUID requestId, UUID learnerId, UUID sourceSubmissionId, String source, String skill, String task,
-                        JsonNode promptSnapshot, String essay, JsonNode rubric, JsonNode recordings, UUID examinerId) {
+                        JsonNode promptSnapshot, String essay, JsonNode rubric, JsonNode recordings, UUID examinerId,
+                        String systemReason) {
         /** A request read back from stored JSON carries a JSON null where there are no recordings; it means none. */
         public CreateReview {
             if (recordings != null && recordings.isNull()) recordings = null;
+        }
+
+        public CreateReview(UUID requestId, UUID learnerId, UUID sourceSubmissionId, String source, String skill, String task,
+                            JsonNode promptSnapshot, String essay, JsonNode rubric, JsonNode recordings, UUID examinerId) {
+            this(requestId, learnerId, sourceSubmissionId, source, skill, task, promptSnapshot, essay, rubric, recordings,
+                    examinerId, null);
         }
 
         /** A Writing review. */
@@ -84,7 +100,19 @@ public interface HumanReviewStore {
      */
     record ReviewResult(UUID reviewSubmissionId, String status, BigDecimal band, JsonNode criteria,
                         List<String> errorCodes, String feedback, JsonNode annotations, UUID examinerId,
-                        JsonNode speakingDetail, JsonNode checklist) {
+                        JsonNode speakingDetail, JsonNode checklist, boolean systemSent, JsonNode taskPoints) {
+        public ReviewResult(UUID reviewSubmissionId, String status, BigDecimal band, JsonNode criteria,
+                            List<String> errorCodes, String feedback, JsonNode annotations, UUID examinerId,
+                            JsonNode speakingDetail, JsonNode checklist, boolean systemSent) {
+            this(reviewSubmissionId, status, band, criteria, errorCodes, feedback, annotations, examinerId,
+                    speakingDetail, checklist, systemSent, null);
+        }
+        public ReviewResult(UUID reviewSubmissionId, String status, BigDecimal band, JsonNode criteria,
+                            List<String> errorCodes, String feedback, JsonNode annotations, UUID examinerId,
+                            JsonNode speakingDetail, JsonNode checklist) {
+            this(reviewSubmissionId, status, band, criteria, errorCodes, feedback, annotations, examinerId,
+                    speakingDetail, checklist, false);
+        }
         public ReviewResult(UUID reviewSubmissionId, String status, BigDecimal band, JsonNode criteria,
                             List<String> errorCodes, String feedback, JsonNode annotations, UUID examinerId,
                             JsonNode speakingDetail) {

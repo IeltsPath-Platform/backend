@@ -28,7 +28,7 @@ prerequisite probes can be opened.
 
 - **Probes.** Each direct prerequisite of B gets one probe: a practice set of at least 3 questions whose answers the learner
   has not seen (not revealed in Practice, a review or another probe). With no such set the probe is `NO_SET`: the result is
-  *unknown*, never a gap, and Content receives a content-gap signal for that KP.
+  *unknown*, never a gap. Learning does not write or send a content-gap signal for that KP.
 - **Pass mark.** A probe passes at 70% correct, like a review set.
 - **Walk back.** A failed probe at depth < 3 opens probes on its own prerequisites (depth + 1), skipping KPs already probed
   in the session and B itself. At most 6 probes per session.

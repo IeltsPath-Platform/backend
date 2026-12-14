@@ -11,16 +11,22 @@ import java.time.Instant;
 @Repository
 public interface AssessmentAttemptJpaRepository extends JpaRepository<AssessmentAttemptJpaEntity, UUID> {
     Optional<AssessmentAttemptJpaEntity> findByIdAndUserId(UUID id, UUID userId);
+
+    @org.springframework.data.jpa.repository.Query(value = "select id from assessment_attempts where id = :id for update",
+            nativeQuery = true)
+    Optional<UUID> lockForChange(@org.springframework.data.repository.query.Param("id") UUID id);
     List<AssessmentAttemptJpaEntity> findByUserIdOrderByCreatedAtDesc(UUID userId);
+    List<AssessmentAttemptJpaEntity> findByUserIdAndPackageVersionIdAndAttemptTypeOrderByCreatedAtDesc(
+            UUID userId, UUID packageVersionId, com.ieltspath.assessment.domain.vo.AttemptType attemptType);
     long countByUserIdAndAttemptTypeAndCreatedAtGreaterThanEqualAndStatusNot(UUID userId,
             com.ieltspath.assessment.domain.vo.AttemptType attemptType, Instant since,
             com.ieltspath.assessment.domain.vo.AttemptStatus status);
 
-    /** Mock attempts started since then. One that was cancelled, or whose result is partial, gave its slot back. */
+    /** Mock attempts started since then. A cancelled or refundable attempt gave its slot back. */
     @org.springframework.data.jpa.repository.Query("select count(a) from AssessmentAttemptJpaEntity a "
             + "where a.userId = :userId and a.attemptType = com.ieltspath.assessment.domain.vo.AttemptType.MOCK "
             + "and a.createdAt >= :since and a.status <> com.ieltspath.assessment.domain.vo.AttemptStatus.CANCELLED "
-            + "and not exists (select 1 from AssessmentResultJpaEntity r where r.attemptId = a.id and r.partial = true)")
+            + "and not exists (select 1 from AssessmentResultJpaEntity r where r.attemptId = a.id and r.refundable = true)")
     long countMockAttemptsStartedSince(@org.springframework.data.repository.query.Param("userId") UUID userId,
                                        @org.springframework.data.repository.query.Param("since") Instant since);
 
@@ -28,7 +34,7 @@ public interface AssessmentAttemptJpaRepository extends JpaRepository<Assessment
     @org.springframework.data.jpa.repository.Query("select min(a.createdAt) from AssessmentAttemptJpaEntity a "
             + "where a.userId = :userId and a.attemptType = com.ieltspath.assessment.domain.vo.AttemptType.MOCK "
             + "and a.createdAt >= :since and a.status <> com.ieltspath.assessment.domain.vo.AttemptStatus.CANCELLED "
-            + "and not exists (select 1 from AssessmentResultJpaEntity r where r.attemptId = a.id and r.partial = true)")
+            + "and not exists (select 1 from AssessmentResultJpaEntity r where r.attemptId = a.id and r.refundable = true)")
     Instant earliestMockAttemptStartedSince(@org.springframework.data.repository.query.Param("userId") UUID userId,
                                             @org.springframework.data.repository.query.Param("since") Instant since);
 

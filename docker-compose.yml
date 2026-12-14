@@ -127,6 +127,8 @@ services:
       REDIS_HOST: redis
       REDIS_PASSWORD: "${REDIS_PASSWORD}"
       FRONTEND_ORIGIN: "${FRONTEND_ORIGIN:-http://localhost:5173}"
+      # Metrics only, for Prometheus inside the network. Never publish this port.
+      GATEWAY_METRICS_PORT: 9464
     ports:
       - "127.0.0.1:${MVP_GATEWAY_PORT:-8080}:8080"
     depends_on:

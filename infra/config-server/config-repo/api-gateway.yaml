@@ -9,6 +9,8 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD}
+      timeout: ${GATEWAY_REDIS_TIMEOUT:500ms}
+      connect-timeout: ${GATEWAY_REDIS_CONNECT_TIMEOUT:500ms}
   cloud:
     loadbalancer:
       cache:
@@ -189,7 +191,7 @@ spring:
                 connect-timeout: 2000
                 response-timeout: 210000
               predicates:
-                - Path=/api/content/admin/ai-drafts/questions,/api/content/admin/ai-drafts/practice-sets,/api/content/admin/ai-drafts/section-questions
+                - Path=/api/content/admin/ai-drafts/questions,/api/content/admin/ai-drafts/section-questions
                 - Method=POST
               filters:
                 - name: ClientRateLimit
@@ -203,15 +205,6 @@ spring:
                 response-timeout: 120000
               predicates:
                 - Path=/api/content/admin/media/audio,/api/content/admin/media/image,/api/content/admin/media/document
-              filters:
-                - name: ClientRateLimit
-                  args:
-                    tier: upload
-
-            - id: content-course-import-limited
-              uri: lb://CONTENT-SERVICE
-              predicates:
-                - Path=/api/content/admin/course-import/**
               filters:
                 - name: ClientRateLimit
                   args:
@@ -266,7 +259,7 @@ spring:
             - id: library-personal-service
               uri: lb://LIBRARY-SERVICE
               predicates:
-                - Path=/api/learning-support/flashcards/**,/api/learning-support/decks/**,/api/learning-support/notes/**,/api/learning-support/video-progress/**,/api/learning-support/saved-segments/**,/api/learning-support/vocabulary-study/**
+                - Path=/api/learning-support/flashcards/**,/api/learning-support/decks/**,/api/learning-support/notes/**,/api/learning-support/video-progress/**,/api/learning-support/vocabulary-study/**
 
             - id: library-video-dictation-service
               uri: lb://LIBRARY-SERVICE
@@ -309,7 +302,7 @@ spring:
                 connect-timeout: 2000
                 response-timeout: 60000
               predicates:
-                - Path=/api/learning/free-writing/submissions,/api/learning/lessons/*/essays/*/submissions,/api/learning/practice-attempts/*/essays/*/submissions,/api/learning/writing-submissions/*/revisions
+                - Path=/api/learning/free-writing/submissions,/api/learning/lessons/*/essays/*/submissions,/api/learning/practice-attempts/*/essays/*/submissions,/api/learning/writing-submissions/*/revisions,/api/learning/writing-submissions/*/examiner-fallback,/api/learning/speaking-practice/submissions/*/examiner-fallback
               filters:
                 - name: ClientRateLimit
                   args:

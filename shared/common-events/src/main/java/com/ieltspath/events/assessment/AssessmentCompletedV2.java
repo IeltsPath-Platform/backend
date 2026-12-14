@@ -23,18 +23,29 @@ public record AssessmentCompletedV2(UUID eventId, String eventType, Instant occu
      * version the attempt was created from. {@code overallBand} is the grader's band, or null when none was recorded.
      * {@code partial} is present, and true, only when a skill could not be graded, so the result has no overall band
      * (a mock exam whose Writing or Speaking the AI could not grade); it was added after v2 shipped and is optional.
+     * {@code submittedAt} is when the learner handed the attempt in, which orders attempts however long grading took;
+     * it is optional and was added after v2 shipped.
      */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     @JsonInclude(JsonInclude.Include.ALWAYS)
     public record Data(UUID userId, UUID learningGoalId, UUID packageVersionId, UUID attemptId, UUID resultId,
                        int resultVersion, String assessmentType, String status, Instant completedAt, BigDecimal overallBand,
-                       List<ItemResult> itemResults, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean partial) {
+                       List<ItemResult> itemResults, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean partial,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) Instant submittedAt) {
+
+        /** The v2 shape before {@code submitted_at} was added. */
+        public Data(UUID userId, UUID learningGoalId, UUID packageVersionId, UUID attemptId, UUID resultId,
+                    int resultVersion, String assessmentType, String status, Instant completedAt,
+                    BigDecimal overallBand, List<ItemResult> itemResults, Boolean partial) {
+            this(userId, learningGoalId, packageVersionId, attemptId, resultId, resultVersion, assessmentType, status,
+                    completedAt, overallBand, itemResults, partial, null);
+        }
 
         public Data(UUID userId, UUID learningGoalId, UUID packageVersionId, UUID attemptId, UUID resultId,
                     int resultVersion, String assessmentType, String status, Instant completedAt,
                     BigDecimal overallBand, List<ItemResult> itemResults) {
             this(userId, learningGoalId, packageVersionId, attemptId, resultId, resultVersion, assessmentType, status,
-                    completedAt, overallBand, itemResults, null);
+                    completedAt, overallBand, itemResults, null, null);
         }
     }
 

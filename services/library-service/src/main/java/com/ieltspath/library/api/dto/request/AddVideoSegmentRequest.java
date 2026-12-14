@@ -4,16 +4,16 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 
 public record AddVideoSegmentRequest(
-        @Min(value = 1, message = "sequenceNo must be at least 1")
+        @Min(value = 1, message = "Số thứ tự đoạn phải từ 1 trở lên")
         int sequenceNo,
 
-        @Min(value = 0, message = "startMs must not be negative")
+        @Min(value = 0, message = "Thời điểm bắt đầu không được âm")
         int startMs,
 
-        @Min(value = 0, message = "endMs must not be negative")
+        @Min(value = 0, message = "Thời điểm kết thúc không được âm")
         int endMs,
 
-        @NotBlank(message = "transcript is required")
+        @NotBlank(message = "Nội dung thoại không được để trống")
         String transcript,
 
         String translationVi

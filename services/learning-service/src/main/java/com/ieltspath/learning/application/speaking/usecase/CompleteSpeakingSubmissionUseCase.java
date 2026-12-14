@@ -61,7 +61,7 @@ public class CompleteSpeakingSubmissionUseCase {
                         "Không tìm thấy bài nộp Speaking."));
         if (existing.isForExaminer()) {
             throw new LearningRequestException(409, "NOT_AI_SUBMISSION",
-                    "Bài này được gửi cho giám khảo chấm, không chấm bằng AI.", submissionId);
+                    "Bài này được gửi cho giáo viên chấm, không chấm bằng AI.", submissionId);
         }
         Map<String, Object> rubricSnapshot = null;
         String gradingContext = null;
@@ -84,7 +84,9 @@ public class CompleteSpeakingSubmissionUseCase {
             if (submission.status() == SpeakingSubmissionStatus.UPLOADING) {
                 if (!submission.hasAllRecordings()) {
                     throw new LearningRequestException(422, "SPEAKING_RECORDINGS_MISSING",
-                            "Còn " + submission.missingRecordings() + " câu hỏi chưa có bản ghi âm.", submissionId);
+                            submission.recordings().isEmpty()
+                                    ? "Bài nộp không còn câu hỏi ghi âm. Vui lòng tạo bài nộp mới và ghi âm lại."
+                                    : "Còn " + submission.missingRecordings() + " câu hỏi chưa có bản ghi âm. Vui lòng ghi âm đủ các câu rồi gửi lại.", submissionId);
                 }
                 if (snapshot != null) submission.saveRubricSnapshot(snapshot);
                 if (context != null) submissions.saveGradingContext(submissionId, context);

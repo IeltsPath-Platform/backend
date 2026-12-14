@@ -12,6 +12,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.util.List;
+import static org.assertj.core.api.Assertions.tuple;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,6 +52,29 @@ class JdbcQuestionStemReaderTest {
 
         assertThat(reader.stemsOf(point)).containsExactlyInAnyOrder("First wording", "Second wording");
         assertThat(reader.stemsOf(UUID.randomUUID())).isEmpty();
+    }
+
+    @Test
+    void returnsTheQuestionsOfSeveralPointsWithTheirOptionsAndAnswer() {
+        UUID topic = UUID.randomUUID();
+        jdbc.update("INSERT INTO topics(id,code,name,sort_order) VALUES(?,?,?,?)", topic, "BANK_" + topic, "Fixture",
+                900_000 + (int) (Math.random() * 90_000));
+        UUID first = knowledgePoint(topic, "A");
+        UUID second = knowledgePoint(topic, "B");
+        UUID question = question();
+        version(question, 1, "Which one?", first);
+        jdbc.update("UPDATE question_versions SET options = ?::jsonb, answer_spec = ?::jsonb WHERE question_id = ?",
+                "[{\"optionKey\":\"A\",\"content\":\"x\"}]", "{\"correct\":\"A\"}", question);
+        version(question(), 1, "Another one", second);
+
+        assertThat(reader.questionsOf(List.of(first, second)))
+                .extracting(found -> found.knowledgePointId(), found -> found.stem())
+                .containsExactlyInAnyOrder(tuple(first, "Which one?"), tuple(second, "Another one"));
+        assertThat(reader.questionsOf(List.of(first))).singleElement().satisfies(found -> {
+            assertThat(found.optionsJson()).contains("\"content\"");
+            assertThat(found.answerSpecJson()).contains("\"correct\"");
+        });
+        assertThat(reader.questionsOf(List.of())).isEmpty();
     }
 
     private UUID knowledgePoint(UUID topic, String name) {

@@ -2,6 +2,7 @@ package com.ieltspath.apigateway.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ieltspath.apigateway.error.GatewayErrorResponse;
+import com.ieltspath.apigateway.error.GatewayErrorMessages;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -61,7 +62,7 @@ public class TokenRevocationWebFilter implements WebFilter {
         exchange.getResponse().setStatusCode(status);
         exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
         GatewayErrorResponse response = new GatewayErrorResponse(LocalDateTime.now(), status.value(),
-                status == HttpStatus.UNAUTHORIZED ? "Chưa xác thực" : "Dịch vụ tạm thời không khả dụng",
+                GatewayErrorMessages.reasonPhrase(status),
                 message, exchange.getRequest().getPath().value(), null, code);
         try {
             byte[] json = mapper.writeValueAsBytes(response);

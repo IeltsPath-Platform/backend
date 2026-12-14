@@ -43,10 +43,11 @@ public class GetUserSubscriptionUseCase {
                 sub.getStartsAt(),
                 sub.getEndsAt(),
                 sub.getHumanGradingCreditsTotal(),
-                sub.getHumanGradingCreditsUsed(),
+                sub.getCreditsUsedToday(),
                 sub.getRemainingCredits(),
                 sub.getCreatedAt(),
-                sub.getUpdatedAt()
+                sub.getUpdatedAt(),
+                sub.getHumanGradingBonusCredits()
         );
     }
 }

@@ -60,7 +60,10 @@ class GradingExpiryRefundListenerTest {
         doThrow(new IllegalArgumentException("No human grading credit was consumed for this submission"))
                 .when(credits).refund(any());
 
-        listener.onGradingExpiry(message(event(), AssessmentMessaging.GRADING_EXPIRY_ROUTING_KEY));
+        var pool = event();
+        pool = new GradingExpiryV1(pool.eventId(), pool.eventType(), pool.occurredAt(), pool.learnerId(), null,
+                pool.gradingJobId(), pool.submissionId(), pool.skill());
+        listener.onGradingExpiry(message(pool, AssessmentMessaging.GRADING_EXPIRY_ROUTING_KEY));
 
         verify(retry, never()).retryLater(any(), any());
     }

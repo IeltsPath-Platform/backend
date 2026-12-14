@@ -21,9 +21,9 @@ review it before activation. See the [Speaking rubric contract](../../docs/contr
 Courses group topics by an IELTS band level shared across skills. `bandLevel` is unique and must be between 0 and 9
 in half-band steps. `code` is unique and remains unchanged on update. Courses have `ACTIVE` or `INACTIVE` status.
 
-- `GET /api/content/courses`: `ADMIN`, `CONTENT_AUTHOR`, `CUSTOMER`, and `EXAMINER`; returns all courses ordered by
-  `bandLevel` in the database.
-- `POST /api/content/admin/courses`: `ADMIN` and `CONTENT_AUTHOR`; accepts `code`, `name`, and `bandLevel` and creates
+- `GET /api/content/courses`: `CONTENT_AUTHOR`, `CUSTOMER`, and `EXAMINER`; authors receive all courses, other
+  permitted callers receive only `ACTIVE` courses. Filtering and ordering by `bandLevel` run in the database.
+- `POST /api/content/admin/courses`: `CONTENT_AUTHOR`; accepts `code`, `name`, and `bandLevel` and creates
   an active course.
 - `PUT /api/content/admin/courses/{id}`: the same author roles; accepts `name`, `bandLevel`, and optional `status`.
   Duplicate course codes or band levels return 409; invalid bands return 400; unknown course IDs return 404.
@@ -31,6 +31,11 @@ in half-band steps. `code` is unique and remains unchanged on update. Courses ha
 Topic create/update requests and topic detail/tree responses include nullable `courseId`. A supplied ID must reference
 an existing course. An omitted or null course ID on update preserves membership; creating a topic without a course
 remains valid. Topic `bandMin`/`bandMax` metadata remains available. V19 adds the course table and nullable topic foreign key.
+
+The topic tree and topic detail routes (including `/api/content/admin/topics` aliases) let `CONTENT_AUTHOR`
+read inactive topics. A `CUSTOMER` without that role sees only active topics whose course, if any, is active,
+and whose ancestors satisfy the same rule. Hidden topic IDs return `404`; the database applies the visibility
+filter. Having both author and customer roles preserves author access to drafts.
 
 V21 seeds active `IELTS_5_5` (band 5.5) and `IELTS_6_5` (band 6.5) courses. Every existing topic with a skill is
 assigned to IELTS 5.5. IELTS 6.5 includes the Reading topic `READING_6_5_INFERENCE`, with inference and paraphrase
@@ -117,16 +122,18 @@ clears the range.
   `content.media.base-url` (env `CONTENT_MEDIA_BASE_URL`, an https prefix; blank means keys cannot resolve and the
   read fails with `INVALID_MEDIA_REFERENCE`). `PREMIUM` lesson audio is signed from the private
   `content.media.premium-bucket` (`CONTENT_PREMIUM_MEDIA_BUCKET`, default `media-premium`) with a 900-second TTL.
-  Learning requests signed URLs only after its lesson gate allows access; assessment tests, package previews and author
-  reads keep the public media behavior.
+  Learning requests signed URLs only after its lesson gate allows access. `PREMIUM` section audio of an exam package is
+  signed the same way for the internal package-version read, the author package detail and the version preview; the
+  links are made outside database transactions.
 - Audio keys contain ASCII letters/digits, `.`, `_`, `-` and `/` between path segments; they cannot start with `/`
   or contain `..`. A full `https://` reference works without a base URL. Learning Service and Assessment forward
   the resolved URL; they do not build it themselves.
 - Seed audio keys are stored in `media` or `media-premium` according to the asset's `accessTier`; Placement keeps its
   public key `listening/placement/placement-ls1.mp3`. The public copy of `listening/demo/ls1.mp3` remains until its
   removal is approved. Authors uploading through `POST /api/content/admin/media/audio` (`CONTENT_AUTHOR`, 25 MB) may
-  choose `tier=PREMIUM`; the generated key under `content-audio/{userId}/` is returned for creating a lesson asset with
-  the matching `accessTier`. Keep audio binaries out of Git; the media host must serve `audio/mpeg` and support range
+  choose `tier=PREMIUM`; the file goes to the premium bucket under `content-audio-premium/{userId}/` (public uploads stay
+  under `content-audio/{userId}/`). A section given such a key stores its audio as `PREMIUM`, and a package with a
+  `required_feature_key` publishes only when all its section audio is `PREMIUM`. Keep audio binaries out of Git; the media host must serve `audio/mpeg` and support range
   requests for playback. Signed URLs expire after 900 seconds and must not be stored or logged.
 - Audio `text_content` is the transcript. Learning reveals it only after lesson completion or a passed review set
   (≥ 70%); Assessment keeps it out of attempt structure and returns it in `sectionSolutions` only at ≥ 70%.
@@ -188,15 +195,14 @@ its topics); publishing goes through the usual checks.
 | AI question drafts | `POST /api/content/admin/ai-drafts/questions`, `PATCH`/`DELETE …/{id}/items/{index}`, `POST …/{id}/approve` | [ai-drafts-v1](../../docs/contracts/ai-drafts-v1.md), [question-drafts-v1](../../docs/contracts/question-drafts-v1.md) |
 | Course drafts | `POST`/`PUT /api/content/admin/course-drafts`, `GET …/{id}/analysis`, `POST …/{id}/approve` (build a course from the knowledge tree) | [course-drafts-v1](../../docs/contracts/course-drafts-v1.md) |
 | Topic order | `PUT /api/content/admin/topics/order` reorders all topics of one parent in one transaction (`204`) | [lesson-authoring-v1](../../docs/contracts/lesson-authoring-v1.md#reordering-topics) |
-| Excel import | `GET …/course-import/template`, `POST …/course-import/validate`, `POST …/course-import` | [course-import-v1](../../docs/contracts/course-import-v1.md) |
 
 Configuration (`infra/config-server/config-repo/content-service.yaml`, keys in the gitignored root `.env`):
 
 - `CONTENT_LLM_BASE_URL`, `CONTENT_LLM_API_KEY`, `CONTENT_LLM_MODEL`: an OpenAI-compatible model for drafts. When one is not set the
   matching `LEARNING_LLM_*` value is used, so the model the learning service already uses also serves drafts. Blank on
   both sides means a draft fails with `NOT_CONFIGURED`; the service still starts and everything else works.
-- `content.ai.*`: `batch-size`, `stale-after`, `daily-limit` (shared by AI requests and imports, counted separately per
-  author and day in `ai_usage_daily`), `max-items-per-request`, `quota-zone`.
+- `content.ai.*`: `batch-size`, `stale-after`, `daily-limit` (per author and day in `ai_usage_daily`),
+  `max-items-per-request`, `quota-zone`.
 - `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `CONTENT_MEDIA_BUCKET`, `CONTENT_PREMIUM_MEDIA_BUCKET`: author audio upload;
   without storage configuration the upload answers `503`. Uploaded keys live under `content-audio/`; PUBLIC keys resolve
   through `CONTENT_MEDIA_BASE_URL`, while PREMIUM lesson audio is signed from the private premium bucket after access
@@ -204,10 +210,6 @@ Configuration (`infra/config-server/config-repo/content-service.yaml`, keys in t
 
 An AI draft never reaches learners: a queued draft is generated by a scheduled job, an author reviews it, and approval
 creates ordinary `DRAFT` content. See [docs/ai-policy.md](../../docs/ai-policy.md#ai-sinh-nội-dung-khu-author-của-content).
-
-The Excel template ships as `src/main/resources/import/course-import-template-v1.xlsx`. After changing the column
-definition in `CourseImportTemplate`, rewrite it with
-`mvn -pl services/content-service -am test -Dtest=ImportTemplateFileTest -DwriteImportTemplate=true`.
 
 ## Error trap knowledge points
 

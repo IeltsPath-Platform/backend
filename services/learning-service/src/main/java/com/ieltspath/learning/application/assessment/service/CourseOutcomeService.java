@@ -76,15 +76,18 @@ public class CourseOutcomeService {
     }
 
     /**
-     * Decides the course from the total score once a course test is consumed. At or above the threshold the course is
-     * passed; below it the learner gets remediation, and may retest when its reviews are done.
+     * Decides the course once a course test is consumed. The course test works as a topic test does: at 70% or more the
+     * course is passed; otherwise the learner gets remediation, and may retest when its reviews are done. The weighted
+     * total is stored with the outcome as its component scores.
      */
     public void afterCourseTest(UUID userId, UUID courseId, UUID attemptId, Set<UUID> wrongKnowledgePoints) {
+        if (data.awaitingExaminer(userId, courseId)
+                || outcomes.find(userId, courseId).filter(value -> value.status() == CourseOutcome.Status.PASSED).isPresent()) return;
         CourseScoreConfig config = configs.effective(courseId);
         var evaluation = scores.evaluate(userId, courseId, config, milestones.countForEvent(courseId));
         double total = evaluation.score().total();
         var components = CourseScoreService.asMap(evaluation);
-        if (scores.passes(config, total)) {
+        if (scores.passes(evaluation)) {
             outcomes.save(new CourseOutcome(userId, courseId, CourseOutcome.Status.PASSED, total, components,
                     attemptId, List.of(), List.of(), clock.instant(), false));
             CourseProgress progress = courseProgress.findAll(userId).get(courseId);
@@ -100,6 +103,22 @@ public class CourseOutcomeService {
                 attemptId, errors, reviewIds, clock.instant(), !reviewIds.isEmpty()));
         flags.insert(new RemediationFlag(UUID.randomUUID(), userId, courseId, null, RemediationFlag.Kind.POST_COURSE,
                 attemptId, reviewIds, clock.instant(), true));
+    }
+
+    /** Finishes a deferred decision, or upgrades remediation, after the last missing score arrived in this transaction. */
+    public void reconsider(UUID userId, UUID courseId) {
+        if (data.awaitingExaminer(userId, courseId)) return;
+        var existing = outcomes.find(userId, courseId);
+        if (existing.filter(value -> value.status() == CourseOutcome.Status.PASSED).isPresent()) return;
+        var latest = data.latestFinal(userId, courseId);
+        if (latest.isEmpty()) return;
+        if (existing.isPresent()) {
+            CourseScoreConfig config = configs.effective(courseId);
+            var evaluation = scores.evaluate(userId, courseId, config, milestones.countForEvent(courseId));
+            if (!scores.passes(evaluation)) return;
+        }
+        UUID attemptId = latest.get().attemptId();
+        afterCourseTest(userId, courseId, attemptId, data.wrongKnowledgePoints(userId, attemptId));
     }
 
     /** The learner's pending blocking reviews of the given knowledge points, oldest first. */

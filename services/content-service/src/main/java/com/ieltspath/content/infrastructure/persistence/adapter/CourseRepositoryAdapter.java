@@ -62,4 +62,9 @@ public class CourseRepositoryAdapter implements CourseRepository {
     public List<Course> findAllOrderByBandLevel() {
         return repository.findAllByOrderByBandLevelAsc().stream().map(mapper::toDomain).toList();
     }
+
+    @Override
+    public List<Course> findActiveOrderByBandLevel() {
+        return repository.findActiveOrderByBandLevel().stream().map(mapper::toDomain).toList();
+    }
 }

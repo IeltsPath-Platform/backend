@@ -280,12 +280,13 @@ WHERE m.id=? AND p.user_id=? AND pw.id=? AND m.game_type='WORDLY' AND NOT m.is_d
         UUID word;
         if (ids.isEmpty()) {
             var dictionary=sql.queryForMap("""
-                SELECT m.wordly_dictionary_version,m.wordly_initial_word_count,d.word_count
-                FROM game_matches m LEFT JOIN game_wordly_dictionaries d ON d.version=m.wordly_dictionary_version
+                SELECT d.version AS answer_version,m.wordly_initial_word_count,d.word_count
+                FROM game_matches m LEFT JOIN game_wordly_dictionaries d
+                    ON d.version=COALESCE(m.wordly_answer_version,m.wordly_dictionary_version)
                 WHERE m.id=?
                 """,s.matchId());
             word=UUID.randomUUID();
-            if(dictionary.get("wordly_dictionary_version")!=null) {
+            if(dictionary.get("answer_version")!=null) {
                 int size=((Number)dictionary.get("word_count")).intValue();
                 int initial=((Number)dictionary.get("wordly_initial_word_count")).intValue();
                 // Finish the unplayed part of the first cycle before repeating the shared dictionary.
@@ -297,7 +298,7 @@ WHERE m.id=? AND p.user_id=? AND pw.id=? AND m.game_type='WORDLY' AND NOT m.is_d
                         SELECT 1 FROM game_match_words initial WHERE initial.match_id=?
                         AND initial.sequence_number<=? AND initial.answer=d.answer))
                     ORDER BY d.position LIMIT 1 OFFSET ?
-                    """,word,s.matchId(),sequence,dictionary.get("wordly_dictionary_version"),sequence>size,s.matchId(),initial,offset);
+                    """,word,s.matchId(),sequence,dictionary.get("answer_version"),sequence>size,s.matchId(),initial,offset);
             } else {
                 Integer size=sql.queryForObject("SELECT count(*)::integer FROM game_match_word_pool WHERE match_id=?",Integer.class,s.matchId());
                 if(size==null || size==0)throw new SoloGameplayException(409,"VOCABULARY_SNAPSHOT_MISSING","Create a new match with a vocabulary snapshot");

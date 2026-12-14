@@ -5,7 +5,6 @@ import com.ieltspath.content.domain.entity.ContentSection;
 import com.ieltspath.content.domain.exception.ContentSectionNotFoundException;
 import com.ieltspath.content.domain.exception.DraftVersionExistsException;
 import com.ieltspath.content.domain.exception.InvalidPackageLessonException;
-import com.ieltspath.content.domain.exception.PackageArchiveNotSupportedException;
 import com.ieltspath.content.domain.exception.PlacementPoolLockedException;
 import com.ieltspath.content.domain.exception.PackageVersionNotFoundException;
 import com.ieltspath.content.domain.vo.PackageType;
@@ -185,25 +184,16 @@ public class ContentPackage {
         this.updatedAt = Instant.now();
     }
 
-    /** Practice tests, placement tests and mock tests can be hidden from learners and brought back. */
+    /** A hidden package is no longer offered to learners; attempts already started keep their snapshot. */
     public void archive() {
-        requireArchivable();
         this.status = PublicationStatus.ARCHIVED;
         this.updatedAt = Instant.now();
     }
 
     /** Back to published when a version was published, otherwise to draft. */
     public void restore() {
-        requireArchivable();
         this.status = currentPublishedVersionId != null ? PublicationStatus.PUBLISHED : PublicationStatus.DRAFT;
         this.updatedAt = Instant.now();
-    }
-
-    private void requireArchivable() {
-        if (packageType != PackageType.PRACTICE_TEST && packageType != PackageType.PLACEMENT_TEST
-                && packageType != PackageType.MOCK_TEST) {
-            throw new PackageArchiveNotSupportedException();
-        }
     }
 
     public void addVersion(ContentPackageVersion version) {

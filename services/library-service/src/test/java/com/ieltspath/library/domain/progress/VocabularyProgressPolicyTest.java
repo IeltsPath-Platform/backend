@@ -42,11 +42,13 @@ class VocabularyProgressPolicyTest {
         assertEquals(300, result.get(2).progress());
     }
 
-    @Test void bandSelectionUsesGreatestLearningCountAndLowestBandNeedingReview() {
+    @Test void bandSelectionUsesMostWordsInProgressAndLowestBandNeedingReview() {
         var counts = List.of(new VocabularyProgressPolicy.BandCount("A1", 2, 0),
                 new VocabularyProgressPolicy.BandCount("A2", 2, 3),
                 new VocabularyProgressPolicy.BandCount("B1", 0, 1));
-        assertEquals(CefrLevel.A1, VocabularyProgressPolicy.currentBand(counts));
+        assertEquals(CefrLevel.A2, VocabularyProgressPolicy.currentBand(counts));
+        // Words that only wait for review still place the learner at that level.
+        assertEquals(CefrLevel.B1, VocabularyProgressPolicy.currentBand(List.of(new VocabularyProgressPolicy.BandCount("B1", 0, 3))));
         assertEquals(CefrLevel.A2, VocabularyProgressPolicy.suggestedBand(counts));
         assertNull(VocabularyProgressPolicy.currentBand(List.of(new VocabularyProgressPolicy.BandCount("A1", 0, 0))));
         assertNull(VocabularyProgressPolicy.suggestedBand(List.of()));

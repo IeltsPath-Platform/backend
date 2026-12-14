@@ -56,22 +56,7 @@ Contract: [course-drafts-v1](../contracts/course-drafts-v1.md). The model does n
    nothing is created.
 5. Fill the final tests on the packages screen (step 1) and publish them.
 
-## 4. Excel: template, one bad row, fixed, imported
-
-Contract: [course-import-v1](../contracts/course-import-v1.md).
-
-1. `GET /api/content/admin/course-import/template` — the workbook. Fill it (row 3 onward) with one course, one topic, two
-   lessons, a few questions, a practice set and tests, using real knowledge point codes and a band and topic sort order not used by step 3 (for example 7.5).
-2. Break one cell (for example a `knowledgePointCodes` value that does not exist) and
-   `POST …/course-import/validate`: `valid = false`, and the error names the sheet, row and column
-   (`UNKNOWN_KNOWLEDGE_POINT`); nothing is written.
-3. Fix it, validate again (`valid = true`, `summary` counts, warnings such as `FEW_PRACTICE_SETS`), then
-   `POST …/course-import`: `201` with the ids. The course is `INACTIVE`, lessons, questions and packages `DRAFT`.
-4. Import the same file again: `422` with `CODE_CONFLICT` errors; nothing is created twice.
-5. A file with a formula cell, a macro, or more than 5 MiB is refused (`FORMULA_NOT_ALLOWED`, `MACRO_NOT_ALLOWED`,
-   `413 FILE_TOO_LARGE`).
-
-## 5. Activate the course; the learner studies it
+## 4. Activate the course; the learner studies it
 
 1. Publish the lessons (and the final tests of the first topic), then `PUT /api/content/admin/courses/{id}` with
    `status = ACTIVE` and the topics `ACTIVE` (existing authoring routes).

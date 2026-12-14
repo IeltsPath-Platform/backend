@@ -88,9 +88,10 @@ public class KeyManagerController {
     @GetMapping("/batches")
     public PageResponse<BatchResponse> batches(@RequestParam(value = "productId", required = false) UUID productId,
                                                @RequestParam(value = "month", required = false) String month,
+                                               @RequestParam(value = "q", required = false) String query,
                                                @RequestParam(value = "page", defaultValue = "0") int page,
                                                @RequestParam(value = "size", defaultValue = "20") int size) {
-        return PageResponse.from(keys.listBatches(productId, month, page, size), BatchResponse::from);
+        return PageResponse.from(keys.listBatches(productId, month, page, size, query), BatchResponse::from);
     }
 
     @GetMapping("/batches/{code}")

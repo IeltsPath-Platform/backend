@@ -15,6 +15,7 @@ import com.ieltspath.assessment.domain.repository.AssessmentAttemptRepository;
 import com.ieltspath.assessment.domain.repository.AttemptItemKnowledgePointRepository;
 import com.ieltspath.assessment.domain.repository.AttemptItemRepository;
 import com.ieltspath.assessment.domain.repository.AttemptSectionRepository;
+import com.ieltspath.assessment.domain.vo.AttemptStatus;
 import com.ieltspath.assessment.domain.vo.AttemptType;
 import com.ieltspath.assessment.domain.vo.AttemptScope;
 import com.ieltspath.assessment.domain.vo.Skill;
@@ -41,11 +42,13 @@ public class AttemptCreator {
     private final ObjectMapper json;
     private final PlacementAttemptLock placementLock;
     private final int placementLimit;
+    private final com.ieltspath.assessment.application.port.TestExaminerReviewStore testReviews;
 
     public AttemptCreator(AssessmentAttemptRepository attempts, AttemptSectionRepository sections,
                           AttemptItemRepository items, AttemptItemKnowledgePointRepository knowledgeSnapshot,
                           ObjectMapper json, PlacementAttemptLock placementLock,
-                          @org.springframework.beans.factory.annotation.Value("${assessment.placement.limit-per-24h:3}") int placementLimit) {
+                          @org.springframework.beans.factory.annotation.Value("${assessment.placement.limit-per-24h:3}") int placementLimit,
+                          com.ieltspath.assessment.application.port.TestExaminerReviewStore testReviews) {
         this.attempts = attempts;
         this.sections = sections;
         this.items = items;
@@ -53,6 +56,7 @@ public class AttemptCreator {
         this.json = json;
         this.placementLock = placementLock;
         this.placementLimit = placementLimit;
+        this.testReviews = testReviews;
     }
 
     /** MVP packages define no time limit, so {@code expiresAt} is always null; the client never sets it. */
@@ -85,8 +89,17 @@ public class AttemptCreator {
         }
         if (type == AttemptType.PLACEMENT) {
             placementLock.lockStartsOf(command.userId());
+            // Opening the test again (a reload, a second tab, a double click) continues the unfinished attempt instead of
+            // taking another of the limited starts.
+            var unfinished = attempts.findNewestFirst(command.userId(), command.packageVersionId(), AttemptType.PLACEMENT)
+                    .stream().filter(existing -> existing.getStatus() == AttemptStatus.IN_PROGRESS).findFirst();
+            if (unfinished.isPresent()) return AssessmentAttemptResult.from(unfinished.get());
             long count = attempts.countPlacementAttemptsSince(command.userId(), Instant.now().minusSeconds(86400));
             if (count >= placementLimit) throw new com.ieltspath.assessment.domain.exception.PlacementLimitReachedException();
+        }
+        if (type == AttemptType.COURSE_GATE && testReviews.hasPendingCourseTest(command.userId(), command.packageVersionId())) {
+            throw new com.ieltspath.assessment.domain.exception.PendingTestGradingException(
+                    com.ieltspath.assessment.domain.exception.PendingTestGradingException.Reason.COURSE_TEST_PENDING);
         }
         var attempt = AssessmentAttempt.start(command.userId(), command.packageVersionId(), packageVersion.packageId(),
                 type, command.mode(), command.channel(), expiresAt, scope, skill, placementPool);
@@ -128,7 +141,7 @@ public class AttemptCreator {
         snapshot.put("groups", section.groups().stream().map(this::groupSnapshot).toList());
         if (section.audio() != null) {
             Map<String, Object> audio = new LinkedHashMap<>();
-            audio.put("url", section.audio().mediaUrl());
+            audio.put("url", section.audio().stableUrl());
             audio.put("durationSeconds", section.audio().durationSeconds());
             snapshot.put("audio", audio);
             Map<String, Object> solution = new LinkedHashMap<>();

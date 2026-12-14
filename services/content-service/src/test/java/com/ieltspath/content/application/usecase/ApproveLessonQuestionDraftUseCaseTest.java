@@ -219,6 +219,47 @@ class ApproveLessonQuestionDraftUseCaseTest {
                 QuestionPurpose.LEARNING, "ai-" + draft.getId() + "-" + itemId));
     }
 
+    @Test
+    void aRefusedApprovalNamesEveryItemTheBankAlreadyAsksAndCreatesNothing() throws Exception {
+        AiDraft draft = readyDraft();
+        Lesson lesson = lesson(LessonStatus.DRAFT, List.of(pointId), List.of());
+        lock(draft, lesson);
+        KnowledgePoint point = mock(KnowledgePoint.class);
+        when(point.getStatus()).thenReturn(ContentStatus.ACTIVE);
+        when(points.findById(pointId)).thenReturn(Optional.of(point));
+        bankAsks("A unique stem");
+        LessonBlock block = new LessonBlock(blockId, lessonId, BlockType.EXERCISE, 0, null, null, List.of(),
+                List.of(UUID.randomUUID()), List.of());
+        when(lessons.lockAndFindById(lessonId)).thenReturn(Optional.of(lesson(LessonStatus.DRAFT, List.of(pointId), List.of(block))));
+
+        assertThatThrownBy(() -> approve().execute(author, draft.getId(), List.of(itemId), 0))
+                .isInstanceOfSatisfying(com.ieltspath.content.domain.exception.InvalidDraftItemException.class, refused -> {
+                    org.assertj.core.api.Assertions.assertThat(refused.getReason()).isEqualTo("DUPLICATE_STEM");
+                    org.assertj.core.api.Assertions.assertThat(refused.getItemIds()).containsExactly(itemId);
+                });
+        verify(create, never()).execute(any());
+    }
+
+    @Test
+    void aDraftWithoutALessonIsAlsoHeldAgainstTheBank() throws Exception {
+        String request = json.writeValueAsString(new com.ieltspath.content.application.command.QuestionDraftRequest(
+                pointId, QuestionType.MULTIPLE_CHOICE, 1, QuestionDifficulty.MEDIUM, null));
+        AiDraft draft = new AiDraft(UUID.randomUUID(), DraftKind.QUESTIONS, DraftStatus.READY, author, request,
+                readyDraft().getResultJson(), null, "test", "QUESTIONS-v3", Instant.now(), null, Instant.now(), null, null, null);
+        when(drafts.findById(draft.getId())).thenReturn(Optional.of(draft));
+        when(drafts.findByIdForUpdate(draft.getId())).thenReturn(Optional.of(draft));
+        bankAsks("A unique stem");
+
+        assertThatThrownBy(() -> approve().execute(author, draft.getId(), List.of(itemId), 0))
+                .isInstanceOf(com.ieltspath.content.domain.exception.InvalidDraftItemException.class);
+        verify(create, never()).execute(any());
+    }
+
+    private void bankAsks(String stem) {
+        when(stems.questionsOf(List.of(pointId))).thenReturn(List.of(
+                new com.ieltspath.content.application.port.BankQuestion(pointId, stem, "[]", "{\"correct\":\"A\"}")));
+    }
+
     private void lock(AiDraft draft, Lesson lesson) {
         when(drafts.findById(draft.getId())).thenReturn(Optional.of(draft));
         when(drafts.findByIdForUpdate(draft.getId())).thenReturn(Optional.of(draft));

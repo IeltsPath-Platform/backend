@@ -7,7 +7,6 @@ import com.ieltspath.library.config.FlashcardSrsProperties;
 import com.ieltspath.library.domain.aggregate.Flashcard;
 import com.ieltspath.library.domain.aggregate.FlashcardDeck;
 import com.ieltspath.library.domain.aggregate.LearningVideo;
-import com.ieltspath.library.domain.aggregate.SavedVideoSegment;
 import com.ieltspath.library.domain.aggregate.VideoLearningProgress;
 import com.ieltspath.library.domain.entity.VideoSegment;
 import com.ieltspath.library.domain.exception.ResourceNotFoundException;
@@ -16,7 +15,6 @@ import com.ieltspath.library.domain.repository.FlashcardDeckItemRepository;
 import com.ieltspath.library.domain.repository.FlashcardDeckRepository;
 import com.ieltspath.library.domain.repository.FlashcardRepository;
 import com.ieltspath.library.domain.repository.LearningVideoRepository;
-import com.ieltspath.library.domain.repository.SavedVideoSegmentRepository;
 import com.ieltspath.library.domain.repository.VideoLearningProgressRepository;
 import com.ieltspath.library.domain.vo.FlashcardSourceType;
 import com.ieltspath.library.domain.vo.LibraryStatus;
@@ -183,7 +181,7 @@ class VideoDeckAndUnderstandingUseCasesTest {
         when(videos.findBySegmentId(missing)).thenReturn(Optional.empty());
         var error = assertThrows(VideoNotFoundException.class, () -> new AddSegmentLexicalEntryUseCase(videos)
                 .execute(new AddSegmentLexicalEntryCommand(missing, null, "word", 0, 4, 0)));
-        assertEquals("Learning video not found with youtube id: Video segment not found: " + missing, error.getMessage());
+        assertEquals("Không tìm thấy video học tập", error.getMessage());
         verify(videos, never()).save(any());
     }
 
@@ -206,26 +204,19 @@ class VideoDeckAndUnderstandingUseCasesTest {
     // ---- personal video data -----------------------------------------------------------------------------------
 
     @Test
-    void videoProgressAndSavedSegmentsAreOwnerOnly() {
+    void videoProgressIsOwnerOnly() {
         var progressRepo = mock(VideoLearningProgressRepository.class);
-        var segmentRepo = mock(SavedVideoSegmentRepository.class);
         var progress = VideoLearningProgress.create(user, UUID.randomUUID(), 0, 0, BigDecimal.ONE, VideoProgressStatus.IN_PROGRESS, null, null, null);
-        var saved = SavedVideoSegment.create(user, UUID.randomUUID(), UUID.randomUUID(), "text", null);
         when(progressRepo.findByIdAndUserId(progress.getId(), user)).thenReturn(Optional.of(progress));
-        when(segmentRepo.findByIdAndUserId(saved.getId(), user)).thenReturn(Optional.of(saved));
         UUID other = UUID.randomUUID();
 
         assertEquals(progress.getId(), new GetVideoProgressUseCase(progressRepo).execute(user, progress.getId()).id());
         new DeleteVideoProgressUseCase(progressRepo).execute(user, progress.getId());
-        new DeleteSavedVideoSegmentUseCase(segmentRepo).execute(user, saved.getId());
         verify(progressRepo).delete(progress);
-        verify(segmentRepo).delete(saved);
 
         assertThrows(ResourceNotFoundException.class, () -> new GetVideoProgressUseCase(progressRepo).execute(other, progress.getId()));
         assertThrows(ResourceNotFoundException.class, () -> new DeleteVideoProgressUseCase(progressRepo).execute(other, progress.getId()));
-        assertThrows(ResourceNotFoundException.class, () -> new DeleteSavedVideoSegmentUseCase(segmentRepo).execute(other, saved.getId()));
         verify(progressRepo, times(1)).delete(any());
-        verify(segmentRepo, times(1)).delete(any());
     }
 
     @Test

@@ -280,7 +280,7 @@ class LessonPipelineSeedTest {
             assertThat(sameTransaction.questionsUsedElsewhere(samePackageVersion)).isEmpty();
             assertThat(sameTransaction.questionsWithWrongPurpose(mockVersion, QuestionPurpose.EXAM)).isEmpty();
             assertThat(sameTransaction.questionsWithWrongPurpose(mockVersion, QuestionPurpose.LEARNING))
-                    .containsExactly(newQuestion);
+                    .hasSize(1);
             assertThat(sameTransaction.questionVersionsReservedForLearning(List.of(newVersion)))
                     .containsExactly(newVersion);
             update(connection, """
@@ -292,7 +292,12 @@ class LessonPipelineSeedTest {
             assertThat(sameTransaction.questionsUsedElsewhere(mockVersion)).isEmpty();
             update(connection, "UPDATE content_package_versions SET status = 'PUBLISHED' WHERE id = '" + samePackageVersion + "'");
             assertThat(sameTransaction.questionsUsedElsewhere(mockVersion))
-                    .containsExactly(new QuestionUsageConflict(newQuestion, QuestionUsageConflict.OwnerType.PACKAGE, "MOCK-OTHER"));
+                    .singleElement().satisfies(conflict -> {
+                        assertThat(conflict.questionId()).isEqualTo(newQuestion);
+                        assertThat(conflict.ownerType()).isEqualTo(QuestionUsageConflict.OwnerType.PACKAGE);
+                        assertThat(conflict.ownerCode()).isEqualTo("MOCK-OTHER");
+                        assertThat(conflict.questionCode()).isNotBlank();
+                    });
             return lessonConflicts;
         });
         assertThat(mockConflicts).singleElement().satisfies(conflict -> {

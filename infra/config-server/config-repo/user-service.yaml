@@ -4,6 +4,8 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD}
+      timeout: ${USER_REDIS_TIMEOUT:500ms}
+      connect-timeout: ${USER_REDIS_CONNECT_TIMEOUT:500ms}
   datasource:
     url: ${USER_DB_URL:jdbc:postgresql://localhost:5440/user_db}
     username: ${USER_DB_USERNAME:postgres}
@@ -55,6 +57,9 @@ app:
   user:
     avatar:
       bucket: ${USER_AVATAR_BUCKET:avatars}
+    examiner:
+      # New submissions one examiner takes a day, the same for every examiner. No role can change it.
+      daily-limit: ${USER_EXAMINER_DAILY_LIMIT:30}
   auth:
     password:
       min-length: ${APP_AUTH_PASSWORD_MIN_LENGTH:8}

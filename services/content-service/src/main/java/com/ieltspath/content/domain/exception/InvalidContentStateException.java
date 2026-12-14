@@ -24,6 +24,11 @@ public class InvalidContentStateException extends ContentDomainException {
         return new InvalidContentStateException(CODE_LOCKED, "Mã được tạo tự động và không thể chỉnh sửa.");
     }
 
+    public static InvalidContentStateException emptyPracticeSet() {
+        return new InvalidContentStateException("EMPTY_PRACTICE_SET",
+                "Bộ luyện tập cần có ít nhất một câu hỏi trước khi xuất bản.");
+    }
+
     /** The stable code the client can act on, or null when the message is all there is. */
     public String getCode() {
         return code;

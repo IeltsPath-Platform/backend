@@ -18,8 +18,16 @@ import java.util.UUID;
 public record HumanReviewCompletedV1(UUID eventId, String eventType, Instant occurredAt, UUID learnerId,
                                      UUID reviewSubmissionId, UUID sourceSubmissionId, List<Criterion> criteria,
                                      List<ErrorCodeCount> errorCodes,
-                                     @JsonInclude(JsonInclude.Include.NON_NULL) List<ChecklistItem> checklist) {
+                                     @JsonInclude(JsonInclude.Include.NON_NULL) List<ChecklistItem> checklist,
+                                     @JsonInclude(JsonInclude.Include.NON_NULL) List<ChecklistItem> taskPoints) {
     public static final String EVENT_TYPE = "assessment.human-review-completed.v1";
+
+    public HumanReviewCompletedV1(UUID eventId, String eventType, Instant occurredAt, UUID learnerId,
+                                  UUID reviewSubmissionId, UUID sourceSubmissionId, List<Criterion> criteria,
+                                  List<ErrorCodeCount> errorCodes, List<ChecklistItem> checklist) {
+        this(eventId, eventType, occurredAt, learnerId, reviewSubmissionId, sourceSubmissionId, criteria, errorCodes,
+                checklist, null);
+    }
 
     /** The event of a review that has no checklist: the field is left out of the payload. */
     public HumanReviewCompletedV1(UUID eventId, String eventType, Instant occurredAt, UUID learnerId,

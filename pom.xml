@@ -22,6 +22,7 @@
     </properties>
 
     <modules>
+        <module>shared/common-search</module>
         <module>shared/common-events</module>
         <module>shared/common-security</module>
         <module>shared/common-storage</module>

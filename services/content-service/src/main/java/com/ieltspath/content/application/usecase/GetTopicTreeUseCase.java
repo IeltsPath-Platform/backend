@@ -23,7 +23,14 @@ public class GetTopicTreeUseCase {
     }
 
     public List<TopicTreeResult> execute() {
-        List<Topic> allTopics = topicRepository.findAll();
+        return tree(topicRepository.findAll());
+    }
+
+    public List<TopicTreeResult> executeForLearner() {
+        return tree(topicRepository.findAllVisibleToLearners());
+    }
+
+    private List<TopicTreeResult> tree(List<Topic> allTopics) {
 
         Map<UUID, List<Topic>> childrenByParent = new HashMap<>();
         List<Topic> roots = new ArrayList<>();

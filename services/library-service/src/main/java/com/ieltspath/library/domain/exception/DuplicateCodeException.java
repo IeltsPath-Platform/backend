@@ -2,6 +2,6 @@ package com.ieltspath.library.domain.exception;
 
 public class DuplicateCodeException extends ContentDomainException {
     public DuplicateCodeException(String entityName, String code) {
-        super(entityName + " with code '" + code + "' already exists");
+        super("Dữ liệu đã tồn tại với mã '" + code + "'");
     }
 }

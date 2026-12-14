@@ -158,7 +158,7 @@ The following is the L1-B5 portion of L1. The full response also contains L1's t
 
 Request: `{requestId, answers:[{questionVersionId, answer, durationMs?}]}`. `requestId` is a UUID; one answer for **every** question in the block is required (`422` if missing/duplicate/foreign). Reuse of a request id for the same user, lesson, and block returns the saved response; reuse in a different scope is `409 REQUEST_CONFLICT`. Reattempts submit the whole same block with a new request id. The pass threshold is at least 70% of possible score; for L1-B5's three one-point questions, 2/3 fails and 3/3 passes. Only the **first submission** for a user and block contributes mastery evidence, whether it passed or failed. Later attempts can complete the block but never add evidence. If the block completes the lesson, mark the lesson complete in the same PostgreSQL transaction, serialized by a transaction-scoped advisory lock for the user. Lesson completion does not create a review.
 
-Every result carries `hint`. On failure, it is `{questionVersionId, correct, hint}`: apply the GET policy to the union of previously wrong questions and this submission's wrong answers, including previously wrong questions now answered correctly. On passing, it is `{questionVersionId, correct, correctAnswer, explanation, hint:null}`. A block that passed earlier keeps hints null even if a later attempt fails. Replaying a `requestId` returns its original saved response, including hints, even after passing or Content edits. Hint history uses one extra query per GET or new submission; replay needs no Content read or hint query. Mastery evidence and the formula do not change, and no `hints_used` is recorded.
+Every result carries `hint` and, passed or not, `correctAnswer` and `explanation` (2026-12-13; SRS UC Answer Lesson Exercises step 5): `{questionVersionId, correct, correctAnswer, explanation, hint}`. On failure, `hint` applies the GET policy to the union of previously wrong questions and this submission's wrong answers, including previously wrong questions now answered correctly; on passing it is null. A response saved before 2026-12-13 for a failed block replays in its old `{questionVersionId, correct, hint}` shape. A block that passed earlier keeps hints null even if a later attempt fails. Replaying a `requestId` returns its original saved response, including hints, even after passing or Content edits. Hint history uses one extra query per GET or new submission; replay needs no Content read or hint query. Mastery evidence and the formula do not change, and no `hints_used` is recorded.
 
 ```json
 {"requestId":"20000000-0000-4000-8000-000000000801","answers":[{"questionVersionId":"20000000-0000-4000-8000-000000000001","answer":"A"},{"questionVersionId":"20000000-0000-4000-8000-000000000011","answer":"B"},{"questionVersionId":"20000000-0000-4000-8000-000000000012","answer":"critics"}]}
@@ -200,7 +200,7 @@ opens that answer (see [speaking-practice-grading-v1](speaking-practice-grading-
 
 `POST /practice-attempts/{id}/submissions` takes `{requestId, answers:[{questionVersionId, answer}]}` with exactly one answer per question. It returns `{attemptId, correct, total, percent, passed, countedAsEvidence, results, transcript?, reviewsCreated}`; each result contains `questionVersionId`, `correct`, `correctAnswer`, `explanation`, and `hint:null`. A Listening transcript appears after submission. A repeated `requestId` returns the saved result; another request for a submitted attempt returns `409 ATTEMPT_ALREADY_SUBMITTED`. Passing is at least 70%. Only the first submission of an unrevealed package writes `practice_set` evidence and can give `FIRST_SUBMISSION`; subsequent practice of that package, including after a submitted review set, is graded and revealed but writes no evidence or review. `reviewsCreated` is a list of `{reviewId, knowledgePointId, stage, blocking}`. A knowledge point is weak in a counted submission below 70% when it has at least 2 wrong answers in that set and its own share is under 70%. A weak point with no pending review and an unrevealed eligible set gets a suggested `PRACTICE` review, listed with `blocking: false`; the next lesson stays open. A point that is weak again in another counted set while its suggestion (or an `ERROR_PATTERN` review) is still pending has that review promoted to blocking, listed with `blocking: true`. A point with any other pending optional review (for example one picked from the basket) gets no new review. Lesson completion itself creates no review.
 
-Practice clearance is one-way: after the lesson completes, it passes with the first applicable reason in this order: counted first practice submission at 70% or above; at least one practice-triggered review of the skill (or of the lesson, for sets without skills) with none still pending, where completed and skipped reviews both count as finished; all currently published lesson packages submitted in practice or review with no pending practice review; or no practice packages. After those reasons, a counted failed attempt clears the Practice with `ATTEMPT_NOT_BLOCKED` when no blocking pending review of the skill (or of the lesson, for sets without skills) exists. This reason is derived on every read and never stored: a blocking review that appears later returns the lesson to `REQUIRED`, and once that review is finished the reason becomes `REVIEW_FINISHED`. The first passing reason is stored and later content changes do not revoke it. Reads calculate status without writing a pass row. A blocking pending same-skill review (or legacy null-skill review) blocks practice; `REVIEW_REQUIRED` remains HTTP 403. An incomplete lesson gives `409 PRACTICE_LOCKED` on start.
+Practice clearance is one-way: after the lesson completes, it passes with the first applicable reason in this order: no practice packages (`NO_PRACTICE`); a practice submission of the skill at 70% or above, the counted first one or a later retry (`FIRST_SUBMISSION`); or at least one practice-triggered review of the skill (or of the lesson, for sets without skills) with none still pending, where completed and skipped reviews both count as finished (`REVIEW_FINISHED`). A submission below 70% never clears the Practice, even when every published set has been tried (SRS DR-21, 2026-12-13): the learner retries a set or finishes the review it raised. `ALL_SETS_ATTEMPTED` is no longer derived and `ATTEMPT_NOT_BLOCKED` was removed; passes stored with `ALL_SETS_ATTEMPTED` before stay passed. The first passing reason is stored and later content changes do not revoke it. Reads calculate status without writing a pass row. A blocking pending same-skill review (or legacy null-skill review) blocks practice; `REVIEW_REQUIRED` remains HTTP 403. An incomplete lesson gives `409 PRACTICE_LOCKED` on start.
 
 ### `GET /reviews`
 
@@ -302,11 +302,18 @@ reviews send `minQuestions = 1` and `shortWritingOnly = true` (see
   of error traps are unchanged.
 - A review a learner starts from the review basket for a Writing point that has no review yet still uses multiple-choice
   sets; only reviews raised by an essay (`WRITING_CRITERION`) are written.
-- **Multiple choice on a Writing point writes no mastery.** An objective answer on a point of skill `WRITING` (lesson
-  exercise, Practice, review set, free practice, diagnostic probe, topic or course test) writes no `kp_evidence` row and
-  changes no mastery profile; its answer is still logged as a question event. An error-trap child point is exempt, so its
-  evidence and `ERROR_PATTERN` reviews work as before. Writing mastery comes only from written essays
-  ([lesson-writing-v1](lesson-writing-v1.md)).
+- **Objective Writing evidence depends on its source (2026-12-10).** Correct and incorrect multiple-choice and fill-in
+  answers on a `WRITING` point write `kp_evidence` and update mastery in free practice, Practice, review sets (including
+  the basket), diagnostic probes and assessment results that already qualify for mastery. Placement and free
+  `OFFICIAL_PRACTICE` results without a course milestone keep their existing exclusions. Only objective answers in
+  **lesson exercise blocks** (`lesson_exercise`) still write no evidence for parent Writing points; they remain graded
+  and logged. An error-trap child point is exempt, so its evidence and `ERROR_PATTERN` reviews work as before.
+  Wrong objective Writing answers do not create ordinary reviews. Diagnostic opening and traversal are unchanged.
+  Essays, first-successful-prompt counting and short Writing criterion reviews keep their existing rules
+  ([lesson-writing-v1](lesson-writing-v1.md)). No old evidence is backfilled and no bulk rebuild is triggered.
+  Under MP-1.0 the configured weights are 1.0 for assessment/review/probe and 0.6 for practice; the cap of three practice
+  answers in a window of eight does not apply to assessment, review or probe evidence. Writing `estimatedBand` may rise
+  from objective evidence; no separate Writing cap is added.
 
 ### `GET /review-basket/summary`
 
@@ -414,6 +421,8 @@ Request: `{reviewSetId, requestId, answers}` with the same answer array shape as
 
 Only blocking pending reviews of the topic's skill or a legacy null skill block assignment. A topic with `hasTopicTest=false` returns `409 NO_TOPIC_TEST` and passes when all its published lessons are completed.
 
+An unconsumed assignment whose version is no longer offered moves to the currently published version of the same package, or to another published package when its own is gone, and keeps its `assignmentId` (changed 2026-12-13); an attempt started on an earlier version of the same assignment still consumes it. With nothing published the call returns `409 TEST_UNAVAILABLE` and keeps the assignment. The course test assignment follows the same rule.
+
 Requires the topic to be `IN_PROGRESS`, all lessons completed, all lessons practice-cleared, and no pending review of its skill or a legacy null skill. A pending review returns `403 REVIEW_REQUIRED` first; incomplete practice returns `409 PRACTICE_REQUIRED` with `lessonIds`; other locked conditions return `403 TEST_LOCKED`. Empty body. Repeated POSTs return the same unconsumed assignment. After consumption, choose a `packageId` not yet used by this learner/topic; when exhausted, reuse the least recently consumed package with its currently PUBLISHED version. With no available code, return `409 TEST_UNAVAILABLE`. Assignment alone does not submit an assessment or pass the topic.
 
 For `DEMO_READING` the first assignment can be seed code `X1`:
@@ -441,7 +450,7 @@ for hearts, so a learner with no hearts can still clear a blocking review.
 
 ## Error body and review rule
 
-New learning-gate errors use `{ "detail": string, "code": string, "reviews"?: array, "lessonIds"?: array }`. `reviews` is present only for `REVIEW_REQUIRED`, with each entry `{reviewId, lessonId, knowledgePointId, skill?}`; a legacy null skill is omitted. `lessonIds` is present for `PRACTICE_REQUIRED`. Do not return an answer, prompt, or token in an error. Ordinary malformed requests use HTTP 422; dependency errors retain HTTP 502/503. Examples for each new code:
+Learning-gate errors use `{ "message": string, "detail": string, "code": string, "reviews"?: array, "lessonIds"?: array }`. `message` and `detail` contain identical Vietnamese text; `detail` remains for existing clients. `reviews` is present only for `REVIEW_REQUIRED`, with each entry `{reviewId, lessonId, knowledgePointId, skill?}`; a legacy null skill is omitted. `lessonIds` is present for `PRACTICE_REQUIRED`. Do not return an answer, prompt, or token in an error. Ordinary malformed requests use HTTP 422, including a missing `scope` on submission history; dependency errors retain HTTP 502/503. The abbreviated examples below describe the error conditions; live responses include both Vietnamese text fields.
 
 | HTTP | Code | JSON example |
 | --- | --- | --- |
@@ -474,7 +483,8 @@ Practice-triggered review insertion uses the attempt's own score, not mastery: t
 
 **Implemented 2026-10-01** as described below. Errors use Assessment's `ErrorResponse`
 (`timestamp,status,error,message,path,details`) plus a `code` key on these cases: `409 ATTEMPT_EXPIRED` (submit at or
-after `expiresAt`; the attempt is left `EXPIRED`), `422 PACKAGE_NOT_ATTEMPTABLE` (`PRACTICE_SET`, `LESSON`, or a version
+after `expiresAt`; the attempt is left `EXPIRED`. A practice test, `OFFICIAL_PRACTICE`, is the exception: a late submit
+grades the answers saved in time and records `submittedAt = expiresAt`), `422 PACKAGE_NOT_ATTEMPTABLE` (`PRACTICE_SET`, `LESSON`, or a version
 with an empty section), `503 CONTENT_UNAVAILABLE` (Content failed or returned an unusable version). An unknown or
 unpublished `packageVersionId` is `404`; a result not yet `COMPLETED` is `404` on `GET /attempts/{attemptId}/result`.
 `knowledgeSnapshot` is `[{knowledgePointId, weight}]`. A stored `answer` that is not a JSON string scores zero.

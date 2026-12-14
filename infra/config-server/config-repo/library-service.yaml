@@ -113,7 +113,6 @@ springdoc:
     - /api/learning-support/decks/**
     - /api/learning-support/notes/**
     - /api/learning-support/video-progress/**
-    - /api/learning-support/saved-segments/**
     - /api/learning-support/video-dictation/**
 
 management:

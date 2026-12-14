@@ -47,6 +47,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @ExtendWith(MockitoExtension.class)
 class TopicControllerTest {
+    @Mock
+    private com.ieltspath.commonsecurity.currentuser.CurrentUserProvider currentUser;
+
+    @BeforeEach
+    void authorRole() {
+        org.mockito.Mockito.lenient().when(currentUser.requireRoles()).thenReturn(java.util.Set.of("CONTENT_AUTHOR"));
+    }
     @Test
     void passesDescriptionThroughTopicCreateUpdateAndReadResponses() throws Exception {
         UUID id = UUID.randomUUID();

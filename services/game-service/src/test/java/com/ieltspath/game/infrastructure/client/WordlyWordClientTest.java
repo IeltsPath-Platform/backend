@@ -59,6 +59,31 @@ class WordlyWordClientTest {
         }
     }
 
+    @Test
+    void asksLibraryForALengthOnlyWhenTheGameHasOne() throws IOException {
+        var queries = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/internal/game-content/wordly/filters", exchange -> {
+            queries.add(String.valueOf(exchange.getRequestURI().getQuery()));
+            byte[] bytes = "{\"topics\":[],\"availability\":[{\"cefrLevel\":null,\"topicId\":null,\"words\":5}]}"
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (var output = exchange.getResponseBody()) {
+                output.write(bytes);
+            }
+        });
+        server.start();
+        authenticate();
+        try {
+            assertThat(client(server).filters(3, 7).availability()).hasSize(1);
+            client(server).filters();
+            assertThat(queries).containsExactly("minLength=3&maxLength=7", "null");
+        } finally {
+            server.stop(0);
+        }
+    }
+
     private static WordlyWordClient client(HttpServer server) {
         return new WordlyWordClient(RestClient.builder(),
                 "http://127.0.0.1:" + server.getAddress().getPort(),

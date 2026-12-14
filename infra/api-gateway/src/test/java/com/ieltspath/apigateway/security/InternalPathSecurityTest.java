@@ -154,6 +154,15 @@ class InternalPathSecurityTest {
                 .jsonPath("$.services[0].serviceId").isEqualTo("API-GATEWAY");
     }
 
+    @Test
+    void cursorMonitoringEndpointsRequireAdministrator() {
+        for (String endpoint : List.of("/api/admin/system/services/search", "/api/admin/system/dead-letter-queues/search")) {
+            client.get().uri(endpoint).exchange().expectStatus().isUnauthorized();
+            client.get().uri(endpoint).headers(headers -> headers.setBearerAuth(token("EXAMINER")))
+                    .exchange().expectStatus().isForbidden();
+        }
+    }
+
     private String token(String role) {
         try {
             var claims = new JWTClaimsSet.Builder()

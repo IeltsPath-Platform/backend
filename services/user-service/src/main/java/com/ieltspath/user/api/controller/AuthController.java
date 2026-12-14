@@ -111,7 +111,7 @@ public class AuthController {
                 tokens.accessTokenExpiresInSeconds(),
                 tokens.refreshTokenExpiresInSeconds()
         );
-        return tokenResponse(tokens, "Login successful");
+        return tokenResponse(tokens, "Đăng nhập thành công");
     }
 
     @PostMapping("/google")
@@ -125,7 +125,7 @@ public class AuthController {
         AuthTokenResult tokens = result.tokens();
         authCookieService.addAuthCookies(response, tokens.accessToken(), tokens.refreshToken(),
                 tokens.accessTokenExpiresInSeconds(), tokens.refreshTokenExpiresInSeconds());
-        return tokenResponse(tokens, "Login successful");
+        return tokenResponse(tokens, "Đăng nhập thành công");
     }
 
     @PostMapping("/refresh")
@@ -146,7 +146,7 @@ public class AuthController {
                 tokens.accessTokenExpiresInSeconds(),
                 tokens.refreshTokenExpiresInSeconds()
         );
-        return tokenResponse(tokens, "Token refreshed");
+        return tokenResponse(tokens, "Đã làm mới phiên đăng nhập");
     }
 
     @PostMapping("/logout")
@@ -160,7 +160,7 @@ public class AuthController {
                 : (request == null ? null : request.refreshToken());
         logoutUseCase.execute(token);
         authCookieService.clearCookies(response);
-        return new MessageResponse("Logout successful");
+        return new MessageResponse("Đăng xuất thành công");
     }
 
     @GetMapping("/me")

@@ -6,6 +6,7 @@ public final class AssessmentMessaging {
     public static final String COMPLETED_ROUTING_KEY = "assessment.completed.v2";
     /** The chosen examiner did not grade in time; consumed by Notification. */
     public static final String GRADING_OVERDUE_ROUTING_KEY = GradingOverdueV1.EVENT_TYPE;
+    public static final String GRADING_POOL_WAITING_ROUTING_KEY = GradingPoolWaitingV1.EVENT_TYPE;
     /** A review nobody graded was closed; consumed by Notification (notice) and Access (refund). */
     public static final String GRADING_EXPIRY_ROUTING_KEY = GradingExpiryV1.EVENT_TYPE;
     /** A job the examiner was chosen for will be late soon; consumed by Notification. */

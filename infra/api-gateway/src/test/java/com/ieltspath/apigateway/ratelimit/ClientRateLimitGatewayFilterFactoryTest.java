@@ -51,6 +51,7 @@ class ClientRateLimitGatewayFilterFactoryTest {
     @BeforeEach
     void setUp() {
         limiter = mock(RedisRateLimiter.class);
+        when(limiter.getRemainingHeader()).thenReturn("X-RateLimit-Remaining");
         keys = mock(ClientKeyResolver.class);
         properties = new RateLimitProperties(false, List.of(), Map.of(
                 "auth", new RateLimitProperties.Tier(1, 5),
@@ -73,6 +74,8 @@ class ClientRateLimitGatewayFilterFactoryTest {
         assertThat(exchange.getResponse().getHeaders().getFirst("Retry-After")).isEqualTo("1");
         assertThat(meters.counter("rate_limit_rejected_total", "route", "auth-login", "tier", "auth").count())
                 .isEqualTo(1);
+        assertThat(meters.counter("rate_limit_backend_errors_total", "route", "auth-login", "tier", "auth").count())
+                .isZero();
     }
 
     @Test
@@ -138,12 +141,27 @@ class ClientRateLimitGatewayFilterFactoryTest {
     void letsRequestsThroughWhenRedisIsDown() {
         when(keys.resolve(org.mockito.ArgumentMatchers.any())).thenReturn(Mono.just("ip:203.0.113.9"));
         // RedisRateLimiter returns an allowed response when its Redis script errors.
-        when(limiter.isAllowed(anyString(), anyString())).thenReturn(Mono.just(new RedisRateLimiter.Response(true, Map.of())));
+        when(limiter.isAllowed(anyString(), anyString())).thenReturn(Mono.just(
+                new RedisRateLimiter.Response(true, Map.of("X-RateLimit-Remaining", "-1"))));
         MockServerWebExchange exchange = exchange("read-api", "/api/learning/topics");
 
         filter("default").filter(exchange, ignored -> Mono.empty()).block();
 
         assertThat(exchange.getResponse().getStatusCode()).isNull();
+        assertThat(meters.counter("rate_limit_backend_errors_total", "route", "read-api", "tier", "default").count())
+                .isEqualTo(1);
+    }
+
+    @Test
+    void anAllowedResponseWithoutRateLimitHeadersIsNotMistakenForABackendFailure() {
+        when(keys.resolve(org.mockito.ArgumentMatchers.any())).thenReturn(Mono.just("ip:203.0.113.9"));
+        when(limiter.isAllowed(anyString(), anyString()))
+                .thenReturn(Mono.just(new RedisRateLimiter.Response(true, Map.of())));
+
+        filter("default").filter(exchange("read-api", "/api/learning/topics"), ignored -> Mono.empty()).block();
+
+        assertThat(meters.counter("rate_limit_backend_errors_total", "route", "read-api", "tier", "default").count())
+                .isZero();
     }
 
     private GatewayFilter filter(String tier) {

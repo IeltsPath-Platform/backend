@@ -107,7 +107,8 @@ class ConcurrentSubscriptionGrantIntegrationTest {
 
         assertEquals(1, jdbc.queryForObject(
                 "SELECT count(*) FROM subscriptions WHERE user_id = ?", Integer.class, userId));
-        assertEquals(ACTIVATIONS, jdbc.queryForObject(
+        // Every key grants the same daily allowance of 1; stacking keys lengthens the subscription only.
+        assertEquals(1, jdbc.queryForObject(
                 "SELECT human_grading_credits_total FROM subscriptions WHERE user_id = ? AND status = 'ACTIVE'",
                 Integer.class, userId));
         assertEquals(ACTIVATIONS, notices(userId));

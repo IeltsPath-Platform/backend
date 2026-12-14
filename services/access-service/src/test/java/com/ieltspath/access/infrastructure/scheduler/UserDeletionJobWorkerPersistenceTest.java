@@ -11,6 +11,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -34,7 +35,7 @@ class UserDeletionJobWorkerPersistenceTest {
     @Autowired JdbcTemplate jdbc;
 
     @Test
-    void closesTheAccessOfADeletedUser() {
+    void closesTheAccessOfADeletedUser() throws InterruptedException {
         UUID userId = UUID.randomUUID();
         UUID eventId = UUID.randomUUID();
         jdbc.update("INSERT INTO subscriptions (id, user_id, plan_id, status, starts_at, ends_at, source_type) "
@@ -46,12 +47,25 @@ class UserDeletionJobWorkerPersistenceTest {
         jdbc.update("INSERT INTO user_deletion_jobs (event_id, user_id) VALUES (?, ?)", eventId, userId);
 
         worker.processPending();
+        awaitJobDone(eventId);
 
         assertThat(value("SELECT status FROM user_deletion_jobs WHERE event_id = ?", eventId)).isEqualTo("DONE");
         assertThat(value("SELECT status FROM subscriptions WHERE user_id = ?", userId)).isEqualTo("CANCELLED");
         assertThat(value("SELECT balance::text FROM point_wallets WHERE user_id = ?", userId)).isEqualTo("0");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM user_email_verification_state WHERE user_id = ?",
                 Integer.class, userId)).isZero();
+    }
+
+    /**
+     * The scheduled run that starts with the application can claim the job at the same moment as the call above.
+     * That run then finishes the job on its own thread, so wait for it instead of reading the status at once.
+     */
+    private void awaitJobDone(UUID eventId) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (!"DONE".equals(value("SELECT status FROM user_deletion_jobs WHERE event_id = ?", eventId))
+                && System.nanoTime() < deadline) {
+            Thread.sleep(50);
+        }
     }
 
     private String value(String query, UUID id) {

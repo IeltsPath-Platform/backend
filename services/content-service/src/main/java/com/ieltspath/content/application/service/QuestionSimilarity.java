@@ -8,7 +8,13 @@ import java.util.stream.Collectors;
 
 public final class QuestionSimilarity {
     private static final Set<String> FUNCTION_WORDS = Set.of("a", "an", "the", "of", "is", "are", "was", "were", "to", "in", "on", "at", "for", "and", "or", "what", "which", "how");
+    /** At or above this share of words two stems of one knowledge point count as the same question. */
+    private static final double NEAR_DUPLICATE = 0.78;
     private QuestionSimilarity() {}
+    /** Whether {@code stem} repeats one of {@code others}. Generation, editing and approval hold the same line. */
+    public static boolean nearDuplicate(String stem, java.util.Collection<String> others) {
+        return others.stream().anyMatch(other -> jaccard(stem, other) >= NEAR_DUPLICATE);
+    }
     public static double jaccard(String left, String right) {
         Set<String> a = words(left), b = words(right);
         if (a.isEmpty() || b.isEmpty()) return 0;

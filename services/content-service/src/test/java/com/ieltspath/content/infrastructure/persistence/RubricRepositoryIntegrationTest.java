@@ -229,6 +229,25 @@ class RubricRepositoryIntegrationTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("một mô tả cho mỗi mức band");
     }
 
+    @Test
+    void activationAcceptsAWritingRubricThatAlsoDescribesBandsBelowFour() {
+        Rubric base = draft("LOW_BANDS", "TASK_2", 1, "Source", "Full");
+        List<Rubric.Criterion> withLowBands = base.criteria().stream().map(criterion -> {
+            var bands = new java.util.ArrayList<>(criterion.bandDescriptors());
+            List.of(0.0, 1.0, 3.5).forEach(band -> bands.add(new Rubric.BandDescriptor(band, "Low")));
+            return new Rubric.Criterion(criterion.code(), criterion.name(), criterion.description(),
+                    criterion.sortOrder(), bands);
+        }).toList();
+        Rubric draft = new Rubric(base.code(), base.task(), base.version(), base.sourceNote(), "DRAFT",
+                withLowBands, List.of());
+        transactions.execute(status -> rubrics.create(draft));
+
+        Rubric activated = transactions.execute(status -> rubrics.activate(draft.code(), 1));
+
+        assertThat(activated.status()).isEqualTo("ACTIVE");
+        assertThat(activated.criteria()).allSatisfy(criterion -> assertThat(criterion.bandDescriptors()).hasSize(14));
+    }
+
     private static Rubric draft(String code, String task, int version, String sourceNote, String descriptor) {
         List<Rubric.Criterion> criteria = List.of(
                 criterion("TR", 1, descriptor), criterion("CC", 2, descriptor),

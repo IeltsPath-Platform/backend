@@ -29,6 +29,25 @@ public class AssessmentCompletedEventFactory {
                                         List<AttemptItemKnowledgePoint> snapshot,
                                         List<ItemResultKnowledgeJudgment> judgments,
                                         List<ErrorAnalysisItem> errors) {
+        return create(eventId, occurredAt, attempt, result, items, itemResults, snapshot, judgments, errors, Set.of());
+    }
+
+    public AssessmentCompletedV2 create(UUID eventId, Instant occurredAt, AssessmentAttempt attempt,
+                                        AssessmentResult result, List<AttemptItem> items, List<ItemResult> itemResults,
+                                        List<AttemptItemKnowledgePoint> snapshot, List<ItemResultKnowledgeJudgment> judgments,
+                                        List<ErrorAnalysisItem> errors, Set<UUID> pendingItems) {
+        return create(eventId, occurredAt, attempt, result, items, itemResults, snapshot, judgments, errors, pendingItems,
+                false);
+    }
+
+    /**
+     * @param awaitingExaminer only for a placement test: an examiner still grades one of its skills, so the version is
+     *                         partial and a later one completes it
+     */
+    public AssessmentCompletedV2 create(UUID eventId, Instant occurredAt, AssessmentAttempt attempt,
+                                        AssessmentResult result, List<AttemptItem> items, List<ItemResult> itemResults,
+                                        List<AttemptItemKnowledgePoint> snapshot, List<ItemResultKnowledgeJudgment> judgments,
+                                        List<ErrorAnalysisItem> errors, Set<UUID> pendingItems, boolean awaitingExaminer) {
         Map<UUID, ItemResult> resultByItem = itemResults.stream()
                 .collect(Collectors.toMap(ItemResult::attemptItemId, value -> value));
         Map<UUID, List<AttemptItemKnowledgePoint>> snapshotByItem = snapshot.stream()
@@ -53,6 +72,7 @@ public class AssessmentCompletedEventFactory {
         for (AttemptItem item : items) {
             ItemResult graded = resultByItem.get(item.id());
             if (graded == null) {
+                if (result.partial() && pendingItems.contains(item.id())) continue;
                 throw new IllegalStateException("Every assessment item must be graded before it is announced");
             }
             List<AssessmentCompletedV2.KnowledgePointMapping> mappings = snapshotByItem
@@ -73,8 +93,11 @@ public class AssessmentCompletedEventFactory {
                 null, attempt.getPackageVersionId(), attempt.getId(), result.id(), result.resultVersion(),
                 attempt.getAttemptType().name(), result.status(), result.completedAt(), decimal(result.overallBand()),
                 List.copyOf(eventItems),
-                // Only a mock exam acts on it (Learning gives the fee back); other types keep the former payload.
-                result.partial() && attempt.getAttemptType() == AttemptType.MOCK ? Boolean.TRUE : null));
+                (attempt.getAttemptType() == AttemptType.MOCK ? result.refundable()
+                        : attempt.getAttemptType() == AttemptType.PLACEMENT ? awaitingExaminer
+                        : result.partial() && Set.of(AttemptType.TOPIC_GATE, AttemptType.OFFICIAL_PRACTICE)
+                        .contains(attempt.getAttemptType())) ? Boolean.TRUE : null,
+                attempt.getSubmittedAt()));
     }
 
     public String toJson(AssessmentCompletedV2 event) {

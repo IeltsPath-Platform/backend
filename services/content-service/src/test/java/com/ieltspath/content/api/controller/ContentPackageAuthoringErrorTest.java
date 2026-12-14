@@ -242,16 +242,6 @@ class ContentPackageAuthoringErrorTest {
     }
 
     @Test
-    void otherTypesCannotBeArchived() throws Exception {
-        when(packageVisibility.archive(any()))
-                .thenThrow(new com.ieltspath.content.domain.exception.PackageArchiveNotSupportedException());
-
-        mockMvc.perform(post("/api/content/admin/packages/{id}/archive", UUID.randomUUID()))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.details.code").value("PACKAGE_ARCHIVE_NOT_SUPPORTED"));
-    }
-
-    @Test
     void secondDraftReturnsConflictWithItsCode() throws Exception {
         when(createDraft.execute(any(), any())).thenThrow(new DraftVersionExistsException());
 

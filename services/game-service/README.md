@@ -39,7 +39,7 @@ unique per player. Player totals reuse `game_match_players` (lives, score, round
 ## Word filter (V11)
 
 `V11__add_room_word_filter.sql` adds `cefr_level` and `topic_id` to `game_rooms`; both games share them and null means any.
-Library filters before it picks a word's meaning, and reports the counts behind `GET /api/games/word-filters`.
+Library filters before it picks a word's meaning, and reports the counts behind `GET /api/games/word-filters`. With `gameType=WORDLY` it counts only words of 3–7 letters, the length of a Wordly answer.
 
 ## Rocket solo play
 

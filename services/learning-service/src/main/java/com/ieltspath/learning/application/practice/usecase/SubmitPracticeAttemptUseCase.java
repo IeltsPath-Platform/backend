@@ -208,6 +208,7 @@ public class SubmitPracticeAttemptUseCase {
         var version = reads.get(RemoteReads.key("packageVersion", attempt.packageVersionId()),
                 () -> content.getPackageVersion(attempt.packageVersionId()));
         Map<UUID, GradedEssay> essaysByQuestion = answerSources.gradedEssays(userId, attempt, version);
+        Set<UUID> examinerAppliedPoints = answerSources.examinerAppliedQuestionPoints(essaysByQuestion);
         Map<UUID, Boolean> essayPassed = new HashMap<>();
         essaysByQuestion.forEach((question, essay) -> essayPassed.put(question, essay.passed()));
         Map<UUID, SpeakingSubmission> recordedByQuestion = answerSources.gradedRecordings(userId, attempt, version);
@@ -239,7 +240,7 @@ public class SubmitPracticeAttemptUseCase {
         Map<String, com.ieltspath.learning.application.review.service.ErrorTypeTexts.Text> errorTexts =
                 errorTrapEvidence.knownErrorTexts(feedbackCodes);
         Map<LearningSkill, List<PracticeReviewRule.ItemOutcome>> outcomesBySkill = new EnumMap<>(LearningSkill.class);
-        // Multiple-choice and fill-in answers on a Writing point are practice only: no evidence and no ordinary review.
+        // Objective Writing answers contribute mastery evidence but cannot raise ordinary reviews.
         // The catalog is read once for the whole set.
         var objectiveScope = writingFilter.scope(graded.items().stream().filter(item -> !ItemGrading.isOpenAnswer(item))
                 .flatMap(item -> item.knowledgePointMappings().stream()).map(mapping -> mapping.knowledgePointId()).toList());
@@ -270,15 +271,14 @@ public class SubmitPracticeAttemptUseCase {
             Set<UUID> spokenTraps = Set.of();
             String errorCode = graded.errorCodes().get(index);
             if (essayGrade != null && essayGrade.byExaminer()) {
-                // The examiner's criterion evidence and reviews were written when the examiner graded the essay. Here only the
-                // question's own points count, on the examiner's pass, and only while this essay is the one that counts for
-                // its prompt. A short answer's points were all judged by the examiner's checklist, so the set adds none.
-                if (counted && !essay.prompt().shortPrompt() && countsForPrompt(userId, item, essay)) {
+                // New examiner outcomes already wrote the question points. Legacy long outcomes still need the
+                // question's points here, on the overall pass. A short checklist already judged all its points.
+                if (counted && !examinerAppliedPoints.contains(essay.id()) && !essay.prompt().shortPrompt()
+                        && countsForPrompt(userId, item, essay)) {
                     for (UUID kp : kps) evidenceByKp.put(kp, grade.correct());
                 }
             } else if (recorded != null && recorded.isForExaminer()) {
-                // The examiner's criterion evidence, marked errors and reviews were written when the examiner graded the
-                // answer. Here only the question's own points count, on the examiner's pass.
+                // The examiner outcome already applied criteria, marked errors and reviews.
                 for (UUID kp : kps) evidenceByKp.put(kp, grade.correct());
             } else if (discredited) {
                 // The examiner found this AI score wrong: nothing from it reaches mastery or reviews.
@@ -295,7 +295,8 @@ public class SubmitPracticeAttemptUseCase {
                     // question's own points are left for the set to record.
                     boolean examined = answerSources.hasExaminerResult(essay.id());
                     essayOutcome.correctByKnowledgePoint().forEach((kp, correct) -> {
-                        if (!examined || !essayOutcome.criterionKnowledgePoints().contains(kp)) evidenceByKp.put(kp, correct);
+                        if (!examinerAppliedPoints.contains(essay.id())
+                                && (!examined || !essayOutcome.criterionKnowledgePoints().contains(kp))) evidenceByKp.put(kp, correct);
                     });
                     if (!examined) {
                         criterionOnly.addAll(essayOutcome.criterionKnowledgePoints());

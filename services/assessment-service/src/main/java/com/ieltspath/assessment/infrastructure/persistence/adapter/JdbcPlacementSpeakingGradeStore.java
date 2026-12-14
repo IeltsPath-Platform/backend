@@ -39,8 +39,8 @@ public class JdbcPlacementSpeakingGradeStore implements PlacementSpeakingGradeSt
                 SELECT DISTINCT ON (ai.id) ai.id AS item_id,
                        COALESCE((ase.section_snapshot->>'partNo')::integer, ase.sort_order + 1) AS part_no,
                        ai.sort_order + 1 AS question_no,
-                       COALESCE(ls.prompt_snapshot->>'stem', ai.question_snapshot->>'stem', ai.question_snapshot->>'prompt', '') AS question,
-                       ls.audio_reference AS object_key
+                       COALESCE(ai.question_snapshot->>'stem', ai.question_snapshot->>'prompt', '') AS question,
+                       ls.audio_reference AS object_key, ls.id AS submission_id
                 FROM attempt_sections ase
                 JOIN attempt_items ai ON ai.attempt_section_id = ase.id
                 JOIN learner_submissions ls ON ls.attempt_item_id = ai.id
@@ -51,7 +51,7 @@ public class JdbcPlacementSpeakingGradeStore implements PlacementSpeakingGradeSt
                   AND ls.audio_reference IS NOT NULL AND ls.text_payload IS NULL
                 ORDER BY ai.id, ls.submitted_at DESC, ls.id DESC
                 """, (rs, row) -> new RecordingItem(rs.getObject("item_id", UUID.class), rs.getInt("part_no"),
-                rs.getInt("question_no"), rs.getString("question"), rs.getString("object_key")), attemptId, userId);
+                rs.getInt("question_no"), rs.getString("question"), rs.getString("object_key"), rs.getObject("submission_id", UUID.class)), attemptId, userId);
     }
 
     @Override
@@ -109,17 +109,25 @@ public class JdbcPlacementSpeakingGradeStore implements PlacementSpeakingGradeSt
     }
 
     @Override
-    @Transactional(propagation = Propagation.MANDATORY)
-    public List<UUID> failExpired(Instant now, int limit) {
+    public List<UUID> expiredPending(Instant now, int limit) {
         return jdbc.query("""
+                SELECT attempt_id FROM placement_speaking_grades
+                WHERE status='PENDING' AND deadline_at <= ?
+                ORDER BY deadline_at LIMIT ?
+                """, (rs, row) -> rs.getObject(1, UUID.class), Timestamp.from(now), limit);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean failExpired(UUID attemptId, Instant now) {
+        return jdbc.update("""
                 WITH expired AS (
                     SELECT attempt_id FROM placement_speaking_grades
-                    WHERE status='PENDING' AND deadline_at <= ?
-                    ORDER BY deadline_at LIMIT ? FOR UPDATE SKIP LOCKED
+                    WHERE attempt_id=? AND status='PENDING' AND deadline_at <= ? FOR UPDATE SKIP LOCKED
                 )
                 UPDATE placement_speaking_grades g SET status='FAILED',failure_code='TIMEOUT',
                     completed_at=?,updated_at=CURRENT_TIMESTAMP FROM expired e
-                WHERE g.attempt_id=e.attempt_id RETURNING g.attempt_id
-                """, (rs, row) -> rs.getObject(1, UUID.class), Timestamp.from(now), limit, Timestamp.from(now));
+                WHERE g.attempt_id=e.attempt_id
+                """, attemptId, Timestamp.from(now), Timestamp.from(now)) == 1;
     }
 }

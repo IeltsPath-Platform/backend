@@ -106,12 +106,18 @@ IDs such as package, question and video references stay local logical references
 
 All assessment routes require an authenticated internal JWT. The authenticated subject is obtained from `CurrentUserProvider`; ownership is checked in the application layer.
 
+Starting any supported package tagged with `requiredFeatureKey` requires active Premium, including topic, course and
+placement tests. Assessment checks Access before the local creation transaction: no subscription returns `403`
+(`details.code = PREMIUM_REQUIRED`), an unavailable lookup returns `503` (`ENTITLEMENT_UNAVAILABLE`), and neither
+creates an attempt or content snapshot. Untagged packages do not need this check. Mock exams retain their separate
+start and eligibility flow. Existing attempt reads and progress retain their ownership and snapshot rules.
+
 | Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/api/assessments/attempts` | Create an attempt from a Content package version |
+| `POST` | `/api/assessments/attempts` | Create an attempt from a Content package version. An unfinished topic test, placement test (same package version, without taking another slot of the 24-hour limit), or practice run of the same parts and mode whose time has not run out, is returned instead |
 | `GET` | `/api/assessments/attempts/placement/current` | Caller's newest `PLACEMENT` attempt in any status; `204` (no body) when they never started one |
 | `GET` | `/api/assessments/attempts/{id}` | Read an owned attempt |
-| `GET` | `/api/assessments/attempts/{id}/structure` | Read the owned attempt structure |
+| `GET` | `/api/assessments/attempts/{id}/structure` | Read the owned attempt structure. A submitted practice run that no longer holds every question of its parts answers `422 ATTEMPT_NOT_REBUILDABLE` |
 | `POST` | `/api/assessments/attempts/{id}/sections/{sectionId}/start` | Record when the learner first opens a section (`204`); repeating it is harmless |
 | `POST` | `/api/assessments/attempts/{id}/sections/{sectionId}/complete` | Finish a section (`204`); its items then reject new responses. Repeating it is harmless |
 | `GET` | `/api/assessments/attempts/{id}/responses` | Saved responses of an owned attempt with their `revision`, so a client can resume |
@@ -120,7 +126,7 @@ All assessment routes require an authenticated internal JWT. The authenticated s
 | `POST` | `/api/assessments/attempts/{id}/expire` | Expire an attempt |
 | `GET` | `/api/assessments/attempts/{id}/result` | Learner view of the latest COMPLETED version: `score`, `maxScore`, `percent`, per-item `correct`; `solutions[]` only when `percent ≥ 70` |
 | `GET` | `/api/assessments/attempts/{id}/placement-result` | Owned completed `PLACEMENT` attempt: `overallBand`, `completedAt`, `skills[]` of `{skill, band}` and the report `sections[]` in test order: `{skill, title, questions[], essays[]}`. Listening/Reading questions carry `{number, prompt, learnerAnswer, correctAnswer, correct, explanation}`; Writing essays `{task, band, submitted, feedback}` where `feedback` is the LLM's `{summary, criteria[{code, band, comment}], focus[]}` or null |
-| `POST` | `/api/assessments/submissions` | Create a Writing or Speaking submission |
+| `POST` | `/api/assessments/submissions` | Create a Writing or Speaking submission. Placement takes it only while the attempt is in progress; placement and mock require the item's section skill. Recordings are uploaded first as WAV (`/api/assessments/speaking-recordings`) |
 | `POST` | `/api/assessments/grading-jobs` | Create local grading job state |
 | `GET` | `/api/assessments/grading-jobs/{id}` | Read an owned grading job |
 | `POST` | `/api/assessments/video-practice` | Create a video practice attempt |
@@ -156,6 +162,11 @@ rows are returned without names. Shapes and errors: [assessment-grading-v1](../.
 Set `USER_SERVICE_URL` (config key `assessment.user.base-url`, default `http://localhost:8085`) when running outside Compose.
 
 Validation and domain errors use the module's `ErrorResponse` handler. Response saves use optimistic revision checks and return a conflict when the expected revision is stale.
+
+Unknown routes and missing static resources return `404`; malformed UUIDs, invalid parameters, malformed JSON and
+unknown JSON enum values return `400`. Their `message` is Vietnamese, in the same error envelope as business errors.
+Writing review completion requires exactly `taskResponse`, `coherence`, `lexical`, `grammar`, each once; see
+[human-review-v1](../../docs/contracts/human-review-v1.md). Invalid criteria never finish the review or emit mastery evidence.
 
 ## Persistence and configuration
 

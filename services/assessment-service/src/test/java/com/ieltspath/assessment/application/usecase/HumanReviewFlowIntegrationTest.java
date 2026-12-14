@@ -149,7 +149,7 @@ class HumanReviewFlowIntegrationTest extends ExaminerIntegrationSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("DONE"))
                 .andExpect(jsonPath("$.band").value(6.5))
-                .andExpect(jsonPath("$.criteria[0].criterion").value("GRA"))
+                .andExpect(jsonPath("$.criteria[0].criterion").value("grammar"))
                 .andExpect(jsonPath("$.errorCodes.length()").value(1))
                 .andExpect(jsonPath("$.errorCodes[0]").value("LINKER_MISUSE"))
                 .andExpect(jsonPath("$.feedback").value("Develop the position."))
@@ -198,7 +198,10 @@ class HumanReviewFlowIntegrationTest extends ExaminerIntegrationSupport {
         assertEquals(ids[0].toString(), event.get("reviewSubmissionId").asText());
         assertEquals(jdbc.queryForObject("SELECT source_submission_id::text FROM human_review_submissions WHERE id=?",
                 String.class, ids[0]), event.get("sourceSubmissionId").asText());
-        assertEquals(json.readTree("[{\"criterion\":\"GRA\",\"band\":6.0}]"), event.get("criteria"));
+        assertEquals(json.readTree("""
+                [{"criterion":"grammar","band":6.0},{"criterion":"taskResponse","band":6.5},
+                 {"criterion":"coherence","band":6.5},{"criterion":"lexical","band":7.0}]
+                """), event.get("criteria"));
         assertEquals(json.readTree("[{\"code\":\"LINKER_MISUSE\",\"count\":2},{\"code\":\"TENSE\",\"count\":1}]"),
                 event.get("errorCodes"), "counted from the marks, most frequent first");
         assertEquals(Set.of("eventId", "eventType", "occurredAt", "learnerId", "reviewSubmissionId", "sourceSubmissionId",
@@ -414,6 +417,103 @@ class HumanReviewFlowIntegrationTest extends ExaminerIntegrationSupport {
                 """.formatted(requestId, learner, sourceSubmissionId, ESSAY, examiner);
     }
 
+    @Test
+    void longReviewRequiresEveryTaskPointAndKeepsJudgmentsInThePromptOrder() throws Exception {
+        var point = UUID.randomUUID().toString();
+        var second = UUID.randomUUID().toString();
+        var request = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(reviewRequest(UUID.randomUUID(), UUID.randomUUID()));
+        ((com.fasterxml.jackson.databind.node.ObjectNode) request.get("promptSnapshot")).set("taskPoints", json.readTree(
+                "[{\"code\":\"" + point + "\",\"criterion\":\"States a position\"},{\"code\":\"" + second + "\",\"criterion\":\"Supports the position\"}]"));
+        var response = mvc.perform(post("/internal/assessments/human-reviews")
+                        .header("Authorization", "Bearer " + internalToken(learner, "CUSTOMER"))
+                        .contentType(MediaType.APPLICATION_JSON).content(request.toString()))
+                .andExpect(status().isAccepted()).andReturn().getResponse();
+        var reviewId = UUID.fromString(json.readTree(response.getContentAsString()).path("reviewSubmissionId").asText());
+        var jobId = jdbc.queryForObject("SELECT id FROM grading_jobs WHERE human_review_submission_id=?", UUID.class, reviewId);
+        var token = "Bearer " + internalToken(examiner, "EXAMINER");
+        mvc.perform(post("/api/assessments/grading-jobs/{id}/claim", jobId).header("Authorization", token)).andExpect(status().isOk());
+        mvc.perform(get("/api/assessments/grading-jobs/{id}/essay", jobId).header("Authorization", token))
+                .andExpect(jsonPath("$.taskPoints[0].code").value(point));
+        mvc.perform(post("/api/assessments/grading-jobs/{id}/human-review", jobId).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(completeBody("[]")))
+                .andExpect(status().isBadRequest());
+        var body = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(completeBody("[]"));
+        for (String invalid : List.of(
+                "[{\"code\":\"" + point + "\",\"judgment\":\"PASS\"}]",
+                "[{\"code\":\"" + point + "\",\"judgment\":\"PASS\"},{\"code\":\"" + point + "\",\"judgment\":\"FAIL\"}]",
+                "[{\"code\":\"" + point + "\",\"judgment\":\"PASS\"},{\"code\":\"" + UUID.randomUUID() + "\",\"judgment\":\"FAIL\"}]",
+                "[{\"code\":\"" + point + "\",\"judgment\":\"PASS\"},{\"code\":\"" + second + "\",\"judgment\":\"MAYBE\"}]")) {
+            body.set("taskPoints", json.readTree(invalid));
+            var rejected = mvc.perform(post("/api/assessments/grading-jobs/{id}/human-review", jobId).header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+                    .andExpect(status().isBadRequest()).andReturn().getResponse();
+            org.junit.jupiter.api.Assertions.assertTrue(rejected.getContentAsString(java.nio.charset.StandardCharsets.UTF_8)
+                    .contains(invalid.contains("MAYBE") ? "Hãy chọn Đạt hoặc Chưa đạt." : "KP"));
+        }
+        body.set("taskPoints", json.readTree("[{\"code\":\"" + second + "\",\"judgment\":\"FAIL\"},{\"code\":\"" + point + "\",\"judgment\":\"PASS\"}]"));
+        for (int repeat = 0; repeat < 2; repeat++) {
+            mvc.perform(post("/api/assessments/grading-jobs/{id}/human-review", jobId).header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON).content(body.toString())).andExpect(status().isNoContent());
+            body.set("taskPoints", json.readTree("[{\"code\":\"" + point + "\",\"judgment\":\"PASS\"},{\"code\":\"" + second + "\",\"judgment\":\"FAIL\"}]"));
+        }
+        mvc.perform(get("/internal/assessments/human-reviews/{id}", reviewId)
+                        .header("Authorization", "Bearer " + internalToken(learner, "CUSTOMER")))
+                .andExpect(jsonPath("$.band").value(6.5))
+                .andExpect(jsonPath("$.taskPoints[0].code").value(point))
+                .andExpect(jsonPath("$.taskPoints[0].criterion").value("States a position"))
+                .andExpect(jsonPath("$.taskPoints[1].judgment").value("FAIL"));
+        var event = json.readTree(jdbc.queryForObject("SELECT payload::text FROM outbox_events WHERE event_type='assessment.human-review-completed.v1' AND aggregate_id=?",
+                String.class, reviewId.toString()));
+        assertEquals(point, event.path("taskPoints").get(0).path("code").asText());
+        assertFalse(event.toString().contains("States a position"));
+    }
+
+    @Test
+    void aReviewWithoutTaskPointsRefusesExtraJudgments() throws Exception {
+        var ids = requestAndClaim();
+        var body = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(completeBody("[]"));
+        body.set("taskPoints", json.readTree("[{\"code\":\"" + UUID.randomUUID() + "\",\"judgment\":\"PASS\"}]"));
+        mvc.perform(post("/api/assessments/grading-jobs/{id}/human-review", ids[1])
+                        .header("Authorization", "Bearer " + internalToken(examiner, "EXAMINER"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body.toString())).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void taskPointSnapshotsRejectUnsupportedSourcesAndMalformedPoints() throws Exception {
+        String point = UUID.randomUUID().toString();
+        var request = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(reviewRequest(UUID.randomUUID(), UUID.randomUUID()));
+        var prompt = (com.fasterxml.jackson.databind.node.ObjectNode) request.get("promptSnapshot");
+        for (String invalid : List.of("[]", "{}",
+                "[{\"code\":\"1-1-1-1-1\",\"criterion\":\"Position\"}]",
+                "[{\"code\":\"" + point + "\",\"criterion\":\"\"}]",
+                "[{\"code\":\"" + point + "\",\"criterion\":\"Position\"},{\"code\":\"" + point + "\",\"criterion\":\"Position\"}]")) {
+            prompt.set("taskPoints", json.readTree(invalid));
+            mvc.perform(post("/internal/assessments/human-reviews")
+                            .header("Authorization", "Bearer " + internalToken(learner, "CUSTOMER"))
+                            .contentType(MediaType.APPLICATION_JSON).content(request.toString())).andExpect(status().isBadRequest());
+        }
+        var points = prompt.putArray("taskPoints");
+        for (int i = 0; i < 5; i++) points.addObject().put("code", UUID.randomUUID().toString()).put("criterion", "Position");
+        mvc.perform(post("/internal/assessments/human-reviews")
+                        .header("Authorization", "Bearer " + internalToken(learner, "CUSTOMER"))
+                        .contentType(MediaType.APPLICATION_JSON).content(request.toString())).andExpect(status().isBadRequest());
+        points.remove(4);
+        for (String source : List.of("TEST", "MOCK")) {
+            request.put("source", source);
+            mvc.perform(post("/internal/assessments/human-reviews")
+                            .header("Authorization", "Bearer " + internalToken(learner, "CUSTOMER"))
+                            .contentType(MediaType.APPLICATION_JSON).content(request.toString())).andExpect(status().isBadRequest());
+        }
+        request.put("source", "PRACTICE");
+        for (String task : List.of("SHORT", "SPEAKING")) {
+            request.put("task", task);
+            if (task.equals("SPEAKING")) request.put("skill", "SPEAKING");
+            mvc.perform(post("/internal/assessments/human-reviews")
+                            .header("Authorization", "Bearer " + internalToken(learner, "CUSTOMER"))
+                            .contentType(MediaType.APPLICATION_JSON).content(request.toString())).andExpect(status().isBadRequest());
+        }
+    }
+
     /** Requests a review as the learner and claims its job as the examiner; returns [reviewId, jobId]. */
     private UUID[] requestAndClaim() throws Exception {
         String accepted = mvc.perform(post("/internal/assessments/human-reviews")
@@ -429,9 +529,43 @@ class HumanReviewFlowIntegrationTest extends ExaminerIntegrationSupport {
         return new UUID[] {reviewId, jobId};
     }
 
+    @Test
+    void invalidCriteriaNeverFinishTheReviewOrEmitMasteryEvidence() throws Exception {
+        UUID[] ids = requestAndClaim();
+        String token = "Bearer " + internalToken(examiner, "EXAMINER");
+        var valid = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(completeBody("[]"));
+        var original = (com.fasterxml.jackson.databind.node.ArrayNode) valid.get("criteria");
+        var unknown = original.deepCopy();
+        ((com.fasterxml.jackson.databind.node.ObjectNode) unknown.get(0)).put("criterion", "MADE_UP");
+        var duplicate = original.deepCopy();
+        ((com.fasterxml.jackson.databind.node.ObjectNode) duplicate.get(0)).put("criterion", "lexical");
+        var missing = original.deepCopy();
+        missing.remove(0);
+        var nullItem = original.deepCopy();
+        nullItem.set(0, json.nullNode());
+        for (var criteria : java.util.List.of(unknown, duplicate, missing, nullItem)) {
+            var invalid = valid.deepCopy();
+            invalid.set("criteria", criteria);
+            mvc.perform(post("/api/assessments/grading-jobs/{id}/human-review", ids[1])
+                            .header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                            .content(invalid.toString()))
+                    .andExpect(status().isBadRequest());
+        }
+        assertEquals(0, count("SELECT count(*) FROM human_review_submissions WHERE id=? AND band IS NOT NULL", ids[0]));
+        assertEquals(0, count("SELECT count(*) FROM grading_jobs WHERE id=? AND status='COMPLETED'", ids[1]));
+        assertEquals(0, count("SELECT count(*) FROM outbox_events WHERE event_type='assessment.human-review-completed.v1' AND aggregate_id=?", ids[0].toString()));
+        mvc.perform(post("/api/assessments/grading-jobs/{id}/human-review", ids[1])
+                        .header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content(valid.toString()))
+                .andExpect(status().isNoContent());
+        assertEquals(1, count("SELECT count(*) FROM outbox_events WHERE event_type='assessment.human-review-completed.v1' AND aggregate_id=?", ids[0].toString()));
+    }
+
     private static String completeBody(String annotations) {
         return """
-                {"band":6.5,"criteria":[{"criterion":"GRA","band":6.0,"comment":"Clear."}],
+                {"band":6.5,"criteria":[{"criterion":"grammar","band":6.0,"comment":"Clear."},
+                 {"criterion":"taskResponse","band":6.5,"comment":"Clear."},
+                 {"criterion":"coherence","band":6.5,"comment":"Clear."},
+                 {"criterion":"lexical","band":7.0,"comment":"Clear."}],
                  "errorCodes":["LINKER_MISUSE","TENSE"],"feedback":"Develop the position.",
                  "annotations":%s}
                 """.formatted(annotations);

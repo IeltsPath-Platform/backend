@@ -375,8 +375,11 @@ public class VocabularyCatalogJdbcAdapter implements VocabularyCatalogStore {
 
     @Override
     public List<VocabularyTopicResult> allTopics() {
-        return jdbc.query("SELECT " + TOPIC_COLUMNS + " FROM vocabulary_topics t ORDER BY t.sort_order, t.name",
-                Map.of(), (rs, n) -> topic(rs, null, true));
+        return jdbc.query("SELECT " + TOPIC_COLUMNS + ", count(DISTINCT CASE WHEN i.status='ACTIVE' THEN s.id END) AS word_count "
+                        + "FROM vocabulary_topics t LEFT JOIN vocabulary_senses s ON s.topic_id=t.id AND s.status='ACTIVE' "
+                        + "LEFT JOIN vocabulary_items i ON i.id=s.vocabulary_item_id "
+                        + "GROUP BY t.id ORDER BY t.sort_order, t.name",
+                Map.of(), (rs, n) -> topic(rs, rs.getLong("word_count"), true));
     }
 
     @Override
@@ -422,9 +425,14 @@ public class VocabularyCatalogJdbcAdapter implements VocabularyCatalogStore {
 
     @Override
     public List<VocabularySetResult> allSets() {
-        return jdbc.query("SELECT " + SET_COLUMNS + ", t.name AS topic_name, t.name_vi AS topic_name_vi "
-                        + "FROM vocabulary_sets s LEFT JOIN vocabulary_topics t ON t.id=s.topic_id ORDER BY s.sort_order, s.title",
-                Map.of(), (rs, n) -> set(rs, null, null, null, true));
+        return jdbc.query("SELECT " + SET_COLUMNS + ", t.name AS topic_name, t.name_vi AS topic_name_vi, "
+                        + "count(DISTINCT CASE WHEN st.status='ACTIVE' AND i.status='ACTIVE' THEN si.sense_id END) AS word_count "
+                        + "FROM vocabulary_sets s LEFT JOIN vocabulary_topics t ON t.id=s.topic_id "
+                        + "LEFT JOIN vocabulary_set_items si ON si.set_id=s.id "
+                        + "LEFT JOIN vocabulary_senses st ON st.id=si.sense_id "
+                        + "LEFT JOIN vocabulary_items i ON i.id=st.vocabulary_item_id "
+                        + "GROUP BY s.id, t.name, t.name_vi ORDER BY s.sort_order, s.title",
+                Map.of(), (rs, n) -> set(rs, null, rs.getLong("word_count"), null, true));
     }
 
     @Override
@@ -476,6 +484,24 @@ public class VocabularyCatalogJdbcAdapter implements VocabularyCatalogStore {
     }
 
     @Override
+    public int countSetItems(UUID setId) {
+        Integer count = jdbc.queryForObject("SELECT count(*) FROM vocabulary_set_items WHERE set_id=:id", Map.of("id", setId), Integer.class);
+        return count == null ? 0 : count;
+    }
+
+    @Override
+    public boolean addSetItem(UUID setId, UUID senseId) {
+        return jdbc.update("INSERT INTO vocabulary_set_items(set_id, sense_id, sort_order) "
+                + "SELECT :id, :sense, coalesce(max(sort_order) + 1, 0) FROM vocabulary_set_items WHERE set_id=:id "
+                + "ON CONFLICT DO NOTHING", Map.of("id", setId, "sense", senseId)) > 0;
+    }
+
+    @Override
+    public void removeSetItem(UUID setId, UUID senseId) {
+        jdbc.update("DELETE FROM vocabulary_set_items WHERE set_id=:id AND sense_id=:sense", Map.of("id", setId, "sense", senseId));
+    }
+
+    @Override
     public void replaceSetItems(UUID setId, List<UUID> senseIds) {
         jdbc.update("DELETE FROM vocabulary_set_items WHERE set_id=:id", Map.of("id", setId));
         if (senseIds.isEmpty()) {
@@ -493,6 +519,16 @@ public class VocabularyCatalogJdbcAdapter implements VocabularyCatalogStore {
      * {@code ids}. Only active meanings are returned; {@code activeOnly} also drops inactive words.
      */
     private List<CatalogItemResult> loadItems(List<UUID> ids, boolean activeOnly) {
+        return loadItems(ids, activeOnly, false);
+    }
+
+    /** Bounded admin search hydrates only IDs already selected by the database keyset. */
+    List<CatalogItemResult> loadAdminItems(List<UUID> ids) {
+        if (ids.size() > 50) throw new IllegalArgumentException("Chỉ được tải tối đa 50 từ mỗi lượt.");
+        return loadItems(ids, false, true);
+    }
+
+    private List<CatalogItemResult> loadItems(List<UUID> ids, boolean activeOnly, boolean includeInactiveSenses) {
         if (ids.isEmpty()) {
             return List.of();
         }
@@ -503,7 +539,7 @@ public class VocabularyCatalogJdbcAdapter implements VocabularyCatalogStore {
         List<SenseRow> senses = jdbc.query("SELECT id, vocabulary_item_id, part_of_speech, english_definition, vietnamese_meaning, "
                 + "example_sentence, image_url, sort_order, status, created_at, updated_at, cefr_level, topic_id, register, "
                 + "grammar_note, usage_note, example_translation FROM vocabulary_senses "
-                + "WHERE vocabulary_item_id IN (:ids) AND status='ACTIVE' ORDER BY vocabulary_item_id, sort_order, id", p, this::senseRow);
+                + "WHERE vocabulary_item_id IN (:ids)" + (includeInactiveSenses ? "" : " AND status='ACTIVE'") + " ORDER BY vocabulary_item_id, sort_order, id", p, this::senseRow);
         List<UUID> senseIds = senses.stream().map(SenseRow::id).toList();
         Map<UUID, VocabularyTopicResult> topics = topicsById(senses.stream().map(SenseRow::topicId).filter(Objects::nonNull).distinct().toList());
         Map<UUID, List<CollocationResult>> collocations = bySense(collocations(senseIds), CollocationResult::senseId);

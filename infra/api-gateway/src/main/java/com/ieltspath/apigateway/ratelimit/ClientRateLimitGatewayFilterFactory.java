@@ -51,7 +51,8 @@ public class ClientRateLimitGatewayFilterFactory
             exchange.getAttributes().put(RATE_LIMIT_APPLIED, Boolean.TRUE);
             return keys.resolve(exchange).flatMap(key ->
                 limiter.isAllowed(tierName, tierName + ":" + key).flatMap(result -> {
-                    if (result.getHeaders() == null || result.getHeaders().isEmpty()) {
+                    // RedisRateLimiter marks fail-open responses with -1 remaining tokens, even when headers exist.
+                    if (result.getHeaders() != null && "-1".equals(result.getHeaders().get(limiter.getRemainingHeader()))) {
                         meters.counter("rate_limit_backend_errors_total", "route", routeId, "tier", tierName).increment();
                     }
                     if (result.isAllowed()) return chain.filter(exchange);

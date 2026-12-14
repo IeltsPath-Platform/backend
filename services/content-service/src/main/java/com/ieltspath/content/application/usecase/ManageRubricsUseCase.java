@@ -40,6 +40,12 @@ public class ManageRubricsUseCase {
     public Rubric activate(String code, int version) { return rubrics.activate(code, version); }
 
     @Transactional(readOnly = true)
+    public Rubric authorVersion(String code, int version) {
+        return rubrics.findByCodeAndVersion(code, version)
+                .orElseThrow(() -> new RubricNotFoundException("Không tìm thấy phiên bản rubric."));
+    }
+
+    @Transactional(readOnly = true)
     public List<Rubric> active(String task) { return rubrics.findActive(requireTask(task)); }
 
     @Transactional(readOnly = true)

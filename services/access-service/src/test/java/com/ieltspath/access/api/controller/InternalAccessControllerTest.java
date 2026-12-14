@@ -148,7 +148,9 @@ class InternalAccessControllerTest {
         mockMvc.perform(post("/internal/access/points/debit").contentType(MediaType.APPLICATION_JSON).content(debitBody()))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/internal/access/points/debit").contentType(MediaType.APPLICATION_JSON).content(debitBody()))
-                .andExpect(status().isPaymentRequired());
+                .andExpect(status().isPaymentRequired())
+                .andExpect(jsonPath("$.code").value("INSUFFICIENT_POINTS"))
+                .andExpect(jsonPath("$.message").value("Số điểm của bạn không đủ để thực hiện thao tác này."));
     }
 
     @Test

@@ -22,9 +22,6 @@ public interface ExaminerDirectoryReader {
 
     void saveProfile(UUID userId, BigDecimal ieltsBand, String certificatesJson, boolean acceptingSubmissions);
 
-    /** @return false when the user is not an active examiner */
-    boolean saveCapacity(UUID userId, int dailyLimit);
-
     record Examiner(UUID id, String displayName, String avatarReference, String bio, BigDecimal ieltsBand,
-                    String certificatesJson, boolean acceptingSubmissions, int dailyLimit) {}
+                    String certificatesJson, boolean acceptingSubmissions) {}
 }

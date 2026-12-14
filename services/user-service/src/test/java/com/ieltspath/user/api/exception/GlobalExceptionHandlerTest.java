@@ -85,11 +85,25 @@ class GlobalExceptionHandlerTest {
         var unavailable = handler.handleLoginLimiterUnavailable(new LoginLimiterUnavailableException(null), request);
         assertThat(limited.getStatusCode().value()).isEqualTo(429);
         assertThat(limited.getHeaders().getFirst("Retry-After")).isEqualTo("12");
-        assertThat(limited.getBody().message()).contains("đăng nhập");
+        assertThat(limited.getBody().message()).contains("đăng nhập").endsWith("Vui lòng thử lại sau 12 giây.");
+        assertThat(new LoginRateLimitedException(Duration.ofSeconds(899)).getMessage()).endsWith("sau 15 phút.");
+        assertThat(new LoginRateLimitedException(Duration.ZERO).getMessage()).endsWith("sau 1 giây.");
         assertThat(limited.getBody().code()).isEqualTo("LOGIN_RATE_LIMITED");
         assertThat(unavailable.getStatusCode().value()).isEqualTo(503);
         assertThat(unavailable.getBody().message()).contains("Đăng nhập tạm thời");
         assertThat(unavailable.getBody().code()).isEqualTo("LOGIN_TEMPORARILY_UNAVAILABLE");
+        assertThat(unavailable.getBody().details()).containsEntry("code", "LOGIN_TEMPORARILY_UNAVAILABLE");
+        assertThat(unavailable.getBody().message()).contains("Vui lòng thử lại sau.");
+    }
+
+    @Test
+    void untranslatedExceptionsUseVietnameseWithoutChangingTheirStatusOrReasonPhrase() {
+        when(request.getRequestURI()).thenReturn("/api/users/me");
+        var response = handler.handleBadRequest(new IllegalArgumentException("Invalid input"), request);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertThat(response.getBody().error()).isEqualTo("Yêu cầu không hợp lệ");
+        assertThat(response.getBody().message()).isEqualTo("Dữ liệu gửi lên không hợp lệ.");
     }
 
     @Test

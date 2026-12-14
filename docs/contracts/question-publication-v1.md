@@ -70,6 +70,11 @@ archive responses. List searches can filter by code with the `code` query parame
 
 ## Publish a question version
 
+Creating a version through `POST /api/content/questions/{questionId}/versions` or its `/admin/questions` alias
+with an existing `versionNumber` returns `409` with `details.code = QUESTION_VERSION_CONFLICT` and a Vietnamese
+message asking the author to reload and choose a different number. The database uniqueness constraint remains
+the final guard for concurrent requests; no duplicate version is saved.
+
 `POST /api/content/admin/questions/{questionId}/versions/{versionId}/publish` publishes a `DRAFT` version and sets it
 as the question's `currentPublishedVersionId`. It returns `200` with the updated question detail, including the new
 version status. Publication requires a valid `answerSpec` as defined by [answer-spec-v1](answer-spec-v1.md), a

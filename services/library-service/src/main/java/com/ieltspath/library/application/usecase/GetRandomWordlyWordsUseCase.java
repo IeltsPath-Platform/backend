@@ -23,8 +23,10 @@ public class GetRandomWordlyWordsUseCase {
         return words.topics();
     }
     @Transactional(readOnly=true)
-    public List<WordlyVocabularyRepository.Availability> availability() {
-        return words.availability();
+    public List<WordlyVocabularyRepository.Availability> availability(Integer minLength,Integer maxLength) {
+        if(minLength!=null&&minLength<1||maxLength!=null&&maxLength<1||minLength!=null&&maxLength!=null&&minLength>maxLength)
+            throw new IllegalArgumentException("Invalid word length range");
+        return words.availability(minLength,maxLength);
     }
     @Transactional(readOnly=true)
     public List<WordlyVocabularyRepository.Word> execute(int count) {

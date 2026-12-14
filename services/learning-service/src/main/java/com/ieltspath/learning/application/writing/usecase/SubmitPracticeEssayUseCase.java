@@ -45,6 +45,12 @@ public class SubmitPracticeEssayUseCase {
     private final HumanReviewRequestRepository requests;
     private final ReviewItemRepository reviews;
     private final Clock clock = Clock.systemUTC();
+    private com.ieltspath.learning.domain.shared.repository.ExaminerFallbackRepository fallbackSends;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setFallbackSends(com.ieltspath.learning.domain.shared.repository.ExaminerFallbackRepository sends) {
+        this.fallbackSends = sends;
+    }
 
     public SubmitPracticeEssayUseCase(PracticeAttemptRepository attempts, PracticeContent content,
                                       PracticeAccess access, LearnerLock lock, WritingSubmissionRepository essays,
@@ -80,7 +86,7 @@ public class SubmitPracticeEssayUseCase {
             if (submission.status() == WritingSubmissionStatus.PAYMENT_PENDING) return settle(submission);
         }
         boolean premium = flow.premiumLearner();
-        flow.requireGraderAvailable();
+        boolean unavailable = flow.graderUnavailable();
 
         PracticeAttempt attempt = owned(userId, attemptId);
         Item item = ItemGrading.orderedItems(content.getPackageVersion(attempt.packageVersionId())).stream()
@@ -90,12 +96,17 @@ public class SubmitPracticeEssayUseCase {
                         "Câu hỏi này không phải là bài viết luận của bộ luyện tập."));
         // The set that counts this essay later identifies its prompt by question id, so one without it is refused now.
         int words = flow.validate(EssayPrompts.countable(EssayPrompts.of(item)), essayText);
-        flow.requireBalance(premium);
+        if (!unavailable) flow.requireBalance(premium);
 
         var lesson = attempt.origin() == com.ieltspath.learning.domain.practice.vo.PracticeOrigin.FREE ? null
                 : access.load(attempt.lessonId()); // Content answers before any transaction or lock
-        WritingSubmission grading = transaction.execute(status -> startGrading(userId, attemptId, item, requestId,
-                essayText, words, premium, lesson));
+        WritingSubmission grading = transaction.execute(status -> {
+            WritingSubmission saved = startGrading(userId, attemptId, item, requestId,
+                essayText, words, premium, lesson);
+            if (unavailable) flow.preserveUnavailable(saved, true);
+            return saved;
+        });
+        if (unavailable) throw EssaySubmissionFlow.gradingUnavailable(grading.id());
         return view.assemble(grading);
     }
 
@@ -133,7 +144,8 @@ public class SubmitPracticeEssayUseCase {
         // The examiner's grade of this question already counts toward mastery; an AI grade on top would count it twice.
         WritingSubmission latest = essays.latestForPractice(userId, attemptId).get(item.questionVersionId());
         if (latest != null && latest.status() == WritingSubmissionStatus.AWAITING_EXAMINER
-                && requests.findReviewId(latest.id()).isPresent()) {
+                && (requests.findReviewId(latest.id()).isPresent()
+                    || fallbackSends != null && fallbackSends.find(latest.id()).isPresent())) {
             throw SubmitPracticeEssayToExaminerUseCase.examinerPending(latest.id());
         }
         Instant now = clock.instant();
@@ -149,6 +161,10 @@ public class SubmitPracticeEssayUseCase {
         if (gradingInProgress) throw EssaySubmissionFlow.gradingInProgress();
         Optional<WritingSubmission> existing = essays.findByRequestId(requestId);
         if (existing.isEmpty()) {
+            // A graded essay still waiting for its debit may already have been charged: a second one would be paid again.
+            essays.findPaymentPendingForPractice(userId, attemptId, item.questionVersionId()).ifPresent(unpaid -> {
+                throw EssaySubmissionFlow.paymentPending(unpaid.id());
+            });
             WritingSubmission submission = WritingSubmission.startPractice(UUID.randomUUID(), userId,
                     lessonId, attemptId, requestId, essayText, words, EssayPrompts.of(item),
                     flow.pointCost(premium), now);
@@ -157,7 +173,7 @@ public class SubmitPracticeEssayUseCase {
         }
         WritingSubmission submission = existing.get();
         if (submission.status() != WritingSubmissionStatus.FAILED) throw EssaySubmissionFlow.gradingInProgress();
-        submission.restart(now);
+        submission.restart(now, flow.pointCost(premium));
         if (!essays.save(submission)) throw EssaySubmissionFlow.gradingInProgress();
         return submission;
     }

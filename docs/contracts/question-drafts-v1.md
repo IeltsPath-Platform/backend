@@ -14,8 +14,8 @@ All routes require `CONTENT_AUTHOR`. The request and approval use the queue and 
   "difficulty": "MEDIUM", "instructions": "optional, up to 500 characters" }
 ```
 
-- `questionType` is one of `MULTIPLE_CHOICE`, `TRUE_FALSE_NOT_GIVEN`, `FILL_IN_BLANK`, `SHORT_ANSWER`.
-  Other types, including `ESSAY` and `SPEAKING`, are not generated and return `400`.
+- `questionType` is one of `MULTIPLE_CHOICE`, `TRUE_FALSE_NOT_GIVEN`, `FILL_IN_BLANK`, `SHORT_ANSWER`, or `ESSAY`,
+  which asks for short writing tasks only (see *Short writing*). `SPEAKING` is not generated and returns `400`.
 - `count` is 1 up to `content.ai.max-items-per-request`. `difficulty` is required.
 - The knowledge point must exist and be active (`404` or `400` otherwise).
 - Returns `202` with the queued draft. An exhausted allowance returns `429 AI_QUOTA_EXCEEDED`.
@@ -41,9 +41,58 @@ instructions. It contains no learner data and no existing question text.
 | `DISTRACTOR_NOT_A_WRONG_OPTION` | A distractor names the correct key or an unknown key. |
 | `UNKNOWN_ERROR_CODE` | A distractor code is not an active, approved error type. |
 | `NO_ACCEPTED_ANSWER` | Typed item without a non-blank accepted answer. |
-| `DUPLICATE_STEM` | The stem equals, ignoring case and spacing, a stem the knowledge point already has or one kept earlier in the same reply. |
+| `DUPLICATE_STEM` | The question repeats one the knowledge point already has or one kept earlier in the same reply (see *Repeated questions*). |
+
+## Repeated questions
+
+Two stems are compared by their words (a few function words are left out); "same answer" means a shared accepted answer
+or correct options with the same text. Generation, edit and approval apply the same line, so a reworded idea can still
+pass all three.
+
+| Question | Repeats when |
+| --- | --- |
+| Lesson `MULTIPLE_CHOICE`, no source | overlap 0.78 or more **and** the same answer. Without a readable answer on either side, the stem alone. |
+| Lesson typed or `TRUE_FALSE_NOT_GIVEN`, no source | overlap 0.78 or more. |
+| Short writing task | overlap 0.78 or more, against the stems of every point of the lesson. |
+| Lesson question written from a source | the source rules of `ai-drafts-v1.md`, against the bank of the knowledge point. |
 
 If no item is usable, the draft fails with `INVALID_REPLY`.
+
+## Short writing
+
+`"questionType": "ESSAY"` asks for short writing tasks (`answer-spec-v1.md`, task `SHORT`). It needs:
+
+```json
+{ "knowledgePointId": "<uuid>", "questionType": "ESSAY", "count": 2, "lessonId": "<uuid>",
+  "format": "PARAGRAPH", "minWords": 25, "maxWords": 60 }
+```
+
+- Only in a lesson, and only for an active point of the lesson whose skill is `WRITING` and whose kind is not
+  `GRAMMAR` or `VOCABULARY`. `GET /api/content/admin/lessons/{id}/question-sources` marks these points with
+  `shortWriting: { "minWords": …, "maxWords": … }`, the range suggested for the CEFR level (A1 15–40, A2 25–60,
+  B1 40–90, B2 50–120, C1 and above 60–150, no level 20–80).
+- `format` is `PARAGRAPH`, `REWRITE`, `CORRECT`, `OUTLINE` or `COMPLETE`; `1 <= minWords <= maxWords`; `count` is 1–3.
+- The server stores `format`, the range and the active points of the lesson in `request.shortWriting`, and the skill of
+  the lesson topic in `request.lessonSkill`. Prompt version `SHORT_WRITING-v1`.
+
+An item has `stem`, `hint` (optional, at most 500), `explanation` (the model answer), `difficulty`, empty `options` and
+`answerSpec` `{"type":"ESSAY","task":"SHORT","format","minWords","maxWords","chartFacts"?,"checklist":[{"code",
+"criterion","knowledgePointCode","required"?}]}`. The format and range are the author's, never the model's. A blank or
+repeated checklist code is replaced with `C<n>`.
+
+A generated checklist has 2–4 items, names only points of the lesson (at most 4, each with a required item) and has a
+required item for the requested point. Rejection reasons add `HINT_TOO_LONG`, `BAD_WORD_RANGE`, `BAD_CHECKLIST` and
+`CHECKLIST_MISSING_MAIN_POINT`.
+
+`PATCH` also takes `hint`, `format`, `minWords`, `maxWords`, `chartFacts` and `checklist` (replaces the whole list, at
+most 10; a blank `hint` or `chartFacts` clears it). An edited checklist may have one item or more.
+
+Approval links each question version to every point its checklist names (weight 1) and keeps the hint. A writing block
+holds one question, so **every approved task gets its own new exercise block**, and objective questions are never added
+to a writing block. A checklist point no longer in the lesson returns `409 LESSON_CHANGED`.
+
+In a Writing lesson, or for a Writing grammar point, the choice and typed prompt (`QUESTIONS-v6`) asks for questions
+that make the learner build or repair sentences.
 
 ## Edit and remove
 
@@ -78,4 +127,7 @@ left as it was, because its `index` refers to the model's original reply.
 - Each chosen item becomes a question in `DRAFT` with `importRef = "ai-<draftId>-<index>"`, through the same use cases
   as every other question. The answer spec is checked again there, so a rule that changed since generation still applies.
 - All or nothing: if one item fails, nothing is created and the draft stays `READY`.
+- A chosen item that repeats a bank question, or an item chosen before it, returns `422` with
+  `details.code = INVALID_DRAFT_ITEM`, `details.reason = DUPLICATE_STEM` and `details.items`, one
+  `{ "itemId": "<uuid>", "reason": "DUPLICATE_STEM" }` for every such item.
 - The draft becomes `APPROVED` and records the reviewer. Returns `200` with the draft.

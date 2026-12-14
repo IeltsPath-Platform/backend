@@ -74,7 +74,7 @@ class ContentAuthorizationWebMvcTest {
     @Test
     @WithMockUser(roles = "CUSTOMER")
     void learnerCanReadCoursesButCannotCreateOrUpdateThem() throws Exception {
-        when(listCourses.execute()).thenReturn(List.of());
+        when(listCourses.executeForLearner()).thenReturn(List.of());
         mockMvc.perform(get("/api/content/courses")).andExpect(status().isOk());
         mockMvc.perform(post("/api/content/admin/courses").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"code\":\"IELTS\",\"name\":\"IELTS\",\"bandLevel\":5.5}"))
@@ -187,6 +187,7 @@ class ContentAuthorizationWebMvcTest {
     @MockitoBean PublishQuestionVersionUseCase publishQuestionVersion;
     @MockitoBean ArchiveQuestionVersionUseCase archiveQuestionVersion;
     @MockitoBean LessonAuthoringUseCase lessonAuthoring;
+    @MockitoBean com.ieltspath.content.application.usecase.LessonQuestionSourcesUseCase lessonQuestionSources;
     @MockitoBean ListContentPackagesUseCase listPackages;
     @MockitoBean GetContentPackageDetailUseCase getPackageDetail;
     @MockitoBean CreateContentPackageUseCase createPackage;

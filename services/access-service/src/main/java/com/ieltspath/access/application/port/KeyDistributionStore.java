@@ -64,6 +64,9 @@ public interface KeyDistributionStore {
     boolean productExists(UUID productId);
 
     Page<Batch> listBatches(UUID productId, String month, int page, int size);
+    default Page<Batch> listBatches(UUID productId, String month, int page, int size, String query) {
+        throw new UnsupportedOperationException("Batch search is not supported by this store");
+    }
 
     java.util.Optional<Batch> findBatch(String code);
 

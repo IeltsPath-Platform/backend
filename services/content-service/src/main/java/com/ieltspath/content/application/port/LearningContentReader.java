@@ -17,6 +17,7 @@ import com.ieltspath.content.domain.vo.QuestionPurpose;
 import com.ieltspath.content.domain.vo.QuestionDifficulty;
 import com.ieltspath.content.domain.vo.UnpublishedPackageQuestion;
 import com.ieltspath.content.domain.vo.Skill;
+import com.ieltspath.content.domain.vo.SkillMismatch;
 
 import java.util.Collection;
 import java.util.List;
@@ -90,6 +91,9 @@ public interface LearningContentReader {
     /** Whether a question of the package version has a skill outside the lesson's taught skills. */
     boolean packageVersionLeavesLessonSkills(UUID packageVersionId, UUID lessonId);
 
+    /** The questions behind a true answer above, ordered by code. */
+    default List<SkillMismatch> questionsOutsideLessonSkills(UUID packageVersionId, UUID lessonId) { return List.of(); }
+
     /**
      * Questions of this version used by any lesson or a published version of another {@code PRACTICE_SET},
      * {@code TOPIC_TEST}, {@code COURSE_TEST}, {@code MOCK_TEST} or {@code PLACEMENT_TEST} package, compared by question id across all
@@ -103,8 +107,8 @@ public interface LearningContentReader {
     /** Questions in the package version whose versions are not published, read after locking the question rows. */
     default List<UnpublishedPackageQuestion> unpublishedQuestions(UUID packageVersionId) { return List.of(); }
 
-    /** Distinct question ids in this version whose purpose differs from the required package purpose. */
-    List<UUID> questionsWithWrongPurpose(UUID packageVersionId, QuestionPurpose requiredPurpose);
+    /** Codes of the questions in this version whose purpose differs from the required package purpose. */
+    List<String> questionsWithWrongPurpose(UUID packageVersionId, QuestionPurpose requiredPurpose);
 
     List<TopicTestPackageResult> publishedTestPackages(UUID topicId);
 

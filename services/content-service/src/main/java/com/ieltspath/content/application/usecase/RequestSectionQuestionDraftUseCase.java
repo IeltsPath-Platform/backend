@@ -90,7 +90,7 @@ public class RequestSectionQuestionDraftUseCase {
                     "Nội dung nguồn phải có ít nhất 80 từ.", Map.of());
         }
         String requestJson = write(new StoredRequest(pkg.getId(), version.getId(), section.getId(), request.questionType(),
-                request.count(), request.instructions(), section.getSkill(), purpose(pkg.getPackageType()),
+                request.count(), request.instructions(), section.getSkill(),
                 section.getInstructions(), new Source(sourceType, source, sha256(source))));
         return start.execute(author, DraftKind.SECTION_QUESTIONS, requestJson, rules.dailyLimit());
     }
@@ -106,16 +106,6 @@ public class RequestSectionQuestionDraftUseCase {
                     com.ieltspath.content.domain.vo.QuestionType.SHORT_ANSWER,
                     com.ieltspath.content.domain.vo.QuestionType.TRUE_FALSE_NOT_GIVEN).contains(type);
     }
-    private static String purpose(PackageType type) {
-        return switch (type) {
-            case MOCK_TEST -> "EXAM";
-            case PLACEMENT_TEST -> "PLACEMENT";
-            case PRACTICE_SET -> "PRACTICE";
-            case TOPIC_TEST -> "TOPIC_TEST";
-            case COURSE_TEST -> "COURSE_TEST";
-            default -> throw new IllegalArgumentException("Loại đề không hỗ trợ");
-        };
-    }
     private static String normalize(String value) {
         return value == null ? null : value.replace("\r\n", "\n").replace('\r', '\n').strip();
     }
@@ -128,7 +118,9 @@ public class RequestSectionQuestionDraftUseCase {
         catch (JsonProcessingException invalid) { throw new IllegalStateException("Không lưu được yêu cầu tạo câu hỏi", invalid); }
     }
     public record Source(String type, String text, String sha256) {}
+    /** Drafts stored before the purpose followed the package type carry a purpose field; it is ignored when read. */
+    @com.fasterxml.jackson.annotation.JsonIgnoreProperties(ignoreUnknown = true)
     public record StoredRequest(UUID packageId, UUID versionId, UUID sectionId,
             com.ieltspath.content.domain.vo.QuestionType questionType, int count, String instructions,
-            Skill skill, String purpose, String sectionInstructions, Source source) {}
+            Skill skill, String sectionInstructions, Source source) {}
 }

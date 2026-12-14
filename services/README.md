@@ -17,7 +17,7 @@ Thư mục `services/` chứa các microservice xử lý nghiệp vụ của h�
 | `learning-service` | Java, cổng 8086: khung service học với schema tiến độ, bài ôn và mastery |
 
 Gateway giữ các path `/api/learning-support/**`: `activities` và `streak` tới user-service; `flashcards`, `decks`,
-`notes`, `video-progress` và `saved-segments` tới library-service. Không có route tổng quát cho prefix này.
+`notes` và `video-progress` tới library-service. Không có route tổng quát cho prefix này.
 
 ## Nguyên tắc bảo mật
 

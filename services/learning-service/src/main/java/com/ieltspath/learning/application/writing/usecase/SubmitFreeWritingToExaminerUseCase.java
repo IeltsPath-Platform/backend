@@ -16,6 +16,7 @@ import com.ieltspath.learning.domain.writing.vo.WritingSubmissionStatus;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -96,7 +97,7 @@ public class SubmitFreeWritingToExaminerUseCase {
 
     private static LearningRequestException reviewPending(UUID submissionId) {
         return new LearningRequestException(409, "EXAMINER_REVIEW_PENDING",
-                "Bài viết này đã được gửi đến giám khảo và đang chờ chấm.", submissionId);
+                "Bài viết này đã được gửi đến giáo viên và đang chờ chấm.", submissionId);
     }
 
     private static LearningRequestException premiumRequired() {
@@ -120,6 +121,12 @@ public class SubmitFreeWritingToExaminerUseCase {
         lock.lock(userId);
         Optional<WritingSubmission> existing = essays.findByRequestId(requestId);
         if (existing.isPresent()) return existing.get();
+        // An essay of this prompt the AI is still grading may not go to an examiner as well; a grading that outlived its
+        // request (for example a crash) no longer counts.
+        Instant staleBefore = clock.instant().minusSeconds(flow.staleGradingSeconds());
+        if (essays.findGradingFree(userId, item.questionVersionId()).stream().anyMatch(grading -> !grading.isStale(staleBefore))) {
+            throw EssaySubmissionFlow.gradingInProgress();
+        }
         WritingSubmission submission = WritingSubmission.startFreeForExaminer(UUID.randomUUID(), userId, requestId,
                 essayText, words, EssayPrompts.of(item), clock.instant());
         if (!essays.save(submission)) {

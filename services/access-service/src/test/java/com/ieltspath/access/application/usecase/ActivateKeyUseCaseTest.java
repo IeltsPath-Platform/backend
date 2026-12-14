@@ -298,7 +298,7 @@ class ActivateKeyUseCaseTest {
         ActivationResult result = activateKeyUseCase.execute(new ActivateKeyCommand(userId, rawKey, "idem-6"));
 
         assertThat(active.getEndsAt()).isAfter(now.plus(39, ChronoUnit.DAYS)).isBefore(now.plus(41, ChronoUnit.DAYS));
-        assertThat(active.getRemainingCredits()).isEqualTo(6);
+        assertThat(active.getRemainingCredits()).isEqualTo(4);
         assertThat(result.subscriptionEndsAt()).isEqualTo(active.getEndsAt());
         verify(subscriptionRepository).save(active);
     }

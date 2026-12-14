@@ -39,6 +39,8 @@ finishes; the timer stays as the safety net.
   with a different review is refused (409), as before.
 - Only a standalone review (an essay sent to a teacher from Practice, Lesson or free writing) is announced. Exam attempts
   (Mock, course tests) reach the learner through their result, not through this notice.
+- A placement test's review is never announced, Writing and Speaking alike: the learner gets one `assessment.result-ready.v1`
+  notice when the placement result has every skill (see [`assessment-completed-v2.md`](assessment-completed-v2.md), `partial`).
 
 ## What Notification does
 

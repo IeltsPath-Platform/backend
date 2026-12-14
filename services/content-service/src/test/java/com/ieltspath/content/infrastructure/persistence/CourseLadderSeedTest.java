@@ -163,4 +163,10 @@ class CourseLadderSeedTest {
                 """, Map.of(), String.class);
         assertThat(thin).isEmpty();
     }
+
+    @Test
+    void theQuestionsAndNegativesPointSaysItTeachesBoth() {
+        assertThat(jdbc.queryForObject("SELECT description FROM knowledge_points WHERE code = 'G40_QUESTIONS_NEGATIVES'",
+                Map.of(), String.class)).isEqualTo("Dùng do/does/did để hỏi và phủ định.");
+    }
 }

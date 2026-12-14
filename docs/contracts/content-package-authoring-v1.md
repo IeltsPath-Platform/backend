@@ -75,7 +75,8 @@ are ordered by increasing `versionNumber`, sections/questions by increasing `sor
 ID as tie-breaker. Question stems contain at most 200 Unicode characters; status comes from the
 question version and purpose from its question. Answers are available only through author preview.
 Audio URLs use the same `MediaReferencePolicy` as preview; raw audio keys and optional transcripts
-remain author-only. Asset selection uses the first link by `sort_order` and ID for each asset type.
+remain author-only. The audio object also carries `accessTier`; for `PREMIUM` audio `mediaUrl` is a signed link that
+expires (900 seconds by default), for `PUBLIC` audio it is the stable address. Version preview returns links the same way. Asset selection uses the first link by `sort_order` and ID for each asset type.
 The reader loads relations in bounded bulk queries, never one query per version/section/question.
 
 `GET /api/content/admin/packages?type=&excludeType=&status=&lessonId=&topicId=&courseId=&q=&placementPool=&page=&size=` returns one page,
@@ -153,6 +154,30 @@ It continues returning `422 QUESTION_ALREADY_USED`, `QUESTION_PURPOSE_MISMATCH` 
 
 Package publication returns `422 QUESTION_NOT_PUBLISHED` if any question version used by the target version is not `PUBLISHED`; the error identifies affected question versions. This applies to immediate and scheduled publication.
 
+A `PRACTICE_SET` must contain at least one question to publish, including when publication is scheduled.
+An empty version or a version with only empty sections returns `400` with `details.code = EMPTY_PRACTICE_SET`
+and remains a draft. Other package types retain their existing publication rules.
+
+An ownership conflict returns a Vietnamese `message` without question IDs or owner codes. Up to ten conflicts
+appear in `details.conflicts`, each with `questionId`, `ownerType` (`LESSON` or `PACKAGE`) and `ownerCode`;
+`details.code` remains `QUESTION_ALREADY_USED`.
+The message ends with the codes of the questions concerned (never their IDs, never the owner codes), and each
+conflict also carries `questionCode`.
+
+The refusals of publication name the question codes the author has to act on. `QUESTION_NOT_PUBLISHED` also covers
+an archived question whose pinned version is still `PUBLISHED`; `QUESTION_PURPOSE_MISMATCH` names the purpose the
+package needs in Vietnamese; `INVALID_PACKAGE_LESSON` for a skill mismatch lists each question with its skill.
+
+Publication runs every check before answering. One failed check returns exactly the error of that check. Two or
+more return `422` with `details.code = PACKAGE_PUBLISH_BLOCKED` and `details.issues`, one `{ "code", "message" }`
+per failed check, in the order the checks run; `message` of the response lists the same sentences.
+
+A `PRACTICE_TEST` does not need question groups. Multiple-answer groups remain unsupported.
+
+A package with a `required_feature_key` (Premium) publishes only when the audio of every section is stored privately
+(`PREMIUM`). Otherwise publication returns `400` and the message names the sections whose recording has to be uploaded
+again. This applies to immediate and scheduled publication.
+
 For `MOCK_TEST`, `MockTestPublishRules` additionally requires all four skills in exam order (Listening → Reading → Writing → Speaking), with each skill's parts contiguous. The first section of each skill sets a positive `timeLimitSeconds`; later parts share that clock and must not set another limit. Each skill has questions; Listening sections need audio, Reading sections need a passage, objective questions must be auto-gradable, Writing questions use ESSAY specs and Speaking questions use SPEAKING specs. Validation errors name the affected section in Vietnamese. Questions use purpose `EXAM` and the existing one-published-package ownership rule. Premium access uses the package's existing `accessLevel` / stored `required_feature_key`; the mock catalog exposes `premiumOnly`. See [mock-exam-v1](mock-exam-v1.md).
 
 ## 5. Section passage and audio
@@ -168,6 +193,8 @@ Use the section prefix above; all operations require a draft and are transaction
   layer, duration `1..7200` seconds. Both uploaded keys and existing seed keys are accepted.
   Creates a new `AUDIO` asset (`text_content` stores the transcript), replaces every old audio
   link, links at order zero and returns `200` with the detail audio object (including resolved URL).
+  A key under `content-audio-premium/`, or a reference already stored as `PREMIUM`, makes the asset `PREMIUM`; in that
+  case `mediaUrl` in this response is `null` and the next read of the package carries the signed link.
 - `DELETE /audio`: `204`; removes audio links, retaining assets and stored files.
 
 No replaced asset is deleted: another published version may still reference it. Invalid audio
@@ -176,7 +203,8 @@ policy behavior; file keys require `CONTENT_MEDIA_BASE_URL` to resolve.
 
 ## 6. Audio upload
 
-`POST /api/content/admin/media/audio`, multipart field `file`, returns `201`:
+`POST /api/content/admin/media/audio`, multipart field `file`, optional `tier=PUBLIC|PREMIUM` (default `PUBLIC`),
+returns `201`:
 
 ```json
 {
@@ -193,7 +221,8 @@ The server does not extract duration or add audio-processing dependencies; the f
 `loadedmetadata` and supplies duration when attaching the audio.
 
 Keys are generated with `ObjectKeys.forUser("content-audio", userId, ext)` using authenticated
-`CurrentUserProvider`, with random filenames, in `content.media.bucket` (default `media`).
+`CurrentUserProvider`, with random filenames, in `content.media.bucket` (default `media`). With `tier=PREMIUM` the prefix
+is `content-audio-premium` and the file goes to `content.media.premium-bucket` (default `media-premium`).
 Audio binaries, secrets and user filenames are never committed or logged.
 
 | Failure | HTTP | `details.code` |
@@ -279,14 +308,13 @@ Returns `200` with the detail shape of section 1. The code and the package type 
   ("Đề đã xuất bản nên không đổi được kho band. Gỡ đề này và tạo đề mới cho kho khác."). Another type answers `400`.
 - An unknown package answers `404`.
 
-## 9. Hide and restore a test
+## 9. Hide and restore a package
 
 `POST /api/content/admin/packages/{packageId}/archive` and `POST /api/content/admin/packages/{packageId}/restore`
-(`CONTENT_AUTHOR`) return `200` with the detail shape of section 1. `PRACTICE_TEST`, `PLACEMENT_TEST` and `MOCK_TEST` can be
-hidden; any other type answers `409` with `details.code = PACKAGE_ARCHIVE_NOT_SUPPORTED`.
+(`CONTENT_AUTHOR`) return `200` with the detail shape of section 1. Every package type can be hidden.
 
-- Archive sets the status to `ARCHIVED`. Learners no longer see the test: the library and the placement selection read
-  `PUBLISHED` packages only. Attempts already started keep their snapshot and can still be finished.
+- Archive sets the status to `ARCHIVED`. Learners are no longer offered the package: the library, lesson practice,
+  review sets and the choice of topic, course, placement and mock tests read `PUBLISHED` packages only. Attempts already started keep their snapshot and can still be finished.
 - The last published placement test of a band pool cannot be archived: `409` with
   `details.code = PLACEMENT_POOL_LAST_PUBLISHED` ("Kho đề này chỉ còn một đề đã xuất bản. Thêm đề khác trước khi gỡ đề
   này."). An unpublished placement test can always be archived.

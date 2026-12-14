@@ -21,7 +21,8 @@ Response: `{items, page, size, hasNext}`. There is no total: the service reads o
 page exists. Items are newest first (`submittedAt` descending, then `id`).
 
 Item: `{kind, id, submittedAt, skill, task, promptPreview, band, percent, correctCount, totalCount, passed, status, lessonId,
-topicId, courseId, attemptId, packageVersionId, revisionNo, knowledgePointId, knowledgePointCode, knowledgePointName, partNos}`.
+topicId, courseId, attemptId, packageVersionId, revisionNo, knowledgePointId, knowledgePointCode, knowledgePointName, partNos,
+awaitingExaminer}`.
 A field that does not apply to the `kind` is `null`. `partNos` was added on 2026-11-29; a client that does not read it is
 unaffected.
 
@@ -37,6 +38,10 @@ unaffected.
 
 `submittedAt` is the submission time of the attempt or essay, the creation time of a speaking submission, and the time a test
 was taken.
+
+`awaitingExaminer` is true for a TOPIC_TEST or PRACTICE_TEST whose original attempt still has pending examiner results;
+its `percent` is null until grading is complete. Other kinds return false. Later grading updates that same history row
+without changing its submission time. Clients show "Đang chờ giáo viên chấm" instead of a score while waiting.
 
 Left out: an essay whose grading failed (`FAILED`, the points went back) and a speaking submission that is `UPLOADING` or
 `ABANDONED`. An essay still being graded, waiting for payment or waiting for an examiner is listed with its `status`.

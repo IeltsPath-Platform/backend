@@ -1,0 +1,19 @@
+# Đối chiếu acceptance criteria tới hết thi thử
+
+Ngày 2026-12-09. Đây là đối chiếu tạm ở mốc dừng được phép sau phase 5; **không phải nghiệm thu toàn bộ kế hoạch**. Phase 8 → 6 → 7 chưa triển khai. Khi hoàn tất phase 7 phải chạy lại regression và cập nhật bảng này.
+
+Hồi quy cuối tại mốc này: Assessment 696 pass, Learning 2618 pass/2 skip, shared 231 pass/3 skip; tổng 3545 pass, 0 fail/error, 5 skip. Frontend 84 pass cùng lint/typecheck/build exit 0. Các test live skip không được tính pass; kiểm tra UI trong Chrome dùng API fixture, các bước trên hệ thống đầy đủ vẫn dành cho thử tay.
+
+| Dòng trong plan | Bằng chứng tự động | Còn cần thử tay |
+|---|---|---|
+| Tắt AI, thi chủ đề có Writing: hiện phần đã chấm, mở chủ đề sau, giáo viên chấm, điểm/nhận xét cập nhật | `TestExaminerFallbackIntegrationTest.failedEssayCreatesSharedReviewAndPartialResultWithoutScoringThePendingItem`, `twoEssaysWaitForAllReviewsAndKeepTheOriginalCompletionTime`; `DelayedAssessmentResultIntegrationTest.partialFinishesTheTopicAndFinalScoreUpdatesBothStoredPercentagesOnce`; `TopicTestResultPage.test.tsx` | Dùng hai tài khoản học viên/giáo viên làm theo phase-03-review.md, xác nhận trang kết quả tự cập nhật. |
+| AI bình thường, thi cuối khóa Writing vẫn chờ giáo viên rồi có kết quả | `TestExaminerFallbackIntegrationTest.courseWaitsForTeacherBlocksDuplicateAndAllowsNewAttemptAfterCompletion`, `CourseGatePolicyIntegrationTest`; UI smoke course chờ trong báo cáo trước | Nộp thi cuối khóa, thử thi lại cùng đề khi đang chờ, giáo viên chấm hết, kiểm tra kết quả. |
+| Tắt AI, đầu vào: kết quả tạm, band/khóa gợi ý cập nhật | 17 ca `PlacementExaminerFallbackIntegrationTest`; `DelayedAssessmentResultIntegrationTest.delayedPlacementKeepsANewerAttemptAndUpdatesOnlyTheLatestOne`; `PlacementResultView.test.tsx`, browser-placement.mjs | Tải lại báo cáo sau mỗi kỹ năng giáo viên chấm, tải lại lộ trình để xem khóa theo band mới. UI smoke dùng API fixture nên chưa xác minh E2E gợi ý khóa. |
+| Tắt AI, thi thử: không hoàn point/lượt, giáo viên chấm xong có band | `MockExamFallbackIntegrationTest.recoverableEssayKeepsFeeAndSlotAndTeacherUpdatesTheResultWithoutAnotherLearningEvent`, `technicalSpeakingFailureCreatesOneReviewAndReturnsTeacherCriteria`; `MockExamResultPage.test.tsx`, browser-mock.mjs | Kiểm ví điểm và lượt 24 giờ ở hệ thống chạy đủ Learning/Access, sau đó giáo viên chấm và quay lại kết quả. |
+| Bài luyện Free 2/Premium 4 mỗi ngày, không đổi point/credit | **Chưa đạt: phase 6 chưa làm.** Không tính test credit của Mock là bằng chứng quota bài luyện. | Thực hiện sau phase 6, gửi Writing/Speaking trộn cùng ngày để thử từ chối bài thứ 3/5. |
+| Đề chặng chỉ một bài viết vẫn mở chủ đề sau, chờ chấm, không 0% | `TestExaminerFallbackIntegrationTest.essayOnlyPartialHasAnEmptyValidEventAndCanBeRead`; `DelayedAssessmentResultIntegrationTest.essayOnlyPartialOpensNextTopicWithoutReviewsEvidenceOrContentCalls`, `milestoneFinalResultUpdatesDatabaseAndHidesInterimScoreInBothViews`; UI smoke essay-only 390px | Nộp đề chỉ essay, xem lịch sử/mốc luyện và chủ đề tiếp. |
+| Hai giáo viên nhận cùng việc chỉ một người được | `SystemHumanReviewIntegrationTest.concurrentClaimsHaveExactlyOneWinner` (PostgreSQL thật) | Có thể mở hai tài khoản giáo viên, bấm nhận cùng việc; một bên bị từ chối. |
+| Yêu cầu trả credit giữ cách gửi/trừ lượt | `MockExaminerIntegrationTest`, `MockExaminerCreditRecoveryIntegrationTest`, `ExaminerSelectionIntegrationTest`; frontend `MockExaminerPanel.test.tsx` | Premium gửi chấm lại bài tự chấm thành công, kiểm trừ đúng một lần; band cũ vẫn hiển thị khi chờ. |
+| Writing dài đánh từng KP; KP trượt ở Writing ngắn tạo bài ôn | **Chưa đạt: phase 8 chưa làm.** | Thực hiện sau phase 8; chấm Đạt/Chưa đạt từng KP, kiểm thay evidence và bài ôn. |
+
+Email gộp và nhắc quá hạn nằm trong phase 7, cũng **chưa làm**. Bộ kiểm chứng hiện tại không đại diện cho các phần chưa triển khai.

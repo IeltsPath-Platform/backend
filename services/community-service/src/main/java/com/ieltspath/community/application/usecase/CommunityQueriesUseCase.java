@@ -6,12 +6,15 @@ import com.ieltspath.community.application.query.PageQuery;
 import com.ieltspath.community.domain.repository.*;
 import com.ieltspath.community.domain.vo.*;
 import com.ieltspath.community.domain.exception.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.util.*;
 import java.util.stream.Collectors;
 @Service
 public class CommunityQueriesUseCase {
+ private static final Logger log = LoggerFactory.getLogger(CommunityQueriesUseCase.class);
  private final CommunityReadRepository reads;
  private final PublicProfileClient profiles;
  private final PostRepository posts;
@@ -68,18 +71,28 @@ public class CommunityQueriesUseCase {
  // Authors and recent reactors are looked up together, in one call to the profile service.
  var peopleIds=content.stream().map(PostResult::authorId).collect(Collectors.toCollection(HashSet::new));
  interactions.values().forEach(i->peopleIds.addAll(i.recentReactorIds()));
- var people=profiles.findProfiles(peopleIds);
+ var people=findProfilesForRead(peopleIds,actor.userId());
  return content.stream().map(p->p.withDetails(people.getOrDefault(p.authorId(),PublicProfile.anonymous(p.authorId())),
  interactions.getOrDefault(p.id(),PostInteractions.empty()),people)).toList();
  }
  public List<CommentResult> enrichComments(CommunityActor actor,List<CommentResult> content) {
  if(content.isEmpty())return List.of();
- var people=profiles.findProfiles(content.stream().map(CommentResult::authorId).collect(Collectors.toSet()));
+ var people=findProfilesForRead(content.stream().map(CommentResult::authorId).collect(Collectors.toSet()),actor.userId());
  var ids=content.stream().map(CommentResult::id).collect(Collectors.toSet());
  var counts=reads.replyCounts(ids, actor.userId());
  var interactions=commentReactions.interactions(ids,actor.userId());
  return content.stream().map(c->c.withDetails(people.getOrDefault(c.authorId(),PublicProfile.anonymous(c.authorId())),
  counts.getOrDefault(c.id(),0L),interactions.getOrDefault(c.id(),CommentInteractions.empty()))).toList();
+ }
+ private Map<UUID,PublicProfile> findProfilesForRead(Set<UUID> ids,UUID viewerId) {
+  if(ids.isEmpty())return Map.of();
+  try {
+   return profiles.findProfiles(ids);
+  } catch (CommunityUnavailableException ex) {
+   log.warn("Profile lookup unavailable during community read; using fallback profiles viewerId={} count={} error={}",
+     viewerId, ids.size(), ex.getClass().getSimpleName());
+   return Map.of();
+  }
  }
  public PageResult<CommentResult> thread(CommunityActor actor,UUID post,UUID parent,PageQuery query) {
  if(parent!=null) {

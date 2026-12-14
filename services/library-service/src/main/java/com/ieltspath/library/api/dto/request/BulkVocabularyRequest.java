@@ -10,31 +10,31 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 public record BulkVocabularyRequest(
-        @NotEmpty(message = "entries is required")
-        @Size(max = 200, message = "entries must not exceed 200 items")
+        @NotEmpty(message = "Danh sách từ vựng không được để trống")
+        @Size(max = 200, message = "Danh sách từ vựng không được vượt quá 200 mục")
         List<@NotNull @Valid Entry> entries
 ) {
 
     public record Entry(
-            @NotBlank(message = "lemma is required")
-            @Size(max = 255, message = "lemma must not exceed 255 characters")
+            @NotBlank(message = "Từ gốc không được để trống")
+            @Size(max = 255, message = "Từ gốc không được vượt quá 255 ký tự")
             String lemma,
 
-            @Size(max = 255, message = "ipa must not exceed 255 characters")
+            @Size(max = 255, message = "Phiên âm IPA không được vượt quá 255 ký tự")
             String ipa,
 
-            @NotNull(message = "partOfSpeech is required")
+            @NotNull(message = "Từ loại không được để trống")
             PartOfSpeech partOfSpeech,
 
-            @Size(max = 2000, message = "englishDefinition must not exceed 2000 characters")
+            @Size(max = 2000, message = "Định nghĩa tiếng Anh không được vượt quá 2000 ký tự")
             String englishDefinition,
 
-            @NotBlank(message = "vietnameseMeaning is required")
-            @Size(max = 2000, message = "vietnameseMeaning must not exceed 2000 characters")
+            @NotBlank(message = "Nghĩa tiếng Việt không được để trống")
+            @Size(max = 2000, message = "Nghĩa tiếng Việt không được vượt quá 2000 ký tự")
             String vietnameseMeaning,
 
-            @NotBlank(message = "exampleSentence is required")
-            @Size(max = 2000, message = "exampleSentence must not exceed 2000 characters")
+            @NotBlank(message = "Câu ví dụ không được để trống")
+            @Size(max = 2000, message = "Câu ví dụ không được vượt quá 2000 ký tự")
             String exampleSentence
     ) {}
 }

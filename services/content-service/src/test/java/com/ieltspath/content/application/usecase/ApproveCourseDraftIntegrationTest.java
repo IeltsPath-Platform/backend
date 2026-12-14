@@ -80,7 +80,7 @@ import static org.mockito.Mockito.when;
         CourseDraftAnalysisService.class, JdbcCourseCatalogReader.class, JdbcUnlinkedPracticeSetReader.class, CreateCourseUseCase.class,
         UpdateCourseUseCase.class, CourseRepositoryAdapter.class, CoursePersistenceMapperImpl.class,
         CreateTopicUseCase.class, UpdateTopicUseCase.class, TopicRepositoryAdapter.class,
-        TopicPersistenceMapper.class, LessonAuthoringUseCase.class, LessonAuthoringRepositoryAdapter.class,
+        TopicPersistenceMapper.class, LessonAuthoringUseCase.class, com.ieltspath.content.infrastructure.persistence.adapter.JdbcLessonSourceStore.class, LessonAuthoringRepositoryAdapter.class,
         ContentPackageRepositoryAdapter.class, ContentPackagePersistenceMapper.class,
         CreateContentPackageUseCase.class, CreateDraftPackageVersionUseCase.class, JdbcLearningContentReader.class,
         JdbcPracticeTestMilestoneRepository.class, JdbcAiDraftRepository.class,

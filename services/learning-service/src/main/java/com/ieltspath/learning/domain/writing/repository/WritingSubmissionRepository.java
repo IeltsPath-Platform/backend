@@ -26,6 +26,12 @@ public interface WritingSubmissionRepository {
     /** The learner's essay on this lesson block that is graded and still waits for its points to be debited. */
     Optional<WritingSubmission> findPaymentPending(UUID userId, UUID blockId);
 
+    /** The same as {@link #findPaymentPending}, for one essay question of a practice attempt. */
+    Optional<WritingSubmission> findPaymentPendingForPractice(UUID userId, UUID practiceAttemptId, UUID questionVersionId);
+
+    /** The same as {@link #findPaymentPending}, for one free-writing essay question. */
+    Optional<WritingSubmission> findPaymentPendingFree(UUID userId, UUID questionVersionId);
+
     /** The learner's GRADING submissions for one essay question of a practice attempt. */
     List<WritingSubmission> findGradingForPractice(UUID userId, UUID practiceAttemptId, UUID questionVersionId);
 
@@ -97,5 +103,14 @@ public interface WritingSubmissionRepository {
 
     /** The grade of the newest submission is set only when it is GRADED, so a withheld grade never leaks. */
     record BlockSummary(UUID latestId, WritingSubmissionStatus latestStatus, BigDecimal latestOverallBand,
-                        Boolean latestPassed, boolean passed) {}
+                        Boolean latestPassed, boolean passed, String failureCode, boolean fallbackPending) {
+        public BlockSummary(UUID latestId, WritingSubmissionStatus latestStatus, BigDecimal latestOverallBand,
+                            Boolean latestPassed, boolean passed) {
+            this(latestId, latestStatus, latestOverallBand, latestPassed, passed, null, false);
+        }
+        public boolean examinerFallbackAvailable() {
+            return com.ieltspath.learning.domain.writing.aggregate.WritingSubmission.canRequestExaminerFallback(latestStatus, failureCode)
+                    || (latestStatus == WritingSubmissionStatus.AWAITING_EXAMINER && fallbackPending);
+        }
+    }
 }

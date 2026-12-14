@@ -1,0 +1,13 @@
+package com.ieltspath.user.config;
+import com.ieltspath.search.CursorCodec;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+@Configuration
+public class AdminSearchConfig {
+    @Bean CursorCodec adminSearchCursorCodec(
+            @Value("${app.search.cursor-secret:${app.auth.internal-jwt-secret}}") String secret,
+            @Value("${app.search.cursor-ttl:PT30M}") java.time.Duration ttl) {
+        return CursorCodec.fromSecret(secret, "user-service", java.time.Clock.systemUTC(), ttl);
+    }
+}

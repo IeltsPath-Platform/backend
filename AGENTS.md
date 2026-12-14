@@ -1,7 +1,10 @@
 # AGENTS.md - Quy tắc bắt buộc cho AI Agent
 
 - Phiên bản: 2.3
-- Cập nhật lần cuối: 2026-12-05 (learning không giữ transaction hay khóa khi gọi service khác: `RemoteReads`, `RemoteCallGuard` ở mặc định FAIL của compose local); 2026-12-02 (báo cáo kết quả AI ở §3.8; sửa mô tả Mentor chữa essay: có thay bằng chứng Writing); 2026-11-27 (thêm `shared/common-test`: đóng Spring context sau mỗi lớp test; CI chia 4 job song song); 2026-11-26 (Learning topic catalog Redis cache; job dọn outbox chỉ xóa dòng đã phát quá `retention-days`, giữ pending và lỗi); 2026-11-18 (luật thang bài ôn, chẩn đoán dò ngược, giỏ ôn và nguồn điểm `ReviewReevaluation`; placement chia ba kho đề và cho làm lại, bỏ luật "chỉ làm một lần" ở §3.8); 2026-11-14 (bài ôn tiêu chí Writing ôn KP của mã lỗi gặp nhiều nhất); 2026-11-13 (khối `judgments` khi chấm Writing chỉ dùng KP của đề, `kpj3`); 2026-11-12 (ngoại lệ `chartFacts`: học viên nhận phát biểu đúng cho câu số liệu viết sai); 2026-11-11 (ghi chú gamification học từ vựng mobile ở §3.8; thêm common-llm); 2026-11-02 (thêm §3.9 và nhóm điều cấm "Pattern hệ thống" ở §5: resilience, outbox, idempotency, scheduler, storage; bổ sung Redis, Resilience4j, Micrometer/OpenTelemetry, Supabase vào stack và hai module shared mới); 2026-10-30 (Content gọi Library một chiều, Library không gọi Content; Notification đã có DB, listener và API; mặc định DB của config-repo là `localhost:5440`); 2026-10-26 (bốn queue thông báo chấm bài của Notification dùng helper trong `common-events`; 2026-10-19 bổ sung `common-events`); dữ kiện khác giữ mốc kiểm 2026-10-07 sau course path, placement recommendation và course gate
+- Cập nhật bổ sung: 2026-12-10 — mua hồi tim/bảo vệ streak lưu intent và kết quả bền, gửi lại không cấp quyền lợi lần nữa; lỗi Learning có thêm `message` cùng nội dung `detail` (§3.8).
+- Cập nhật bổ sung: 2026-12-10 — phí point, thế hệ gửi giáo viên, tự hủy/hết hạn hàng chung LESSON/PRACTICE và giữ ghi âm sau đóng bài (§3.8).
+- Cập nhật bổ sung: 2026-12-10 — trắc nghiệm KP Writing ghi mastery ngoài khối bài tập lesson; không sinh bài ôn thường từ câu sai, không backfill (§3.8).
+- Cập nhật lần cuối: 2026-12-11 (hợp đồng search quản trị và common-search); 2026-12-05 (learning không giữ transaction hay khóa khi gọi service khác: `RemoteReads`, `RemoteCallGuard` ở mặc định FAIL của compose local); 2026-12-02 (báo cáo kết quả AI ở §3.8; sửa mô tả Mentor chữa essay: có thay bằng chứng Writing); 2026-11-27 (thêm `shared/common-test`: đóng Spring context sau mỗi lớp test; CI chia 4 job song song); 2026-11-26 (Learning topic catalog Redis cache; job dọn outbox chỉ xóa dòng đã phát quá `retention-days`, giữ pending và lỗi); 2026-11-18 (luật thang bài ôn, chẩn đoán dò ngược, giỏ ôn và nguồn điểm `ReviewReevaluation`; placement chia ba kho đề và cho làm lại, bỏ luật "chỉ làm một lần" ở §3.8); 2026-11-14 (bài ôn tiêu chí Writing ôn KP của mã lỗi gặp nhiều nhất); 2026-11-13 (khối `judgments` khi chấm Writing chỉ dùng KP của đề, `kpj3`); 2026-11-12 (ngoại lệ `chartFacts`: học viên nhận phát biểu đúng cho câu số liệu viết sai); 2026-11-11 (ghi chú gamification học từ vựng mobile ở §3.8; thêm common-llm); 2026-11-02 (thêm §3.9 và nhóm điều cấm "Pattern hệ thống" ở §5: resilience, outbox, idempotency, scheduler, storage; bổ sung Redis, Resilience4j, Micrometer/OpenTelemetry, Supabase vào stack và hai module shared mới); 2026-10-30 (Content gọi Library một chiều, Library không gọi Content; Notification đã có DB, listener và API; mặc định DB của config-repo là `localhost:5440`); 2026-10-26 (bốn queue thông báo chấm bài của Notification dùng helper trong `common-events`; 2026-10-19 bổ sung `common-events`); dữ kiện khác giữ mốc kiểm 2026-10-07 sau course path, placement recommendation và course gate
 - Dự án: `IELTSPath` (Maven coordinates: `com.ieltspath:code-base:1.0-SNAPSHOT`)
 - Kiến trúc chi tiết (sơ đồ, flow, data ownership, quyết định): [`docs/system-architecture.md`](docs/system-architecture.md)
 
@@ -19,6 +22,7 @@ suy diễn khả năng nghiệp vụ ngoài các module dưới đây.
 | `infra/config-server`, `infra/eureka-server` | Cấu hình tập trung (`config-repo/`), service registry. |
 | `infra/api-gateway` | Ingress WebFlux: xác thực external JWT, ký internal JWT, routing, CORS. |
 | `shared/common-security` | Thư viện security servlet dùng chung (internal JWT, `CanonicalRoles`, `CurrentUserProvider`); không deploy độc lập. |
+| `shared/common-search` | JSON danh sách quản trị, kiểm tra tham số, chuẩn hóa từ khóa và cursor ký theo người gọi/bộ lọc; không chứa SQL, Spring component hoặc quyền nghiệp vụ. Contract: `docs/contracts/admin-search-v1.md`. |
 | `shared/common-events` | Thư viện tên exchange/routing key/header, record payload và helper `MessageRetry`/`RetryTopology`/`DeadLetterParking`/`UserDeletedMessageHandler` dùng chung; không deploy độc lập. |
 | `shared/common-storage` | Thư viện lưu object dùng chung (`ObjectStorage`, client Supabase Storage, `ObjectKeys`, `UploadPolicy`); không deploy độc lập; service tự cấu hình bucket. |
 | `shared/common-resilience` | Thư viện `ResilientCall` (circuit breaker, retry, bulkhead bằng Resilience4j) cho lời gọi HTTP đồng bộ giữa service và tới LLM; không deploy độc lập. |
@@ -27,7 +31,7 @@ suy diễn khả năng nghiệp vụ ngoài các module dưới đây.
 | `shared/common-outbox` | Relay outbox dùng chung: `JdbcOutboxStore` (giành lô bằng lease), `OutboxRelay` (publish ngoài transaction, backoff, `failed_at`), `AmqpOutboxPublisher` (confirm và mandatory), job dọn dòng đã phát; cấu hình `app.outbox.*`; mỗi service khai báo bảng và định tuyến của mình; không deploy độc lập. |
 | `shared/common-observability` | Thư viện `correlationId` (MDC, header HTTP, header AMQP), metric outbox và DLQ, trace context cho outbox; không deploy độc lập. |
 | `services/user-service` | Tài khoản, role, auth token, hồ sơ học viên (có múi giờ). Mục tiêu học, activity và thời gian học do learning-service giữ; streak cũng vậy. |
-| `services/content-service` | Curriculum: topic, knowledge point, câu hỏi, gói nội dung, asset. Khu author: soạn gói và đề cuối, tải audio, bản nháp AI (câu hỏi, bộ luyện tập), soạn course tay từ cây tri thức, import Excel. Nội dung AI luôn qua bản nháp (`ai_drafts`) và người duyệt; AI không dựng course. |
+| `services/content-service` | Curriculum: topic, knowledge point, câu hỏi, gói nội dung, asset. Khu author: soạn gói và đề cuối, tải audio, bản nháp AI (câu hỏi, bộ luyện tập), soạn course tay từ cây tri thức. Nội dung AI luôn qua bản nháp (`ai_drafts`) và người duyệt; AI không dựng course. |
 | `services/library-service` | Cổng 8081, `library_db` (Compose PostgreSQL host 5440): catalog từ vựng/video và thư viện cá nhân; Gateway chuyển `/api/content/{videos,vocabulary}`, `/api/content/admin/vocabulary` và năm nhóm `/api/learning-support` tương ứng tới đây. |
 | `services/assessment-service` | Làm bài, chấm objective/LLM cho essay gate và EXAMINER, kết quả; phát `AssessmentCompleted.v2`. |
 | `services/access-service` | Gói, subscription, activation key, điểm. |
@@ -46,7 +50,7 @@ phần hạ tầng hoặc architectural pattern mới nếu chưa được phê 
 
 | Khu vực | Công nghệ đã được xác minh |
 | --- | --- |
-| Java build | Java 21; Maven multi-module (20 module trong reactor: 3 infra, 8 shared, 9 business); Maven Compiler Plugin 3.14.0; Surefire 3.5.3 ở module đã cấu hình. |
+| Java build | Java 21; Maven multi-module (21 module trong reactor: 3 infra, 9 shared, 9 business); Maven Compiler Plugin 3.14.0; Surefire 3.5.3 ở module đã cấu hình. |
 | Java framework | Spring Boot 3.5.14; Spring Cloud 2025.0.0 (Config, Netflix Eureka, Gateway Server WebFlux + Reactor). |
 | Persistence (Java) | Spring Data JPA, Hibernate, PostgreSQL JDBC, Flyway (chạy khi service khởi động). |
 | Bảo mật | Spring Security, OAuth2 Resource Server, Nimbus JWT, HMAC-SHA256 JWT, BCrypt. |
@@ -192,17 +196,18 @@ src/main/java/com/ieltspath/<service>
   và các service đã triển khai. Các biến bắt buộc là `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`,
   `EXTERNAL_JWT_SECRET`, `GATEWAY_INTERNAL_JWT_SECRET`; có thể override cổng bằng `MVP_POSTGRES_PORT`,
   `RABBITMQ_HOST_PORT`, `MVP_RABBITMQ_UI_PORT`, `MVP_GATEWAY_PORT`, `MVP_EUREKA_PORT`.
-- Essay của thi đầu vào, thi chủ đề, thi cuối khóa và official practice chỉ do bộ chấm Writing của Learning chấm, qua `EssayGradingRequested.v1`
+- Phần AI chấm essay của thi đầu vào, thi chủ đề, thi cuối khóa và official practice chỉ dùng bộ chấm Writing của Learning, qua `EssayGradingRequested.v1`
   và `EssayGradingCompleted.v1` (`docs/contracts/essay-grading-v1.md`). Assessment không có client LLM, hạn mức hay biến `ASSESSMENT_LLM_*`.
   Learning thử lại tối đa 4 lần và đếm hạn mức ngày riêng (20, Premium 40). Essay Learning không chấm được (lỗi, hết hạn mức) chuyển
-  ngay sang hàng chờ EXAMINER, riêng thi đầu vào ra kết quả không có điểm Writing; yêu cầu Learning im lặng quá
+  sang bài độc lập nguồn `TEST` trong hàng chung cho thi chủ đề/đề luyện; thi cuối luôn gửi giáo viên, AI chỉ xem trước.
+  Thi chủ đề/đề luyện phát kết quả tạm rồi một version đủ, giữ `completedAt`; thi đầu vào vẫn ra kết quả thiếu Writing; yêu cầu Learning im lặng quá
   `assessment.essay-grading.stuck-after` (10 phút) được gửi lại tối đa `resend-limit` (2) lần với cùng mã yêu cầu rồi chuyển giám khảo.
   Không ghi essay/prompt vào log.
 - Content sinh bản nháp bằng OpenAI-compatible LLM qua `CONTENT_LLM_BASE_URL`, `CONTENT_LLM_API_KEY`,
   `CONTENT_LLM_MODEL` (khóa chỉ ở `.env` không commit; biến nào không đặt thì dùng giá trị `LEARNING_LLM_*` tương ứng,
   nên một cấu hình mô hình đủ cho cả hai service). Thiếu cấu hình thì bản nháp `FAILED` với `NOT_CONFIGURED`, service
   vẫn chạy. Nhóm `content.ai.*` (số bản nháp mỗi lượt, thời gian coi là treo, `daily-limit`, `max-items-per-request`,
-  `quota-zone`); import Excel dùng chung `daily-limit` nhưng đếm riêng (`kind = IMPORT`). Tải
+  `quota-zone`). Tải
   audio của author cần `SUPABASE_URL`/`SUPABASE_SECRET_KEY` và `CONTENT_MEDIA_BUCKET`, thiếu thì trả 503. Assessment đọc
   tên giám khảo từ user-service qua `assessment.user.base-url` (`USER_SERVICE_URL`).
 - Mọi nội dung AI sinh ra (câu hỏi, bộ luyện tập) chỉ là bản nháp: người duyệt chọn rồi mới tạo nội dung `DRAFT` thường, còn phải
@@ -215,7 +220,7 @@ src/main/java/com/ieltspath/<service>
   Game chọn snapshot `VOCABULARY` từ library và `GRAMMAR` từ content; trong Compose các base URL trỏ theo tên service.
   Chi tiết: `docs/local-development.md`, `docs/system-architecture.md` §7.
 - Nhóm cấu hình nghiệp vụ: `learning.mastery.*` (ngưỡng mastery, lịch ôn; Admin ghi đè ở `learning_rule_configs`),
-  `learning.flags.*` (ngưỡng cờ bất thường), `content.ai.*` (bản nháp AI và hạn mức của khu author), `learning.work-items.*` (chu kỳ đồng bộ hàng việc), `learning.writing.*` (hạn mức chấm essay), `learning.free-practice.*`
+  `learning.flags.*` (ngưỡng cờ bất thường), `content.ai.*` (bản nháp AI và hạn mức của khu author), `learning.writing.*` (hạn mức chấm essay), `learning.free-practice.*`
   (số gói dự trữ cho bài ôn), `learning.gamification.*` (múi giờ mặc định, XP, tim, nhiệm vụ), `learning.rewards.*` (gửi
   point hoàn sang access, relay chạy mỗi 5 giây), `learning.snapshots.*` (bản chụp tuần/tháng, giữ 12 tuần/36 tháng), `learning.league.*` (chốt
   tuần), `learning.user.base-url` (gọi user-service), `assessment.qa.*` (tỷ lệ lấy mẫu QA
@@ -286,9 +291,9 @@ src/main/java/com/ieltspath/<service>
   bài; trạng thái topic suy ra khi đọc. `GET /topics/{id}/lessons` của topic `LOCKED` vẫn trả danh sách bài, mọi bài
   `LOCKED` (để xem trước lộ trình); mở bài của topic đó vẫn `403 TOPIC_LOCKED`.
 - Điểm và kết quả khóa: lần thi topic test đầu tiên (điểm nào cũng được) hoàn tất topic (`COMPLETED` dưới 70%, `PASSED`
-  từ 70%) và mở topic sau; course test mở khi mọi topic đã thi. Đạt khóa theo điểm tổng có trọng số (Process, giữa khóa,
-  cuối khóa; Admin chỉnh ở `course_score_configs`), không theo course test riêng lẻ: dưới ngưỡng thì `REMEDIATION`, làm
-  xong bài ôn thì thi lại (`CourseScoreCalculator`, `CourseOutcomeService`; contract `docs/contracts/course-score-v1.md`).
+  từ 70%) và mở topic sau; course test mở khi mọi topic đã thi. Course test quyết định khóa như topic test: đạt từ 70% thì
+  `PASSED`, dưới 70% thì `REMEDIATION`, làm xong bài ôn thì thi lại; điểm tổng có trọng số (Process, giữa khóa, cuối khóa;
+  Admin chỉnh ở `course_score_configs`) vẫn được tính và lưu làm điểm thành phần, không quyết định đạt khóa (`CourseScoreCalculator`, `CourseOutcomeService`; contract `docs/contracts/course-score-v1.md`).
 - Chẩn đoán dò ngược: sau set trượt thứ hai hoặc khi hết package, GET bài ôn kế tiếp chuẩn bị và mở phiên cho KP tiên
   quyết (tối đa 3 tầng, 6 probe). Phiên chỉ được chẩn đoán một lần trên mỗi bài ôn gốc; KP gốc chỉ nhận bài ôn chặn
   `DIAGNOSTIC` khi có kết luận tìm thấy KP hổng, và bài ôn gốc chờ các bài đó (`PrerequisiteDiagnosis`, `DiagnosticFlow`).
@@ -301,11 +306,15 @@ src/main/java/com/ieltspath/<service>
   `INSUFFICIENT` bằng `decayed_from_tier`; chỉ ghi từ lúc triển khai, không backfill. Giỏ ôn có tối đa 10 KP decay cũ nhất.
   Mọi câu trả lời ghi một dòng vào `question_attempt_events` (thời gian, mã lỗi). Báo cáo `GET /api/learning/report`.
 - Khu quản trị: cờ bất thường (`learner_flags`, `FlagDetector` chạy sau commit, transaction riêng), hàng việc của giám khảo
-  (`work_items`, `WorkItemSync` đồng bộ khi mở danh sách và mỗi 3 giờ qua `WorkItemSyncJob`, khóa advisory để chỉ một instance chạy; không còn hàng việc của content author, thống kê câu hay chất lượng cây; `learning-staff-area-v1.md`).
+  (`work_items`, chỉ được ghi nơi phát sinh, hiện là báo cáo kết quả AI; mở danh sách chỉ đọc, không còn đồng bộ bài ôn khắc phục hay cờ bất thường vào hàng việc; không còn hàng việc của content author, thống kê câu hay chất lượng cây; `learning-staff-area-v1.md`).
 - Essay: sửa và nộp lại essay lesson tối đa 3 lần, chỉ từ bản mới nhất (`essay-revision-v1.md`); học viên có tín dụng
   nhờ Mentor chữa essay lesson/Practice đã chấm (`human-review-v1.md`): kết quả của giám khảo thay bằng chứng Writing do AI ghi
-  (`lesson_writing`, `practice_set`) cho các KP tiêu chí giám khảo chấm, dựng lại hồ sơ mastery và đóng bài ôn tùy chọn
-  `WRITING_CRITERION` của tiêu chí đạt; không đổi cổng bài học hay Practice đã đạt.
+  (`lesson_writing`, `practice_set`) cho KP tiêu chí và KP của đề, dựng lại hồ sơ mastery và đóng bài ôn tùy chọn
+  `WRITING_CRITERION` của KP đạt; không đổi cổng bài học hay Practice đã đạt. Writing dài gửi tối đa 4 KP hợp lệ theo thứ tự
+  đề qua `promptSnapshot.taskPoints`; giáo viên đánh đủ PASS/FAIL, band tiêu chí thắng khi trùng KP. KP còn lại dùng đạt/trượt
+  cả bài khi có `passBand`. KP trượt được đánh rõ (cả checklist SHORT) tạo bài ôn viết ngắn theo availability và luật nâng/đóng
+  đang có. Kết quả mới ghi mọi KP ngay khi giáo viên chấm; `human_review_outcomes.question_points_applied` ngăn nộp bộ luyện
+  ghi lại evidence. Kết quả đã áp từ trước giữ hành vi cũ; viết tự do và bài không được tính không ghi tiến độ hay tạo bài ôn.
 - Luật đếm bài viết: mỗi đề viết (`questionId` của Content, mọi version của câu hỏi là một đề) chỉ lần chấm thành công đầu tiên
   của học viên ghi bằng chứng, ở mọi đường (essay lesson, essay Practice, essay bài kiểm tra do AI chấm, giám khảo chấm essay lesson/Practice; essay của
   bài MOCK/QUIZ chỉ có giám khảo chấm không ghi bằng chứng Writing và không chiếm đề); "đầu tiên" là bài chấm
@@ -353,7 +362,11 @@ src/main/java/com/ieltspath/<service>
   (`AiResultEvidenceDrop`). Essay của bài ôn chỉ do AI chấm: gửi giám khảo bị từ chối `409 REVIEW_ESSAY_AI_ONLY` trước khi trừ
   lượt. Bài ôn tùy chọn mà tiêu chí yếu lại ở bài được tính khác (AI hoặc giám khảo)
   thì thành bắt buộc (`WritingCriterionReviews.promoteRepeated`, `promoteCriterionReviewsToBlocking`). Sai trắc nghiệm trên KP
-  Writing không tạo bài ôn thường (`WritingObjectiveFilter`); bài ôn bẫy lỗi `ERROR_PATTERN` giữ nguyên. Bài ôn mở từ giỏ cho
+  Writing không tạo bài ôn thường (`WritingObjectiveFilter`), nhưng câu đúng và sai đều ghi bằng chứng mastery ở luyện tự do,
+  Practice, bài ôn (kể cả giỏ ôn), probe chẩn đoán và kết quả thi thuộc phạm vi vốn ghi mastery. Chỉ khối bài tập trong lesson
+  (`lesson_exercise`) vẫn lọc bằng chứng trắc nghiệm KP Writing không phải bẫy lỗi. Không backfill hay rebuild hàng loạt;
+  bằng chứng cũ giữ nguyên. Trọng số MP-1.0: thi/bài ôn/probe 1,0, luyện tập 0,6; chỉ luyện tập bị giới hạn 3 câu trong cửa sổ 8.
+  Bài viết, luật đếm đề và bài ôn bẫy lỗi `ERROR_PATTERN` giữ nguyên. Bài ôn mở từ giỏ cho
   KP Writing chưa có bài ôn vẫn dùng bộ trắc nghiệm.
   Mỗi KP tiêu chí có 3 bộ luyện tự do demo (`PS-WCR-*`, V70;
   nội dung AI soạn, cần giám khảo IELTS duyệt). Kết quả chấm trả thêm `studyPoints` (KP tiêu chí yếu, KP của đề có judgment
@@ -370,18 +383,27 @@ src/main/java/com/ieltspath/<service>
   `QuestionEventsAppended` (mang các câu MỚI của lần ghi, nên nộp lặp không cộng thêm); XP tuần của league và huy hiệu
   được gọi từ nơi phát sinh sự kiện, cùng transaction, và cấp đúng một lần nhờ khóa duy nhất. Mọi thưởng
   XP đi qua sổ `xp_ledger` có khóa duy nhất theo nguồn và tham chiếu; không có thưởng point, `reward_grants` chỉ còn dùng để hoàn point. Mua bằng điểm
-  (hồi tim, đóng băng streak) dùng `requestId` làm khóa idempotent của access; thiếu điểm trả `402 INSUFFICIENT_POINTS`,
-  access lỗi trả `503 ACCESS_UNAVAILABLE`.
+  (hồi tim, đóng băng streak) lưu intent `PENDING` trong `gamification_purchases` trước khi gọi Access, dùng `requestId` làm
+  khóa idempotent và ID lượt mua do server tạo làm tham chiếu; lưu quyền lợi cùng kết quả gốc trong một transaction.
+  Gửi lại mã đã xong trả kết quả gốc, không cấp thêm tim/vật phẩm đã dùng. Retry hoặc GET trạng thái đối soát lượt đang chờ;
+  thiếu điểm trả `402 INSUFFICIENT_POINTS`, Access lỗi trả `503 ACCESS_UNAVAILABLE` (chưa xác nhận thanh toán, không khẳng định
+  chưa trừ điểm). Mã khác khi còn lượt đang chờ trả `409 PURCHASE_IN_PROGRESS`; mã đã dùng trước cơ chế lưu lượt mua trả
+  `409 REQUEST_CONFLICT` khi Access phát hiện tham chiếu cũ; mua mới cần mã mới.
 - Báo cáo: `GET /api/learning/report` có khối `skills`, `focus`, `estimatedBand` (luôn là ước tính, band kỹ năng đạt khi
   ≥ 80% KP ở band đó `MAINTAIN`) và `target` (đọc từ user-service); bản chụp tuần/tháng do `SnapshotJob` ghi và
   `progress-snapshots-v1.md` mô tả. Cờ `INACTIVE` mở bằng job hằng ngày và tự đóng khi học viên trả lời lại.
 - Mọi lượt ghi của một học viên chạy trong một `@Transactional` mở đầu bằng `pg_advisory_xact_lock` theo user.
+- Bài thi trong khóa: essay trống được 0, không gửi giáo viên. Giáo viên chấm nguồn `TEST` ghi comparison và QA,
+  ráp `AssessmentCompleted.v2`, không phát `HumanReviewCompleted` sang Learning. Kết quả trả `awaitingExaminer` và
+  `items[].examinerReview`; thi cuối chưa có kết quả trả `RESULT_PENDING_EXAMINER`, thi lại cùng đề khi còn chờ trả
+  `COURSE_TEST_PENDING`. Học viên đọc band/tiêu chí/nhận xét giáo viên, không đọc điểm AI xem trước như điểm chính thức.
 - Bằng chứng bài học chỉ ghi ở lần nộp đầu của mỗi khối (bài viết: chỉ bài được tính của đề, theo luật đếm ở trên); bài ôn ghi mỗi set (nộp một lần); kết quả thi ghi theo
   `(attempt_id, result_version)`, chấm lại thì thay bằng chứng của version cũ.
 - Học viên không bao giờ nhận `answerSpec` hay `chartFacts` nguyên văn. Ngoại lệ có chủ đích: sau khi bài Task 1 được
   chấm, học viên nhận phát biểu đúng cho từng câu số liệu họ viết sai (`dataChecks[].expected`, một câu ngắn do model
   viết, tối đa 200 ký tự); không bao giờ trả cả bảng dữ kiện. `explanation` và transcript chỉ có sau khi đạt, **trừ**
-  practice attempt, set ôn và quick-check của bài ôn: có ngay sau khi nộp. Essay trong practice attempt còn mang
+  khối bài tập lesson (đáp án và `explanation` trả ở mọi lần nộp, đạt hay không), practice attempt, set ôn và quick-check
+  của bài ôn: có ngay sau khi nộp. Essay trong practice attempt còn mang
   `sampleAnswer` (lấy từ `explanation`) ngay khi mở bài, để học viên bật xem bài mẫu trong lúc viết; essay của lesson thì
   vẫn chỉ có sau khi block đạt. Package đã nộp ở Practice hoặc đã giao trong
   bài ôn không bao giờ được giao lại làm set ôn cho chính học viên đó (hết package thì bài ôn `SKIPPED`).
@@ -402,14 +424,17 @@ src/main/java/com/ieltspath/<service>
   giới hạn lượt bắt đầu trong 24 giờ do Assessment giữ (Free 1, Premium 3), một học viên chỉ một lượt đang mở. Đề gắn
   `required_feature_key` chỉ Premium làm được. Listening/Reading chấm khớp đáp án; Writing và Speaking do AI chấm khi nộp, essay chưa
   kịp nộp thì chấm bản nháp đã lưu, và không ghi bằng chứng mastery. Kỹ năng đã nộp mà không chấm được thì kết quả `partial`
-  (không band tổng): Learning hoàn phí qua `AI_GRADING_REFUND` và lượt đó không còn tính vào giới hạn 24 giờ. Essay của thi
+  (không band tổng): hệ thống gửi giáo viên miễn phí qua hàng chung, không tạo intent credit, không hoàn point, lượt 24 giờ
+  vẫn tính. Chỉ khi còn kỹ năng thiếu điểm mà không gửi giáo viên được (ví dụ `RECORDING_UNAVAILABLE`) mới đặt `refundable`
+  để Learning hoàn phí qua `AI_GRADING_REFUND` và trả lượt; event MOCK dùng `partial = refundable`. `NO_SPEECH` tính band 0,
+  không gửi, không hoàn. Kết quả giáo viên giữ cờ hoàn phí, trả nhận xét từng bài và không phát thêm event sang Learning. Essay của thi
   thử không tính vào hạn mức essay mỗi ngày. Sau khi có kết quả, học viên Premium nhờ examiner chấm lại Writing (1 credit mỗi
   essay) hoặc Speaking (1 credit) trong 7 ngày, qua đúng hàng chờ chấm người (source `MOCK`); chấm xong ghi phiên bản kết quả
   mới với band của examiner và tính lại band tổng. Examiner MOCK lưu intent/generation bền trước khi trừ credit (Assessment V43),
   đối soát creation/refund qua service identity ngoài transaction; Access V23 terminal close chặn consume trễ sau hoàn.
   Không báo đã hoàn credit khi `refundPending` còn true; không đổi hành vi key human review lesson/practice.
 - Consumer không gọi HTTP; ACK sau khi transaction commit; vi phạm contract hoặc hết lượt thử → DLQ.
-- Tác vụ LLM cho học viên phải có hạn mức theo ngày; Writing và Speaking áp dụng quota riêng cho Premium và không trừ điểm khi Premium được xác nhận. Essay bài thi do Learning chấm (`EssayGradingJob`) có hạn mức riêng kind `ASSESSMENT_ESSAY` (20 mỗi ngày, Premium 40, không trừ điểm), thử lại tối đa 4 lần với khoảng cách tăng gấp đôi từ 30 giây, và trả lại lượt khi lần chấm không ra điểm.
+- Tác vụ LLM cho học viên phải có hạn mức theo ngày; Writing và Speaking áp dụng quota riêng cho Premium và không trừ điểm khi Premium được xác nhận. Writing bài luyện trả lượt đã lấy đúng một lần khi không lưu được điểm, kể cả điểm không hợp lệ hoặc claim bị bỏ dở. Gửi giáo viên sau lỗi hệ thống dùng hạn mức chung Writing/Speaking: 2 bài/ngày, Premium 4, theo múi giờ hạn mức Writing; mất point bằng một lần AI chấm (Premium không mất), không trừ credit. Hàng chung nguồn LESSON/PRACTICE hoàn point khi hết hạn 96 giờ hoặc học viên hủy mà chưa ai chấm; hạn mức ngày vẫn tính, bài về lỗi và gửi lại bằng thế hệ mới với khóa trừ/hoàn point riêng. TEST/MOCK, bài tự chọn giáo viên giữ luật cũ. Ghi âm Speaking sau mỗi lần đóng giữ tới mốc muộn hơn giữa tạo bài + 90 ngày và đóng bài + 96 giờ (cấu hình được). Viết tự do dài gửi giáo viên bỏ taskPoints, bài lesson/course/bộ luyện giữ KP. Essay bài thi do Learning chấm (`EssayGradingJob`) có hạn mức riêng kind `ASSESSMENT_ESSAY` (20 mỗi ngày, Premium 40, không trừ điểm), thử lại tối đa 4 lần với khoảng cách tăng gấp đôi từ 30 giây, và trả lại lượt khi lần chấm không ra điểm.
 ### 3.9 Pattern hệ thống: bắt buộc áp dụng
 
 Mỗi thay đổi thuộc các tình huống dưới đây PHẢI dùng pattern đã có và đúng thư viện dùng chung; không tự dựng cơ chế

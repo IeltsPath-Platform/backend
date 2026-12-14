@@ -30,6 +30,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -259,12 +260,24 @@ class SpeakingPracticeUseCasesTest {
     @Test
     void aLearnerHasOneWaitingSubmissionAtATime() {
         SpeakingSubmissionResult first = open(UUID.randomUUID());
+        for (UUID question : List.of(Q1, Q2, Q3)) record(first.id(), question);
+        complete.execute(USER, first.id());
 
         LearningRequestException refused = assertThrows(LearningRequestException.class, () -> open(UUID.randomUUID()));
 
         assertEquals(409, refused.getStatus());
         assertEquals("SPEAKING_SUBMISSION_IN_PROGRESS", refused.getCode());
         assertEquals(first.id(), refused.getSubmissionId());
+    }
+
+    @Test
+    void anUnsentFreePracticeRecordingIsReplacedAtOnce() {
+        SpeakingSubmissionResult unsent = open(UUID.randomUUID());
+
+        SpeakingSubmissionResult fresh = open(UUID.randomUUID());
+
+        assertEquals(SpeakingSubmissionStatus.ABANDONED, submissions.get(unsent.id()).status());
+        assertEquals(SpeakingSubmissionStatus.UPLOADING, fresh.status());
     }
 
     @Test
@@ -292,7 +305,7 @@ class SpeakingPracticeUseCasesTest {
         assertEquals(SpeakingSubmissionStatus.ABANDONED, submissions.get(unsent.id()).status());
         assertEquals(SpeakingSubmissionStatus.UPLOADING, again.status());
         assertEquals(attempt, submissions.get(again.id()).practiceAttemptId());
-        // Another attempt, or a free practice, still waits for the one that is open.
+        // Another attempt, or a free practice, does not replace the one that is open.
         LearningRequestException refused = assertThrows(LearningRequestException.class,
                 () -> create.executeForAttempt(USER, UUID.randomUUID(), version, lesson, UUID.randomUUID(), true));
         assertEquals("SPEAKING_SUBMISSION_IN_PROGRESS", refused.getCode());
@@ -385,6 +398,20 @@ class SpeakingPracticeUseCasesTest {
         assertEquals(404, assertThrows(LearningRequestException.class, () -> upload.execute(UUID.randomUUID(), opened.id(),
                 Q1, "audio/wav", wav(), null)).getStatus());
         verify(storage, never()).put(anyString(), anyString(), any(), anyString());
+    }
+
+    @Test
+    void completingWithoutAnyRecordingAsksForANewSubmission() {
+        var id = UUID.randomUUID();
+        submissions.save(SpeakingSubmission.restore(id, USER, UUID.randomUUID(), PACKAGE_VERSION,
+                SpeakingScope.FULL, SpeakingSubmissionStatus.UPLOADING, 5, Instant.now(), null,
+                Instant.now(), Instant.now(), null, List.of()));
+
+        var error = assertThrows(LearningRequestException.class, () -> complete.execute(USER, id));
+
+        assertEquals(422, error.getStatus());
+        assertEquals("SPEAKING_RECORDINGS_MISSING", error.getCode());
+        assertEquals("Bài nộp không còn câu hỏi ghi âm. Vui lòng tạo bài nộp mới và ghi âm lại.", error.getMessage());
     }
 
     @Test
@@ -570,6 +597,16 @@ class SpeakingPracticeUseCasesTest {
         @Override
         public boolean deleteExpired(UUID id, java.time.Instant cutoff) {
             return false;
+        }
+
+        @Override public boolean preparePurge(UUID id, java.time.Instant cutoff) {
+            throw new UnsupportedOperationException("Retention is covered by PostgreSQL integration tests");
+        }
+        @Override public List<RecordingPurge> claimRecordingPurges(Instant now, int limit) {
+            throw new UnsupportedOperationException("Retention is covered by PostgreSQL integration tests");
+        }
+        @Override public void finishRecordingPurge(UUID id) {
+            throw new UnsupportedOperationException("Retention is covered by PostgreSQL integration tests");
         }
 
         @Override

@@ -199,7 +199,8 @@ public class RocketGameplayUseCase {
 
     /**
      * Forfeits a multiplayer player and settles what that changes: the match ends if nobody or one player is left
-     * standing, otherwise an open round closes once everyone left in it has answered.
+     * standing, otherwise an open round closes once everyone left in it has answered. Eliminated players still in the
+     * room watch and keep the match going; one who has left the room does not.
      */
     private State depart(State state, List<RocketRound> all, Player player, Instant at) {
         Player gone = player.with("FORFEITED", player.progress(), at);
@@ -211,7 +212,11 @@ public class RocketGameplayUseCase {
                 gone.userId(), matches.displayName(state.roomId(), gone.userId())));
         Optional<RocketRound> open = all.stream().filter(round -> round.status() == RocketRound.Status.OPEN).findFirst();
         int closed = (int) all.stream().filter(round -> round.status() == RocketRound.Status.CLOSED).count();
-        List<RocketPlayerProgress> standing = players.stream().filter(p -> !p.forfeited()).map(Player::progress).toList();
+        // An eliminated player who has also left the room no longer watches, so they do not keep the match going.
+        Set<UUID> leftRoom = matches.usersWhoLeftRoom(state.roomId());
+        List<RocketPlayerProgress> standing = players.stream()
+                .filter(p -> !p.forfeited() && (p.playing() || !leftRoom.contains(p.userId())))
+                .map(Player::progress).toList();
         Optional<RocketEndReason> end = RocketRules.endReason(false, players.size(), standing, closed,
                 state.settings().questionCount());
         // Answers already given still count: if everyone left in the round has answered, close it normally first.

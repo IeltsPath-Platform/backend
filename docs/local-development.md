@@ -136,7 +136,7 @@ trong `.env`. Notification chỉ biết email của học viên qua event xác m
 `SMTP_PORT=587`, `SMTP_AUTH=true`, `SMTP_STARTTLS=true`, App Password qua `SMTP_PASSWORD` và `MAIL_FROM` đúng tài khoản.
 
 Gateway giữ path công khai: `/api/content/videos/**`, `/api/content/vocabulary/**` và
-`/api/content/admin/vocabulary/**` tới library; `/api/learning-support/{flashcards,decks,notes,video-progress,saved-segments}/**`
+`/api/content/admin/vocabulary/**` tới library; `/api/learning-support/{flashcards,decks,notes,video-progress}/**`
 tới library; `/api/learning/**` tới learning, cùng goal (`/api/users/me/learning-goals/**`), study-time
 (`/api/users/me/study-sessions/**`, `/api/users/me/statistics/study-time`) và activity (`/api/learning-support/activities/**`)
 mà Gateway viết lại sang learning. `POST /api/learning/practice-sessions` đi thẳng tới learning-service và dùng tier rate limit `default` từ `default-filters`. Gateway chặn
@@ -174,7 +174,7 @@ production đặt `false` (`scripts/production/render-env.py`). Ghi một lần:
 | `sale1@ielts.demo`, `sale2@ielts.demo` | SALES_STAFF | Phát key, chuyển key giữa hai sale |
 | `free@ielts.demo` | CUSTOMER | 0 điểm, không Premium: học viên mới, thiếu điểm phải nhập key |
 | `points@ielts.demo` | CUSTOMER | Ví 1000 điểm: chấm AI, mua mở khóa kỹ năng |
-| `premium@ielts.demo` | CUSTOMER | Premium 90 ngày, 12 lượt examiner chấm, ví 1000 điểm |
+| `premium@ielts.demo` | CUSTOMER | Premium 90 ngày, 8 lượt examiner chấm mỗi ngày, ví 1000 điểm |
 | `unverified@ielts.demo` | CUSTOMER | Chưa xác minh email |
 | `locked@ielts.demo` | CUSTOMER | `LOCKED`, không đăng nhập được |
 

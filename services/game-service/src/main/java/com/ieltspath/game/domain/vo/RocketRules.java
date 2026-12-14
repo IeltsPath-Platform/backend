@@ -38,7 +38,9 @@ public final class RocketRules {
     /**
      * Whether the match ends after a round closes. {@code contenders} are players who have not left; {@code
      * startedPlayers} is how many began. Running out of lives is checked before the last round, so a solo player who
-     * misses the final question with their last life gets NO_LIVES_LEFT.
+     * misses the final question with their last life gets NO_LIVES_LEFT. In a room an eliminated player stays as a
+     * watcher, so the others play on to the last round; the match ends early only when nobody has lives left, or when
+     * everyone else has left the room (LAST_PLAYER_STANDING).
      */
     public static Optional<RocketEndReason> endReason(boolean solo, int startedPlayers, List<RocketPlayerProgress> contenders,
             int closedRounds, int totalRounds) {
@@ -49,7 +51,7 @@ public final class RocketRules {
         } else {
             if (contenders.isEmpty()) return Optional.of(RocketEndReason.ALL_PLAYERS_LEFT);
             if (alive == 0) return Optional.of(RocketEndReason.ALL_ELIMINATED);
-            if (alive == 1 && startedPlayers > 1) return Optional.of(RocketEndReason.LAST_PLAYER_STANDING);
+            if (contenders.size() == 1 && startedPlayers > 1) return Optional.of(RocketEndReason.LAST_PLAYER_STANDING);
         }
         return closedRounds >= totalRounds ? Optional.of(RocketEndReason.ALL_ROUNDS_COMPLETED) : Optional.empty();
     }

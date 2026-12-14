@@ -19,6 +19,8 @@ Chế độ `--tdd`: mỗi phase viết test trước, chạy thấy **đỏ đ�
 
 ## Overview
 
+Đính chính 2026-12-10: điểm 1 bên dưới được thay bởi [Trắc nghiệm KP Writing tính mastery](../261210-0215-writing-trac-nghiem-tinh-mastery/plan.md): trắc nghiệm ghi mastery ngoài khối bài tập lesson; không sinh bài ôn thường từ câu sai, không backfill. Giữ nguyên phần dưới làm lịch sử quyết định.
+
 1. Mastery của KP skill WRITING chỉ đến từ **bài viết**; trắc nghiệm Writing chỉ để qua bài và tạo ôn tập (điểm bẫy lỗi được miễn lọc).
 2. Mỗi đề viết (`questionId`) chỉ **lần chấm thành công đầu tiên** của người học ghi mastery — ở mọi đường: bài học, practice, bài kiểm tra, giám khảo; giám khảo **thay** AI của chính bài đó; bài sửa/bài sau chỉ nhận xét. Sửa lỗ hổng: giám khảo và lượt làm lại practice hiện cộng mastery lặp lại.
 3. Dạng đề mới **viết ngắn** (`task: SHORT`), là chế độ của `EssayGrader`: chấm checklist theo KP (không band), số từ theo đề, chống prompt injection. Phí như essay (mọi lần chấm 3 điểm, kể cả sửa bài; Premium miễn phí); bài không tính mastery có cảnh báo trước khi nộp.

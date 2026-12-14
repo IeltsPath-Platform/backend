@@ -1,5 +1,6 @@
 package com.ieltspath.content.api.controller;
 
+import com.ieltspath.commonsecurity.currentuser.CurrentUserProvider;
 import com.ieltspath.content.api.dto.request.CreateCourseRequest;
 import com.ieltspath.content.api.dto.request.UpdateCourseRequest;
 import com.ieltspath.content.api.dto.response.CourseResponse;
@@ -26,11 +27,14 @@ public class CourseController {
     private final DeleteCourseUseCase deleteCourse;
     private final ListCoursesUseCase listCourses;
     private final MediaReferencePolicy mediaPolicy;
+    private final CurrentUserProvider currentUser;
 
     @GetMapping("/api/content/courses")
     @PreAuthorize("hasAnyRole('CONTENT_AUTHOR', 'CUSTOMER', 'EXAMINER')")
     public List<CourseResponse> list() {
-        return listCourses.execute().stream().map(result -> CourseResponse.from(result, mediaPolicy)).toList();
+        var courses = currentUser.requireRoles().contains("CONTENT_AUTHOR")
+                ? listCourses.execute() : listCourses.executeForLearner();
+        return courses.stream().map(result -> CourseResponse.from(result, mediaPolicy)).toList();
     }
 
     @PostMapping("/api/content/admin/courses")

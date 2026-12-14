@@ -121,10 +121,18 @@ public class JdbcKeyDistributionStore implements KeyDistributionStore {
     @Override
     @Transactional(readOnly = true)
     public Page<Batch> listBatches(UUID productId, String month, int page, int size) {
+        return listBatches(productId, month, page, size, "");
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<Batch> listBatches(UUID productId, String month, int page, int size, String query) {
         MapSqlParameterSource params = new MapSqlParameterSource().addValue("product", productId)
-                .addValue("month", month).addValue("size", size).addValue("offset", page * size);
+                .addValue("month", month).addValue("size", size).addValue("offset", (long) page * size)
+                .addValue("query", query == null ? "" : query.trim());
         String where = """
                 WHERE (CAST(:product AS uuid) IS NULL OR b.product_id = CAST(:product AS uuid))
+                  AND strpos(lower(concat_ws(' ', b.code, b.label)), lower(:query)) > 0
                   AND (CAST(:month AS text) IS NULL OR to_char(b.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM') = CAST(:month AS text))
                 """;
         Long total = jdbc.queryForObject("SELECT COUNT(*) FROM key_batches b " + where, params, Long.class);
@@ -393,6 +401,7 @@ public class JdbcKeyDistributionStore implements KeyDistributionStore {
         int revoked = jdbc.update("""
                 UPDATE activation_keys SET status = 'REVOKED', revoked_at = CURRENT_TIMESTAMP, note = :note
                 WHERE id IN (:ids) AND batch_code IS NOT NULL AND status = 'ACTIVE'
+                  AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
                 """, new MapSqlParameterSource("ids", ids).addValue("note", note));
         if (revoked > 0) audit("REVOKE", actor, null, null, revoked, "{\"requested\":" + ids.size() + "}");
         return new AllocationResult(revoked, ids.size() - revoked);
@@ -407,6 +416,7 @@ public class JdbcKeyDistributionStore implements KeyDistributionStore {
         int revoked = jdbc.update("""
                 UPDATE activation_keys SET status = 'REVOKED', revoked_at = CURRENT_TIMESTAMP, note = :note
                 WHERE batch_code = :batch AND status = 'ACTIVE'
+                  AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
                 """, new MapSqlParameterSource("batch", batchCode).addValue("note", note));
         if (revoked > 0) audit("REVOKE", actor, null, batchCode, revoked, "{}");
         return new AllocationResult(revoked, total - revoked);

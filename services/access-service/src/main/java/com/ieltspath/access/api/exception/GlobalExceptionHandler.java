@@ -31,6 +31,10 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    @ExceptionHandler(com.ieltspath.search.InvalidSearchException.class)
+    public ResponseEntity<ErrorResponse> invalidSearch(com.ieltspath.search.InvalidSearchException ex,HttpServletRequest request){
+        return buildResponse(HttpStatus.BAD_REQUEST,ex.getMessage(),request.getRequestURI(),Map.of("code",ex.code()),ex.code());
+    }
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
@@ -140,8 +144,13 @@ public class GlobalExceptionHandler {
         InsufficientCreditsException.class
     })
     public ResponseEntity<ErrorResponse> handlePaymentRequired(RuntimeException ex, HttpServletRequest request) {
+        // The exception text names the user and the balance for the log; the client gets a plain sentence and a stable code.
         log.warn("Insufficient quota/points: {}", ex.getMessage());
-        return buildResponse(HttpStatus.PAYMENT_REQUIRED, ex.getMessage(), request.getRequestURI(), null);
+        boolean points = ex instanceof InsufficientPointsException;
+        return buildResponse(HttpStatus.PAYMENT_REQUIRED,
+                points ? "Số điểm của bạn không đủ để thực hiện thao tác này."
+                        : "Bạn đã hết lượt chấm bài với giáo viên.",
+                request.getRequestURI(), null, points ? "INSUFFICIENT_POINTS" : "INSUFFICIENT_CREDITS");
     }
 
     @ExceptionHandler(DuplicateIdempotencyException.class)

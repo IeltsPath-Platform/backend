@@ -6,7 +6,9 @@ import com.ieltspath.content.application.result.AuthorPackageExtras;
 import com.ieltspath.content.domain.aggregate.ContentPackage;
 import com.ieltspath.content.domain.exception.ContentPackageNotFoundException;
 import com.ieltspath.content.domain.repository.ContentPackageRepository;
+import com.ieltspath.content.domain.vo.AccessTier;
 import com.ieltspath.content.domain.vo.AssetType;
+import com.ieltspath.content.domain.vo.AudioKeys;
 import com.ieltspath.content.domain.vo.MediaReferencePolicy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,13 +63,18 @@ public class SectionMediaUseCases {
         UUID section = draftSection(packageId, versionId, sectionId);
         String storedTranscript = transcript == null || transcript.isBlank() ? null : transcript;
         UUID assetId = writer.setAudio(section, mediaReference, durationSeconds, storedTranscript);
-        String url;
-        try {
-            url = mediaPolicy.resolve(AssetType.AUDIO, mediaReference);
-        } catch (RuntimeException unresolvable) {
-            url = null;
+        // A Premium recording gets no address here: signing calls storage and this transaction holds the package lock.
+        // The editor reads the package again, which signs it.
+        AccessTier tier = AudioKeys.isPremium(mediaReference) ? AccessTier.PREMIUM : AccessTier.PUBLIC;
+        String url = null;
+        if (tier == AccessTier.PUBLIC) {
+            try {
+                url = mediaPolicy.resolve(AssetType.AUDIO, mediaReference);
+            } catch (RuntimeException unresolvable) {
+                url = null;
+            }
         }
-        return new AuthorPackageExtras.Audio(assetId, mediaReference, url, durationSeconds, storedTranscript);
+        return new AuthorPackageExtras.Audio(assetId, mediaReference, url, durationSeconds, storedTranscript, tier);
     }
 
     public void clearAudio(UUID packageId, UUID versionId, UUID sectionId) {

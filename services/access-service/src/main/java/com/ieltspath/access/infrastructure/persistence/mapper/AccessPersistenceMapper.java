@@ -107,6 +107,8 @@ public class AccessPersistenceMapper {
                 entity.getSourceReferenceId(),
                 entity.getHumanGradingCreditsTotal(),
                 entity.getHumanGradingCreditsUsed(),
+                entity.getHumanGradingCreditsDay(),
+                entity.getHumanGradingBonusCredits(),
                 entity.getCancelledAt(),
                 entity.getRowVersion(),
                 entity.getCreatedAt(),
@@ -129,6 +131,8 @@ public class AccessPersistenceMapper {
         entity.setSourceReferenceId(domain.getSourceReferenceId());
         entity.setHumanGradingCreditsTotal(domain.getHumanGradingCreditsTotal());
         entity.setHumanGradingCreditsUsed(domain.getHumanGradingCreditsUsed());
+        entity.setHumanGradingCreditsDay(domain.getHumanGradingCreditsDay());
+        entity.setHumanGradingBonusCredits(domain.getHumanGradingBonusCredits());
         entity.setCancelledAt(domain.getCancelledAt());
         entity.setRowVersion(domain.getRowVersion());
         entity.setCreatedAt(domain.getCreatedAt());

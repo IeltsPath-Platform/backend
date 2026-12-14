@@ -3,6 +3,7 @@ package com.ieltspath.content.infrastructure.config;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import com.ieltspath.content.application.result.LessonSourceRules;
 import com.ieltspath.content.application.result.SectionQuestionRules;
 
 import java.time.Clock;
@@ -19,6 +20,13 @@ public class AiDraftConfiguration {
     @Bean
     Clock aiClock(ContentAiProperties properties) {
         return Clock.system(ZoneId.of(properties.getAi().getQuotaZone()));
+    }
+
+    @Bean
+    LessonSourceRules lessonSourceRules(ContentAiProperties properties) {
+        var configured = properties.getAi().getLessonSources();
+        return new LessonSourceRules(configured.getMinSourceWords(), configured.getShortSourceWords(),
+                configured.getShortSourceMaxCount(), configured.getMaxCount(), configured.getMaxSourceChars());
     }
 
     @Bean

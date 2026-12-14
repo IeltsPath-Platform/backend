@@ -6,6 +6,7 @@ import com.ieltspath.game.domain.vo.RocketRoomSettings;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /** Rocket match and player rows. Locking order everywhere: match, then its players, then its rounds. */
@@ -34,6 +35,9 @@ public interface RocketMatchStore {
 
     /** Marks the member as gone from the room, so they can join another game. */
     void leaveRoom(UUID roomId, UUID userId, Instant at);
+
+    /** Users of the room who have left it (member status LEFT). */
+    Set<UUID> usersWhoLeftRoom(UUID roomId);
 
     /** The host's display name (or id) when the host is no longer a member of the room; empty while they are. */
     Optional<String> departedHostName(UUID roomId);

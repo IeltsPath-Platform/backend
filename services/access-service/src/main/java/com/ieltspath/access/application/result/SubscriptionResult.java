@@ -18,7 +18,8 @@ public record SubscriptionResult(
         int humanGradingCreditsUsed,
         int remainingCredits,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        int humanGradingBonusCredits
         ) {
 
 }

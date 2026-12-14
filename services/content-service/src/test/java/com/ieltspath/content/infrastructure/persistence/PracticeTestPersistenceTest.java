@@ -151,7 +151,7 @@ class PracticeTestPersistenceTest {
     }
 
     @Test
-    void publishValidationReportsMissingPartsMixedSkillsAndUngroupedQuestions() {
+    void publishValidationReportsMissingPartsAndMixedSkillsButAllowsUngroupedQuestions() {
         var learning = new JdbcLearningContentReader(new NamedParameterJdbcTemplate(jdbc.getDataSource()));
         UUID packageId = UUID.randomUUID();
         UUID versionId = UUID.randomUUID();
@@ -175,9 +175,8 @@ class PracticeTestPersistenceTest {
         jdbc.update("INSERT INTO section_questions(section_id, question_version_id, sort_order) VALUES (?, ?, 1)",
                 readingSection, questionVersionId);
 
-        assertThat(learning.practiceTestPublishIssues(versionId))
-                .contains("Practice tests require unique part numbers and one supported skill per section",
-                        "Every practice test section and question must belong to a question group");
+        assertThat(learning.practiceTestPublishIssues(versionId)).containsExactly(
+                "Mỗi phần cần số Part riêng từ 1 đến 4, và cả đề chỉ gồm một kỹ năng Đọc, Nghe hoặc Viết");
     }
 
     @Test

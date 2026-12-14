@@ -7,13 +7,13 @@ import jakarta.validation.constraints.NotBlank;
 import java.util.UUID;
 
 public record CreateLearningVideoRequest(
-        @NotBlank(message = "youtubeVideoId is required")
+        @NotBlank(message = "Mã video YouTube không được để trống")
         String youtubeVideoId,
 
-        @NotBlank(message = "youtubeUrl is required")
+        @NotBlank(message = "Đường dẫn YouTube không được để trống")
         String youtubeUrl,
 
-        @NotBlank(message = "title is required")
+        @NotBlank(message = "Tiêu đề video không được để trống")
         String title,
 
         String description,

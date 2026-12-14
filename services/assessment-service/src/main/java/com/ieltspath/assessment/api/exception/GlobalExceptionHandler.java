@@ -23,6 +23,8 @@ import org.springframework.web.server.ResponseStatusException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -136,12 +138,32 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.NOT_FOUND, e.getMessage(), r.getRequestURI(), null);
     }
 
-    @ExceptionHandler({InvalidAssessmentStateException.class, IllegalArgumentException.class,
-            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
-            org.springframework.web.method.annotation.HandlerMethodValidationException.class,
-            org.springframework.web.bind.MissingServletRequestParameterException.class})
+    @ExceptionHandler(PendingTestGradingException.class)
+    public ResponseEntity<ErrorResponse> pendingTest(PendingTestGradingException e, HttpServletRequest r) {
+        return build(e.reason() == PendingTestGradingException.Reason.COURSE_TEST_PENDING ? HttpStatus.CONFLICT : HttpStatus.NOT_FOUND,
+                e.getMessage(), r.getRequestURI(), Map.of("code", e.reason().name()));
+    }
+
+    @ExceptionHandler({InvalidAssessmentStateException.class, IllegalArgumentException.class})
     public ResponseEntity<ErrorResponse> bad(Exception e, HttpServletRequest r) {
         return build(HttpStatus.BAD_REQUEST, e.getMessage(), r.getRequestURI(), null);
+    }
+
+    @ExceptionHandler({org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+            org.springframework.web.method.annotation.HandlerMethodValidationException.class,
+            org.springframework.web.bind.MissingServletRequestParameterException.class})
+    public ResponseEntity<ErrorResponse> invalidParameter(Exception e, HttpServletRequest r) {
+        return build(HttpStatus.BAD_REQUEST, "Tham số yêu cầu không hợp lệ. Vui lòng kiểm tra lại.", r.getRequestURI(), null);
+    }
+
+    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
+    public ResponseEntity<ErrorResponse> missingRoute(Exception e, HttpServletRequest r) {
+        return build(HttpStatus.NOT_FOUND, "Không tìm thấy đường dẫn được yêu cầu.", r.getRequestURI(), null);
+    }
+
+    @ExceptionHandler(PendingMockExaminerException.class)
+    public ResponseEntity<ErrorResponse> pendingMockExaminer(PendingMockExaminerException e, HttpServletRequest r) {
+        return build(HttpStatus.CONFLICT, e.getMessage(), r.getRequestURI(), null);
     }
 
     /** A body that is not valid JSON, or has a value of the wrong kind (an unknown category, say): the sender's mistake, not ours. */
@@ -165,6 +187,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> mockLimitReached(com.ieltspath.assessment.domain.exception.MockLimitReachedException e,
                                                           HttpServletRequest r) {
         return build(HttpStatus.TOO_MANY_REQUESTS, e.getMessage(), r.getRequestURI(), null, "MOCK_LIMIT_REACHED");
+    }
+
+    @ExceptionHandler(com.ieltspath.assessment.domain.exception.AttemptNotRebuildableException.class)
+    public ResponseEntity<ErrorResponse> notRebuildable(
+            com.ieltspath.assessment.domain.exception.AttemptNotRebuildableException e, HttpServletRequest r) {
+        return build(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage(), r.getRequestURI(), null, "ATTEMPT_NOT_REBUILDABLE");
     }
 
     @ExceptionHandler(PackageNotAttemptableException.class)
@@ -191,7 +219,8 @@ public class GlobalExceptionHandler {
                 r.getRequestURI(), null, "CONTENT_UNAVAILABLE");
     }
 
-    @ExceptionHandler({RevisionConflictException.class, OptimisticLockException.class})
+    @ExceptionHandler({RevisionConflictException.class, OptimisticLockException.class,
+            org.springframework.orm.ObjectOptimisticLockingFailureException.class})
     public ResponseEntity<ErrorResponse> conflict(Exception e, HttpServletRequest r) {
         return build(HttpStatus.CONFLICT, "Bài thi đã được cập nhật bởi một yêu cầu khác. Vui lòng tải lại và thử lại.",
                 r.getRequestURI(), null);
@@ -246,8 +275,26 @@ public class GlobalExceptionHandler {
                 userMessage, r.getRequestURI(), null, reason));
     }
 
+    @ExceptionHandler(com.ieltspath.search.InvalidSearchException.class)
+    public ResponseEntity<ErrorResponse> invalidSearch(com.ieltspath.search.InvalidSearchException e, HttpServletRequest r) {
+        return build(HttpStatus.BAD_REQUEST, e.getMessage(), r.getRequestURI(), Map.of("code", e.code()), e.code());
+    }
+
+    @ExceptionHandler(org.springframework.validation.BindException.class)
+    public ResponseEntity<ErrorResponse> queryBinding(org.springframework.validation.BindException e, HttpServletRequest r) {
+        return build(HttpStatus.BAD_REQUEST, "Bộ lọc tìm kiếm không hợp lệ. Vui lòng kiểm tra ngày và số bản ghi.",
+                r.getRequestURI(), null, "INVALID_FILTER");
+    }
+
+    @ExceptionHandler(com.ieltspath.assessment.application.exception.StaffDirectoryUnavailableException.class)
+    public ResponseEntity<ErrorResponse> directoryUnavailable(Exception e, HttpServletRequest r) {
+        return build(HttpStatus.SERVICE_UNAVAILABLE, "Danh sách tên giáo viên đang được đồng bộ. Vui lòng thử lại sau.",
+                r.getRequestURI(), null, "STAFF_DIRECTORY_UNAVAILABLE");
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> generic(Exception e, HttpServletRequest r) {
+        log.error("Unhandled exception: method={} path={}", r.getMethod(), r.getRequestURI(), e);
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Hệ thống gặp lỗi nội bộ, vui lòng thử lại sau.",
                 r.getRequestURI(), null);
     }

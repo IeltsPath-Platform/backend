@@ -16,6 +16,7 @@ class LessonBlockTest {
     @Test void acceptsEachMatchingBlockPayload() {
         assertThat(create(BlockType.TEXT, "Text", null, List.of(), List.of(), List.of())).isNotNull();
         assertThat(create(BlockType.ASSET, null, UUID.randomUUID(), List.of(), List.of(), List.of())).isNotNull();
+        assertThat(create(BlockType.ASSET, null, UUID.randomUUID(), List.of(), List.of(), List.of(UUID.randomUUID()))).isNotNull();
         assertThat(create(BlockType.VOCABULARY, null, null, List.of(UUID.randomUUID()), List.of(), List.of())).isNotNull();
         assertThat(create(BlockType.EXERCISE, null, null, List.of(), List.of(UUID.randomUUID()), List.of())).isNotNull();
     }

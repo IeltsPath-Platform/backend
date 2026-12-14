@@ -81,8 +81,16 @@ public class WordlyWordClient implements WordlyWordProvider {
     }
 
     public Filters filters() {
+        return filters("/internal/game-content/wordly/filters");
+    }
+
+    public Filters filters(int minLength, int maxLength) {
+        return filters("/internal/game-content/wordly/filters?minLength=" + minLength + "&maxLength=" + maxLength);
+    }
+
+    private Filters filters(String path) {
         try {
-            Filters filters = resilientCall.call("library", CallKind.READ, () -> client.get().uri("/internal/game-content/wordly/filters")
+            Filters filters = resilientCall.call("library", CallKind.READ, () -> client.get().uri(path)
                     .header("Authorization", bearer()).header("X-Correlation-Id", correlation())
                     .retrieve().body(Filters.class));
             if (filters != null && filters.topics() != null && filters.availability() != null) return filters;

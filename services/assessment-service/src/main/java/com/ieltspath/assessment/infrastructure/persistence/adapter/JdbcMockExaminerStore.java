@@ -1,6 +1,7 @@
 package com.ieltspath.assessment.infrastructure.persistence.adapter;
 
 import com.ieltspath.assessment.application.port.MockExaminerStore;
+import com.ieltspath.assessment.application.result.PlacementResult;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -47,14 +48,15 @@ public class JdbcMockExaminerStore implements MockExaminerStore {
                 VALUES (:review, :attempt, :skill, :item, :credit)
                 ON CONFLICT (review_submission_id) DO NOTHING
                 """, new MapSqlParameterSource("review", reviewSubmissionId).addValue("attempt", attemptId)
-                .addValue("skill", skill).addValue("item", attemptItemId, Types.OTHER).addValue("credit", creditKey));
+                .addValue("skill", skill).addValue("item", attemptItemId, Types.OTHER).addValue("credit", creditKey, Types.OTHER));
     }
 
     @Override
     public List<Review> reviews(UUID attemptId) {
         return jdbc.query("""
                 SELECT m.review_submission_id, j.id AS job_id, m.attempt_item_id, m.skill, h.task, m.credit_key,
-                       j.status, j.requested_examiner_id, h.band, h.feedback, j.requested_at, j.examiner_changes
+                       j.status, COALESCE(j.assigned_examiner_id,j.requested_examiner_id) AS examiner_id,
+                       h.band, h.feedback, h.criteria::text, j.requested_at, j.examiner_changes
                 FROM mock_examiner_reviews m
                 JOIN human_review_submissions h ON h.id = m.review_submission_id
                 JOIN grading_jobs j ON j.human_review_submission_id = h.id
@@ -64,9 +66,49 @@ public class JdbcMockExaminerStore implements MockExaminerStore {
                 row.getObject("review_submission_id", UUID.class), row.getObject("job_id", UUID.class),
                 row.getObject("attempt_item_id", UUID.class), row.getString("skill"), row.getString("task"),
                 row.getObject("credit_key", UUID.class), row.getString("status"),
-                row.getObject("requested_examiner_id", UUID.class), row.getBigDecimal("band"), row.getString("feedback"),
+                row.getObject("examiner_id", UUID.class), row.getBigDecimal("band"), row.getString("feedback"),
                 row.getTimestamp("requested_at") == null ? null : row.getTimestamp("requested_at").toInstant(),
-                row.getInt("examiner_changes")));
+                row.getInt("examiner_changes"), row.getString("criteria")));
+    }
+
+    @Override
+    public Map<UUID, PlacementResult.ExaminerMarks> marksForAttempt(UUID attemptId) {
+        Map<UUID, PlacementResult.ExaminerMarks> marks = new java.util.HashMap<>();
+        jdbc.query("""
+                SELECT h.id, h.essay_text, h.annotations::text AS annotations, h.speaking_detail::text AS speaking_detail,
+                       h.recordings::text AS recordings, array_to_json(h.error_codes)::text AS error_codes
+                FROM mock_examiner_reviews m
+                JOIN human_review_submissions h ON h.id = m.review_submission_id
+                JOIN grading_jobs j ON j.human_review_submission_id = h.id
+                WHERE m.attempt_id = :attempt AND j.status = 'COMPLETED'
+                """, Map.of("attempt", attemptId), (org.springframework.jdbc.core.RowCallbackHandler) row -> {
+            List<String> codes = new java.util.ArrayList<>();
+            var stored = readJson(row.getString("error_codes"));
+            if (stored != null) stored.forEach(code -> codes.add(code.asText()));
+            List<String> questions = new java.util.ArrayList<>();
+            var recordings = readJson(row.getString("recordings"));
+            if (recordings != null) recordings.forEach(recording -> questions.add(recording.path("question").asText("")));
+            marks.put(row.getObject("id", UUID.class), new PlacementResult.ExaminerMarks(row.getString("essay_text"),
+                    readJson(row.getString("annotations")), codes, readJson(row.getString("speaking_detail")), questions));
+        });
+        return marks;
+    }
+
+    @Override
+    public Optional<String> recordingKey(UUID reviewSubmissionId, int index) {
+        if (index < 0) return Optional.empty();
+        return jdbc.query("SELECT h.recordings->CAST(:index AS int)->>'objectKey' AS object_key FROM human_review_submissions h WHERE h.id = :id",
+                Map.of("index", index, "id", reviewSubmissionId), (row, i) -> row.getString("object_key"))
+                .stream().filter(java.util.Objects::nonNull).findFirst();
+    }
+
+    private static com.fasterxml.jackson.databind.JsonNode readJson(String raw) {
+        if (raw == null) return null;
+        try {
+            return new com.fasterxml.jackson.databind.ObjectMapper().readTree(raw);
+        } catch (Exception unreadable) {
+            return null;
+        }
     }
 
     @Override

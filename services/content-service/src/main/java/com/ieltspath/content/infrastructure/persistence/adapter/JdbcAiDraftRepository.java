@@ -121,6 +121,11 @@ public class JdbcAiDraftRepository implements AiDraftRepository {
 
     @Override
     public List<AiDraft> findByRequester(UUID requestedBy, List<DraftKind> kinds, DraftStatus status, int page, int size) {
+        return findByRequester(requestedBy, kinds, status, page, size, "");
+    }
+
+    @Override
+    public List<AiDraft> findByRequester(UUID requestedBy, List<DraftKind> kinds, DraftStatus status, int page, int size, String query) {
         StringBuilder sql = new StringBuilder("SELECT %s FROM ai_drafts WHERE requested_by = :requestedBy".formatted(COLUMNS));
         MapSqlParameterSource parameters = new MapSqlParameterSource().addValue("requestedBy", requestedBy);
         if (kinds != null && !kinds.isEmpty()) {
@@ -131,8 +136,27 @@ public class JdbcAiDraftRepository implements AiDraftRepository {
             sql.append(" AND status = :status");
             parameters.addValue("status", status.name());
         }
+        if (query != null && !query.isBlank()) {
+            sql.append("""
+                     AND EXISTS (
+                       SELECT 1 FROM ai_drafts d
+                       LEFT JOIN lessons l ON d.kind='QUESTIONS' AND l.id=NULLIF(d.request->>'lessonId','')::uuid
+                       LEFT JOIN knowledge_points kp ON kp.id=NULLIF(d.request->>'knowledgePointId','')::uuid
+                       LEFT JOIN content_sections s ON d.kind='SECTION_QUESTIONS' AND s.id=NULLIF(d.request->>'sectionId','')::uuid
+                       LEFT JOIN content_package_versions v ON v.id=s.package_version_id AND v.id=NULLIF(d.request->>'versionId','')::uuid
+                       LEFT JOIN content_packages p ON p.id=v.package_id AND p.id=NULLIF(d.request->>'packageId','')::uuid
+                       WHERE d.id=ai_drafts.id AND strpos(lower(concat_ws(' ', d.id::text, kp.code, kp.name, p.code,
+                         CASE WHEN d.kind='SECTION_QUESTIONS' THEN
+                           CASE WHEN s.id IS NOT NULL AND v.id IS NOT NULL AND p.id IS NOT NULL
+                             THEN 'Phần ' || s.title || ' · ' || p.title ELSE 'Phần của đề không còn tồn tại' END
+                         WHEN l.id IS NOT NULL THEN 'Bài ' || l.title || CASE WHEN kp.name IS NULL THEN '' ELSE ' · ' || kp.name END
+                         WHEN NULLIF(d.request->>'lessonId','') IS NOT NULL THEN 'Bài học không còn tồn tại'
+                         ELSE 'Ngân hàng câu hỏi' END)), lower(:query)) > 0)
+                    """);
+            parameters.addValue("query", query.trim());
+        }
         sql.append(" ORDER BY created_at DESC, id LIMIT :size OFFSET :offset");
-        parameters.addValue("size", size).addValue("offset", page * size);
+        parameters.addValue("size", size).addValue("offset", (long) page * size);
         return jdbc.query(sql.toString(), parameters, JdbcAiDraftRepository::map);
     }
 

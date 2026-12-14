@@ -14,7 +14,7 @@ adds `outbox_events` for the daily vocabulary review reminder (see
 [vocabulary-review-due-v1](../../docs/contracts/vocabulary-review-due-v1.md)). Data is not copied from the former service/database.
 
 Gateway routes `/api/content/videos/**`, `/api/content/vocabulary/**` and `/api/content/admin/vocabulary/**` here.
-It also routes `/api/learning-support/{flashcards,decks,notes,video-progress,saved-segments}/**` here; the public
+It also routes `/api/learning-support/{flashcards,decks,notes,video-progress}/**` here; the public
 paths and request/response shapes remain the same. Catalog writes require `CONTENT_AUTHOR`; personal
 library writes are owner-scoped.
 
@@ -111,6 +111,10 @@ It returns the same words shape, ordered by uppercase answer, strictly after the
 It uses the same ACTIVE/meaning/alphabetic filters as random and the same internal JWT.
 Game stores these pages as a shared immutable dictionary version for guess validation and endless progression.
 This endpoint is internal; it must not be exposed as a browser/Gateway route.
+
+GET `/internal/game-content/wordly/filters` returns the active topics and how many usable words each level and topic
+holds. Optional `minLength` and `maxLength` count only words of that many letters (both ends included); Game sends 3 and 7
+for Wordly.
 
 ## Chưa làm / Known gaps
 

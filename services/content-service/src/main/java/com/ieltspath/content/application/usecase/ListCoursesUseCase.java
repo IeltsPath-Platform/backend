@@ -16,4 +16,8 @@ public class ListCoursesUseCase {
     public List<CourseResult> execute() {
         return repository.findAllOrderByBandLevel().stream().map(CourseResult::from).toList();
     }
+
+    public List<CourseResult> executeForLearner() {
+        return repository.findActiveOrderByBandLevel().stream().map(CourseResult::from).toList();
+    }
 }

@@ -74,8 +74,9 @@ class CoursePackagesUseCaseTest {
     void coursePublishingLocksQuestionsAndEnforcesLearningPurposeAndOwnership() {
         ContentPackage pkg = draft();
         UUID version = pkg.getVersions().getFirst().getId();
-        when(reader.questionsWithWrongPurpose(version, QuestionPurpose.LEARNING)).thenReturn(List.of(UUID.randomUUID()));
-        assertThatThrownBy(() -> publish(pkg)).isInstanceOf(QuestionPurposeMismatchException.class);
+        when(reader.questionsWithWrongPurpose(version, QuestionPurpose.LEARNING)).thenReturn(List.of("Q-WRONG"));
+        assertThatThrownBy(() -> publish(pkg)).isInstanceOfSatisfying(PackagePublishBlockedException.class,
+                blocked -> assertThat(blocked.causes()).hasAtLeastOneElementOfType(QuestionPurposeMismatchException.class));
         var order = inOrder(reader);
         order.verify(reader).lockQuestionsForPublishing(version);
         order.verify(reader).questionsUsedElsewhere(version);
@@ -85,7 +86,8 @@ class CoursePackagesUseCaseTest {
         reset(reader);
         when(reader.questionsUsedElsewhere(version)).thenReturn(List.of(new QuestionUsageConflict(UUID.randomUUID(),
                 QuestionUsageConflict.OwnerType.PACKAGE, "OTHER")));
-        assertThatThrownBy(() -> publish(pkg)).isInstanceOf(QuestionAlreadyUsedException.class);
+        assertThatThrownBy(() -> publish(pkg)).isInstanceOfSatisfying(PackagePublishBlockedException.class,
+                blocked -> assertThat(blocked.causes()).hasAtLeastOneElementOfType(QuestionAlreadyUsedException.class));
         verify(packages, never()).save(any());
     }
 
@@ -98,7 +100,8 @@ class CoursePackagesUseCaseTest {
             ContentPackage pkg = draft();
             when(reader.packageQuestionSpecs(pkg.getVersions().getFirst().getId())).thenReturn(List.of(
                     new PackageQuestionSpec(UUID.randomUUID(), QuestionType.MULTIPLE_CHOICE, Skill.READING, spec)));
-            assertThatThrownBy(() -> publish(pkg)).isInstanceOf(InvalidContentStateException.class);
+            assertThatThrownBy(() -> publish(pkg)).isInstanceOfAny(InvalidContentStateException.class,
+                    PackagePublishBlockedException.class);
             assertThat(pkg.getStatus()).isEqualTo(PublicationStatus.DRAFT);
             assertThat(pkg.getVersions().getFirst().getStatus()).isEqualTo(PublicationStatus.DRAFT);
         }

@@ -70,10 +70,15 @@ class VocabularyLookupControllerTest {
 
     @Test
     void refusesAnEmptyOrOversizedFormList() throws Exception {
-        mvc.perform(get("/api/content/vocabulary/lookup").param("forms", " , ")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/content/vocabulary/lookup").param("forms", " , "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Danh sách từ tra cứu phải có từ 1 đến 10 từ và mỗi từ không quá 64 ký tự"));
         mvc.perform(get("/api/content/vocabulary/lookup").param("forms", String.join(",", Collections.nCopies(11, "word"))))
-                .andExpect(status().isBadRequest());
-        mvc.perform(get("/api/content/vocabulary/lookup").param("forms", "x".repeat(65))).andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Danh sách từ tra cứu phải có từ 1 đến 10 từ và mỗi từ không quá 64 ký tự"));
+        mvc.perform(get("/api/content/vocabulary/lookup").param("forms", "x".repeat(65)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Danh sách từ tra cứu phải có từ 1 đến 10 từ và mỗi từ không quá 64 ký tự"));
 
         verify(lookup, never()).execute(any());
     }
