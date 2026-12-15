@@ -161,7 +161,7 @@ nặng gấp đôi Task 1); bài nộp chưa có band để kết quả partial 
 `assessment.placement.speaking-band` được cấu hình; mặc định không có band Speaking. Kết quả bị giới hạn theo pool:
 3.0, 5.0 hoặc 9.0. Learning tự tạo lộ trình khi học viên gọi `GET /api/learning/topics` lần đầu, nên không cần seed thêm.
 
-**Tài khoản test (chỉ dev, mật khẩu công khai `12345678`):** user-service và access-service ghi 12 tài khoản sau mỗi
+**Tài khoản test (chỉ dev, mật khẩu công khai `12345678`):** user-service và access-service ghi 18 tài khoản sau mỗi
 lần Flyway chạy (callback `db/callback/afterMigrate__demo_data.sql`), trừ khi `DEMO_DATA_ENABLED=false`. Mặc định bật;
 production đặt `false` (`scripts/production/render-env.py`). Ghi một lần: điểm đã tiêu và lượt chấm đã dùng không được nạp lại.
 
@@ -169,7 +169,8 @@ production đặt `false` (`scripts/production/render-env.py`). Ghi một lần:
 | --- | --- | --- |
 | `admin@ielts.demo` | ADMIN | Quản trị hệ thống, gán role |
 | `author@ielts.demo` | CONTENT_AUTHOR | Soạn nội dung |
-| `examiner1@ielts.demo`, `examiner2@ielts.demo` | EXAMINER | Có hồ sơ band 8.5 / 7.5; học viên chọn examiner |
+| `examiner1@ielts.demo`, `examiner2@ielts.demo` | EXAMINER | Giám khảo test, chấm bài trong hàng chung; không hiện trong danh sách học viên chọn |
+| `examiner3@ielts.demo` … `examiner8@ielts.demo` | EXAMINER | 6 giảng viên của trung tâm, tên, ảnh và hồ sơ lấy từ `https://thespace.edu.vn/giao-vien-ielts`; ảnh lưu ở Supabase `avatars/lecturers/`; học viên chọn examiner |
 | `manager@ielts.demo` | STAFF_MANAGER | Tạo đợt key, phân key cho sale |
 | `sale1@ielts.demo`, `sale2@ielts.demo` | SALES_STAFF | Phát key, chuyển key giữa hai sale |
 | `free@ielts.demo` | CUSTOMER | 0 điểm, không Premium: học viên mới, thiếu điểm phải nhập key |
