@@ -131,9 +131,9 @@ learning:
     daily-grading-limit: ${LEARNING_WRITING_DAILY_GRADING_LIMIT:20}
     premium-daily-grading-limit: ${LEARNING_WRITING_PREMIUM_DAILY_GRADING_LIMIT:20}
     quota-timezone: Asia/Ho_Chi_Minh
-    # Template v2 with deepseek-flash took 17 to 20 s for a 200-word Task 1; 25 is the most WritingSettings allows and
-    # stays under the Gateway's 60 s timeout for essay submissions.
-    grading-timeout-seconds: 25
+    # Template v2 with deepseek-flash took 17 to 20 s for a 200-word Task 1; a larger model needs longer. Stays under
+    # the Gateway's 60 s timeout for essay submissions; WritingSettings allows at most 50.
+    grading-timeout-seconds: 45
     # Corrections kept per essay with the second prompt template; the first template keeps its own ceiling of 10.
     max-corrections: ${LEARNING_WRITING_MAX_CORRECTIONS:30}
     # Prompt template the grader uses; the rubric is always the one Content marks active. The product owner

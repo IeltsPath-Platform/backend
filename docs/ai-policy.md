@@ -53,7 +53,7 @@ ngay sau `criteria`. Khối `judgments` chỉ chứa KP gắn với đề (tối
 (`+tplv1`, `+tplv2` hoặc `+tplv3`) nhận diện template band; `judgmentVersion=kpj3` lưu trong JSON grade bất cứ khi nào
 prompt có khối `judgments`, kể cả khi mô hình không trả mảng `judgments`; không có KP của đề thì version null. Không phát qua API.
 Mỗi lần chấm dùng một lượt quota ngày và
-timeout chung `learning.writing.grading-timeout-seconds` (cấu hình 25 giây; code mặc định 20) và ngân sách output
+timeout chung `learning.writing.grading-timeout-seconds` (cấu hình 45 giây; code mặc định 20) và ngân sách output
 `learning.llm.max-tokens` (mặc định 8192); không có timeout/skip riêng cho KP.
 Không gọi AI sửa JSON hoặc tự gửi lại HTTP khi provider trả 429/503. JSON hoặc band không hợp lệ gây `INVALID_GRADE`,
 không thu points. Khi band hợp lệ nhưng `judgments` thiếu/sai, giữ band và để KP `NOT_ASSESSED`, trừ `FAIL` có thể suy ra

@@ -106,6 +106,17 @@ class JdbcSpeakingTaskReaderTest {
     }
 
     @Test
+    void aPartWithNoQuestionsIsStillServedSoTheLearnerCanMoveOn() {
+        UUID version = version("PT-SPEAKING-01");
+        UUID section = sql.queryForObject("SELECT id FROM content_sections WHERE package_version_id = ? AND part_no = 2",
+                UUID.class, version);
+        sql.update("DELETE FROM section_questions WHERE section_id = ?", section);
+
+        assertThat(reader.find(version, section)).get()
+                .satisfies(task -> assertThat(task.questions()).isEmpty());
+    }
+
+    @Test
     void aSectionOfAnotherSkillIsNotASpeakingTask() {
         UUID version = version("PT-LISTENING-01");
         UUID section = sql.queryForObject("SELECT id FROM content_sections WHERE package_version_id = ? AND part_no = 1",
