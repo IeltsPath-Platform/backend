@@ -38,7 +38,7 @@ class DemoDataCallbackTest {
             flyway(postgres, true).migrate();
             flyway(postgres, true).migrate();
 
-            assertEquals(12, count(postgres, "SELECT count(*) FROM user_email_verification_state"));
+            assertEquals(18, count(postgres, "SELECT count(*) FROM user_email_verification_state"));
             assertEquals(1, count(postgres, "SELECT count(*) FROM user_email_verification_state WHERE NOT verified"));
             assertEquals(1000, count(postgres, "SELECT balance FROM point_wallets WHERE user_id = '" + POINTS + "'"));
             assertEquals(1000, count(postgres, "SELECT balance FROM point_wallets WHERE user_id = '" + PREMIUM + "'"));
