@@ -1,3 +1,26 @@
+# Upstream gateway replicas, named explicitly. Docker Compose project "ieltspath" (see
+# scripts/production/compose.py) names them ieltspath-api-gateway-1..N; keep this list in step with
+# `deploy.replicas` of api-gateway in docker-compose.prod.yml.
+# Active health checks only work on static upstreams; with dynamic DNS upstreams a hung replica
+# (accepts connections, never answers) kept receiving traffic. Liveness does not depend on Redis, so
+# a Redis outage does not eject gateways that still serve requests.
+(gateway) {
+    reverse_proxy ieltspath-api-gateway-1:8080 ieltspath-api-gateway-2:8080 {
+        lb_policy round_robin
+        lb_try_duration 5s
+        lb_try_interval 250ms
+        health_uri /actuator/health/liveness
+        health_interval 2s
+        health_timeout 1s
+        health_status 2xx
+        fail_duration 10s
+        max_fails 1
+        transport http {
+            dial_timeout 2s
+        }
+    }
+}
+
 {$API_HOST} {
     # Response compression is skipped automatically for WebSocket upgrades and does not alter request bodies.
     encode zstd gzip
@@ -10,7 +33,7 @@
     @private path /internal /internal/* /actuator /actuator/*
     @health path /actuator/health
     handle @health {
-        reverse_proxy api-gateway:8080
+        import gateway
     }
     handle @private {
         respond 404
@@ -23,25 +46,25 @@
         request_body {
             max_size 3MiB
         }
-        reverse_proxy api-gateway:8080
+        import gateway
     }
     handle @medium {
         request_body {
             max_size 6MiB
         }
-        reverse_proxy api-gateway:8080
+        import gateway
     }
     handle @learning {
         request_body {
             max_size 11MiB
         }
-        reverse_proxy api-gateway:8080
+        import gateway
     }
     handle {
         request_body {
             max_size 26MiB
         }
         # Caddy forwards WebSocket upgrades, including /ws/games/**.
-        reverse_proxy api-gateway:8080
+        import gateway
     }
 }

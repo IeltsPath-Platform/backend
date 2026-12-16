@@ -480,7 +480,7 @@ Bảng dưới liệt kê các job nền và cách mỗi job tránh xử lý tr�
 
 Game không cần thêm claim riêng: hàng trận được khóa trước khi cập nhật và trạng thái được kiểm lại. Relay dùng row claim để instance khác có thể xử lý các hàng còn lại.
 
-Redis pub/sub của `game.room-events` và `notification.push` là kênh đẩy không bền; API/DB vẫn là nguồn dữ liệu. Vé WebSocket game lưu với TTL dưới `game:ws-ticket:*`. Compose cho phép scale service ứng dụng bằng `--scale` vì không gán `container_name` và không bind các cổng nội bộ ra host; gateway vẫn chạy một instance.
+Redis pub/sub của `game.room-events` và `notification.push` là kênh đẩy không bền; API/DB vẫn là nguồn dữ liệu. Vé WebSocket game lưu với TTL dưới `game:ws-ticket:*`. Compose cho phép scale service ứng dụng bằng `--scale` vì không gán `container_name` và không bind các cổng nội bộ ra host; production (`docker-compose.prod.yml`) chạy 2 replica cho `api-gateway`, `user-service` và `access-service`. Caddy liệt kê tĩnh `ieltspath-api-gateway-1..N` kèm health check chủ động `/actuator/health/liveness` (health check chủ động không hoạt động với upstream DNS động); đổi số replica của gateway thì phải sửa danh sách trong `Caddyfile`. Chỉ chạy trên một VPS nên không chống được mất cả máy.
 
 Notification push FCM dùng `notification_push_deliveries` làm local outbox, được tạo cùng transaction với notification và snapshot thiết bị active. Worker claim bằng lease/fencing, tải lại token/binding hiện tại, commit claim rồi gọi Firebase ngoài transaction. Flags enqueue/worker mặc định tắt; FCM lỗi không ảnh hưởng inbox hay Redis/WebSocket.
 
