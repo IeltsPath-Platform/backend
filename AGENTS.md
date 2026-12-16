@@ -215,7 +215,7 @@ src/main/java/com/ieltspath/<service>
 - Chạy local bằng container: `docker compose up -d --build` khởi chạy PostgreSQL, RabbitMQ, Config Server, Eureka,
   Gateway và các service đã triển khai; Flyway của từng service tạo schema/seed trong database riêng. Để chạy Java từ
   IDE, dùng `docker compose up -d postgres rabbitmq` rồi trỏ các `*_DB_URL` tới `localhost:${MVP_POSTGRES_PORT:-5440}/<service>_db`; thứ tự service trên host là Config Server → Eureka → Gateway → business service.
-  User/access ghi 12 tài khoản test (mỗi role, mỗi trạng thái học viên; mật khẩu công khai) trừ khi `DEMO_DATA_ENABLED=false`;
+  User/access ghi 18 tài khoản test (mỗi role, mỗi trạng thái học viên; mật khẩu công khai) trừ khi `DEMO_DATA_ENABLED=false`;
   mặc định bật, production tắt. Danh sách ở `docs/local-development.md`.
   Game chọn snapshot `VOCABULARY` từ library và `GRAMMAR` từ content; trong Compose các base URL trỏ theo tên service.
   Chi tiết: `docs/local-development.md`, `docs/system-architecture.md` §7.

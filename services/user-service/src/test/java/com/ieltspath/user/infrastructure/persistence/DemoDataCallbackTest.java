@@ -37,26 +37,31 @@ class DemoDataCallbackTest {
             flyway(postgres, true).migrate();
             flyway(postgres, true).migrate();
 
-            assertEquals(12, count(postgres, "SELECT count(*) FROM users WHERE email LIKE '%@ielts.demo'"));
-            assertEquals(12, count(postgres, "SELECT count(*) FROM user_roles"));
+            assertEquals(18, count(postgres, "SELECT count(*) FROM users WHERE email LIKE '%@ielts.demo'"));
+            assertEquals(18, count(postgres, "SELECT count(*) FROM user_roles"));
             assertEquals(1, roleHolders(postgres, "ADMIN"));
             assertEquals(1, roleHolders(postgres, "CONTENT_AUTHOR"));
-            assertEquals(2, roleHolders(postgres, "EXAMINER"));
+            assertEquals(8, roleHolders(postgres, "EXAMINER"));
             assertEquals(1, roleHolders(postgres, "STAFF_MANAGER"));
             assertEquals(2, roleHolders(postgres, "SALES_STAFF"));
             assertEquals(5, roleHolders(postgres, "CUSTOMER"));
-            assertEquals(2, count(postgres, "SELECT count(*) FROM examiner_profiles"));
+            assertEquals(8, count(postgres, "SELECT count(*) FROM examiner_profiles"));
+            // The center's six lecturers carry their own photo, and every examiner has a band.
+            assertEquals(6, count(postgres, "SELECT count(*) FROM learner_profiles WHERE avatar_reference LIKE '%/avatars/lecturers/%'"));
+            assertEquals(0, count(postgres, "SELECT count(*) FROM examiner_profiles WHERE ielts_band IS NULL"));
+            // Only those six are listed to learners, not the two test examiners.
+            assertEquals(6, count(postgres, "SELECT count(*) FROM examiner_profiles WHERE accepting_submissions"));
             // Every account is verified and active except the two that test those states.
             assertEquals(1, count(postgres, "SELECT count(*) FROM users WHERE email_verified_at IS NULL "
                     + "AND email = 'unverified@ielts.demo'"));
-            assertEquals(11, count(postgres, "SELECT count(*) FROM users WHERE email_verified_at IS NOT NULL"));
+            assertEquals(17, count(postgres, "SELECT count(*) FROM users WHERE email_verified_at IS NOT NULL"));
             assertEquals(1, count(postgres, "SELECT count(*) FROM users WHERE status = 'LOCKED' AND email = 'locked@ielts.demo'"));
             // The demo administrator is the one root administrator.
             assertEquals(1, count(postgres, "SELECT count(*) FROM users WHERE root_admin"));
             assertEquals(1, count(postgres, "SELECT count(*) FROM users WHERE root_admin AND email = 'admin@ielts.demo'"));
 
             // Every seeded demo account (including examiners) gets one contact outbox event, idempotently.
-            assertEquals(12, count(postgres, "SELECT count(*) FROM outbox_events WHERE event_type = 'user.email-verification-state.v1' AND status = 'PENDING'"));
+            assertEquals(18, count(postgres, "SELECT count(*) FROM outbox_events WHERE event_type = 'user.email-verification-state.v1' AND status = 'PENDING'"));
             String examinerPayload = queryString(postgres,
                     "SELECT payload FROM outbox_events WHERE aggregate_id = '00000000-0000-0000-0000-000000001003' AND event_type = 'user.email-verification-state.v1'");
             ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
@@ -108,7 +113,7 @@ class DemoDataCallbackTest {
             assertEquals(0, roleHolders(postgres, "ADMIN"));
             assertEquals(0, roleHolders(postgres, "CONTENT_AUTHOR"));
             assertEquals(0, count(postgres, "SELECT count(*) FROM users WHERE root_admin"));
-            assertEquals(10, count(postgres, "SELECT count(*) FROM user_roles"));
+            assertEquals(16, count(postgres, "SELECT count(*) FROM user_roles"));
         }
     }
 

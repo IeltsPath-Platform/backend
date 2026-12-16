@@ -38,6 +38,8 @@ services:
     ports: !reset []
     restart: unless-stopped
     mem_limit: 512m
+    deploy:
+      replicas: 2
   user-service:
     image: ghcr.io/${IMAGE_OWNER:?Set IMAGE_OWNER}/ieltspath-user-service:${IMAGE_TAG:?Set IMAGE_TAG}
     build: !reset null
@@ -50,6 +52,8 @@ services:
     ports: !reset []
     restart: unless-stopped
     mem_limit: 512m
+    deploy:
+      replicas: 2
   content-service:
     image: ghcr.io/${IMAGE_OWNER:?Set IMAGE_OWNER}/ieltspath-content-service:${IMAGE_TAG:?Set IMAGE_TAG}
     build: !reset null
@@ -98,6 +102,8 @@ services:
     ports: !reset []
     restart: unless-stopped
     mem_limit: 512m
+    deploy:
+      replicas: 2
   learning-service:
     image: ghcr.io/${IMAGE_OWNER:?Set IMAGE_OWNER}/ieltspath-learning-service:${IMAGE_TAG:?Set IMAGE_TAG}
     build: !reset null
