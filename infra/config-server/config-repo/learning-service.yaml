@@ -1,4 +1,10 @@
 spring:
+  task:
+    scheduling:
+      pool:
+        # Scheduled jobs that may run at once. With one thread the Speaking and Writing of a test are graded one after
+        # the other, and the relay that sends the results waits for both. A job never runs twice at the same time.
+        size: ${LEARNING_SCHEDULER_POOL_SIZE:5}
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -68,6 +74,13 @@ app:
           - /v3/api-docs
           - /v3/api-docs/**
 
+resilience4j:
+  bulkhead:
+    instances:
+      # Above the calls all gradings can make at once: Speaking practice 8 (grading-workers x 4), Speaking of a test 4,
+      # the two essays of a test 2, Writing practice 1. A call above the limit is refused at once (AI_BUSY).
+      llm: { max-concurrent-calls: 16, max-wait-duration: 0 }
+
 learning:
   # COUNT (default) only counts a call made while a transaction is open (learning.remote_call.in_transaction);
   # FAIL throws instead, so a call that slipped into a transaction is seen at once. The local compose stack sets FAIL.
@@ -76,13 +89,14 @@ learning:
     enabled: ${LEARNING_TOPIC_CACHE_ENABLED:true}
     ttl-seconds: 60
   speaking-grading:
-    poll-ms: ${LEARNING_PLACEMENT_SPEAKING_GRADING_POLL_MS:5000}
+    poll-ms: ${LEARNING_PLACEMENT_SPEAKING_GRADING_POLL_MS:1000}
     batch-size: ${LEARNING_PLACEMENT_SPEAKING_GRADING_BATCH_SIZE:5}
     max-attempts: ${LEARNING_PLACEMENT_SPEAKING_GRADING_MAX_ATTEMPTS:3}
     retry-delay-seconds: ${LEARNING_PLACEMENT_SPEAKING_GRADING_RETRY_DELAY_SECONDS:30}
     retry-delay-ms: ${LEARNING_PLACEMENT_SPEAKING_GRADING_RETRY_DELAY_MS:30000}
     max-delivery-attempts: ${LEARNING_PLACEMENT_SPEAKING_GRADING_MAX_DELIVERY_ATTEMPTS:5}
   essay-grading:
+    poll-ms: ${LEARNING_ESSAY_GRADING_POLL_MS:1000}
     # Essays of Assessment tests: up to this many tries, the wait between them doubling from retry-delay-seconds
     # (30, 60, 120). A try that gives no grade gives its unit of the daily allowance back.
     max-attempts: ${LEARNING_ESSAY_GRADING_MAX_ATTEMPTS:4}
@@ -183,8 +197,9 @@ learning:
     timeout-seconds: 180
     # How many recordings Azure analyses at once on this instance, across all submissions. Several submissions and the
     # recordings of each are analysed at the same time (speaking.grading-workers, speaking.analysis-parallelism), so this is
-    # what limits them: set it to what the Azure resource's tier allows for concurrent requests (the free tier allows very few).
-    max-concurrent: 2
+    # what limits them: keep it within what the Azure resource's tier allows for concurrent requests. Standard (S0) allows
+    # 100 by default; Free (F0) allows 1, so set this and LEARNING_SPEAKING_ANALYSIS_PARALLELISM to 1 on that tier.
+    max-concurrent: ${LEARNING_SPEECH_MAX_CONCURRENT:16}
   # AI-graded Speaking practice. Recordings live in the shared bucket under practice/{userId}/{date}_{submissionId}/.
   speaking:
     # Off by default: the grading charges points, and the starter rubric and the interim pronunciation band table have not
@@ -204,13 +219,14 @@ learning:
     # A row being graded that has not changed for this long is taken over. The job touches the row of every submission it
     # works on at a third of this time and after every recording, so this only has to cover a stopped instance, not a slow step.
     stale-after-seconds: 300
-    # Submissions this instance grades at once. Each one asks the model four times at once, and the "llm" bulkhead in
-    # application.yaml (max-concurrent-calls, no waiting) rejects the calls above its limit, so workers x 4 must stay below it
+    # Submissions this instance grades at once. Each one asks the model four times at once, and the "llm" bulkhead above
+    # (max-concurrent-calls, no waiting) rejects the calls above its limit, so workers x 4 must stay below it
     # with room for Writing's gradings; Azure's speech.max-concurrent bounds the analyses. Raise them together.
     grading-workers: ${LEARNING_SPEAKING_GRADING_WORKERS:2}
-    # Recordings of one submission analysed at the same time. Azure's speech.max-concurrent caps all analyses together, so keep
-    # this near it and raise both: an analysis that waits longer than speech.timeout-seconds for a free place fails as SPEECH_BUSY.
-    analysis-parallelism: ${LEARNING_SPEAKING_ANALYSIS_PARALLELISM:2}
+    # Recordings of one submission, or of one test, analysed at the same time. A full test has eight. Azure's
+    # speech.max-concurrent caps all analyses together, so keep it well above this, or one test makes every other learner
+    # wait: an analysis that waits longer than speech.timeout-seconds for a free place fails as SPEECH_BUSY.
+    analysis-parallelism: ${LEARNING_SPEAKING_ANALYSIS_PARALLELISM:8}
     # A completed submission starts a worker at once; the poll (job-delay-ms, 5000 by default) stays as the safety net.
     wake-on-submit: true
     # A grading that failed for a reason that may pass (model or speech service unreachable) waits this long before it is
