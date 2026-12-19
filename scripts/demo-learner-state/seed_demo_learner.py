@@ -5,18 +5,19 @@ The script acts as the learner through the Gateway, so Learning's own rules crea
 things are written straight into the local database: evidence is moved a few days back (a tier needs answers from two
 days), the IELTS 6.0 Reading skill is unlocked, and mastery profiles are cleared so Learning rebuilds them.
 
-Needs: the services running locally, content-service migrated up to V157, a learner account with no study data,
+Needs: the services running locally, content-service migrated up to V183, a learner account with no study data,
 psql, and backend/.env.
 
 With the compose database, set PGPORT=5440 first.
 
 On a new machine, one command does everything (h2@gmail.com, registered first through
 POST /api/users/register). It resets the account, fills it, waits while you restart LearningServiceApplication,
-finishes and saves the snapshot that restore (or reset-h2.cmd) puts back:
+finishes and saves the snapshot that restore (or reset-premium.cmd) puts back:
 
     python seed_demo_learner.py setup --email h2@gmail.com
 
-It also cancels the account's Premium subscription: use it on demo accounts only.
+It also cancels the account's Premium subscription, unless --keep-premium is given (premium@ielts.demo):
+use it on demo accounts only.
 
 The steps one by one:
 
@@ -119,7 +120,7 @@ def quote(value):
 
 def one(database, query, what):
     rows = sql(database, query)
-    return rows[0] if rows else sys.exit(f"{what} is not in {database}. Is content-service migrated to V157?")
+    return rows[0] if rows else sys.exit(f"{what} is not in {database}. Is content-service migrated to V183?")
 
 
 def lesson_id(topic, code):
@@ -241,6 +242,45 @@ class Learner:
                    f"and trigger_kind={quote(trigger)} and status='PENDING';")
 
 
+def set_ids(prefix):
+    return sql("content_db", f"select id from content_packages where code like {quote(prefix + '%')} and status='PUBLISHED' order by code;")
+
+
+def other_errors(learner, weak):
+    """Two more error codes of the weak point, so the learner has three and the weakest one steers the review sets.
+
+    Free practice picks its own set, so every set of the point but the wanted one counts as seen while a round starts.
+    Both rounds are answered on the same day and spread afterwards: one day is not enough data for a tier, so no
+    review is raised here. Scores near 67% and 33% keep both codes above "detail taken as main idea"."""
+    user = quote(learner.id)
+    every_set = sql("content_db", f"""select distinct p.id from content_packages p
+        join content_sections s on s.package_version_id = p.current_published_version_id
+        join section_questions sq on sq.section_id = s.id
+        join question_knowledge_points k on k.question_version_id = sq.question_version_id
+        where p.package_type = 'PRACTICE_SET' and p.status = 'PUBLISHED' and k.knowledge_point_id = {quote(weak)};""")
+    plans = (("MAIN_IDEA_TOO_BROAD", ["trap", "right", "right", "right"]),
+             ("WRONG_DETAIL_SELECTED", ["trap", "right", "trap", "right"]))
+    marks = []
+    for round_number in range(2):
+        marks.append(learner.mark())
+        for code, modes in plans:
+            # Sets 1 and 2 are answered. Two unseen sets always stay for review, so all from this one on stay visible.
+            visible = set_ids(f"PS-TRAP-{code}-")[round_number:]
+            hidden = [s for s in every_set if s not in visible]
+            stand_ins = [str(uuid.uuid4()) for _ in hidden]
+            rows = ",".join(f"({quote(i)}, {user}, {quote(s)}, (select gen_random_uuid()), now(), now(), gen_random_uuid(), 'FREE', {quote(weak)})"
+                            for i, s in zip(stand_ins, hidden))
+            sql("learning_db", "insert into practice_attempts (id, user_id, package_id, package_version_id, started_at, submitted_at, "
+                f"request_id, origin, knowledge_point_id) values {rows};")
+            try:
+                attempt = learner.call("POST", f"/api/learning/knowledge-points/{weak}/free-practice")
+            finally:
+                sql("learning_db", f"delete from practice_attempts where user_id={user} and id in ({','.join(map(quote, stand_ins))});")
+            learner.submit_attempt(attempt, modes)
+    learner.move_back(marks[1], 2)
+    learner.move_back(marks[0], 2)
+
+
 def reading(learner):
     lessons = {code: lesson_id("DEMO_READING", code) for code in ("L1", "L2", "L3")}
     weak = point_id("DR_IDEA_OR_DETAIL")
@@ -262,6 +302,8 @@ def reading(learner):
     mark = learner.mark()
     learner.do_lesson(lessons["L3"])
     learner.move_back(mark, 1)
+
+    other_errors(learner, weak)
 
     # Trap answers on two days make the error a priority, which raises the optional error review.
     def trap_round():
@@ -453,23 +495,25 @@ def drop_premium(user_id):
         print("Premium of this demo account cancelled, so it behaves as a free learner.")
 
 
-def setup(email, assume_yes):
+def setup(email, assume_yes, keep_premium=False):
     learner = sign_in(email)
     check_ready(learner)
     if sql("learning_db", f"select 1 from kp_evidence where user_id={quote(learner.id)} limit 1;"):
         reset(learner, email, assume_yes)
-    drop_premium(learner.id)
+    if not keep_premium:
+        drop_premium(learner.id)
     seed(learner, email, False)
     print("\nRestart LearningServiceApplication now. This window continues by itself.")
     wait_for_scores(learner.id)
     finish(sign_in(email))
     snapshot(learner.id)
-    print("\nReady. To demo again: run reset-h2.cmd (or restore --email " + email + ").")
+    print("\nReady. To demo again: run the reset .cmd of this account (or restore --email " + email + ").")
 
 
 def check_ready(learner):
     """Fails before anything is changed: content migrated, Gateway and Learning up."""
     one("content_db", "select 1 from content_packages where code='DEMO-PS-R60_SUMMARY_COMPLETION-5';", "The demo review sets")
+    one("content_db", "select 1 from content_packages where code='PS-TRAP-WRONG_DETAIL_SELECTED-4';", "The error-code sets")
     for topic, code in (("DEMO_READING", "L3"), ("DEMO_LISTENING", "LS2"), ("IELTS_6_0_READING", "R60-2")):
         lesson_id(topic, code)
     learner.call("GET", "/api/learning/topics")
@@ -572,6 +616,7 @@ def main():
     parser.add_argument("command", choices=("setup", "seed", "finish", "keys", "snapshot", "restore"))
     parser.add_argument("--email")
     parser.add_argument("--yes", action="store_true", help="do not ask before deleting study data")
+    parser.add_argument("--keep-premium", action="store_true", help="setup: leave the account's Premium subscription active")
     parser.add_argument("--reset", action="store_true", help="delete the account's study data first (demo accounts only)")
     args = parser.parse_args()
     if urllib.parse.urlparse(GATEWAY).hostname not in LOCAL or DB_HOST not in LOCAL:
@@ -586,7 +631,7 @@ def main():
     if args.command == "setup":
         if not args.email:
             sys.exit("Give --email.")
-        return setup(args.email, args.yes)
+        return setup(args.email, args.yes, args.keep_premium)
     learner = sign_in(args.email)
     if args.command == "seed":
         seed(learner, args.email, args.reset)
