@@ -209,6 +209,7 @@ Tracing dùng Micrometer Tracing với OpenTelemetry và gửi OTLP. Mặc đị
 - `traceId` nằm trong MDC và log JSON cùng `correlationId`. Hai id này khác nhau, và không id nào là label Loki.
 - Trace context của event qua outbox được lưu trong cột `trace_context` cạnh `correlation_id` (Access V9, Assessment V22, Community V10, Learning V42), rồi đi qua RabbitMQ bằng header W3C `traceparent`.
 - Hạ tầng nằm trong `docker-compose.observability.yml`, chạy cùng `docker-compose.yml` với profile `observability`. Cần `GRAFANA_ADMIN_PASSWORD` trong `.env`. Chỉ Grafana publish cổng, và chỉ trên `127.0.0.1:3000`; Loki, Tempo và Alloy không mở ra host.
+- Grafana tự nạp datasource và dashboard từ `infra/grafana/provisioning`. Dashboard `ieltspath-overview` (tổng quan, lưu lượng, tài nguyên, hàng đợi, đăng nhập và chấm AI) chỉ dùng metrics Prometheus. Sửa trên giao diện không lưu được; hãy export JSON và thay file trong `dashboards/`.
 
 Các service Java mở `/actuator/prometheus` trong mạng nội bộ; Gateway không route actuator của service khác. Cổng 8080
 của Gateway là cổng public nên không phát metric ở đó: Gateway phục vụ `/actuator/prometheus` trên cổng riêng
