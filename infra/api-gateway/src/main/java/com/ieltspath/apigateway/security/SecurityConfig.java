@@ -16,6 +16,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -183,6 +184,7 @@ public class SecurityConfig {
     }
 
     @Bean
+    @Order(0) // Apply CORS after Spring Security and before the revocation filter can end the request.
     CorsWebFilter corsWebFilter(AuthProperties authProperties) {
         // Cau hinh CORS cho frontend va localhost dev goi qua gateway.
         CorsConfiguration config = new CorsConfiguration();

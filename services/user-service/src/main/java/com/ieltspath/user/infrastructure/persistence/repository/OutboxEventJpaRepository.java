@@ -5,11 +5,13 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.UUID;
 
 public interface OutboxEventJpaRepository extends JpaRepository<OutboxEventJpaEntity, UUID> {
+    @Transactional
     @Modifying
     @Query(value = "UPDATE outbox_events SET payload = NULL, status = 'FAILED', failed_at = COALESCE(failed_at, now()) " +
             "WHERE payload IS NOT NULL AND published_at IS NULL AND (" +

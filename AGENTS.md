@@ -293,7 +293,7 @@ src/main/java/com/ieltspath/<service>
   `LOCKED` (để xem trước lộ trình); mở bài của topic đó vẫn `403 TOPIC_LOCKED`.
 - Điểm và kết quả khóa: lần thi topic test đầu tiên (điểm nào cũng được) hoàn tất topic (`COMPLETED` dưới 70%, `PASSED`
   từ 70%) và mở topic sau; course test mở khi mọi topic đã thi. Course test quyết định khóa như topic test: đạt từ 70% thì
-  `PASSED`, dưới 70% thì `REMEDIATION`, làm xong bài ôn thì thi lại; điểm tổng có trọng số (Process, giữa khóa, cuối khóa;
+  `PASSED`, dưới 70% thì `REMEDIATION`, được thi lại ngay, bài ôn là tự nguyện; điểm tổng có trọng số (Process, giữa khóa, cuối khóa;
   Admin chỉnh ở `course_score_configs`) vẫn được tính và lưu làm điểm thành phần, không quyết định đạt khóa (`CourseScoreCalculator`, `CourseOutcomeService`; contract `docs/contracts/course-score-v1.md`).
 - Chẩn đoán dò ngược: sau set trượt thứ hai hoặc khi hết package, GET bài ôn kế tiếp chuẩn bị và mở phiên cho KP tiên
   quyết (tối đa 3 tầng, 6 probe). Phiên chỉ được chẩn đoán một lần trên mỗi bài ôn gốc; KP gốc chỉ nhận bài ôn chặn

@@ -11,8 +11,8 @@ configuration screen.
 - **Mid-course remediation.** A first topic test below `midRemediationBelow` (default 60%) creates a `MID_COURSE` flag, open
   while the blocking reviews made by that test are `PENDING`. It never locks the final test.
 - **Course test.** Opens when every topic of the course has been tested; scores and pending reviews do not matter.
-  Errors: `403 COURSE_TEST_LOCKED`, `409 COURSE_ALREADY_PASSED`, `409 REMEDIATION_REQUIRED` (retest before the reviews of the
-  last course test are finished).
+  Open reviews from a previous final are optional for a retest. Other assignment errors include
+  `403 COURSE_TEST_LOCKED` and `409 COURSE_ALREADY_PASSED`.
 - **Total** = `processWeight` Process + `midWeight` mid + `finalWeight` final (defaults 0.2 / 0.3 / 0.5).
   - Process = `practiceShare` Practice (mean of first counted Practice submissions of the course's lessons) +
     `practiceTestShare` milestone practice tests (defaults 0.64 / 0.36); free practice tests do not count. The number of
@@ -27,8 +27,7 @@ configuration screen.
   70% -> `REMEDIATION`, whatever the total (2026-12-13; SRS v1: the course test works in the same way as a topic test).
   The total is computed and stored with the outcome as its component scores; `passThreshold` no longer decides the course.
   Otherwise `REMEDIATION`: a `POST_COURSE` flag, the most frequent error codes of the test, and the blocking reviews already
-  made for its wrong knowledge points. When those reviews are no longer `PENDING` the status reads `RETEST_READY` and the
-  learner takes the course test again with another code. A retest replaces the final component.
+  made for its wrong knowledge points. Both `REMEDIATION` (reviews pending) and `RETEST_READY` (none pending) allow immediate retesting. A retest replaces the final component.
 - A configuration change moves the totals of undecided courses; a `PASSED` course keeps its decision.
 - A partial topic test completes the topic and opens the next one, including an essay-only test with no graded items.
   Passing and mid-course remediation wait until all its scores arrive. The first test's delayed grade updates its
@@ -37,6 +36,12 @@ configuration screen.
   assignment is still consumed, and the learner may retake it. When the missing scores arrive, the same transaction
   decides the course using its latest final test and that test's wrong knowledge points. REMEDIATION may upgrade to
   PASSED when the latest course test reaches 70%; PASSED is never downgraded.
+
+## `GET /api/learning/course-tests/{attemptId}/feedback`
+
+A learner may read feedback on their own finished course test. The response includes `courseId`,
+`topErrorCodes` in frequency order and `reviewId` for a related pending review, or null.
+An unknown attempt or one whose result Learning has yet to receive returns 404.
 
 ## `GET /api/learning/courses/{courseId}/score`
 
