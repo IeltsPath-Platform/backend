@@ -16,7 +16,8 @@ datasources:
     jsonData:
       derivedFields:
         - name: TraceID
-          matcherRegex: '"traceId":"([0-9a-fA-F]{32})"'
+          # Matches JSON logs ("traceId":"...") and the default text logs ([traceId-spanId]).
+          matcherRegex: '(?:"traceId":"|\[)([0-9a-fA-F]{32})(?:"|-[0-9a-fA-F]{16}\])'
           url: "$${__value.raw}"
           datasourceUid: tempo
 

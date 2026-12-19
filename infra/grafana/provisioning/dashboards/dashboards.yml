@@ -1,0 +1,10 @@
+# Loads every JSON file in this directory. The files are the source of truth: to change a dashboard, export its JSON
+# from Grafana and replace the file here, because Grafana does not save UI edits to provisioned dashboards.
+apiVersion: 1
+
+providers:
+  - name: ieltspath
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/provisioning/dashboards
