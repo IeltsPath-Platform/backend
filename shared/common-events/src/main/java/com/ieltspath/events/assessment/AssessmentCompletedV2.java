@@ -24,28 +24,39 @@ public record AssessmentCompletedV2(UUID eventId, String eventType, Instant occu
      * {@code partial} is present, and true, only when a skill could not be graded, so the result has no overall band
      * (a mock exam whose Writing or Speaking the AI could not grade); it was added after v2 shipped and is optional.
      * {@code submittedAt} is when the learner handed the attempt in, which orders attempts however long grading took;
-     * it is optional and was added after v2 shipped.
+     * it is optional and was added after v2 shipped. {@code packageTitle} is the title of the test the learner took,
+     * kept when the attempt started, so a notice can name it; it is optional, added after v2 shipped, and absent for
+     * attempts started before titles were kept.
      */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     @JsonInclude(JsonInclude.Include.ALWAYS)
     public record Data(UUID userId, UUID learningGoalId, UUID packageVersionId, UUID attemptId, UUID resultId,
                        int resultVersion, String assessmentType, String status, Instant completedAt, BigDecimal overallBand,
                        List<ItemResult> itemResults, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean partial,
-                       @JsonInclude(JsonInclude.Include.NON_NULL) Instant submittedAt) {
+                       @JsonInclude(JsonInclude.Include.NON_NULL) Instant submittedAt,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) String packageTitle) {
+
+        /** The v2 shape before {@code package_title} was added. */
+        public Data(UUID userId, UUID learningGoalId, UUID packageVersionId, UUID attemptId, UUID resultId,
+                    int resultVersion, String assessmentType, String status, Instant completedAt,
+                    BigDecimal overallBand, List<ItemResult> itemResults, Boolean partial, Instant submittedAt) {
+            this(userId, learningGoalId, packageVersionId, attemptId, resultId, resultVersion, assessmentType, status,
+                    completedAt, overallBand, itemResults, partial, submittedAt, null);
+        }
 
         /** The v2 shape before {@code submitted_at} was added. */
         public Data(UUID userId, UUID learningGoalId, UUID packageVersionId, UUID attemptId, UUID resultId,
                     int resultVersion, String assessmentType, String status, Instant completedAt,
                     BigDecimal overallBand, List<ItemResult> itemResults, Boolean partial) {
             this(userId, learningGoalId, packageVersionId, attemptId, resultId, resultVersion, assessmentType, status,
-                    completedAt, overallBand, itemResults, partial, null);
+                    completedAt, overallBand, itemResults, partial, null, null);
         }
 
         public Data(UUID userId, UUID learningGoalId, UUID packageVersionId, UUID attemptId, UUID resultId,
                     int resultVersion, String assessmentType, String status, Instant completedAt,
                     BigDecimal overallBand, List<ItemResult> itemResults) {
             this(userId, learningGoalId, packageVersionId, attemptId, resultId, resultVersion, assessmentType, status,
-                    completedAt, overallBand, itemResults, null, null);
+                    completedAt, overallBand, itemResults, null, null, null);
         }
     }
 

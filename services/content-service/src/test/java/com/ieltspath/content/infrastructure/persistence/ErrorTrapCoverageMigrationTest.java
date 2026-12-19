@@ -139,8 +139,9 @@ class ErrorTrapCoverageMigrationTest {
                 "SELECT count(*) FROM content_packages WHERE code LIKE 'PS-TRAP-%'", Integer.class);
 
         org.junit.jupiter.api.Assertions.assertEquals(0, prefixed);
-        // The grammar error codes add eight sets to the existing 79 trap sets, and the Writing top-up adds eight more.
-        org.junit.jupiter.api.Assertions.assertEquals(95, sets);
+        // The grammar error codes add eight sets to the existing 79 trap sets, the Writing top-up adds eight more, and
+        // the two Reading codes beside "detail taken as main idea" add another eight.
+        org.junit.jupiter.api.Assertions.assertEquals(103, sets);
     }
 
     @Test
