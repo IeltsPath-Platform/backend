@@ -177,7 +177,20 @@ production đặt `false` (`scripts/production/render-env.py`). Ghi một lần:
 | `points@ielts.demo` | CUSTOMER | Ví 1000 điểm: chấm AI, mua mở khóa kỹ năng |
 | `premium@ielts.demo` | CUSTOMER | Premium 90 ngày, 8 lượt examiner chấm mỗi ngày, ví 1000 điểm |
 | `unverified@ielts.demo` | CUSTOMER | Chưa xác minh email |
-| `locked@ielts.demo` | CUSTOMER | `LOCKED`, không đăng nhập được |
+| `locked@ielts.demo` | CUSTOMER | `LOCKED`, không đăng nhập được; có sẵn lịch sử đăng nhập sai |
+| `hocvien01@ielts.demo` … `hocvien40@ielts.demo` | CUSTOMER | 40 học viên mẫu, **không có mật khẩu nên không đăng nhập được**; chỉ để danh sách người dùng và màn hoạt động của Admin có số liệu |
+
+**Dữ liệu mẫu đi kèm** (cùng cơ chế callback và cùng biến `DEMO_DATA_ENABLED`). Đây là số liệu dựng sẵn, không phải người dùng thật:
+
+| Service | Dữ liệu |
+| --- | --- |
+| user | Lịch sử đăng nhập của `locked@` và `premium@` |
+| learning | Huy hiệu của học viên test; lịch sử trả lời khoảng 13 tuần của 40 học viên mẫu (DAU, WAU, MAU, tỷ lệ quay lại). Mỗi lần khởi động chỉ ghi thêm những ngày còn thiếu |
+| library | Sổ tay của `premium@` và `points@`: 12 từ chủ đề Giáo dục ở đủ 5 mức, 5 từ đến hạn ôn, một bộ thẻ, mục tiêu tuần, lịch sử ôn 10 ngày. `free@` để trống |
+| community | Bảng tin thành tích, lượt thả tim, theo dõi |
+| notification | Hộp thư của `premium@` và `points@`, có cả thông báo đã đọc và chưa đọc |
+
+Thẻ từ vựng đã xóa hoặc đã ôn không bị ghi lại; thông báo mẫu đã xóa thì xuất hiện lại sau lần khởi động kế tiếp.
 
 Tài khoản đăng ký thêm luôn nhận role `CUSTOMER`; ADMIN cấp role khác qua `PUT /api/users/{id}/roles`.
 
