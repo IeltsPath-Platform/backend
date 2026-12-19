@@ -216,7 +216,8 @@ src/main/java/com/ieltspath/<service>
   Gateway và các service đã triển khai; Flyway của từng service tạo schema/seed trong database riêng. Để chạy Java từ
   IDE, dùng `docker compose up -d postgres rabbitmq` rồi trỏ các `*_DB_URL` tới `localhost:${MVP_POSTGRES_PORT:-5440}/<service>_db`; thứ tự service trên host là Config Server → Eureka → Gateway → business service.
   User/access ghi 18 tài khoản test (mỗi role, mỗi trạng thái học viên; mật khẩu công khai) trừ khi `DEMO_DATA_ENABLED=false`;
-  mặc định bật, production tắt. Danh sách ở `docs/local-development.md`.
+  mặc định bật, production tắt. Cùng biến này bật 40 học viên mẫu không đăng nhập được và dữ liệu mẫu của learning,
+  library, community, notification. Danh sách ở `docs/local-development.md`.
   Game chọn snapshot `VOCABULARY` từ library và `GRAMMAR` từ content; trong Compose các base URL trỏ theo tên service.
   Chi tiết: `docs/local-development.md`, `docs/system-architecture.md` §7.
 - Nhóm cấu hình nghiệp vụ: `learning.mastery.*` (ngưỡng mastery, lịch ôn; Admin ghi đè ở `learning_rule_configs`),
