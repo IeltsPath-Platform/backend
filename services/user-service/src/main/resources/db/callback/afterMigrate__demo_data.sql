@@ -178,3 +178,63 @@ WHERE NOT EXISTS (
 );
 
 DROP TABLE demo_accounts;
+
+-- Forty more learners, hocvien01..40@ielts.demo (...1101 to ...1140), so the administrator's user list, its filters and
+-- the activity screen have a population (learning-service writes their answer history). The names are made up. They are
+-- rows to look at, not accounts to use: they have no password, so nobody signs in with them, and they send no
+-- contact event, so nothing is ever mailed to them.
+DROP TABLE IF EXISTS pg_temp.demo_learners;
+CREATE TEMP TABLE demo_learners AS
+SELECT ('00000000-0000-0000-0000-' || lpad((1100 + n)::text, 12, '0'))::uuid AS id,
+       'hocvien' || lpad(n::text, 2, '0') || '@ielts.demo' AS email,
+       (ARRAY['Nguyễn', 'Trần', 'Lê', 'Phạm', 'Hoàng', 'Vũ', 'Đặng', 'Bùi'])[1 + n % 8] || ' '
+           || (ARRAY['Minh', 'Thu', 'Đức', 'Ngọc', 'Gia'])[1 + n % 5] || ' '
+           || (ARRAY['An', 'Bình', 'Châu', 'Dung', 'Giang', 'Hải', 'Khánh', 'Linh', 'Nam', 'Phúc',
+                     'Quỳnh', 'Sơn', 'Thảo', 'Trung', 'Uyên', 'Việt', 'Yến', 'Hân', 'Khoa', 'Long'])[1 + (n * 7) % 20]
+           AS full_name,
+       (ARRAY[1, 2, 3, 4, 5, 6, 8, 10, 11, 12])[1 + (n - 1) % 10] * 7 + n % 7 AS joined_days_ago
+FROM generate_series(1, 40) AS n;
+
+INSERT INTO users (id, email, full_name, password_hash, status, email_verified_at, created_at)
+SELECT id, email, full_name, NULL, 'ACTIVE', now() - joined_days_ago * INTERVAL '1 day',
+       now() - joined_days_ago * INTERVAL '1 day'
+FROM demo_learners
+WHERE '${demoData}' = 'true'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO user_roles (user_id, role_id)
+SELECT d.id, r.id
+FROM demo_learners d
+JOIN users u ON u.id = d.id AND lower(u.email) = d.email
+JOIN roles r ON r.name = 'CUSTOMER'
+WHERE '${demoData}' = 'true'
+ON CONFLICT DO NOTHING;
+
+DROP TABLE demo_learners;
+
+-- A short sign-in history for the accounts opened on the user screen: locked@ shows wrong passwords and the refusals after
+-- the lock, premium@ shows ordinary sign-ins. Addresses come from the ranges reserved for documentation (RFC 5737).
+INSERT INTO login_history (id, user_id, success, failure_reason, ip_address, user_agent, created_at)
+SELECT ('00000000-0000-0000-0000-00000000d0' || seed.suffix)::uuid, u.id, seed.reason IS NULL, seed.reason,
+       seed.ip_address, seed.user_agent, now() - seed.age
+FROM (VALUES
+          ('01', '00000000-0000-0000-0000-000000001015'::uuid, 'locked@ielts.demo', NULL, '203.0.113.15',
+           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/142.0', INTERVAL '6 days'),
+          ('02', '00000000-0000-0000-0000-000000001015'::uuid, 'locked@ielts.demo', 'BAD_PASSWORD', '198.51.100.7',
+           'Mozilla/5.0 (X11; Linux x86_64) Firefox/145.0', INTERVAL '3 days 10 minutes'),
+          ('03', '00000000-0000-0000-0000-000000001015'::uuid, 'locked@ielts.demo', 'BAD_PASSWORD', '198.51.100.7',
+           'Mozilla/5.0 (X11; Linux x86_64) Firefox/145.0', INTERVAL '3 days 9 minutes'),
+          ('04', '00000000-0000-0000-0000-000000001015'::uuid, 'locked@ielts.demo', 'BAD_PASSWORD', '198.51.100.7',
+           'Mozilla/5.0 (X11; Linux x86_64) Firefox/145.0', INTERVAL '3 days 8 minutes'),
+          ('05', '00000000-0000-0000-0000-000000001015'::uuid, 'locked@ielts.demo', 'ACCOUNT_LOCKED', '203.0.113.15',
+           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/142.0', INTERVAL '2 days'),
+          ('06', '00000000-0000-0000-0000-000000001013'::uuid, 'premium@ielts.demo', NULL, '203.0.113.40',
+           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/142.0', INTERVAL '5 days'),
+          ('07', '00000000-0000-0000-0000-000000001013'::uuid, 'premium@ielts.demo', 'BAD_PASSWORD', '203.0.113.40',
+           'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1', INTERVAL '2 days 1 minute'),
+          ('08', '00000000-0000-0000-0000-000000001013'::uuid, 'premium@ielts.demo', NULL, '203.0.113.40',
+           'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1', INTERVAL '2 days'))
+     AS seed(suffix, user_id, email, reason, ip_address, user_agent, age)
+JOIN users u ON u.id = seed.user_id AND lower(u.email) = seed.email
+WHERE '${demoData}' = 'true'
+ON CONFLICT DO NOTHING;

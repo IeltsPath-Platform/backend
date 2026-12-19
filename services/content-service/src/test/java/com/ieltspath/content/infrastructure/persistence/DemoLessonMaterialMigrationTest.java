@@ -61,12 +61,8 @@ class DemoLessonMaterialMigrationTest {
             assertThat(number(row, "documents")).as(code).isGreaterThanOrEqualTo(2);
             assertThat(number(row, "words")).as(code).isGreaterThanOrEqualTo(6);
             assertThat(number(row, "exercises")).as(code).isPositive();
-            if ("WRITING".equals(row.get("skill"))) {
-                // Writing lessons end with a short or full writing exercise instead of a Practice.
-                assertThat(number(row, "practice_sets")).as(code).isZero();
-            } else {
-                assertThat(number(row, "practice_sets")).as(code).isPositive();
-            }
+            // Writing lessons offer a lesson-linked Practice too (a language set and a short writing set).
+            assertThat(number(row, "practice_sets")).as(code).isPositive();
         });
         assertThat(count("SELECT count(*) FROM lesson_resources WHERE url LIKE 'https://example.com/%' AND lesson_id IN "
                 + "(SELECT l.id FROM lessons l JOIN topics t ON t.id = l.topic_id JOIN courses c ON c.id = t.course_id "
@@ -87,7 +83,8 @@ class DemoLessonMaterialMigrationTest {
 
     @Test
     void everyReviewSetShowsAPassageOrARecording() {
-        for (String prefix : List.of("PS-TRAP-DETAIL", "PS-TRAP-KEYWORD", "PS-PS", "DEMO-PS-R55", "DEMO-PS-R60",
+        for (String prefix : List.of("PS-TRAP-DETAIL", "PS-TRAP-MAIN_IDEA_TOO_BROAD", "PS-TRAP-WRONG_DETAIL",
+                "PS-TRAP-KEYWORD", "PS-PS", "DEMO-PS-R55", "DEMO-PS-R60",
                 "PS-TRAP-NUMBER", "DEMO-PS-MAIN_IDEA")) {
             String published = " FROM content_packages p WHERE p.package_type = 'PRACTICE_SET' AND p.status = 'PUBLISHED'"
                     + " AND p.code LIKE '" + prefix + "%'";

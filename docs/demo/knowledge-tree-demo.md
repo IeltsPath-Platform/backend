@@ -55,8 +55,8 @@ the next action (`REVIEW_REQUIRED`, `DIAGNOSING`, `CONSOLIDATE`, `MAINTAIN_DUE`)
 1. Take every topic test, then `POST /api/learning/courses/{id}/test-assignments` — allowed whatever the scores were.
 2. Take the course test; its essay waits in the Examiner queue, the Examiner grades it blind.
 3. `GET /api/learning/courses/{id}/score` — components, weights, total. Below 70%: `status = REMEDIATION`, error codes of
-   the test, a `POST_COURSE` flag; assigning the test again answers `409 REMEDIATION_REQUIRED`.
-4. Finish the reviews: `status = RETEST_READY`. `POST .../test-assignments` gives another code; take it and score well.
+   the test, a `POST_COURSE` flag; the learner may request another test immediately.
+4. Optionally finish the reviews: `status = RETEST_READY`. `POST .../test-assignments` gives another code; take it and score well.
 5. `GET .../score` — `status = PASSED`, the total of the retest.
 
 ## 6. Admin changes the weights

@@ -216,7 +216,8 @@ src/main/java/com/ieltspath/<service>
   Gateway và các service đã triển khai; Flyway của từng service tạo schema/seed trong database riêng. Để chạy Java từ
   IDE, dùng `docker compose up -d postgres rabbitmq` rồi trỏ các `*_DB_URL` tới `localhost:${MVP_POSTGRES_PORT:-5440}/<service>_db`; thứ tự service trên host là Config Server → Eureka → Gateway → business service.
   User/access ghi 18 tài khoản test (mỗi role, mỗi trạng thái học viên; mật khẩu công khai) trừ khi `DEMO_DATA_ENABLED=false`;
-  mặc định bật, production tắt. Danh sách ở `docs/local-development.md`.
+  mặc định bật, production tắt. Cùng biến này bật 40 học viên mẫu không đăng nhập được và dữ liệu mẫu của learning,
+  library, community, notification. Danh sách ở `docs/local-development.md`.
   Game chọn snapshot `VOCABULARY` từ library và `GRAMMAR` từ content; trong Compose các base URL trỏ theo tên service.
   Chi tiết: `docs/local-development.md`, `docs/system-architecture.md` §7.
 - Nhóm cấu hình nghiệp vụ: `learning.mastery.*` (ngưỡng mastery, lịch ôn; Admin ghi đè ở `learning_rule_configs`),
@@ -292,7 +293,7 @@ src/main/java/com/ieltspath/<service>
   `LOCKED` (để xem trước lộ trình); mở bài của topic đó vẫn `403 TOPIC_LOCKED`.
 - Điểm và kết quả khóa: lần thi topic test đầu tiên (điểm nào cũng được) hoàn tất topic (`COMPLETED` dưới 70%, `PASSED`
   từ 70%) và mở topic sau; course test mở khi mọi topic đã thi. Course test quyết định khóa như topic test: đạt từ 70% thì
-  `PASSED`, dưới 70% thì `REMEDIATION`, làm xong bài ôn thì thi lại; điểm tổng có trọng số (Process, giữa khóa, cuối khóa;
+  `PASSED`, dưới 70% thì `REMEDIATION`, được thi lại ngay, bài ôn là tự nguyện; điểm tổng có trọng số (Process, giữa khóa, cuối khóa;
   Admin chỉnh ở `course_score_configs`) vẫn được tính và lưu làm điểm thành phần, không quyết định đạt khóa (`CourseScoreCalculator`, `CourseOutcomeService`; contract `docs/contracts/course-score-v1.md`).
 - Chẩn đoán dò ngược: sau set trượt thứ hai hoặc khi hết package, GET bài ôn kế tiếp chuẩn bị và mở phiên cho KP tiên
   quyết (tối đa 3 tầng, 6 probe). Phiên chỉ được chẩn đoán một lần trên mỗi bài ôn gốc; KP gốc chỉ nhận bài ôn chặn

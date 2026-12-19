@@ -77,14 +77,14 @@ project Supabase chung, dưới `lesson-document/demo-seed-261201/`. Cần `SUPA
 Supabase khác thì tải file lên trước bằng `scripts/demo-lesson-files/upload_demo_lesson_files.py`. Audio của các bộ nghe số
 (`V158`, `listening/demo/trap-number-format-1..4.mp3`) cũng nằm trong project chung.
 
-**Demo luồng học thích ứng với `h2@gmail.com`** (cần Python 3 và `psql`). Hệ thống không seed tài khoản: đăng ký `h2@gmail.com` qua `POST /api/users/register` trước. Đặt trong `.env` trước khi khởi động service: `SUPABASE_URL`, `SUPABASE_SECRET_KEY` của project chung; để chấm Writing bằng AI thì thêm `LEARNING_LLM_BASE_URL`, `LEARNING_LLM_API_KEY`, `LEARNING_LLM_MODEL`. `setup` hỏi xác nhận trước khi xóa dữ liệu demo có sẵn của `h2` (gõ đúng mã tài khoản được in ra) và hủy gói Premium của `h2` để demo đúng như học viên thường.
+**Demo luồng học thích ứng với `premium@ielts.demo`** (cần Python 3 và `psql`; tài khoản có sẵn trong dữ liệu demo). Đặt trong `.env` trước khi khởi động service: `SUPABASE_URL`, `SUPABASE_SECRET_KEY` của project chung; để chấm Writing bằng AI thì thêm `LEARNING_LLM_BASE_URL`, `LEARNING_LLM_API_KEY`, `LEARNING_LLM_MODEL`.
 
-1. Kéo code, chạy lại các service để Flyway nạp Content `V156`–`V169` (gồm seed Writing IELTS 6.0 và nội dung ôn Writing) và Learning `V78`–`V80`.
-2. Chạy `scripts/demo-learner-state/setup-h2.cmd` (nhập mật khẩu của `h2`; với DB Compose đặt `PGPORT=5440` trước).
-   Khi script yêu cầu, chạy lại `LearningServiceApplication`; cửa sổ tự chạy tiếp và lưu bản chụp.
-3. Trước mỗi lần demo, chạy `scripts/demo-learner-state/reset-h2.cmd` (vài giây, không cần restart).
+1. Kéo code, chạy lại các service để Flyway nạp Content tới `V185` và Learning `V78`–`V80`.
+2. Lần đầu trên một máy: chạy `scripts/demo-learner-state/setup-premium.cmd`. Script xóa dữ liệu học có sẵn của tài khoản
+   (chép ra CSV trước), giữ gói Premium. Khi script yêu cầu, chạy lại `LearningServiceApplication`; cửa sổ tự chạy tiếp và lưu bản chụp.
+3. Trước mỗi lần demo, chạy `scripts/demo-learner-state/reset-premium.cmd` (vài giây, không cần restart).
 
-Kịch bản, đáp án và lời thoại: `scripts/demo-learner-state/demo-adaptive-learning.xlsx`. Bản chụp nằm ở
+Kịch bản, đáp án và lời thoại: `scripts/demo-learner-state/demo-adaptive-6-0-premium.xlsx`. Bản chụp nằm ở
 `~/ieltspath-demo-backups`, không nằm trong repo.
 
 Chạy trên host: mỗi service đọc `.env` gốc (đánh đổi của môi trường dev). Trong Docker, `.env` không vào image; mỗi container chỉ nhận biến Compose truyền. Giá trị bí mật cũ trong lịch sử git coi là đã lộ: mọi môi trường ngoài máy dev phải dùng giá trị mới; thao tác này không tự xoay khóa.
@@ -177,7 +177,20 @@ production đặt `false` (`scripts/production/render-env.py`). Ghi một lần:
 | `points@ielts.demo` | CUSTOMER | Ví 1000 điểm: chấm AI, mua mở khóa kỹ năng |
 | `premium@ielts.demo` | CUSTOMER | Premium 90 ngày, 8 lượt examiner chấm mỗi ngày, ví 1000 điểm |
 | `unverified@ielts.demo` | CUSTOMER | Chưa xác minh email |
-| `locked@ielts.demo` | CUSTOMER | `LOCKED`, không đăng nhập được |
+| `locked@ielts.demo` | CUSTOMER | `LOCKED`, không đăng nhập được; có sẵn lịch sử đăng nhập sai |
+| `hocvien01@ielts.demo` … `hocvien40@ielts.demo` | CUSTOMER | 40 học viên mẫu, **không có mật khẩu nên không đăng nhập được**; chỉ để danh sách người dùng và màn hoạt động của Admin có số liệu |
+
+**Dữ liệu mẫu đi kèm** (cùng cơ chế callback và cùng biến `DEMO_DATA_ENABLED`). Đây là số liệu dựng sẵn, không phải người dùng thật:
+
+| Service | Dữ liệu |
+| --- | --- |
+| user | Lịch sử đăng nhập của `locked@` và `premium@` |
+| learning | Huy hiệu của học viên test; lịch sử trả lời khoảng 13 tuần của 40 học viên mẫu (DAU, WAU, MAU, tỷ lệ quay lại). Mỗi lần khởi động chỉ ghi thêm những ngày còn thiếu |
+| library | Sổ tay của `premium@` và `points@`: 12 từ chủ đề Giáo dục ở đủ 5 mức, 5 từ đến hạn ôn, một bộ thẻ, mục tiêu tuần, lịch sử ôn 10 ngày. `free@` để trống |
+| community | Bảng tin thành tích, lượt thả tim, theo dõi |
+| notification | Hộp thư của `premium@` và `points@`, có cả thông báo đã đọc và chưa đọc |
+
+Thẻ từ vựng đã xóa hoặc đã ôn không bị ghi lại; thông báo mẫu đã xóa thì xuất hiện lại sau lần khởi động kế tiếp.
 
 Tài khoản đăng ký thêm luôn nhận role `CUSTOMER`; ADMIN cấp role khác qua `PUT /api/users/{id}/roles`.
 

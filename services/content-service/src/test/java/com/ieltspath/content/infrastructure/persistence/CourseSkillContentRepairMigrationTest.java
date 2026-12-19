@@ -190,7 +190,16 @@ class CourseSkillContentRepairMigrationTest {
                 JOIN question_versions qv ON qv.id = sq.question_version_id
                 JOIN questions q ON q.id = qv.question_id
                 WHERE p.code LIKE 'TR-TOPIC-TEST%' ORDER BY q.id
-                """, String.class)).hasSize(7).allSatisfy(item -> assertThat(item).endsWith(":PUBLISHED"));
+                """, String.class)).hasSize(27).allSatisfy(item -> assertThat(item).endsWith(":PUBLISHED"));
+        // Version 1 of the split tests keeps its seven questions; the longer published version 2 holds ten questions in
+        // each of the two tests (some re-used from version 1), which makes 7 + 20 rows above.
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*)
+                FROM content_packages p JOIN content_package_versions pv ON pv.package_id = p.id
+                JOIN content_sections s ON s.package_version_id = pv.id
+                JOIN section_questions sq ON sq.section_id = s.id
+                WHERE p.code LIKE 'TR-TOPIC-TEST%' AND pv.version_number = 1
+                """, Integer.class)).isEqualTo(7);
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM lessons WHERE id IN (
                     '2a000000-0000-4000-8000-030000000003',

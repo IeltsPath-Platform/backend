@@ -11,6 +11,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -55,6 +57,7 @@ class LinkPayloadExpiryIntegrationTest {
     }
 
     @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void anExpiredLinkLosesItsTokenAndIsFailedButARecentOrDeliveredOneIsLeftAlone() {
         UUID oldReset = event("user.password-reset-requested.v1", 16 * 60);
         UUID freshReset = event("user.password-reset-requested.v1", 5 * 60);

@@ -260,11 +260,22 @@ class Ielts60WritingSeedMigrationTest {
     }
 
     @Test
-    void noPracticeSetHangsOffAWritingLessonButTheSetsAndTheirQuestionsStay() {
+    void everyWritingLessonOwnsALanguageSetAndAWritingSetAndTheUnlinkedSetsStay() {
+        // Each of the 13 lessons owns exactly two published lesson-linked sets and nothing else hangs off it.
+        List<String> expected = ALL_LESSONS.stream()
+                .flatMap(code -> java.util.stream.Stream.of("C60-PS-W-" + code + "-LANG", "C60-PS-W-" + code + "-WRITE"))
+                .toList();
         assertThat(jdbc.queryForList("""
                 SELECT p.code FROM content_packages p JOIN lessons l ON l.id = p.lesson_id
                 WHERE l.code IN (:lessons) OR l.topic_id IN (SELECT id FROM topics WHERE code IN (:topics))
-                """, Map.of("lessons", ALL_LESSONS, "topics", TOPICS), String.class)).isEmpty();
+                """, Map.of("lessons", ALL_LESSONS, "topics", TOPICS), String.class))
+                .hasSize(26).containsExactlyInAnyOrderElementsOf(expected);
+        assertThat(jdbc.queryForList("""
+                SELECT l.code FROM lessons l WHERE l.code IN (:lessons) AND (
+                    SELECT count(*) FROM content_packages p WHERE p.lesson_id = l.id
+                      AND p.package_type = 'PRACTICE_SET' AND p.status = 'PUBLISHED'
+                      AND p.current_published_version_id IS NOT NULL) <> 2
+                """, Map.of("lessons", ALL_LESSONS), String.class)).isEmpty();
         assertThat(jdbc.queryForList("""
                 SELECT p.code FROM content_packages p
                 WHERE p.code IN ('C60-PS-W60-T1', 'C60-PS-V60-TRENDS', 'C60-PS-TR-W-OPINION', 'TR-PS-WRITING', 'DEMO-LESSON-PS-T2_W')

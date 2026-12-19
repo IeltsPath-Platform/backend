@@ -7,14 +7,16 @@ import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import reactor.core.publisher.Mono;
 
 import java.security.SecureRandom;
 import java.time.Instant;
@@ -24,6 +26,8 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 
 /**
  * A 401 must reach the browser with CORS headers whatever caused it. Without them the browser hides the response and
@@ -32,10 +36,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "app.auth.external-jwt-issuer=urn:code-base:auth",
         "app.auth.internal-jwt-issuer=urn:code-base:api-gateway",
+        "gateway.auth.revocation.fail-closed=true",
         "eureka.client.enabled=false",
         "spring.cloud.config.enabled=false"
 })
-@AutoConfigureWebTestClient
 class UnauthorizedResponseCorsTest {
     private static final byte[] EXTERNAL_KEY = new byte[32];
     private static final byte[] INTERNAL_KEY = new byte[32];
@@ -53,9 +57,44 @@ class UnauthorizedResponseCorsTest {
         registry.add("app.auth.internal-jwt-secret", () -> Base64.getEncoder().encodeToString(INTERNAL_KEY));
     }
 
-    @Autowired WebTestClient client;
+    WebTestClient client;
     @Autowired org.springframework.web.cors.reactive.CorsWebFilter corsWebFilter;
-    @MockBean ServiceHealthChecker serviceHealthChecker;
+    @MockitoBean ServiceHealthChecker serviceHealthChecker;
+    @MockitoBean RevocationChecker revocationChecker;
+
+    @BeforeEach
+    void connectToGateway(@LocalServerPort int port) {
+        client = WebTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
+    }
+
+    @Test
+    void theBrowserCanReadTheRevokedSessionResponse() throws Exception {
+        when(revocationChecker.isRevoked(any())).thenReturn(Mono.just(true));
+        String valid = token(EXTERNAL_KEY, Instant.now().plusSeconds(300));
+
+        client.get().uri("/api/users/me")
+                .header("Origin", WEB_ORIGIN)
+                .headers(headers -> headers.setBearerAuth(valid))
+                .exchange()
+                .expectStatus().isUnauthorized()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", WEB_ORIGIN)
+                .expectHeader().valueEquals("Access-Control-Allow-Credentials", "true")
+                .expectBody().jsonPath("$.code").isEqualTo("SESSION_REVOKED");
+    }
+
+    @Test
+    void theBrowserCanReadAnUnavailableRevocationCheck() throws Exception {
+        when(revocationChecker.isRevoked(any())).thenReturn(Mono.error(new IllegalStateException()));
+        String valid = token(EXTERNAL_KEY, Instant.now().plusSeconds(300));
+
+        client.get().uri("/api/users/me")
+                .header("Origin", WEB_ORIGIN)
+                .headers(headers -> headers.setBearerAuth(valid))
+                .exchange()
+                .expectStatus().isEqualTo(503)
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", WEB_ORIGIN)
+                .expectBody().jsonPath("$.code").isEqualTo("AUTH_UNAVAILABLE");
+    }
 
     @Test
     void successfulRequestsExposeTheSameHeadersAsSecurityErrors() {
@@ -178,6 +217,9 @@ class UnauthorizedResponseCorsTest {
         var claims = new JWTClaimsSet.Builder()
                 .issuer("urn:code-base:auth")
                 .subject(UUID.randomUUID().toString())
+                .jwtID(UUID.randomUUID().toString())
+                .issueTime(Date.from(expiresAt.minusSeconds(900)))
+                .claim("sid", UUID.randomUUID().toString())
                 .expirationTime(Date.from(expiresAt))
                 .claim("roles", List.of("CONTENT_AUTHOR"))
                 .build();

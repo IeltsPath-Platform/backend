@@ -568,7 +568,8 @@ class LessonPipelineSeedTest {
                 .containsExactly("PS-KP2-A", "PS-KP2-B", "PS-TRAP-DETAIL_AS_MAIN_IDEA-1",
                         "PS-TRAP-DETAIL_AS_MAIN_IDEA-2", "PS-TRAP-DETAIL_AS_MAIN_IDEA-3",
                         "PS-TRAP-DETAIL_AS_MAIN_IDEA-4", "PS-TRAP-DETAIL_AS_MAIN_IDEA-5",
-                        "PS-TRAP-DETAIL_AS_MAIN_IDEA-6", "PS-KP2-C", "PS-KP2-D");
+                        "PS-TRAP-DETAIL_AS_MAIN_IDEA-6", "PS-TRAP-MAIN_IDEA_TOO_BROAD-1",
+                        "PS-TRAP-MAIN_IDEA_TOO_BROAD-2");
         assertThat(availableKp2.subList(0, 2)).extracting(PracticeSetResult::questionCount)
                 .containsExactly(4, 4);
         assertThat(availableKp2.subList(2, 10)).allSatisfy(set -> assertThat(set.questionCount()).isGreaterThanOrEqualTo(3));
@@ -585,7 +586,12 @@ class LessonPipelineSeedTest {
         }
         assertThat(selectedWithExclusions).containsExactlyElementsOf(availableKp2.stream()
                 .map(PracticeSetResult::code).toList());
-        assertThat(reader.searchPracticeSets(kp2, excluded, 3, 1, null)).isEmpty();
+        // The four-question sets that do not fit the first page come next, and the three-question sets last.
+        assertThat(reader.searchPracticeSets(kp2, excluded, 3, 10, null)).extracting(PracticeSetResult::code)
+                .containsExactly("PS-TRAP-MAIN_IDEA_TOO_BROAD-3", "PS-TRAP-MAIN_IDEA_TOO_BROAD-4",
+                        "PS-TRAP-WRONG_DETAIL_SELECTED-1", "PS-TRAP-WRONG_DETAIL_SELECTED-2",
+                        "PS-TRAP-WRONG_DETAIL_SELECTED-3", "PS-TRAP-WRONG_DETAIL_SELECTED-4",
+                        "PS-KP2-C", "PS-KP2-D");
 
         PracticeSetResult first = availableKp2.get(0);
         assertThat(first.questionCount()).isEqualTo(4);
@@ -622,7 +628,7 @@ class LessonPipelineSeedTest {
                 """, Map.of(), rs -> {
             lessonOfPackage.put(rs.getString("code"), rs.getString("lesson"));
         });
-        assertThat(lessonOfPackage).containsExactlyEntriesOf(new java.util.TreeMap<>(Map.ofEntries(
+        Map<String, String> expectedLessonOfPackage = new java.util.TreeMap<>(Map.ofEntries(
                 Map.entry("PS-KP1-A", "L2"), Map.entry("PS-KP1-B", "L2"), Map.entry("PS-KP1-C", "L2"),
                 Map.entry("PS-KP1-D", "L2"), Map.entry("PS-KP1-E", "L2"),
                 Map.entry("PS-KP2-A", "L3"), Map.entry("PS-KP2-B", "L3"), Map.entry("PS-KP2-D", "L3"),
@@ -639,7 +645,6 @@ class LessonPipelineSeedTest {
                 Map.entry("L65-PS-CORRECTION", "L65-1"), Map.entry("L65-PS-PURPOSE", "L65-1"),
                 Map.entry("TR-PS-READING", "T1"), Map.entry("TR-PS-LISTENING", "T1_L"),
                 Map.entry("TR-PS-MIXED", "T1"), Map.entry("TR-PS-T2-READING", "T2"),
-                // Writing lessons offer no Practice: their practice sets are free-standing.
                 Map.entry("SPK-PS-1", "S55-1"), Map.entry("SPK-PS-2", "S60-1"),
                 Map.entry("SPK-PS-3", "S60-2"), Map.entry("SPK-PS-4", "S65-1"), Map.entry("SPK-PS-PR", "SPK-PR-1"),
                 Map.entry("SPK-REC-1", "S55-1"), Map.entry("SPK-REC-2", "S60-1"),
@@ -663,7 +668,14 @@ class LessonPipelineSeedTest {
                 Map.entry("S6-16-PS", "S6-16"), Map.entry("S6-16-REC", "S6-16"),
                 Map.entry("S6-17-PS", "S6-17"), Map.entry("S6-17-REC", "S6-17"),
                 Map.entry("S6-18-PS", "S6-18"), Map.entry("S6-18-REC", "S6-18"),
-                Map.entry("S6-19-PS", "S6-19"), Map.entry("S6-19-REC", "S6-19"))));
+                Map.entry("S6-19-PS", "S6-19"), Map.entry("S6-19-REC", "S6-19")));
+        // Each IELTS 6.0 Writing lesson owns a language set and a short or full writing set.
+        for (String writingLesson : List.of("W3", "T1_W", "W2", "W60-4", "W1", "W5", "W60-1", "W60-2", "W60-5", "W4",
+                "W60-3", "T2_W", "W60-6")) {
+            expectedLessonOfPackage.put("C60-PS-W-" + writingLesson + "-LANG", writingLesson);
+            expectedLessonOfPackage.put("C60-PS-W-" + writingLesson + "-WRITE", writingLesson);
+        }
+        assertThat(lessonOfPackage).containsExactlyEntriesOf(expectedLessonOfPackage);
         // The one-question V4 demo package is too small to be anyone's Practice.
         assertThat(jdbc.queryForObject("SELECT lesson_id FROM content_packages WHERE code = 'DEMO_MAIN_FLOW_READING'",
                 Map.of(), UUID.class)).isNull();
@@ -782,13 +794,12 @@ class LessonPipelineSeedTest {
                   AND NOT EXISTS (SELECT 1 FROM content_packages p WHERE p.lesson_id = l.id AND p.status = 'PUBLISHED')
                   AND NOT (l.code IN ('T2_L', 'T2_W') AND l.topic_id IN (
                       SELECT id FROM topics WHERE code IN ('TREES_LISTENING')))
-                  AND l.topic_id NOT IN (SELECT id FROM topics
-                                         WHERE code IN ('TREES_WRITING', 'DEMO_WRITING', 'IELTS_6_0_WRITING'))
                 """, Map.of(), String.class);
         assertThat(withoutPractice).isEmpty();
-        // The IELTS 6.0 Writing lessons end with a short or full writing exercise instead of a Practice; their
-        // essay practice sets are free-standing.
-        assertThat(reader.lessonPracticeSets(lessonId("W1"))).isEmpty();
+        // The IELTS 6.0 Writing lessons offer practice too: a six-question language set and a one-question writing set.
+        assertThat(reader.lessonPracticeSets(lessonId("W1"))).extracting(LessonPracticeSetResult::code,
+                LessonPracticeSetResult::questionCount)
+                .containsExactlyInAnyOrder(tuple("C60-PS-W-W1-LANG", 6), tuple("C60-PS-W-W1-WRITE", 1));
     }
 
     @Test
@@ -1073,7 +1084,7 @@ class LessonPipelineSeedTest {
                 JOIN content_assets a ON a.id = al.asset_id AND a.asset_type = 'AUDIO'
                 JOIN knowledge_points kp ON kp.id = qkp.knowledge_point_id
                 JOIN topics t ON t.id = kp.topic_id AND t.code = 'DEMO_LISTENING'
-                WHERE s.skill = 'LISTENING'
+                WHERE s.skill = 'LISTENING' AND p.package_type <> 'COURSE_TEST'
                 GROUP BY p.code, p.package_type ORDER BY p.code
                 """, Map.of());
         assertThat(packages).extracting(r -> r.get("code"))
@@ -1083,9 +1094,12 @@ class LessonPipelineSeedTest {
             boolean test = "TOPIC_TEST".equals(r.get("package_type"));
             String code = (String) r.get("code");
             boolean trap = code.startsWith("PS-TRAP-NUMBER_FORMAT-");
-            assertThat(((Number) r.get("questions")).intValue()).isEqualTo(test || trap ? 4 : 3);
+            // The two audio tests are published as a longer version 2: ten questions and a new recording.
+            assertThat(((Number) r.get("questions")).intValue()).isEqualTo(test ? 10 : trap ? 4 : 3);
             assertThat(((Number) r.get("kps")).intValue()).isEqualTo(test ? 4 : 1);
-            if (trap) {
+            if (test) {
+                assertThat((String) r.get("audio_key")).matches("listening/c60/x\\d+-v2\\.mp3");
+            } else if (trap) {
                 assertThat((String) r.get("audio_key")).isEqualTo(
                         "listening/demo/trap-number-format-" + code.substring(code.length() - 1) + ".mp3");
             } else {
@@ -1099,9 +1113,9 @@ class LessonPipelineSeedTest {
         assertThat(x3.sections()).singleElement().satisfies(section -> {
             assertThat(section.passage()).isNull();
             assertThat(section.audio().mediaUrl())
-                    .isEqualTo("https://media.example.test/ieltspath/listening/demo/hotel.mp3");
+                    .isEqualTo("https://media.example.test/ieltspath/listening/c60/x3-v2.mp3");
             assertThat(section.audio().transcript()).contains("Delaney. D, E, L, A, N, E, Y.");
-            assertThat(section.items()).hasSize(4);
+            assertThat(section.items()).hasSize(10);
         });
     }
     @Test
@@ -1150,8 +1164,9 @@ class LessonPipelineSeedTest {
                 assertThat(normalizedHint).as(question).doesNotContain(" " + verdict + " ");
             }
         }
-        // Q13, Q1, Q11, Q12, Q5, Q4 and QT1; Q3 offers only two choices.
-        assertThat(hinted).isEqualTo(7);
+        // Q13, Q1, Q11, Q12, Q5, Q4 and QT1; Q3 offers only two choices. The nine added exercise questions of L2, L4 and
+        // TF1 have three choices and a hint; the three of L3 offer two choices and have none.
+        assertThat(hinted).isEqualTo(16);
     }
 
     @Test
@@ -1168,7 +1183,8 @@ class LessonPipelineSeedTest {
         assertThat(x1.rulesJson()).isEqualTo("{}");
         assertThat(x1.sections()).singleElement().satisfies(section -> {
             assertThat(section.passage()).startsWith("A. City trees");
-            assertThat(section.items()).hasSize(4);
+            // The published version is the longer one: the four earlier questions plus six new ones.
+            assertThat(section.items()).hasSize(10);
             assertThat(section.items()).allSatisfy(item -> {
                 assertThat(item.maxScore()).isEqualTo(1.0);
                 assertThat(item.knowledgePointMappings()).hasSize(1);
