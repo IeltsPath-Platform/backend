@@ -41,6 +41,8 @@ finishes; the timer stays as the safety net.
   (Mock, course tests) reach the learner through their result, not through this notice.
 - A placement test's review is never announced, Writing and Speaking alike: the learner gets one `assessment.result-ready.v1`
   notice when the placement result has every skill (see [`assessment-completed-v2.md`](assessment-completed-v2.md), `partial`).
+  Before that, the first partial version stores one `assessment.result-awaiting-examiner.v1` notice (inbox and push, no mail):
+  the AI could not grade a part and an examiner has it. The `result-ready` preference switches both off.
 
 ## What Notification does
 
