@@ -210,11 +210,13 @@ Lists the verified learner's reviews oldest first, without a Content request. Qu
 
 Role `CUSTOMER`. The review basket groups what the learner can review. Nothing in `consolidate`, `due` or `weak` is mandatory,
 none of it blocks a lesson, Practice or topic test, and none of it counts toward the Process Score; a result only
-updates the mastery profile.
+updates the mastery profile. `tier` and `mastery` of a `required` item are `null` when the learner has no mastery profile of
+the point yet.
 
 ```json
 {
-  "required":    [{"reviewId":"…","knowledgePointId":"…","code":"…","name":"…","lessonId":"…","skill":"READING"}],
+  "required":    [{"reviewId":"…","knowledgePointId":"…","code":"…","name":"…","lessonId":"…","skill":"READING",
+                   "tier":"PRIORITY","mastery":0.25}],
   "consolidate": [{"knowledgePointId":"…","code":"…","name":"…","skill":"READING","tier":"CONSOLIDATE","mastery":0.65,
                    "dueAt":"…","reason":"CONSOLIDATE","hasUnrevealedSet":true,"reviewId":null}],
   "due":         [{"knowledgePointId":"…","code":"…","name":"…","skill":"READING","tier":"MAINTAIN","mastery":0.85,
