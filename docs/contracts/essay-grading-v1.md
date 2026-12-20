@@ -104,12 +104,14 @@ one with nothing graded):
 
 ```json
 {
-  "speaking": {"status": "GRADED", "result": { "...": "the display object of a Speaking practice result" }},
+  "speaking": {"status": "GRADED", "result": { "...": "the display object of a Speaking practice result" }, "failureCode": null},
   "writing": [{"attemptItemId": "uuid", "submission": { "...": "a Writing submission response, submissionId = attemptItemId" }}]
 }
 ```
 
-`speaking` is null when no recording was sent; its `result` is null unless graded. `writing` lists graded essays only. The
+`speaking` is null when no recording was sent; its `result` is null unless graded. `failureCode` is set only when `status`
+is `FAILED`; on `NO_SPEECH` the placement report tells the learner that no voice was heard and to check the microphone.
+`writing` lists graded essays only. The
 web shows these with the same components as practice: the placement report, and the topic and official practice test
 results under each essay question (not the course test, whose band comes from the examiner). It falls back to the
 comments in the result
