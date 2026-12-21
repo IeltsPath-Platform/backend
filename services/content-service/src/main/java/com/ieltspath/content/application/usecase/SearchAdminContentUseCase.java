@@ -89,7 +89,7 @@ public class SearchAdminContentUseCase {
             case CURRICULUM -> "courseId kind status";
             case TOPICS -> "courseId parentId status skill ids excludeTreeId";
             case LESSONS -> "topicId courseId status ids";
-            case KNOWLEDGE_POINTS -> "courseId topicId skill kind cefrLevel status includeInactive ids codes excludeId flagged";
+            case KNOWLEDGE_POINTS -> "courseId topicId skill kind cefrLevel status includeInactive ids codes excludeId flagged issue";
             case RELATIONS -> "knowledgePointId direction status includeInactive";
             case CONTEXT -> "knowledgePointIds includeInactive";
             case HEALTH -> "issue skill courseId";
@@ -125,7 +125,9 @@ public class SearchAdminContentUseCase {
                 case "reviewStatus" -> Set.of("DRAFT", "APPROVED");
                 case "coverage" -> Set.of("ALL", "SUFFICIENT", "SHORTAGE");
                 case "direction" -> Set.of("BOTH", "PREREQUISITES", "DEPENDENTS");
-                case "issue" -> Set.of("ISOLATED", "MISSING_METADATA", "LEVEL_VIOLATION");
+                case "issue" -> resource == Resource.KNOWLEDGE_POINTS
+                        ? Set.of("ISOLATED", "MISSING_METADATA", "LEVEL_VIOLATION", "NO_QUESTION")
+                        : Set.of("ISOLATED", "MISSING_METADATA", "LEVEL_VIOLATION");
                 case "scope" -> Set.of("FULL", "PART", "LIBRARY", "CHECKPOINT");
                 case "placementPool" -> Set.of("BAND_0_3", "BAND_3_5", "BAND_5_9");
                 case "task" -> Set.of("TASK_1", "TASK_2", "SPEAKING");

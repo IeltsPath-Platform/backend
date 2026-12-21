@@ -10,6 +10,12 @@ import java.util.*;
 final class AdminContentSearchSql {
     record Sql(String from, String payload, String where, String key, String keyType, String id,
                boolean desc, MapSqlParameterSource params, Map<String, String> facets) {}
+    /** What can be wrong with a knowledge point {@code k}, by issue name; the overview counts the same conditions. */
+    private static final Map<String, String> ISSUES = Map.of(
+            "ISOLATED", "NOT EXISTS (SELECT 1 FROM knowledge_point_prerequisites e JOIN knowledge_points n ON n.id=CASE WHEN e.knowledge_point_id=k.id THEN e.prerequisite_id ELSE e.knowledge_point_id END WHERE (e.knowledge_point_id=k.id OR e.prerequisite_id=k.id) AND n.status='ACTIVE')",
+            "MISSING_METADATA", "(k.cefr_level IS NULL OR NULLIF(BTRIM(k.can_do),'') IS NULL)",
+            "LEVEL_VIOLATION", "EXISTS (SELECT 1 FROM knowledge_point_prerequisites e JOIN knowledge_points n ON n.id=e.prerequisite_id WHERE e.knowledge_point_id=k.id AND n.status='ACTIVE' AND n.cefr_level>k.cefr_level)",
+            "NO_QUESTION", "NOT EXISTS (SELECT 1 FROM question_knowledge_points qp JOIN question_versions v ON v.id=qp.question_version_id WHERE qp.knowledge_point_id=k.id AND v.status='PUBLISHED')");
     private final Query query;
     private final MapSqlParameterSource params = new MapSqlParameterSource();
     private final StringBuilder where = new StringBuilder("TRUE");
@@ -118,7 +124,8 @@ final class AdminContentSearchSql {
         payload += " || jsonb_build_object('missingMetadata', (k.cefr_level IS NULL OR NULLIF(BTRIM(k.can_do),'') IS NULL),"
                 + " 'lessonCount', (SELECT COUNT(*) FROM lesson_knowledge_points WHERE knowledge_point_id=k.id), 'lessonIdsHasMore',(SELECT COUNT(*)>50 FROM lesson_knowledge_points WHERE knowledge_point_id=k.id),"
                 + " 'levelViolation', EXISTS (SELECT 1 FROM knowledge_point_prerequisites e JOIN knowledge_points n ON n.id=e.prerequisite_id WHERE e.knowledge_point_id=k.id AND n.status='ACTIVE' AND n.cefr_level>k.cefr_level))";
-        if ("true".equals(first("flagged"))) where.append(" AND (k.cefr_level IS NULL OR NULLIF(BTRIM(k.can_do),'') IS NULL OR NOT EXISTS (SELECT 1 FROM knowledge_point_prerequisites e JOIN knowledge_points n ON n.id=CASE WHEN e.knowledge_point_id=k.id THEN e.prerequisite_id ELSE e.knowledge_point_id END WHERE (e.knowledge_point_id=k.id OR e.prerequisite_id=k.id) AND n.status='ACTIVE') OR EXISTS (SELECT 1 FROM knowledge_point_prerequisites e JOIN knowledge_points n ON n.id=e.prerequisite_id WHERE e.knowledge_point_id=k.id AND n.status='ACTIVE' AND n.cefr_level>k.cefr_level))");
+        if ("true".equals(first("flagged"))) where.append(" AND ").append(anyIssue(List.of("ISOLATED", "MISSING_METADATA", "LEVEL_VIOLATION")));
+        if (query.resource() == Resource.KNOWLEDGE_POINTS && has("issue")) where.append(" AND ").append(anyIssue(query.filters().get("issue")));
         if (query.resource() == Resource.RELATIONS) {
             params.addValue("root", first("knowledgePointId"));
             String direction = first("direction");
@@ -131,14 +138,15 @@ final class AdminContentSearchSql {
                     + " 'isDependent', EXISTS (SELECT 1 FROM knowledge_point_prerequisites e WHERE e.prerequisite_id::text=:root AND e.knowledge_point_id=k.id))";
         }
         if (query.resource() == Resource.HEALTH) {
-            String isolated = "NOT EXISTS (SELECT 1 FROM knowledge_point_prerequisites e JOIN knowledge_points n ON n.id=CASE WHEN e.knowledge_point_id=k.id THEN e.prerequisite_id ELSE e.knowledge_point_id END WHERE (e.knowledge_point_id=k.id OR e.prerequisite_id=k.id) AND n.status='ACTIVE')";
-            String missing = "(k.cefr_level IS NULL OR NULLIF(BTRIM(k.can_do),'') IS NULL)";
-            String violation = "EXISTS (SELECT 1 FROM knowledge_point_prerequisites e JOIN knowledge_points n ON n.id=e.prerequisite_id WHERE e.knowledge_point_id=k.id AND n.status='ACTIVE' AND n.cefr_level>k.cefr_level)";
-            from += " CROSS JOIN LATERAL (SELECT issue FROM (VALUES ('ISOLATED', " + isolated + "), ('MISSING_METADATA', " + missing + "), ('LEVEL_VIOLATION', " + violation + ")) flags(issue, applies) WHERE applies) problem";
+            from += " CROSS JOIN LATERAL (SELECT issue FROM (VALUES ('ISOLATED', " + ISSUES.get("ISOLATED") + "), ('MISSING_METADATA', " + ISSUES.get("MISSING_METADATA") + "), ('LEVEL_VIOLATION', " + ISSUES.get("LEVEL_VIOLATION") + ")) flags(issue, applies) WHERE applies) problem";
             id = "(k.id::text || ':' || problem.issue)";
             payload += " || jsonb_build_object('issue', problem.issue, 'knowledgePointId', k.id, 'id', " + id + ")";
             in("issue", "problem.issue");
         }
+    }
+    /** True for a point with at least one of the issues; the names are checked by the use case and never reach SQL. */
+    private static String anyIssue(List<String> issues) {
+        return "(" + String.join(" OR ", issues.stream().map(ISSUES::get).toList()) + ")";
     }
     private void errors() {
         entity("error_types", "e", "name");
