@@ -418,11 +418,12 @@ services:
       SMTP_AUTH: "${SMTP_AUTH:-false}"
       SMTP_STARTTLS: "${SMTP_STARTTLS:-false}"
       MAIL_FROM: "${MAIL_FROM:-no-reply@ieltspath.local}"
-      FRONTEND_BASE_URL: "${FRONTEND_BASE_URL:-http://localhost:5173}"
+      # Links in mails open the deployed site unless .env sets a local address (see .env.example).
+      FRONTEND_BASE_URL: "${FRONTEND_BASE_URL:-https://ieltspath.site}"
       NOTIFICATION_MAIL_ENABLED: "${NOTIFICATION_MAIL_ENABLED:-false}"
       # Signs the opt-out link of learning mails; without it every learning mail stays off. No default: set it in .env.
       NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET: "${NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET:-}"
-      NOTIFICATION_API_BASE_URL: "${NOTIFICATION_API_BASE_URL:-http://localhost:${MVP_GATEWAY_PORT:-8080}}"
+      NOTIFICATION_API_BASE_URL: "${NOTIFICATION_API_BASE_URL:-https://api.ieltspath.site}"
       USER_SERVICE_URL: http://user-service:8085
       NOTIFICATION_PUSH_ENQUEUE_ENABLED: "${NOTIFICATION_PUSH_ENQUEUE_ENABLED:-false}"
       NOTIFICATION_PUSH_WORKER_ENABLED: "${NOTIFICATION_PUSH_WORKER_ENABLED:-false}"

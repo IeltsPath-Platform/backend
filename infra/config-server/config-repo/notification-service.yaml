@@ -98,7 +98,7 @@ notification:
       subscription-granted:
         enabled: ${NOTIFICATION_MAIL_SUBSCRIPTION_GRANTED_ENABLED:true}
     unsubscribe-secret: ${NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET:}
-    api-base-url: ${NOTIFICATION_API_BASE_URL:http://localhost:8080}
+    api-base-url: ${NOTIFICATION_API_BASE_URL:https://api.ieltspath.site}
   # Read once per digest run for the list of active examiners (GET /internal/users/examiner-ids).
   user:
     base-url: ${USER_SERVICE_URL:http://localhost:8085}
