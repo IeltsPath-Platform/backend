@@ -104,6 +104,30 @@ class AdminContentSearchIntegrationTest {
         assertThatThrownBy(() -> search.search(Resource.COURSES,request,Map.of(),AUTHOR,Set.of("CUSTOMER"))).isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
     }
 
+    @Test void knowledgePointsAreFilteredByEachIssueAlone() {
+        UUID topic=UUID.randomUUID(), base=UUID.randomUUID(), goal=UUID.randomUUID(), bare=UUID.randomUUID();
+        sql.update("INSERT INTO topics(id,code,name,sort_order,status) VALUES (?,'ISSUE_TOPIC','Issues',9100,'ACTIVE')",topic);
+        sql.update("INSERT INTO knowledge_points(id,topic_id,code,name,kind,skill,status,learning_type,cefr_level,can_do) VALUES"
+                + " (?,?,'ISSUE_BASE','Base','STRATEGY','READING','ACTIVE','PROCEDURE','B2','Do it'),"
+                + " (?,?,'ISSUE_GOAL','Goal','STRATEGY','READING','ACTIVE','PROCEDURE','B1','Do it'),"
+                + " (?,?,'ISSUE_BARE','Bare','STRATEGY','READING','ACTIVE','PROCEDURE',NULL,NULL)",base,topic,goal,topic,bare,topic);
+        sql.update("INSERT INTO knowledge_point_prerequisites(knowledge_point_id,prerequisite_id) VALUES (?,?)",goal,base);
+        UUID question=UUID.randomUUID(), version=UUID.randomUUID();
+        sql.update("INSERT INTO questions(id,code,question_type,skill,purpose) VALUES (?,'ISSUE_Q','MULTIPLE_CHOICE','READING','LEARNING')",question);
+        sql.update("INSERT INTO question_versions(id,question_id,version_number,stem,status) VALUES (?,?,1,'Stem','PUBLISHED')",version,question);
+        sql.update("INSERT INTO question_knowledge_points(question_version_id,knowledge_point_id) VALUES (?,?)",version,base);
+
+        assertThat(codesWith("ISOLATED")).containsExactly("ISSUE_BARE");
+        assertThat(codesWith("MISSING_METADATA")).containsExactly("ISSUE_BARE");
+        assertThat(codesWith("LEVEL_VIOLATION")).containsExactly("ISSUE_GOAL");
+        assertThat(codesWith("NO_QUESTION")).containsExactly("ISSUE_BARE","ISSUE_GOAL");
+        assertThat(codesWith("LEVEL_VIOLATION","MISSING_METADATA")).containsExactly("ISSUE_BARE","ISSUE_GOAL");
+        assertThatThrownBy(() -> codesWith("OTHER")).isInstanceOf(InvalidSearchException.class);
+        assertThatThrownBy(() -> page(Resource.HEALTH,"",20,null,Map.of("issue",List.of("NO_QUESTION")))).isInstanceOf(InvalidSearchException.class);
+    }
+    private List<Object> codesWith(String... issues) {
+        return page(Resource.KNOWLEDGE_POINTS,"ISSUE_",20,null,Map.of("issue",List.of(issues))).content().stream().map(row -> row.get("code")).toList();
+    }
     @Test void writingCoverageCountsDistinctPublishedShortPromptsAndKeepsCompleteEvidenceOnPackageSearch() {
         UUID topic=sql.queryForObject("SELECT id FROM topics LIMIT 1",UUID.class);
         for (String code:List.of("COV_GOOD","COV_ZERO"))
