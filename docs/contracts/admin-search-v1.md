@@ -46,7 +46,7 @@ All Content resources accept the base sorts `code`, `codeDesc`, `name`, `nameDes
 | `/curriculum/search` | `courseId,kind,status` | `code` |
 | `/topics/search` | `courseId,parentId,status,skill,ids,excludeTreeId` | `order`; `orderDesc` |
 | `/topics/{id}/lessons/search` | `courseId,status,ids`; path supplies `topicId` | `order`; `orderDesc` |
-| `/knowledge-points/search` | `courseId,topicId,skill,kind,cefrLevel,status,includeInactive,ids,codes,excludeId,flagged` | `code`; `cefrDesc` |
+| `/knowledge-points/search` | `courseId,topicId,skill,kind,cefrLevel,status,includeInactive,ids,codes,excludeId,flagged,issue` | `code`; `cefrDesc` |
 | `/knowledge-points/{id}/relations/search` | `direction,status,includeInactive`; path supplies `knowledgePointId` | `code` |
 | `/knowledge-points/context/search` | `knowledgePointIds,includeInactive` | `code` |
 | `/knowledge-tree/health/search` | `issue,skill,courseId` | `code` |
@@ -64,7 +64,7 @@ Content filters accept repeated or comma-separated values, deduplicated, at most
 - `skill`: READING, LISTENING, WRITING, SPEAKING, ALL. On KP search ALL also matches null skill. `cefrLevel`: A1, A2, B1, B2, C1, C2, NONE (null level).
 - `status`: ACTIVE/INACTIVE for course/topic/KP/error; DRAFT/PUBLISHED/ARCHIVED for lesson/question/package; curriculum accepts both groups. Drafts: QUEUED, GENERATING, READY, FAILED, APPROVED, REJECTED, EXPIRED. Rubrics: DRAFT, ACTIVE, RETIRED.
 - `kind`: curriculum COURSE/TOPIC/LESSON; KP GRAMMAR/VOCABULARY/STRATEGY/PRONUNCIATION; AI draft QUESTIONS/COURSE/PRACTICE_SET/SECTION_QUESTIONS.
-- `direction`: BOTH, PREREQUISITES, DEPENDENTS. `issue`: ISOLATED, MISSING_METADATA, LEVEL_VIOLATION. `purpose`: LEARNING, EXAM, PLACEMENT.
+- `direction`: BOTH, PREREQUISITES, DEPENDENTS. `issue`: ISOLATED, MISSING_METADATA, LEVEL_VIOLATION; KP search also accepts NO_QUESTION (no published question). Several issues match a point that has any of them; `flagged=true` is the first three together. `purpose`: LEARNING, EXAM, PLACEMENT.
 - Package `type`/`excludeType`: MOCK_TEST, PLACEMENT_TEST, PRACTICE_SET, PRACTICE_TEST, LESSON, TOPIC_TEST, COURSE_TEST. `accessLevel`: FREE/PREMIUM; `placementPool`: BAND_0_3/BAND_3_5/BAND_5_9; `scope`: FULL/PART/LIBRARY/CHECKPOINT; `partNo`: 1–4.
 - Error `category`: GRAMMAR, VOCABULARY, COHERENCE, TASK, READING_STRATEGY, LISTENING_STRATEGY, SPELLING_NUMBER, PRONUNCIATION; `reviewStatus`: DRAFT/APPROVED. `task`: TASK_1/TASK_2/SPEAKING for rubrics. `coverage`: ALL/SUFFICIENT/SHORTAGE.
 
