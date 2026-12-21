@@ -73,7 +73,7 @@ learner_monthly_snapshots learner_placements learner_settings learner_streaks le
 learning_activities learning_goals lesson_exercise_submissions lesson_practice_passes lesson_progress llm_daily_usage
 placement_assignments placement_speaking_jobs practice_sessions practice_test_assignments question_attempt_events
 remediation_flags reward_grants speaking_submissions study_activity_intervals study_daily_totals study_goal_history
-study_sessions topic_progress topic_test_assignments xp_ledger""".split()
+study_sessions topic_progress topic_test_assignments writing_counted_prompts xp_ledger""".split()
 
 
 def read_env():
