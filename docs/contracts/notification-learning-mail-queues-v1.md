@@ -8,7 +8,7 @@ Notification declares these durable queues in `LearningMailTopology` when the le
 | `notification.learning-grading-completed.v1` | `assessment.events` / `assessment.grading-completed.v1` | Learner completion email. |
 | `notification.learning-grading-overdue.v1` | `assessment.events` / `assessment.grading-overdue.v1` | Learner overdue email. |
 | `notification.learning-grading-due-soon.v1` | `assessment.events` / `assessment.grading-due-soon.v1` | Examiner due-soon email. |
-| `notification.learning-grading-requested.v1` | `assessment.events` / `assessment.grading-requested.v1` | Queue new examiner jobs for an hourly digest. |
+| `notification.learning-grading-requested.v1` | `assessment.events` / `assessment.grading-requested.v1` | Queue new examiner jobs; a run every minute (`notification.mail.examiner-digest-interval`, default `PT1M`) mails each examiner the jobs that arrived since the last run. These mails do not count towards the daily cap of three. After a failed send the jobs are kept and that examiner is tried again after 10 minutes. |
 | `notification.learning-assessment-completed.v1` | `assessment.events` / `AssessmentCompleted.v2` | Learner placement/mock result email: a mock at its first version, a placement once its result has every skill (no `partial`). |
 | `notification.learning-subscription-granted.v1` | `access.events` / `access.subscription-granted.v1` | Premium grant email using the locally stored contact. |
 
