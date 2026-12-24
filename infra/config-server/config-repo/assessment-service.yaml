@@ -51,9 +51,17 @@ assessment:
       timeout-poll-ms: ${ASSESSMENT_PLACEMENT_SPEAKING_GRADING_TIMEOUT_POLL_MS:30000}
       retry-delay-ms: ${ASSESSMENT_PLACEMENT_SPEAKING_GRADING_RETRY_DELAY_MS:30000}
       max-delivery-attempts: ${ASSESSMENT_PLACEMENT_SPEAKING_GRADING_MAX_DELIVERY_ATTEMPTS:5}
-  # Essays of placement, topic, course and official practice tests are graded only by Learning. A request Learning has
-  # not answered within stuck-after is sent again (same request id), up to resend-limit times; after that, and for an
-  # essay Learning could not grade, an examiner takes it (a placement test goes on without a Writing score).
+  # Test essays are graded by grading-service, asked over RabbitMQ, one request per essay. Turn the switch off to have
+  # Learning grade them instead; essays already sent still get their answer from where they were sent.
+  grading-service:
+    writing-enabled: ${ASSESSMENT_GRADING_SERVICE_WRITING_ENABLED:true}
+    retry-delay-ms: ${ASSESSMENT_GRADING_SERVICE_RETRY_DELAY_MS:30000}
+    max-delivery-attempts: ${ASSESSMENT_GRADING_SERVICE_MAX_DELIVERY_ATTEMPTS:5}
+    consumer-enabled: ${ASSESSMENT_GRADING_SERVICE_CONSUMER_ENABLED:true}
+  # Whoever grades them: a request without an answer within stuck-after is sent again (same request id), up to
+  # resend-limit times; after that, and for an essay that could not be graded, an examiner takes it (a placement test or
+  # a mock exam goes on without a Writing score). stuck-after must stay above what grading-service needs for all its
+  # attempts (about seven minutes).
   essay-grading:
     stuck-after: ${ASSESSMENT_ESSAY_GRADING_STUCK_AFTER:PT10M}
     resend-limit: ${ASSESSMENT_ESSAY_GRADING_RESEND_LIMIT:2}
