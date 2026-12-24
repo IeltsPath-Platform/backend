@@ -40,7 +40,7 @@ suy diễn khả năng nghiệp vụ ngoài các module dưới đây.
 | `services/community-service` | Bài viết, bình luận, reaction, kiểm duyệt. |
 | `services/notification-service` | Cổng 8088, `notification_db` (Compose PostgreSQL host 5440, migration V1-V4: `notifications`, `notification_preferences`): nhận event RabbitMQ (bốn queue chấm bài `notification.grading-{requested,completed,due-soon,overdue}.v1` và `community.notifications.v1`), lưu hộp thư thông báo, tùy chọn thông báo theo loại sự kiện. Route `/api/notifications/**`. |
 | `services/learning-service` | Cổng 8086, `learning_db` (Compose PostgreSQL host 5440): thứ tự topic, bài học, nộp bài, cổng mở bài, mastery theo KP, bài ôn, giao mã đề cuối, consumer `AssessmentCompleted.v2`, mục tiêu học, activity, thời gian học và streak. Route `/api/learning/**`; Gateway còn chuyển các path công khai cũ của goal, activity và study-time tới đây. |
-| `services/grading-service` | Cổng 8090, `grading_db` (Compose PostgreSQL host 5440): chấm bài viết bằng AI cho service khác. Nhận yêu cầu `grading.writing-requested.v1` qua exchange `grading.events`, tự giữ hàng đợi, thử lại và hạn mức ngày, trả kết quả theo `grading.writing-completed.v1.<requester>`. Learning gửi bài viết luyện tập (bài học, bài luyện, viết tự do) sang đây; bài viết trong bài thi vẫn do Learning chấm. Route `/api/grading/**` chỉ có quản trị dead-letter. |
+| `services/grading-service` | Cổng 8090, `grading_db` (Compose PostgreSQL host 5440): chấm bài viết bằng AI cho service khác. Nhận yêu cầu `grading.writing-requested.v1` qua exchange `grading.events`, tự giữ hàng đợi, thử lại và hạn mức ngày, trả kết quả theo `grading.writing-completed.v1.<requester>`. Learning gửi bài viết luyện tập (bài học, bài luyện, viết tự do), Assessment gửi bài viết trong bài thi. Route `/api/grading/**` chỉ có quản trị dead-letter. |
 | `services/chatbot-service` | Python (uv), chưa có API: chatbot tra từ vựng và trả lời từ lý thuyết bài học, dữ liệu xuất từ migration của content và library. Không thuộc reactor Maven, Compose hay deploy; các pattern Java ở §3.9 không áp dụng. |
 
 Mỗi business service sở hữu một database PostgreSQL riêng. Gateway chuyển nhóm activity tới user-service;
@@ -201,13 +201,17 @@ src/main/java/com/ieltspath/<service>
   và các service đã triển khai. Các biến bắt buộc là `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`,
   `EXTERNAL_JWT_SECRET`, `GATEWAY_INTERNAL_JWT_SECRET`; có thể override cổng bằng `MVP_POSTGRES_PORT`,
   `RABBITMQ_HOST_PORT`, `MVP_RABBITMQ_UI_PORT`, `MVP_GATEWAY_PORT`, `MVP_EUREKA_PORT`.
-- Phần AI chấm essay của thi đầu vào, thi chủ đề, thi cuối khóa và official practice chỉ dùng bộ chấm Writing của Learning, qua `EssayGradingRequested.v1`
-  và `EssayGradingCompleted.v1` (`docs/contracts/essay-grading-v1.md`). Assessment không có client LLM, hạn mức hay biến `ASSESSMENT_LLM_*`.
-  Learning thử lại tối đa 4 lần và đếm hạn mức ngày riêng (20, Premium 40). Essay Learning không chấm được (lỗi, hết hạn mức) chuyển
-  sang bài độc lập nguồn `TEST` trong hàng chung cho thi chủ đề/đề luyện; thi cuối luôn gửi giáo viên, AI chỉ xem trước.
-  Thi chủ đề/đề luyện phát kết quả tạm rồi một version đủ, giữ `completedAt`; thi đầu vào vẫn ra kết quả thiếu Writing; yêu cầu Learning im lặng quá
+- Essay của mọi bài thi (đầu vào, chủ đề, cuối khóa, official practice, thi thử) do Grading chấm: Assessment gửi mỗi essay một yêu cầu
+  `grading.writing-requested.v1` (requester `assessment`) và nhận trả lời qua hàng đợi `assessment.writing-grading.completed.v1`. Assessment chỉ giữ band và
+  nhận xét ngắn; Learning nghe cùng yêu cầu và trả lời đó, giữ bản chi tiết trong `test_essay_grades` để học viên đọc. Assessment không có client LLM, hạn mức
+  hay biến `ASSESSMENT_LLM_*`; Grading đếm hạn mức ngày (20, Premium 40), trừ essay thi thử. Essay không chấm được (lỗi, hết hạn mức, đề thiếu dữ liệu, dài quá
+  20.000 ký tự) chuyển sang bài độc lập nguồn `TEST` trong hàng chung cho thi chủ đề/đề luyện; thi cuối luôn gửi giáo viên, AI chỉ xem trước.
+  Thi chủ đề/đề luyện phát kết quả tạm rồi một version đủ, giữ `completedAt`; thi đầu vào vẫn ra kết quả thiếu Writing; yêu cầu im lặng quá
   `assessment.essay-grading.stuck-after` (10 phút) được gửi lại tối đa `resend-limit` (2) lần với cùng mã yêu cầu rồi chuyển giám khảo.
-  Không ghi essay/prompt vào log.
+  `AssessmentCompleted.v2` đánh dấu essay đã gửi AI bằng `essay_sent_to_ai`, vì bản sao của Learning có thể tới sau kết quả. Không ghi essay/prompt vào log.
+- `ASSESSMENT_GRADING_SERVICE_WRITING_ENABLED=false` đưa essay bài thi về bộ chấm cũ của Learning qua `EssayGradingRequested.v1` và
+  `EssayGradingCompleted.v1` (thử tối đa 4 lần, hạn mức đếm trong Learning); essay đã gửi vẫn nhận trả lời từ nơi đã nhận nó. Chạy Assessment trên host mà
+  không có Grading thì đặt biến này là `false`. Triển khai Grading và Learning trước Assessment.
 - Bài viết luyện tập đi: Learning lưu `GRADING` → `GradingServiceJob` trừ lượt ngày, ghi `writing_grading_requests` và outbox trong một transaction → Grading chấm →
   `WritingGradingCompletedListener` ghi điểm đúng một lần cho mỗi yêu cầu. Không có trả lời thì gửi lại sau 5 phút (cùng mã), báo hỏng và trả lượt sau 15 phút.
   `LEARNING_GRADING_SERVICE_WRITING_ENABLED=false` để Learning tự chấm lại; bài đã gửi vẫn chờ kết quả từ Grading. Chạy Learning trên host mà không có Grading thì đặt biến này là `false`.
