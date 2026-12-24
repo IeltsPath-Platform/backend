@@ -15,6 +15,8 @@ import java.util.UUID;
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record WritingGradingRequestedV1(UUID eventId, String eventType, Instant occurredAt, String source, Data data) {
     public static final String EVENT_TYPE = "grading.writing-requested.v1";
+    /** grading-service refuses a longer essay without an answer, so a requester must not send one. */
+    public static final int MAX_ESSAY_CHARS = 20_000;
 
     /**
      * @param requester              short name of the asking service ({@code learning}, {@code assessment}); it ends the
