@@ -69,7 +69,7 @@ Chỉ liệt kê pattern đã có trong code. Cột "Xem" trỏ tới nơi đọ
 | Pattern | Cách áp dụng | Xem |
 | :-- | :-- | :-- |
 | **Circuit Breaker + Retry + Bulkhead** | `ResilientCall` bọc mọi lời gọi HTTP giữa service. Breaker theo service đích (mở 30 giây); retry tối đa một lần sau 200 ms, chỉ cho `READ` và `IDEMPOTENT_WRITE`, chỉ với lỗi kết nối, timeout, 5xx; LLM giới hạn 4 lời gọi đồng thời. Lỗi được đổi về contract lỗi của service gọi | `shared/common-resilience` |
-| **Client LLM dùng chung** | Learning, Assessment, Content dùng `common-llm`: luật theo model, lỗi an toàn, timer `llm.call.duration` và counter `llm.tokens`; prompt và parser ở service | `shared/common-llm` |
+| **Client LLM dùng chung** | Grading và Content dùng `common-llm`: luật theo model, lỗi an toàn, timer `llm.call.duration` và counter `llm.tokens`; prompt và parser ở service | `shared/common-llm` |
 | **Gọi ngoài transaction** | HTTP và LLM không chạy trong transaction hay khi giữ khóa | mục 3 của system-architecture |
 
 ### Giao tiếp bất đồng bộ

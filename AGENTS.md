@@ -26,7 +26,7 @@ suy diễn khả năng nghiệp vụ ngoài các module dưới đây.
 | `shared/common-events` | Thư viện tên exchange/routing key/header, record payload và helper `MessageRetry`/`RetryTopology`/`DeadLetterParking`/`UserDeletedMessageHandler` dùng chung; không deploy độc lập. |
 | `shared/common-storage` | Thư viện lưu object dùng chung (`ObjectStorage`, client Supabase Storage, `ObjectKeys`, `UploadPolicy`); không deploy độc lập; service tự cấu hình bucket. |
 | `shared/common-resilience` | Thư viện `ResilientCall` (circuit breaker, retry, bulkhead bằng Resilience4j) cho lời gọi HTTP đồng bộ giữa service và tới LLM; không deploy độc lập. |
-| `shared/common-llm` | Client OpenAI-compatible dùng chung cho Learning, Assessment và Content; luật model, lỗi an toàn, metric thời gian/token; không chứa prompt hay parser nghiệp vụ. |
+| `shared/common-llm` | Client OpenAI-compatible dùng chung cho Grading và Content; luật model, lỗi an toàn, thời gian chờ và thử lại theo từng lời gọi, metric thời gian/token; không chứa prompt hay parser nghiệp vụ. |
 | `shared/common-grading` | Chấm câu trắc nghiệm và điền từ theo answer-spec v1 (`AnswerSpecGrader`, `ErrorTagger`), dùng chung cho Learning và Assessment; Java thuần, không database, không gọi mạng; không chấm Writing hay Speaking. |
 | `shared/common-test` | Hỗ trợ test: đóng Spring context sau mỗi lớp test, trước khi Testcontainers dừng container (đăng ký bằng `META-INF/spring.factories`); chỉ dùng ở scope `test`. |
 | `shared/common-outbox` | Relay outbox dùng chung: `JdbcOutboxStore` (giành lô bằng lease), `OutboxRelay` (publish ngoài transaction, backoff, `failed_at`), `AmqpOutboxPublisher` (confirm và mandatory), job dọn dòng đã phát; cấu hình `app.outbox.*`; mỗi service khai báo bảng và định tuyến của mình; không deploy độc lập. |
@@ -209,25 +209,21 @@ src/main/java/com/ieltspath/<service>
   Thi chủ đề/đề luyện phát kết quả tạm rồi một version đủ, giữ `completedAt`; thi đầu vào vẫn ra kết quả thiếu Writing; yêu cầu im lặng quá
   `assessment.essay-grading.stuck-after` (10 phút) được gửi lại tối đa `resend-limit` (2) lần với cùng mã yêu cầu rồi chuyển giám khảo.
   `AssessmentCompleted.v2` đánh dấu essay đã gửi AI bằng `essay_sent_to_ai`, vì bản sao của Learning có thể tới sau kết quả. Không ghi essay/prompt vào log.
-- `ASSESSMENT_GRADING_SERVICE_WRITING_ENABLED=false` đưa essay bài thi về bộ chấm cũ của Learning qua `EssayGradingRequested.v1` và
-  `EssayGradingCompleted.v1` (thử tối đa 4 lần, hạn mức đếm trong Learning); essay đã gửi vẫn nhận trả lời từ nơi đã nhận nó. Chạy Assessment trên host mà
-  không có Grading thì đặt biến này là `false`. Triển khai Grading và Learning trước Assessment.
 - Bài viết luyện tập đi: Learning lưu `GRADING` → `GradingServiceJob` trừ lượt ngày, ghi `writing_grading_requests` và outbox trong một transaction → Grading chấm →
   `WritingGradingCompletedListener` ghi điểm đúng một lần cho mỗi yêu cầu. Không có trả lời thì gửi lại sau 5 phút (cùng mã), báo hỏng và trả lượt sau 15 phút.
-  `LEARNING_GRADING_SERVICE_WRITING_ENABLED=false` để Learning tự chấm lại; bài đã gửi vẫn chờ kết quả từ Grading. Chạy Learning trên host mà không có Grading thì đặt biến này là `false`.
 - Speaking của thi đầu vào và thi thử do Grading chấm: khi nộp, Assessment gửi mọi bản thu của lượt thi trong một yêu cầu
   `grading.speaking-requested.v1` (requester `assessment`) và nhận trả lời qua `assessment.speaking-grading.completed.v1`. Trả lời đầu tiên được giữ;
   quá hạn (10 phút, thi thử theo `ASSESSMENT_MOCK_SPEAKING_TIMEOUT_SECONDS`) là lỗi `TIMEOUT`. Learning nghe cùng yêu cầu và trả lời, giữ bản chi tiết trong
-  `placement_speaking_jobs` để học viên đọc. `ASSESSMENT_GRADING_SERVICE_SPEAKING_ENABLED=false` đưa về bộ chấm cũ của Learning qua
-  `SpeakingGradingRequested.v1`; bài đã gửi vẫn nhận trả lời từ nơi đã nhận nó.
+  `placement_speaking_jobs` để học viên đọc.
 - Speaking luyện tập: bài nộp `QUEUED` → `SpeakingGradingServiceJob` trừ lượt ngày, ghi `speaking_grading_requests` và outbox trong một transaction → Grading
   chấm → `SpeakingGradeCompletedListener` ghi điểm đúng một lần. Không có trả lời thì gửi lại sau 5 phút (cùng mã), báo hỏng và trả lượt sau 30 phút.
-  `LEARNING_GRADING_SERVICE_SPEAKING_ENABLED=false` để Learning tự chấm lại. Khi công tắc bật, Learning không biết Grading có khóa Azure hay chưa: thiếu khóa thì
-  Grading trả lời `NOT_CONFIGURED` cho từng bài. Chạy Learning hoặc Assessment trên host mà không có Grading thì đặt biến của service đó là `false`.
+  Learning không biết Grading có khóa Azure hay chưa: thiếu khóa thì Grading trả lời `NOT_CONFIGURED` cho từng bài.
+- Learning và Assessment không có bộ chấm AI, biến LLM hay khóa Azure: muốn chấm bài phải chạy Grading. Bài Learning từng tự chấm vẫn đọc được trong
+  `essay_grading_jobs` và `placement_speaking_jobs`; `speaking_analyses` không còn ai ghi hay đọc, chỉ xóa theo tài khoản.
 - Grading đọc bản thu từ Supabase (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`, bucket `GRADING_SPEAKING_BUCKET`) và phân tích bằng Azure Speech (`GRADING_SPEECH_{KEY,REGION,LOCALE}`);
   biến không đặt thì dùng `LEARNING_SPEECH_*` và `LEARNING_SPEAKING_BUCKET`. Không ghi lời nói của học viên vào log.
-- Grading dùng `GRADING_LLM_{BASE_URL,API_KEY,MODEL,REASONING_EFFORT}`; biến nào không đặt thì dùng `LEARNING_LLM_*` tương ứng. Luật chấm đọc cùng
-  các biến `LEARNING_WRITING_*` với Learning, để hai bên cho cùng band khi cả hai còn chấm được.
+- Grading dùng `GRADING_LLM_{BASE_URL,API_KEY,MODEL,REASONING_EFFORT}`; biến nào không đặt thì dùng `LEARNING_LLM_*` tương ứng. Luật chấm Writing
+  đọc `GRADING_WRITING_*`, không đặt thì dùng `LEARNING_WRITING_*` cùng tên.
 - Content sinh bản nháp bằng OpenAI-compatible LLM qua `CONTENT_LLM_BASE_URL`, `CONTENT_LLM_API_KEY`,
   `CONTENT_LLM_MODEL` (khóa chỉ ở `.env` không commit; biến nào không đặt thì dùng giá trị `LEARNING_LLM_*` tương ứng,
   nên một cấu hình mô hình đủ cho cả hai service). Thiếu cấu hình thì bản nháp `FAILED` với `NOT_CONFIGURED`, service
@@ -348,7 +344,7 @@ src/main/java/com/ieltspath/<service>
   đề vẫn được chấm và nhận xét nhưng không ghi bằng chứng; giám khảo chấm đúng bài đang được tính thì thay bằng chứng AI của bài
   đó, còn khi đề chưa có bài nào được tính thì bài đó trở thành bài được tính. Bảng `writing_counted_prompts` (một dòng mỗi học
   viên và đề) giữ bài được tính; báo cáo AI sai (lỗi `SCORE`) được chấp nhận trên bài đó thì bỏ bằng chứng và xoá dòng để bài sau
-  được tính. Bằng chứng bài viết mang `question_version_id`. Essay bài kiểm tra do Learning chấm nhận ra đề qua question version
+  được tính. Bằng chứng bài viết mang `question_version_id`. Essay bài kiểm tra nhận ra đề qua question version
   của bài thi (Content không gửi `questionId` cho Learning ở đường này). Bài viết mới bắt buộc có `questionId` (thiếu thì
   `503 ESSAY_PROMPT_UNIDENTIFIED`); bài cũ không có `questionId` không bao giờ được tính.
 - Bằng chứng essay (lesson và Practice): mỗi tiêu chí rubric (TA/TR, CC, LR, GRA) là một bằng chứng riêng cho KP tiêu
