@@ -1,0 +1,20 @@
+groups:
+  - name: dead-letters
+    rules:
+      - alert: DeadLetterMessagesWaiting
+        expr: dead_letter_messages > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Có event lỗi đang chờ xử lý
+          description: Hàng đợi {{ $labels.queue }} còn {{ $value }} tin quá 10 phút. Sửa nguyên nhân rồi chạy lại ở trang Dịch vụ.
+      - alert: DeadLetterCountUnknown
+        # NaN is the only value that differs from itself: the broker could not report the queue size.
+        expr: dead_letter_messages != dead_letter_messages
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Không đọc được số tin trong hàng đợi lỗi
+          description: RabbitMQ không trả số tin của {{ $labels.queue }} quá 10 phút.
