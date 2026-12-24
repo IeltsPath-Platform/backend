@@ -425,13 +425,6 @@ services:
       NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET: "${NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET:-}"
       NOTIFICATION_API_BASE_URL: "${NOTIFICATION_API_BASE_URL:-https://api.ieltspath.site}"
       USER_SERVICE_URL: http://user-service:8085
-      NOTIFICATION_PUSH_ENQUEUE_ENABLED: "${NOTIFICATION_PUSH_ENQUEUE_ENABLED:-false}"
-      NOTIFICATION_PUSH_WORKER_ENABLED: "${NOTIFICATION_PUSH_WORKER_ENABLED:-false}"
-      FIREBASE_PROJECT_ID: "${FIREBASE_PROJECT_ID:-}"
-      # Set only when FIREBASE_CREDENTIALS_FILE (host path to the service-account JSON) is provided.
-      GOOGLE_APPLICATION_CREDENTIALS: "${FIREBASE_CREDENTIALS_FILE:+/run/secrets/firebase-service-account.json}"
-    volumes:
-      - "${FIREBASE_CREDENTIALS_FILE:-/dev/null}:/run/secrets/firebase-service-account.json:ro"
     depends_on:
       <<: *after-infra
       rabbitmq:
