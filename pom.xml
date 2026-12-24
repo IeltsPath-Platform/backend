@@ -172,6 +172,11 @@
             <activation><file><exists>${basedir}/services/community-service/pom.xml</exists></file></activation>
             <modules><module>services/community-service</module></modules>
         </profile>
+        <profile>
+            <id>grading-service</id>
+            <activation><file><exists>${basedir}/services/grading-service/pom.xml</exists></file></activation>
+            <modules><module>services/grading-service</module></modules>
+        </profile>
     </profiles>
 </project>
 

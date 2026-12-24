@@ -7,7 +7,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-SERVICES = ('user', 'content', 'library', 'assessment', 'access', 'learning', 'game', 'notification', 'community')
+SERVICES = ('user', 'content', 'library', 'assessment', 'access', 'learning', 'game', 'notification', 'community',
+            'grading')
 
 
 def command(tag=None, owner=None, env_root=None, observability=False):

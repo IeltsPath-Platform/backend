@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 set +x
-for service in user content library assessment access learning game notification community; do
+for service in user content library assessment access learning game notification community grading; do
     variable="${service^^}_DB_PASSWORD"
     password="${!variable:?Missing service database password}"
     # Values travel on stdin, never psql argv; escape SQL literals defensively.

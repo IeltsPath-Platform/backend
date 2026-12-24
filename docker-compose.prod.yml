@@ -152,6 +152,18 @@ services:
     ports: !reset []
     restart: unless-stopped
     mem_limit: 512m
+  grading-service:
+    image: ghcr.io/${IMAGE_OWNER:?Set IMAGE_OWNER}/ieltspath-grading-service:${IMAGE_TAG:?Set IMAGE_TAG}
+    build: !reset null
+    volumes: !reset []
+    environment: !override
+      API_DOCS_ENABLED: "false"
+    env_file: !override
+      - path: ${PRODUCTION_ENV_ROOT:-/opt/ieltspath/env}/grading-service.env
+        format: raw
+    ports: !reset []
+    restart: unless-stopped
+    mem_limit: 512m
   postgres:
     environment: !reset {}
     env_file: !override

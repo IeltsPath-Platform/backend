@@ -393,6 +393,40 @@ services:
       user-service:
         condition: service_healthy
 
+  # Grades essays for the services that ask over RabbitMQ; no learner calls it.
+  grading-service:
+    <<: *spring-service
+    # Longer than grading.worker.shutdown-wait, so the essays being graded can finish.
+    stop_grace_period: 75s
+    build:
+      context: .
+      dockerfile: Dockerfile.spring-service
+      args:
+        MODULE_PATH: services/grading-service
+    environment:
+      <<: *spring-env
+      SERVER_PORT: 8090
+      GRADING_DB_URL: jdbc:postgresql://postgres:5432/grading_db
+      GRADING_DB_PASSWORD: "${POSTGRES_PASSWORD}"
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: "${RABBITMQ_USERNAME}"
+      RABBITMQ_PASSWORD: "${RABBITMQ_PASSWORD}"
+      CONTENT_SERVICE_URL: http://content-service:8082
+      ACCESS_SERVICE_URL: http://access-service:8084
+      GRADING_LLM_BASE_URL: "${GRADING_LLM_BASE_URL:-${LEARNING_LLM_BASE_URL:-}}"
+      GRADING_LLM_API_KEY: "${GRADING_LLM_API_KEY:-${LEARNING_LLM_API_KEY:-}}"
+      GRADING_LLM_MODEL: "${GRADING_LLM_MODEL:-${LEARNING_LLM_MODEL:-}}"
+      GRADING_LLM_REASONING_EFFORT: "${GRADING_LLM_REASONING_EFFORT:-${LEARNING_LLM_REASONING_EFFORT:-}}"
+      GRADING_WORKER_CONCURRENCY: "${GRADING_WORKER_CONCURRENCY:-8}"
+    depends_on:
+      <<: *after-infra
+      rabbitmq:
+        condition: service_healthy
+      content-service:
+        condition: service_healthy
+      access-service:
+        condition: service_healthy
+
   notification-service:
     <<: *spring-service
     build:

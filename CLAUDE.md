@@ -12,14 +12,14 @@
 ## 1. Hệ thống
 
 Microservices cho nền tảng học IELTS. Client → API Gateway (8080) → service; Gateway xác thực external JWT rồi ký
-internal JWT cho downstream. 9 service Java nghiệp vụ (Spring Boot, Maven reactor, Eureka `lb://`). Assessment báo kết quả
+internal JWT cho downstream. 10 service Java nghiệp vụ (Spring Boot, Maven reactor, Eureka `lb://`). Assessment báo kết quả
 thi cho Learning Service qua outbox + RabbitMQ: exchange `assessment.events`, routing key `assessment.completed.v2`,
 queue `learning.assessment-completed.v2` (có retry
 và DLQ). Mỗi service sở hữu một PostgreSQL DB.
 
 ## 2. Module
 
-Reactor gồm 22 module: 3 infra, 10 shared, 9 business. Mười module shared là thư viện, không deploy độc lập.
+Reactor gồm 23 module: 3 infra, 10 shared, 10 business. Mười module shared là thư viện, không deploy độc lập.
 
 | Module | Ngôn ngữ | Cổng | DB (nơi chạy) | Route Gateway |
 | --- | --- | --- | --- | --- |
@@ -45,9 +45,10 @@ Reactor gồm 22 module: 3 infra, 10 shared, 9 business. Mười module shared l
 | `services/notification-service` | Java | 8088 | `notification_db` (Compose PostgreSQL host 5440) | `/api/notifications/**` (hộp thư, đã đọc, tùy chọn); nhận event chấm bài và Community qua RabbitMQ |
 | `services/community-service` | Java | 8089 | `community_db` (Compose PostgreSQL host 5440) | `/api/community/**` |
 | `services/learning-service` | Java | 8086 | `learning_db` (Compose PostgreSQL host 5440) | `/api/learning/**`, và các path công khai cũ của goal, activity, study-time (Gateway viết lại) |
+| `services/grading-service` | Java | 8090 | `grading_db` (Compose PostgreSQL host 5440) | `/api/grading/**` (chỉ quản trị dead-letter); nhận yêu cầu chấm bài viết qua RabbitMQ |
 | `services/chatbot-service` | Python (uv), không thuộc reactor Maven | — | — | — (chạy `uv run main.py`, test `uv run pytest`) |
 
-`common-events` mã hóa exchange/routing key/header và record payload cho points, assessment, community. Đổi tên hoặc
+`common-events` mã hóa exchange/routing key/header và record payload cho points, assessment, community, grading. Đổi tên hoặc
 hình dạng event phải đổi module và contract tương ứng cùng lúc. Service consumer giữ quyền sở hữu queue, kể cả retry và DLQ của
 mình; các tên đó không nằm trong thư viện, trừ bốn queue `notification.grading-{requested,completed,due-soon,overdue}.v1`:
 tên nằm trong các lớp `Grading*Topology` của `common-events` và được khai báo ở cả Assessment lẫn Notification, để thông báo
@@ -118,11 +119,12 @@ submodule ở repo này. Thư mục service trống thì chạy `git submodule u
   đè default local → khi chạy game trên host, đặt `CONTENT_SERVICE_URL=http://localhost:8082`.
 - Game gọi library qua `LIBRARY_SERVICE_URL` (mặc định `http://localhost:8081`) cho `VOCABULARY`, gọi content qua
   `CONTENT_SERVICE_URL` cho `GRAMMAR`. Content gọi library qua `LIBRARY_SERVICE_URL` (khóa `content.library.base-url`) để tra và tạo từ vựng khi soạn bài; library không gọi lại content (video chỉ lưu `topicId` như tham chiếu).
-- Gateway và 9 business service đặt `spring.cloud.config.fail-fast: true` (business service retry 10 lần, khoảng 33 giây):
+- Gateway và 10 business service đặt `spring.cloud.config.fail-fast: true` (business service retry 10 lần, khoảng 33 giây):
   không gọi được Config Server thì service dừng thay vì chạy bằng default localhost; Compose `restart: unless-stopped`
   khởi động lại. Test Spring mới (`@SpringBootTest`, `@WebMvcTest`, `@DataJpaTest`...) phải đặt
   `spring.cloud.config.enabled=false`, thiếu thì context lỗi `ConfigClientFailFastException` sau thời gian retry.
-- PostgreSQL init script chỉ chạy khi volume mới được tạo. `docker compose down -v` xóa schema và toàn bộ seed để khởi tạo lại.
+- PostgreSQL init script chỉ chạy khi volume mới được tạo. Volume có từ trước khi thêm grading-service thì tạo database bằng tay:
+  `docker compose exec postgres psql -U postgres -c "CREATE DATABASE grading_db"`. `docker compose down -v` xóa schema và toàn bộ seed để khởi tạo lại.
 - Jar build bằng `package` không `clean` sau khi code bị xóa/chuyển service vẫn chứa class cũ trong `target/classes` (content
   từng chết khi khởi động vì `VocabularyRepositoryAdapter`): dùng `mvn clean package` khi không có service nào chạy từ IDE.
 - Entity map cột `jsonb` từ `String` phải có `@JdbcTypeCode(SqlTypes.JSON)`; thiếu thì PostgreSQL từ chối khi ghi (outbox
@@ -139,7 +141,7 @@ submodule ở repo này. Thư mục service trống thì chạy `git submodule u
   thi chủ đề/đề luyện lỗi hoặc hết quota thì gửi bài độc lập nguồn `TEST` vào hàng chung và trả kết quả tạm; đủ điểm thì phát version mới giữ `completedAt`.
   Thi cuối luôn chờ giáo viên; AI chỉ xem trước. Essay trống nhận 0, không tạo job. Kết quả có `awaitingExaminer` và nhận xét giáo viên.
   `MOCK` vẫn do EXAMINER chấm.
-- Content và game không còn bảng outbox (đã xóa). User, access, assessment, community, library và learning (`placement_speaking_outbox`) dùng relay chung `common-outbox`; learning còn `reward_grants` với job gửi riêng.
+- Content và game không còn bảng outbox (đã xóa). User, access, assessment, community, library, grading và learning (`placement_speaking_outbox`) dùng relay chung `common-outbox`; learning còn `reward_grants` với job gửi riêng.
 - Role chuẩn là `ADMIN`, `CUSTOMER`, `CONTENT_AUTHOR`, `EXAMINER`, `SALES_STAFF` (`LEARNER` cũ đã đổi thành `CUSTOMER`).
 - `graphify-out/` không được commit.
 - Bài Listening seed (content V12, reference dạng key) trả 500 `INVALID_MEDIA_REFERENCE` khi thiếu `CONTENT_MEDIA_BASE_URL`;

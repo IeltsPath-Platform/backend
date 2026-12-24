@@ -15,6 +15,7 @@ public class MonitoringProperties {
             "assessment-service",
             "content-service",
             "learning-service",
+            "grading-service",
             "library-service",
             "community-service",
             "game-service",

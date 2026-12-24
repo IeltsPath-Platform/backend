@@ -13,6 +13,7 @@ services:
   access-service: *traced
   assessment-service: *traced
   learning-service: *traced
+  grading-service: *traced
   game-service: *traced
   community-service: *traced
   notification-service: *traced

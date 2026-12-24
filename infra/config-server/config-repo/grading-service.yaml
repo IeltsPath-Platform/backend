@@ -1,0 +1,148 @@
+spring:
+  task:
+    scheduling:
+      pool:
+        # Claiming essays, the outbox relay, account deletions and the purges; one slow job must not hold the others.
+        size: ${GRADING_SCHEDULER_POOL_SIZE:4}
+  datasource:
+    url: ${GRADING_DB_URL:jdbc:postgresql://localhost:5440/grading_db}
+    username: ${GRADING_DB_USERNAME:postgres}
+    password: ${GRADING_DB_PASSWORD}
+    hikari:
+      # No connection is held while the model answers, so a few are enough for every essay being graded.
+      maximum-pool-size: ${GRADING_DB_POOL_MAX_SIZE:6}
+      minimum-idle: ${GRADING_DB_POOL_MIN_IDLE:1}
+  flyway:
+    enabled: true
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME}
+    password: ${RABBITMQ_PASSWORD}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+
+resilience4j:
+  bulkhead:
+    instances:
+      # Above grading.worker.concurrency: the worker is what limits the calls, this only stops a mistake.
+      llm: { max-concurrent-calls: 24, max-wait-duration: 0 }
+
+grading:
+  content:
+    base-url: ${CONTENT_SERVICE_URL:http://localhost:8082}
+    # How long the names of topics and knowledge points are kept. The rubric and the error codes are never kept.
+    topic-ttl: PT1M
+  access:
+    base-url: ${ACCESS_SERVICE_URL:http://localhost:8084}
+  # OpenAI-compatible chat completions. Each value falls back to the one Learning uses, so one .env serves both. Blank
+  # values turn grading off: requests wait, and fail after their last attempt.
+  llm:
+    base-url: ${GRADING_LLM_BASE_URL:${LEARNING_LLM_BASE_URL:}}
+    api-key: ${GRADING_LLM_API_KEY:${LEARNING_LLM_API_KEY:}}
+    model: ${GRADING_LLM_MODEL:${LEARNING_LLM_MODEL:}}
+    reasoning-effort: ${GRADING_LLM_REASONING_EFFORT:${LEARNING_LLM_REASONING_EFFORT:}}
+    max-tokens: ${GRADING_LLM_MAX_TOKENS:${LEARNING_LLM_MAX_TOKENS:8192}}
+    timeout-seconds: ${GRADING_LLM_TIMEOUT_SECONDS:45}
+  worker:
+    enabled: ${GRADING_WORKER_ENABLED:true}
+    # Essays this instance grades at once; more instances grade more. Keep it below the "llm" bulkhead above.
+    concurrency: ${GRADING_WORKER_CONCURRENCY:8}
+    poll-ms: ${GRADING_WORKER_POLL_MS:1000}
+    # An essay claimed longer ago than this is taken over: its instance has stopped. Must stay well above the time one
+    # essay takes (the reads from Content plus llm.timeout-seconds).
+    stale-after: PT5M
+    # On shutdown, how long to wait for the essays being graded. Must be above llm.timeout-seconds and below the
+    # container's stop_grace_period.
+    shutdown-wait: PT50S
+  writing-queue:
+    # Tries of one essay; the wait between them doubles from retry-delay (30, 60, 120 s). After the last one the service
+    # that asked is told that the grading failed.
+    max-attempts: ${GRADING_WRITING_MAX_ATTEMPTS:4}
+    retry-delay: PT30S
+    # Essays per learner and calendar day in quota-zone, for the requests that count against the allowance.
+    daily-limit: ${GRADING_WRITING_DAILY_LIMIT:20}
+    premium-daily-limit: ${GRADING_WRITING_PREMIUM_DAILY_LIMIT:40}
+    quota-zone: Asia/Ho_Chi_Minh
+  # Finished gradings are deleted after this many days; the service that asked keeps the essay and its grade.
+  retention-days: ${GRADING_RETENTION_DAYS:30}
+  retention-cron: ${GRADING_RETENTION_CRON:0 17 3 * * *}
+  messaging:
+    retry-delay-ms: ${GRADING_RETRY_DELAY_MS:30000}
+    max-delivery-attempts: ${GRADING_MAX_DELIVERY_ATTEMPTS:5}
+    consumer-enabled: ${GRADING_CONSUMER_ENABLED:true}
+  # The rules below are the ones Learning grades with (learning.writing.*), read from the same variables so that both
+  # services give the same bands while both can grade.
+  writing:
+    # Corrections kept per essay with the second prompt template; the first template keeps its own ceiling of 10.
+    max-corrections: ${LEARNING_WRITING_MAX_CORRECTIONS:30}
+    # Prompt template the grader uses; the rubric is always the one Content marks active. Set v2 or v1 to roll back.
+    default-template: ${LEARNING_WRITING_DEFAULT_TEMPLATE:v3}
+    # Thresholds follow the public band descriptors: band 6 TA/TR needs an overview, a clear position and every part of
+    # the task, so those rules cap at 5.0; a tangential answer is band 4, and so is an essay that gives no position at
+    # all when the question asks for one. Set by the product owner without a human examiner review. A cap left blank
+    # switches its rule off.
+    band-caps-enabled: ${LEARNING_WRITING_BAND_CAPS_ENABLED:true}
+    too-short-band-cap: ${LEARNING_WRITING_TOO_SHORT_BAND_CAP:5.0}
+    off-topic-band-cap: ${LEARNING_WRITING_OFF_TOPIC_BAND_CAP:4.0}
+    no-overview-band-cap: ${LEARNING_WRITING_NO_OVERVIEW_BAND_CAP:5.0}
+    partial-answer-band-cap: ${LEARNING_WRITING_PARTIAL_ANSWER_BAND_CAP:5.0}
+    no-position-band-cap: ${LEARNING_WRITING_NO_POSITION_BAND_CAP:4.0}
+    # Errors in most sentences, counted from the corrections: a share of 0.8 means errors in four sentences in five. A cap
+    # left blank switches its rule off. The values are proposals for an examiner to check against gold essays.
+    density:
+      grammar-share: ${LEARNING_WRITING_DENSE_GRAMMAR_SHARE:0.8}
+      # Off: grammar errors in most sentences also mark band 5 essays whose meaning stays clear.
+      grammar-band-cap: ${LEARNING_WRITING_DENSE_GRAMMAR_BAND_CAP:}
+      vocabulary-share: ${LEARNING_WRITING_DENSE_VOCABULARY_SHARE:0.5}
+      vocabulary-band-cap: ${LEARNING_WRITING_DENSE_VOCABULARY_BAND_CAP:4.0}
+      coherence-share: ${LEARNING_WRITING_DENSE_COHERENCE_SHARE:0.3}
+      coherence-band-cap: ${LEARNING_WRITING_DENSE_COHERENCE_BAND_CAP:4.5}
+      # Sentences whose grammar error leaves the reader guessing the meaning (the model's impedesMeaning flag).
+      impeding-grammar-share: ${LEARNING_WRITING_DENSE_IMPEDING_GRAMMAR_SHARE:0.5}
+      impeding-grammar-band-cap: ${LEARNING_WRITING_DENSE_IMPEDING_GRAMMAR_BAND_CAP:4.0}
+      wrong-data-share: ${LEARNING_WRITING_WRONG_DATA_SHARE:0.5}
+      wrong-data-band-cap: ${LEARNING_WRITING_WRONG_DATA_BAND_CAP:4.0}
+      wrong-data-overview-band-cap: ${LEARNING_WRITING_WRONG_DATA_OVERVIEW_BAND_CAP:3.0}
+
+app:
+  # Outbox relay (shared, see common-outbox). A result is kept with its grading too, so its row can go early.
+  outbox:
+    relay:
+      enabled: ${GRADING_OUTBOX_RELAY_ENABLED:true}
+    purge:
+      enabled: ${GRADING_OUTBOX_PURGE_ENABLED:true}
+      retention-days: ${GRADING_OUTBOX_PURGE_RETENTION_DAYS:7}
+      batch-size: 1000
+      max-batches-per-run: 20
+      cron: ${GRADING_OUTBOX_PURGE_CRON:0 27 3 * * *}
+  auth:
+    internal-jwt-issuer: ${INTERNAL_JWT_ISSUER:urn:code-base:api-gateway}
+    internal-jwt-secret: ${GATEWAY_INTERNAL_JWT_SECRET}
+  security:
+    public-endpoints:
+      - method: GET
+        patterns:
+          - /actuator/health
+          - /actuator/info
+          - /v3/api-docs
+          - /v3/api-docs/**
+
+springdoc:
+  # OpenAPI for the Gateway Swagger UI; set API_DOCS_ENABLED=false outside local development.
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:false}
+  paths-to-match:
+    - /api/grading/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,refresh,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
