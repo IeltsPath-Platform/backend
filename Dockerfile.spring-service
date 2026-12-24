@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# A service with native libraries built against glibc (Azure Speech in learning-service) needs a non-Alpine runtime.
+# A service with native libraries built against glibc (Azure Speech in grading-service) needs a non-Alpine runtime.
 ARG RUNTIME_IMAGE=eclipse-temurin:21-jre-alpine
 FROM maven:3.9-eclipse-temurin-21 AS builder
 ARG MODULE_PATH

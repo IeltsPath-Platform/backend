@@ -283,8 +283,6 @@ services:
       dockerfile: Dockerfile.spring-service
       args:
         MODULE_PATH: services/learning-service
-        # The Azure Speech SDK loads native libraries that do not run on Alpine.
-        RUNTIME_IMAGE: eclipse-temurin:21-jre
     environment:
       <<: *spring-env
       SERVER_PORT: 8086
@@ -301,17 +299,8 @@ services:
       CONTENT_SERVICE_URL: http://content-service:8082
       ACCESS_SERVICE_URL: http://access-service:8084
       USER_SERVICE_URL: http://user-service:8085
-      LEARNING_LLM_BASE_URL: "${LEARNING_LLM_BASE_URL:-}"
-      LEARNING_LLM_API_KEY: "${LEARNING_LLM_API_KEY:-}"
-      LEARNING_LLM_MODEL: "${LEARNING_LLM_MODEL:-}"
-      LEARNING_LLM_REASONING_EFFORT: "${LEARNING_LLM_REASONING_EFFORT:-}"
       SUPABASE_URL: "${SUPABASE_URL:-}"
       SUPABASE_SECRET_KEY: "${SUPABASE_SECRET_KEY:-}"
-      LEARNING_SPEECH_KEY: "${LEARNING_SPEECH_KEY:-}"
-      LEARNING_SPEECH_REGION: "${LEARNING_SPEECH_REGION:-}"
-      LEARNING_SPEECH_LOCALE: "${LEARNING_SPEECH_LOCALE:-en-US}"
-      LEARNING_SPEECH_MAX_CONCURRENT: "${LEARNING_SPEECH_MAX_CONCURRENT:-16}"
-      LEARNING_SPEAKING_ANALYSIS_PARALLELISM: "${LEARNING_SPEAKING_ANALYSIS_PARALLELISM:-8}"
       LEARNING_SCHEDULER_POOL_SIZE: "${LEARNING_SCHEDULER_POOL_SIZE:-5}"
       LEARNING_SPEAKING_ENABLED: "${LEARNING_SPEAKING_ENABLED:-false}"
       LEARNING_SPEAKING_DAILY_LIMIT: "${LEARNING_SPEAKING_DAILY_LIMIT:-5}"
@@ -393,6 +382,51 @@ services:
       user-service:
         condition: service_healthy
 
+  # Grades practice essays, asked over RabbitMQ by learning-service; no learner calls it.
+  grading-service:
+    <<: *spring-service
+    # Longer than the shutdown-wait of the grading workers, so the running gradings can finish.
+    stop_grace_period: 75s
+    build:
+      context: .
+      dockerfile: Dockerfile.spring-service
+      args:
+        MODULE_PATH: services/grading-service
+        # The Azure Speech SDK loads native libraries that do not run on Alpine.
+        RUNTIME_IMAGE: eclipse-temurin:21-jre
+    environment:
+      <<: *spring-env
+      SERVER_PORT: 8090
+      GRADING_DB_URL: jdbc:postgresql://postgres:5432/grading_db
+      GRADING_DB_PASSWORD: "${POSTGRES_PASSWORD}"
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: "${RABBITMQ_USERNAME}"
+      RABBITMQ_PASSWORD: "${RABBITMQ_PASSWORD}"
+      CONTENT_SERVICE_URL: http://content-service:8082
+      ACCESS_SERVICE_URL: http://access-service:8084
+      GRADING_LLM_BASE_URL: "${GRADING_LLM_BASE_URL:-${LEARNING_LLM_BASE_URL:-}}"
+      GRADING_LLM_API_KEY: "${GRADING_LLM_API_KEY:-${LEARNING_LLM_API_KEY:-}}"
+      GRADING_LLM_MODEL: "${GRADING_LLM_MODEL:-${LEARNING_LLM_MODEL:-}}"
+      GRADING_LLM_REASONING_EFFORT: "${GRADING_LLM_REASONING_EFFORT:-${LEARNING_LLM_REASONING_EFFORT:-}}"
+      GRADING_WORKER_CONCURRENCY: "${GRADING_WORKER_CONCURRENCY:-8}"
+      GRADING_SPEAKING_WORKER_CONCURRENCY: "${GRADING_SPEAKING_WORKER_CONCURRENCY:-4}"
+      GRADING_SPEECH_KEY: "${GRADING_SPEECH_KEY:-${LEARNING_SPEECH_KEY:-}}"
+      GRADING_SPEECH_REGION: "${GRADING_SPEECH_REGION:-${LEARNING_SPEECH_REGION:-}}"
+      GRADING_SPEECH_LOCALE: "${GRADING_SPEECH_LOCALE:-${LEARNING_SPEECH_LOCALE:-en-US}}"
+      GRADING_SPEECH_MAX_CONCURRENT: "${GRADING_SPEECH_MAX_CONCURRENT:-${LEARNING_SPEECH_MAX_CONCURRENT:-16}}"
+      GRADING_SPEAKING_BUCKET: "${GRADING_SPEAKING_BUCKET:-${LEARNING_SPEAKING_BUCKET:-speaking-recordings}}"
+      GRADING_SPEAKING_ANALYSIS_PARALLELISM: "${GRADING_SPEAKING_ANALYSIS_PARALLELISM:-${LEARNING_SPEAKING_ANALYSIS_PARALLELISM:-8}}"
+      SUPABASE_URL: "${SUPABASE_URL:-}"
+      SUPABASE_SECRET_KEY: "${SUPABASE_SECRET_KEY:-}"
+    depends_on:
+      <<: *after-infra
+      rabbitmq:
+        condition: service_healthy
+      content-service:
+        condition: service_healthy
+      access-service:
+        condition: service_healthy
+
   notification-service:
     <<: *spring-service
     build:
@@ -425,13 +459,6 @@ services:
       NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET: "${NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET:-}"
       NOTIFICATION_API_BASE_URL: "${NOTIFICATION_API_BASE_URL:-https://api.ieltspath.site}"
       USER_SERVICE_URL: http://user-service:8085
-      NOTIFICATION_PUSH_ENQUEUE_ENABLED: "${NOTIFICATION_PUSH_ENQUEUE_ENABLED:-false}"
-      NOTIFICATION_PUSH_WORKER_ENABLED: "${NOTIFICATION_PUSH_WORKER_ENABLED:-false}"
-      FIREBASE_PROJECT_ID: "${FIREBASE_PROJECT_ID:-}"
-      # Set only when FIREBASE_CREDENTIALS_FILE (host path to the service-account JSON) is provided.
-      GOOGLE_APPLICATION_CREDENTIALS: "${FIREBASE_CREDENTIALS_FILE:+/run/secrets/firebase-service-account.json}"
-    volumes:
-      - "${FIREBASE_CREDENTIALS_FILE:-/dev/null}:/run/secrets/firebase-service-account.json:ro"
     depends_on:
       <<: *after-infra
       rabbitmq:

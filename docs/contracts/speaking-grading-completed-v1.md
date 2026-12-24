@@ -1,5 +1,7 @@
 # SpeakingGradingCompleted.v1
 
+> **The events in this contract were removed on 2026-12-24.** Assessment now sends the work to grading-service over the `grading.events` exchange (`AGENTS.md` §3.6; payloads in `shared/common-events`, package `events/grading`). Kept for the learner-facing parts and as history.
+
 Learning publishes one result through its transactional outbox for each accepted placement request. Assessment deduplicates by `event_id` and attempt. `status` is `GRADED` or `FAILED`; failed results have no band and are treated as partial under placement rule R3. Feedback contains learner-facing Vietnamese text only.
 
 ```json

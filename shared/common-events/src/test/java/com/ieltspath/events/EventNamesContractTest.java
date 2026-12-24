@@ -18,8 +18,6 @@ class EventNamesContractTest {
         assertEquals("points.grant.settled", PointsGrantMessaging.SETTLED_ROUTING_KEY);
         assertEquals("assessment.events", AssessmentMessaging.EXCHANGE);
         assertEquals("assessment.completed.v2", AssessmentMessaging.COMPLETED_ROUTING_KEY);
-        assertEquals("SpeakingGradingRequested.v1", AssessmentMessaging.SPEAKING_GRADING_REQUESTED_ROUTING_KEY);
-        assertEquals("SpeakingGradingCompleted.v1", AssessmentMessaging.SPEAKING_GRADING_COMPLETED_ROUTING_KEY);
         assertEquals("assessment.grading-overdue.v1", AssessmentMessaging.GRADING_OVERDUE_ROUTING_KEY);
         assertEquals("assessment.grading-overdue.v1", com.ieltspath.events.assessment.GradingOverdueV1.EVENT_TYPE);
         assertEquals("assessment.grading-expiry.v1", AssessmentMessaging.GRADING_EXPIRY_ROUTING_KEY);
@@ -33,6 +31,11 @@ class EventNamesContractTest {
         assertEquals("learning.events", com.ieltspath.events.learning.LearningMessaging.EXCHANGE);
         assertEquals("AiResultReportResolved.v1",
                 com.ieltspath.events.learning.LearningMessaging.AI_RESULT_REPORT_RESOLVED_ROUTING_KEY);
+        assertEquals("grading.events", com.ieltspath.events.grading.GradingMessaging.EXCHANGE);
+        assertEquals("grading.writing-requested.v1",
+                com.ieltspath.events.grading.GradingMessaging.WRITING_REQUESTED_ROUTING_KEY);
+        assertEquals("grading.writing-completed.v1.learning",
+                com.ieltspath.events.grading.GradingMessaging.writingCompletedRoutingKey("learning"));
         assertEquals("community.events", CommunityMessaging.EXCHANGE);
         assertEquals("user.events", com.ieltspath.events.user.UserMessaging.EXCHANGE);
         assertEquals("user.deleted.v1", com.ieltspath.events.user.UserMessaging.USER_DELETED_ROUTING_KEY);

@@ -1,5 +1,7 @@
 # Kiến trúc hệ thống IELTSPath (backend)
 
+> **Phần chấm bài bằng AI trong tài liệu này đã lỗi thời (2026-12-24).** Mọi bài viết và bài nói nay do grading-service chấm qua exchange `grading.events`; Learning và Assessment không còn bộ chấm, biến LLM hay khóa Azure. Mô tả hiện hành ở `AGENTS.md` §3.6; tên và hình dạng event ở `shared/common-events`, gói `events/grading`.
+
 - Cập nhật lần cuối: 2026-12-11 (common-search và hợp đồng cursor quản trị); 2026-12-08 (MOCK AI/examiner và credit recovery); 2026-11-18 (thang bài ôn, chẩn đoán dò ngược, giỏ ôn và mastery); 2026-11-11 (common-llm); 2026-10-25; thêm KP con theo mã lỗi, bằng chứng `error_trap`, chọn bộ theo bẫy, phản hồi `fixHint` và `ERROR_PATTERN` cho Learning
 - Đọc khi cần hiểu toàn hệ thống. Quy tắc bắt buộc nằm ở [`AGENTS.md`](../AGENTS.md); hướng dẫn chạy chi tiết ở
   [`local-development.md`](local-development.md); tổng quan và bảng pattern ở [`README.md`](../README.md).
@@ -190,7 +192,6 @@ Luồng `SubscriptionGranted` của Access thông báo cho người dùng khi k�
 | Giám khảo xử lý báo cáo kết quả AI: Learning ghi `AiResultReportResolved.v1` vào `placement_speaking_outbox` cùng giao dịch quyết định, relay publish lên exchange `learning.events`; Notification tạo thông báo trong hộp thư và gửi email theo đường email học tập. Hoàn point đi qua `reward_grants` (lý do `AI_GRADING_REFUND`) như mọi grant khác | Notification `notification.ai-result-report-resolved.v1` (hộp thư + push) và `notification.learning-ai-result-report-resolved.v1` (email), mỗi queue có retry/DLQ; báo cáo mới (`AiResultReportCreated.v1`) vào `notification.learning-ai-result-report-created.v1` để gửi email tổng hợp cho giám khảo | Cả hai idempotent theo `eventId`; ACK sau commit | [`ai-result-report-v1.md`](contracts/ai-result-report-v1.md), [`access-points-v1.md`](contracts/access-points-v1.md) |
 | User `ForgotPasswordUseCase` ghi token hash và `PasswordResetRequestedV1` trong cùng transaction; relay dùng chung (`common-outbox`) publish có confirm, sau đó xóa payload | Notification `PasswordResetRequestedListener` gửi SMTP và deduplicates bằng `eventId` | `notification.password-reset-requested.v1` (+ retry, DLQ) | [`password-reset-requested-v1.md`](contracts/password-reset-requested-v1.md) |
 | User `DeleteMyAccountUseCase` đánh dấu `DELETED`, ẩn danh PII, thu hồi refresh/access token và ghi `UserDeletedV1` vào `outbox_events` cùng transaction; `UserOutboxRelay` phát tới `user.events` (`user.deleted.v1`) | Mỗi service consumer ghi tombstone `deleted_users`, xóa/ẩn danh dữ liệu theo lô (và file Supabase Storage ngoài transaction) | `<svc>.user-deleted.v1` (+ retry, DLQ) cho `learning`, `assessment`, `library`, `access`, `notification`, `game`, `community`, `content` | [`user-deleted-v1.md`](contracts/user-deleted-v1.md) |
-| User: mọi use case thu hồi phiên (đăng xuất, thu hồi một/tất cả/tất cả trừ phiên hiện tại, đổi/đặt lại mật khẩu, thao tác admin, phát hiện dùng lại refresh token, phiên hết hạn) ghi `UserSessionsRevokedV1` vào `outbox_events` cùng transaction thu hồi refresh token (`SessionRevocationOutbox`); `UserOutboxRelay` phát tới `user.events` (`user.sessions-revoked.v1`) | Notification `UserSessionsRevokedListener` tắt thiết bị push của các phiên đó (thiết bị lưu `session_id` = claim `sid` khi đăng ký); `eventId` ghi vào `processed_session_revocations` cùng transaction, ACK sau commit | `notification.user-sessions-revoked.v1` (+ retry TTL, DLQ) | [`user-sessions-revoked-v1.md`](contracts/user-sessions-revoked-v1.md) |
 
 Lỗi xử lý tạm thời được chuyển qua retry queue; lỗi payload hoặc vi phạm contract được dead-letter. Retry queue trả message về đúng exchange nguồn với routing key ban đầu, nên consumer nhận lại đúng contract (`RetryTopologyTest`). Khi Community park message vào DLQ, consumer ghi routing key gốc vào header `x-original-routing-key`, vì routing key của dead-letter là tên DLQ; replay đọc header này để gửi lại đúng đường. Content và Game không có outbox: bảng đã bị xóa vì không có service nào đọc event của hai bên.
 
@@ -439,7 +440,6 @@ Bảng dưới liệt kê các job nền và cách mỗi job tránh xử lý tr�
 | game | `LobbySeatScheduler` | Khóa hàng phòng (`FOR UPDATE`) rồi kiểm lại hạn giữ chỗ trước khi cho rời phòng; hai lịch trùng chỉ cho rời một lần | Không |
 | game | `RoomEventChannelSupervisor` | Mỗi instance tự đăng ký lại Redis pub/sub của nó | Không |
 | notification | `NoticePushChannelConfig` | Mỗi instance tự đăng ký lại Redis pub/sub của nó | Không |
-| notification | `PushDeliveryScheduler` | Claim batch bằng `FOR UPDATE SKIP LOCKED`; lease/fencing lưu trong Notification DB | Firebase call ngoài transaction; delivery bền trong PostgreSQL |
 | các service đã chuyển sang `common-outbox` (user, library, access, community, assessment, learning: `placement_speaking_outbox`) | `OutboxRelayScheduler` | Giành lô bằng lease: một câu `UPDATE ... SET next_attempt_at = now()+lease ... FOR UPDATE SKIP LOCKED RETURNING` trong transaction ngắn; publish có confirm **ngoài** transaction, không giữ khóa dòng; lỗi thì backoff `2^n` giây (trần 1 giờ) tới `max-attempts` (12) rồi `failed_at`; lỗi broker dừng cả lô. Instance chết sau khi publish thì phát lại một lần sau khi lease hết (consumer idempotent) | Broker ngoài transaction |
 | các service đã chuyển sang `common-outbox` (user, library, access, community, assessment, learning: `placement_speaking_outbox`) | `OutboxPurgeJob` | Chỉ xóa dòng đã phát quá 30 ngày theo lô (`FOR UPDATE SKIP LOCKED`); dòng chờ và `failed_at` được giữ | Không |
 | user | `LinkPayloadExpiryScheduler` | Một câu `UPDATE` xóa token thô khỏi event link đặt lại mật khẩu (15 phút) và xác minh email (60 phút) chưa phát được, rồi đánh `failed_at`; chạy lặp an toàn | Không |
@@ -482,8 +482,6 @@ Bảng dưới liệt kê các job nền và cách mỗi job tránh xử lý tr�
 Game không cần thêm claim riêng: hàng trận được khóa trước khi cập nhật và trạng thái được kiểm lại. Relay dùng row claim để instance khác có thể xử lý các hàng còn lại.
 
 Redis pub/sub của `game.room-events` và `notification.push` là kênh đẩy không bền; API/DB vẫn là nguồn dữ liệu. Vé WebSocket game lưu với TTL dưới `game:ws-ticket:*`. Compose cho phép scale service ứng dụng bằng `--scale` vì không gán `container_name` và không bind các cổng nội bộ ra host; production (`docker-compose.prod.yml`) chạy 2 replica cho `api-gateway`, `user-service` và `access-service`. Caddy liệt kê tĩnh `ieltspath-api-gateway-1..N` kèm health check chủ động `/actuator/health/liveness` (health check chủ động không hoạt động với upstream DNS động); đổi số replica của gateway thì phải sửa danh sách trong `Caddyfile`. Chỉ chạy trên một VPS nên không chống được mất cả máy.
-
-Notification push FCM dùng `notification_push_deliveries` làm local outbox, được tạo cùng transaction với notification và snapshot thiết bị active. Worker claim bằng lease/fencing, tải lại token/binding hiện tại, commit claim rồi gọi Firebase ngoài transaction. Flags enqueue/worker mặc định tắt; FCM lỗi không ảnh hưởng inbox hay Redis/WebSocket.
 
 ## Dừng một instance
 
@@ -628,8 +626,6 @@ vẫn dùng được tới khi Redis hồi phục hoặc token hết hạn; theo
 và `gateway.auth.revocation.errors` (Gateway).
 
 Dấu Redis hết hạn theo thời gian sống của access token, nên service khác không dựa vào chúng để biết phiên đã kết thúc.
-Cùng transaction thu hồi refresh token, user-service ghi `user.sessions-revoked.v1` vào outbox; Notification dùng event
-này để tắt thiết bị push của phiên đã kết thúc ([`user-sessions-revoked-v1.md`](contracts/user-sessions-revoked-v1.md)).
 
 Sensitive account changes can require a one-time reauthentication grant stored by SHA-256 hash in Redis and bound to
 the active user session. User-service publishes Google unlink notices through the user outbox; Notification owns the

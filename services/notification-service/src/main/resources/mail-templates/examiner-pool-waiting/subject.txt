@@ -1,1 +1,0 @@
-Hàng chung còn [(${waitingCount})] bài chờ giám khảo chấm

@@ -1,5 +1,7 @@
 # Production deployment
 
+> **Phần chấm bài bằng AI trong tài liệu này đã lỗi thời (2026-12-24).** Mọi bài viết và bài nói nay do grading-service chấm qua exchange `grading.events`; Learning và Assessment không còn bộ chấm, biến LLM hay khóa Azure. Mô tả hiện hành ở `AGENTS.md` §3.6; tên và hình dạng event ở `shared/common-events`, gói `events/grading`.
+
 Prepared on 2026-11-11. This repository contains deployment automation; it has **not** been deployed or validated on a VPS. DNS, GitHub environments/secrets, GHCR publishing, server provisioning, TLS, CDN setup, browser checks, and an actual database restore remain operator work. No production credentials belong in Git.
 
 The backend runs on one Linux VPS with Docker Engine, Compose **2.30.0 or later**, Python 3.10+, OpenSSH client/server, tar, and Bash. Application images are published to GHCR. Caddy terminates HTTPS at `api.<domain>`; the SPA uses `app.<domain>` on Vercel or Cloudflare Pages. A separate SSH backup machine is required at `<backup-target>` (`backup-user@backup-host:/dedicated/absolute/directory`), with Python 3 and an encrypted private filesystem. Only Caddy publishes host ports 80 and 443. Permit SSH only from approved administration/runner addresses where possible.

@@ -1,7 +1,7 @@
 # common-events
 
 Message contracts and broker topology shared by the services. Each contract is a record whose name carries its version
-(`GradingCompletedV1`, `AssessmentCompletedV2`, `SpeakingGradingRequestedV1`, `SpeakingGradingCompletedV1`);
+(`GradingCompletedV1`, `AssessmentCompletedV2`, `WritingGradingRequestedV1`, `SpeakingGradeCompletedV1`);
 the contract document lives in `docs/contracts/`.
 
 ## Changing a contract
@@ -24,7 +24,7 @@ POST /api/notifications/admin/dead-letters/{queue}/replay?max=50  # {moved, rema
 ```
 
 Replace `notifications` with the service's prefix (`/api/access/...`, `/api/assessments/...`, `/api/learning/...`, `/api/content/...`, `/api/community/...`,
-`/api/games/...`, `/api/library/...`) for its own
+`/api/games/...`, `/api/library/...`, `/api/grading/...`) for its own
 queues. Only queues the
 service declares are accepted; any other name returns 404.
 

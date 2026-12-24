@@ -141,6 +141,27 @@ class ProductionEnvironmentTest(unittest.TestCase):
             self.assertEqual(learning['REDIS_PASSWORD'], config['REDIS_PASSWORD'])
             self.assertNotIn('REDIS_PASSWORD', keys('content-service'))
             self.assertNotIn('REDIS_PASSWORD', keys('assessment-service'))
+            config['LEARNING_LLM_MODEL'] = 'shared-model'
+            config['LEARNING_SPEECH_REGION'] = 'shared-region'
+            config['SUPABASE_SECRET_KEY'] = 'storage-key'
+            renderer.render(config, root / 'env-shared-model')
+            config['GRADING_LLM_MODEL'] = 'own-model'
+            config['GRADING_SPEECH_REGION'] = 'own-region'
+            renderer.render(config, root / 'env-own-model')
+            for name in ('learning', 'assessment'):
+                rendered = (root / 'env-shared-model' / f'{name}-service.env').read_text()
+                self.assertNotIn('_LLM_', rendered)
+                self.assertNotIn('_SPEECH_', rendered)
+            for directory, model, region in (('env-shared-model', 'shared-model', 'shared-region'),
+                                             ('env-own-model', 'own-model', 'own-region')):
+                grading = dict(line.split('=', 1) for line in
+                               (root / directory / 'grading-service.env').read_text().splitlines())
+                self.assertEqual(grading['GRADING_LLM_MODEL'], model)
+                self.assertEqual(grading['GRADING_SPEECH_REGION'], region)
+                self.assertEqual(grading['SUPABASE_SECRET_KEY'], 'storage-key')
+                self.assertNotIn('GRADING_SPEECH_KEY', grading)
+                self.assertEqual(grading['CONTENT_SERVICE_URL'], 'http://content-service:8082')
+                self.assertNotIn('LEARNING_DB_PASSWORD', grading)
             self.assertNotIn('GOOGLE_CLIENT_IDS', user)
             config['GOOGLE_CLIENT_IDS'] = 'web-client.apps.example.invalid'
             renderer.render(config, root / 'env-google')

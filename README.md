@@ -9,7 +9,7 @@ Backend microservices cho nền tảng học IELTS: **Java 21 / Spring Boot 3.5 
 ```mermaid
 flowchart LR
     Client([Client]) -->|external JWT| GW[API Gateway :8080]
-    GW -->|internal JWT, lb://| SVC[9 business service]
+    GW -->|internal JWT, lb://| SVC[10 business service]
     CFG[Config Server :8888] -. cấu hình .-> GW
     CFG -. cấu hình .-> SVC
     EUR[Eureka :8761] -. đăng ký, tìm instance .- GW
@@ -25,10 +25,11 @@ flowchart LR
 | Nhóm | Module | Vai trò |
 | :-- | :-- | :-- |
 | `infra/` | `api-gateway` :8080, `config-server` :8888, `eureka-server` :8761 | Ingress WebFlux, cấu hình tập trung (`config-repo/`), service registry |
-| `shared/` | `common-security`, `common-events`, `common-resilience`, `common-observability`, `common-storage`, `common-llm`, `common-test`, `common-outbox`, `common-search` | Thư viện dùng chung, không deploy độc lập. `common-search` cung cấp JSON/cursor quản trị, không phụ thuộc Spring/JDBC. `common-test` chỉ dùng cho test: đóng Spring context sau mỗi lớp test |
-| `services/` | `user` :8085, `content` :8082, `library` :8081, `assessment` :8083, `access` :8084, `learning` :8086, `game` :8087, `notification` :8088, `community` :8089 | Business service, mỗi service một bounded context và một database |
+| `shared/` | `common-security`, `common-events`, `common-resilience`, `common-observability`, `common-storage`, `common-llm`, `common-grading`, `common-test`, `common-outbox`, `common-search` | Thư viện dùng chung, không deploy độc lập. `common-grading` chấm câu trắc nghiệm và điền từ cho cả Learning và Assessment. `common-search` cung cấp JSON/cursor quản trị, không phụ thuộc Spring/JDBC. `common-test` chỉ dùng cho test: đóng Spring context sau mỗi lớp test |
+| `services/` | `user` :8085, `content` :8082, `library` :8081, `assessment` :8083, `access` :8084, `learning` :8086, `game` :8087, `notification` :8088, `community` :8089, `grading` :8090 | Business service, mỗi service một bounded context và một database |
+| `services/chatbot-service` | chạy bằng dòng lệnh, chưa có cổng | Chatbot học IELTS viết bằng Python: tra từ vựng và trả lời từ lý thuyết bài học. Nằm ngoài reactor Maven, Compose và deploy |
 
-Reactor Maven gồm 21 module (3 infra, 9 shared, 9 business). Kiến trúc chi tiết, luồng nghiệp vụ và quyết định thiết kế: [`docs/system-architecture.md`](docs/system-architecture.md).
+Reactor Maven gồm 23 module (3 infra, 10 shared, 10 business). Kiến trúc chi tiết, luồng nghiệp vụ và quyết định thiết kế: [`docs/system-architecture.md`](docs/system-architecture.md).
 
 ### Tìm kiếm quản trị và cuộn tải thêm
 
@@ -68,16 +69,16 @@ Chỉ liệt kê pattern đã có trong code. Cột "Xem" trỏ tới nơi đọ
 | Pattern | Cách áp dụng | Xem |
 | :-- | :-- | :-- |
 | **Circuit Breaker + Retry + Bulkhead** | `ResilientCall` bọc mọi lời gọi HTTP giữa service. Breaker theo service đích (mở 30 giây); retry tối đa một lần sau 200 ms, chỉ cho `READ` và `IDEMPOTENT_WRITE`, chỉ với lỗi kết nối, timeout, 5xx; LLM giới hạn 4 lời gọi đồng thời. Lỗi được đổi về contract lỗi của service gọi | `shared/common-resilience` |
-| **Client LLM dùng chung** | Learning, Assessment, Content dùng `common-llm`: luật theo model, lỗi an toàn, timer `llm.call.duration` và counter `llm.tokens`; prompt và parser ở service | `shared/common-llm` |
+| **Client LLM dùng chung** | Grading và Content dùng `common-llm`: luật theo model, lỗi an toàn, timer `llm.call.duration` và counter `llm.tokens`; prompt và parser ở service | `shared/common-llm` |
 | **Gọi ngoài transaction** | HTTP và LLM không chạy trong transaction hay khi giữ khóa | mục 3 của system-architecture |
 
 ### Giao tiếp bất đồng bộ
 
 | Pattern | Cách áp dụng | Xem |
 | :-- | :-- | :-- |
-| **Transactional Outbox + Relay** | Event ghi vào outbox cùng transaction với dữ liệu; relay dùng chung publish ngoài transaction với publisher confirm, backoff và `failed_at`. Áp dụng ở user, access, assessment, community, library và learning (`placement_speaking_outbox`); `reward_grants` giữ job riêng vì chờ Access trả lời | `shared/common-outbox` |
+| **Transactional Outbox + Relay** | Event ghi vào outbox cùng transaction với dữ liệu; relay dùng chung publish ngoài transaction với publisher confirm, backoff và `failed_at`. Áp dụng ở user, access, assessment, community, library, grading và learning (`placement_speaking_outbox`); `reward_grants` giữ job riêng vì chờ Access trả lời | `shared/common-outbox` |
 | **Retry queue + Dead-letter queue + Replay** | Consumer ack thủ công; lỗi tạm đi qua retry queue có TTL, lỗi contract hoặc hết lượt vào DLQ (qua `DeadLetterParking`, chỉ ack sau khi broker xác nhận bản chép). Replay gửi lại đúng exchange và routing key gốc (`x-original-routing-key`) | `shared/common-events` (`MessageRetry`, `RetryTopology`) |
-| **Idempotent consumer** | Notification chống trùng theo `eventId`; Learning áp kết quả theo `(attempt, result_version)` | listener của notification, learning |
+| **Idempotent consumer** | Notification chống trùng theo `eventId`; Learning áp kết quả theo `(attempt, result_version)`; Grading coi `event_id` là mã lượt chấm nên bài gửi trùng không bị chấm lại | listener của notification, learning, grading |
 | **Event có version** | Tên exchange, routing key, payload nằm ở `common-events`, có hậu tố `.v1`, `.v2`; đổi event phải đổi contract cùng lúc | `docs/contracts/` |
 
 ### Nhất quán và đồng thời
@@ -134,6 +135,13 @@ Chỉ liệt kê pattern đã có trong code. Cột "Xem" trỏ tới nơi đọ
 
 Cần JDK 21, Maven 3.9+ và Docker.
 
+Mỗi service trong `infra/` (gateway, config server, Eureka) và `services/` là một repo riêng, gắn vào đây bằng git submodule. Clone kèm cả chúng:
+
+```bash
+git clone --recurse-submodules https://github.com/IeltsPath-Platform/backend.git
+git submodule update --init      # khi đã clone thiếu, và sau mỗi lần git pull
+```
+
 1. Tạo `.env` ở thư mục gốc (đã gitignore). Compose bắt buộc sáu biến: `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`, `EXTERNAL_JWT_SECRET`, `GATEWAY_INTERNAL_JWT_SECRET`. Hai secret JWT là Base64, tối thiểu 32 byte.
 2. Kiểm cấu hình và khởi chạy toàn stack:
 
@@ -176,6 +184,17 @@ Build, biến môi trường, chạy service trên IDE, tài khoản demo, Swagg
 - Release: người phụ trách tạo PR `dev` → `main`, dùng merge commit (không squash) để hai nhánh không lệch lịch sử.
 - `hotfix/`: tách từ `main`, PR vào `main`, sau đó merge `main` ngược lại vào `dev`.
 - Image và deploy chỉ chạy cho `main`; push vào `dev` không build image hay deploy.
+
+## 🧱 Sửa Một Service
+
+Repo này là khung: `pom.xml` cha, `shared/`, `docs/`, Compose và deploy. Code nghiệp vụ nằm ở repo của từng service. Gateway, config server và Eureka cũng vậy; cấu hình chạy của mọi service (`config-repo/`) nằm ở repo [`config-server`](https://github.com/IeltsPath-Platform/config-server).
+
+1. Vào `services/<tên>`, chạy `git switch main` rồi tạo nhánh, commit, push và mở PR ở repo của service đó. CI của nó dựng service trong nhánh `dev` của khung ([`service-ci.yml`](.github/workflows/service-ci.yml)).
+2. Merge xong, cập nhật khung: `git submodule update --remote services/<tên>`, commit thay đổi của `services/<tên>` rồi mở PR vào `dev`. Khung chỉ build và deploy commit service đã được ghi ở bước này.
+
+Service trong `infra/` cũng theo hai bước đó. Test của gateway và một số service đọc cấu hình theo con trỏ `infra/config-server` của khung: đổi route thì merge PR ở `config-server` và cập nhật con trỏ trước, rồi mới tới PR ở `api-gateway`.
+
+Thay đổi chạm cả `shared/` và service: merge phần `shared/` vào `dev` của khung trước. Muốn thử sớm, chạy tay CI của service và điền nhánh khung vào `frame-ref`.
 
 ## 🌿 Quy Chuẩn Đặt Tên Nhánh
 

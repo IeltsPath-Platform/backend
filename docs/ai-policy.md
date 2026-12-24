@@ -1,5 +1,7 @@
 # Chính sách AI trong đánh giá
 
+> **Phần chấm bài bằng AI trong tài liệu này đã lỗi thời (2026-12-24).** Mọi bài viết và bài nói nay do grading-service chấm qua exchange `grading.events`; Learning và Assessment không còn bộ chấm, biến LLM hay khóa Azure. Mô tả hiện hành ở `AGENTS.md` §3.6; tên và hình dạng event ở `shared/common-events`, gói `events/grading`.
+
 Cập nhật: 2026-10-22 (Learning gộp band và KP con trong một request). Quyết định D6: essay của course test được giám khảo chấm mù.
 Topic test, practice và placement giữ chính sách LLM hiện có. Mở khóa topic, quyết
 định điểm khóa ở Learning và cảnh báo QA không thuộc thay đổi này.
