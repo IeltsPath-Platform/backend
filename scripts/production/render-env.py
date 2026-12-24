@@ -21,15 +21,11 @@ OPTIONAL = {
     'user': ['USER_AVATAR_BUCKET', 'GOOGLE_CLIENT_IDS'],
     'content': ['CONTENT_MEDIA_BASE_URL', 'CONTENT_MEDIA_BUCKET', 'CONTENT_PREMIUM_MEDIA_BUCKET'],
     'library': ['LIBRARY_CATALOG_MEDIA_BUCKET', 'LIBRARY_FLASHCARD_BUCKET'],
-    'assessment': ['ASSESSMENT_SPEAKING_BUCKET', 'ASSESSMENT_SPEAKING_RETENTION_DAYS',
-                   'ASSESSMENT_GRADING_SERVICE_WRITING_ENABLED', 'ASSESSMENT_GRADING_SERVICE_SPEAKING_ENABLED'],
-    'learning': ['LEARNING_SPEECH_KEY', 'LEARNING_SPEECH_REGION', 'LEARNING_SPEECH_LOCALE',
-                 'LEARNING_SPEAKING_ENABLED', 'LEARNING_SPEAKING_DAILY_LIMIT', 'LEARNING_SPEAKING_POINT_COST',
+    'assessment': ['ASSESSMENT_SPEAKING_BUCKET', 'ASSESSMENT_SPEAKING_RETENTION_DAYS'],
+    'learning': ['LEARNING_SPEAKING_ENABLED', 'LEARNING_SPEAKING_DAILY_LIMIT', 'LEARNING_SPEAKING_POINT_COST',
                  'LEARNING_SPEAKING_BUCKET', 'LEARNING_SPEAKING_RETENTION_DAYS',
-                 'LEARNING_LLM_REASONING_EFFORT', 'LEARNING_WRITING_POINT_COST', 'LEARNING_WRITING_DAILY_GRADING_LIMIT',
-                 'LEARNING_SPEECH_MAX_CONCURRENT', 'LEARNING_SPEAKING_ANALYSIS_PARALLELISM',
-                 'LEARNING_SCHEDULER_POOL_SIZE', 'LEARNING_TOPIC_CACHE_ENABLED',
-                 'LEARNING_GRADING_SERVICE_WRITING_ENABLED', 'LEARNING_GRADING_SERVICE_SPEAKING_ENABLED'],
+                 'LEARNING_WRITING_POINT_COST', 'LEARNING_WRITING_DAILY_GRADING_LIMIT',
+                 'LEARNING_SCHEDULER_POOL_SIZE', 'LEARNING_TOPIC_CACHE_ENABLED'],
     'community': ['COMMUNITY_MEDIA_BUCKET', 'COMMUNITY_IMAGE_HOSTS', 'COMMUNITY_VIDEO_HOSTS'],
     'grading': ['GRADING_WORKER_CONCURRENCY', 'GRADING_WRITING_DAILY_LIMIT', 'GRADING_WRITING_PREMIUM_DAILY_LIMIT',
                 'GRADING_SPEAKING_WORKER_CONCURRENCY'],
@@ -115,11 +111,10 @@ def render(config, output):
                           RABBITMQ_PASSWORD=required('RABBITMQ_PASSWORD'))
         if name in STORAGE:
             values.update({k: get(k) for k in ('SUPABASE_URL', 'SUPABASE_SECRET_KEY')})
-        if name in ('content', 'assessment', 'learning'):
-            values.update({prefix + '_LLM_' + k: get(prefix + '_LLM_' + k)
-                           for k in ('BASE_URL', 'API_KEY', 'MODEL')})
+        if name == 'content':
+            values.update({'CONTENT_LLM_' + k: get('CONTENT_LLM_' + k) for k in ('BASE_URL', 'API_KEY', 'MODEL')})
         if name == 'grading':
-            # Learning's model and speech service unless Grading has its own, so an existing configuration keeps working.
+            # The names from when Learning graded still count, so an existing configuration keeps working.
             values.update({'GRADING_LLM_' + k: get('GRADING_LLM_' + k) or get('LEARNING_LLM_' + k)
                            for k in ('BASE_URL', 'API_KEY', 'MODEL', 'REASONING_EFFORT')})
             for key in ('SPEECH_KEY', 'SPEECH_REGION', 'SPEECH_LOCALE', 'SPEECH_MAX_CONCURRENT', 'SPEAKING_BUCKET',

@@ -76,9 +76,9 @@ jobs:
           else
             echo 'dockerfile=Dockerfile.spring-service' >> "$GITHUB_OUTPUT"
           fi
-          # The Azure Speech SDK of these services needs glibc; the other services stay on Alpine.
+          # The Azure Speech SDK of this service needs glibc; the other services stay on Alpine.
           case "$MODULE" in
-            services/learning-service|services/grading-service) echo 'runtime=eclipse-temurin:21-jre' >> "$GITHUB_OUTPUT" ;;
+            services/grading-service) echo 'runtime=eclipse-temurin:21-jre' >> "$GITHUB_OUTPUT" ;;
             *) echo 'runtime=eclipse-temurin:21-jre-alpine' >> "$GITHUB_OUTPUT" ;;
           esac
       - uses: docker/setup-buildx-action@v3

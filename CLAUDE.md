@@ -65,8 +65,8 @@ Nguồn: `application.yml` từng module (`SERVER_PORT`), `infra/config-server/c
   (`optional:file:../../.env[.properties]`; config-server, eureka-server thì không). Chỉ ghi tên biến, không ghi giá trị.
   Compose cần `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`, `EXTERNAL_JWT_SECRET`,
   `GATEWAY_INTERNAL_JWT_SECRET`. Chấm bài luận cần `LEARNING_LLM_BASE_URL`, `LEARNING_LLM_API_KEY`,
-  `LEARNING_LLM_MODEL`, dùng chung cho Learning và Grading (thiếu thì bài luận báo không chấm được, phần khác vẫn chạy). Bài luyện tập do Grading chấm; essay trong các bài thi của Assessment cũng do
-  Learning chấm (Assessment không có biến LLM; thi chủ đề/đề luyện thiếu cấu hình chuyển nguồn `TEST` vào hàng chung, thi cuối luôn chờ giáo viên) và access-service đang chạy
+  `LEARNING_LLM_MODEL` (hoặc `GRADING_LLM_*` cùng tên; thiếu thì bài luận báo không chấm được, phần khác vẫn chạy). Mọi bài luyện tập và essay trong bài thi do
+  Grading chấm (Learning và Assessment không có biến LLM; thi chủ đề/đề luyện thiếu cấu hình chuyển nguồn `TEST` vào hàng chung, thi cuối luôn chờ giáo viên) và access-service đang chạy
   (`ACCESS_SERVICE_URL`, mặc định `http://localhost:8084`); content cần `CONTENT_MEDIA_BASE_URL` (https của bucket mp3) cho bài Listening.
 - `docker compose up -d --build` chạy toàn stack. Khi chạy service Java từ IDE, khởi động database và broker bằng
   `docker compose up -d postgres rabbitmq redis`, rồi đặt các `*_DB_URL` thành `jdbc:postgresql://localhost:5440/<service>_db`
@@ -137,7 +137,7 @@ submodule ở repo này. Thư mục nào trống thì chạy `git submodule upda
   trị dự phòng cho JWT, mật khẩu DB, RabbitMQ hoặc Redis: thiếu biến bắt buộc thì service không khởi động. Copy `.env.example` thành `.env` rồi điền giá trị riêng.
 - Assessment phát `COURSE_GATE` cho bài thi `COURSE_TEST`; Learning phải được cập nhật để nhận type này trước khi Assessment
   phát event. Nếu event đến Learning bản cũ, nó vào DLQ; restart Learning rồi replay theo quy trình trong contract.
-- Essay đã nộp trong `TOPIC_GATE`/`COURSE_GATE` được Learning chấm miễn phí điểm (hạn mức ngày riêng, 20 và Premium 40); thiếu cấu hình,
+- Essay đã nộp trong `TOPIC_GATE`/`COURSE_GATE` được Grading chấm miễn phí điểm (hạn mức ngày riêng, 20 và Premium 40); thiếu cấu hình,
   thi chủ đề/đề luyện lỗi hoặc hết quota thì gửi bài độc lập nguồn `TEST` vào hàng chung và trả kết quả tạm; đủ điểm thì phát version mới giữ `completedAt`.
   Thi cuối luôn chờ giáo viên; AI chỉ xem trước. Essay trống nhận 0, không tạo job. Kết quả có `awaitingExaminer` và nhận xét giáo viên.
   `MOCK` vẫn do EXAMINER chấm.
