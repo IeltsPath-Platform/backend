@@ -163,7 +163,8 @@ services:
         format: raw
     ports: !reset []
     restart: unless-stopped
-    mem_limit: 512m
+    # The recordings of the running Speaking gradings are held in memory while they are analysed.
+    mem_limit: 768m
   postgres:
     environment: !reset {}
     env_file: !override

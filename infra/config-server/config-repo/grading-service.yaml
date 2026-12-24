@@ -2,14 +2,15 @@ spring:
   task:
     scheduling:
       pool:
-        # Claiming essays, the outbox relay, account deletions and the purges; one slow job must not hold the others.
-        size: ${GRADING_SCHEDULER_POOL_SIZE:4}
+        # Claiming essays, claiming Speaking answers and renewing those claims, the outbox relay, account deletions and
+        # the purges; one slow job must not hold the others.
+        size: ${GRADING_SCHEDULER_POOL_SIZE:6}
   datasource:
     url: ${GRADING_DB_URL:jdbc:postgresql://localhost:5440/grading_db}
     username: ${GRADING_DB_USERNAME:postgres}
     password: ${GRADING_DB_PASSWORD}
     hikari:
-      # No connection is held while the model answers, so a few are enough for every essay being graded.
+      # No connection is held while the model or the speech service answers, so a few are enough for every grading.
       maximum-pool-size: ${GRADING_DB_POOL_MAX_SIZE:6}
       minimum-idle: ${GRADING_DB_POOL_MIN_IDLE:1}
   flyway:
@@ -27,8 +28,9 @@ spring:
 resilience4j:
   bulkhead:
     instances:
-      # Above grading.worker.concurrency: the worker is what limits the calls, this only stops a mistake.
-      llm: { max-concurrent-calls: 24, max-wait-duration: 0 }
+      # Above what the workers can ask for at once: one call per essay (worker.concurrency) and four per Speaking grading
+      # (speaking-worker.concurrency x 4). The workers are what limits the calls, this only stops a mistake.
+      llm: { max-concurrent-calls: 40, max-wait-duration: 0 }
 
 grading:
   content:
@@ -57,6 +59,21 @@ grading:
     # On shutdown, how long to wait for the essays being graded. Must be above llm.timeout-seconds and below the
     # container's stop_grace_period.
     shutdown-wait: PT50S
+  # Speaking gradings this instance works on at once. A running one renews its claim every keep-alive-ms, so stale-after
+  # only has to cover a few missed renewals; one that runs longer than max-duration is no longer renewed.
+  speaking-worker:
+    enabled: ${GRADING_SPEAKING_WORKER_ENABLED:true}
+    concurrency: ${GRADING_SPEAKING_WORKER_CONCURRENCY:4}
+    keep-alive-ms: 20000
+    stale-after: PT2M
+    max-duration: PT15M
+    shutdown-wait: PT50S
+  speaking-queue:
+    # Tries of one Speaking grading; the wait between them doubles from retry-delay (10, 20, 40 s). Together they outlast
+    # the 30 s for which an open circuit breaker refuses every call. The recordings already analysed are kept, so another
+    # try is cheap.
+    max-attempts: ${GRADING_SPEAKING_MAX_ATTEMPTS:4}
+    retry-delay: PT10S
   writing-queue:
     # Tries of one essay; the wait between them doubles from retry-delay (30, 60, 120 s). After the last one the service
     # that asked is told that the grading failed.
@@ -66,7 +83,31 @@ grading:
     daily-limit: ${GRADING_WRITING_DAILY_LIMIT:20}
     premium-daily-limit: ${GRADING_WRITING_PREMIUM_DAILY_LIMIT:40}
     quota-zone: Asia/Ho_Chi_Minh
-  # Finished gradings are deleted after this many days; the service that asked keeps the essay and its grade.
+  # Azure Speech: transcript and pronunciation scores of a recording. Each value falls back to the one Learning uses. A
+  # blank key or region makes every Speaking request fail at once. locale en-US also gives an intonation score.
+  speech:
+    key: ${GRADING_SPEECH_KEY:${LEARNING_SPEECH_KEY:}}
+    region: ${GRADING_SPEECH_REGION:${LEARNING_SPEECH_REGION:}}
+    locale: ${GRADING_SPEECH_LOCALE:${LEARNING_SPEECH_LOCALE:en-US}}
+    timeout-seconds: 180
+    # Recordings Azure analyses at once for this instance. Keep it within what the tier of the Azure resource allows:
+    # Standard (S0) 100 by default, Free (F0) 1 (then set speaking.analysis-parallelism to 1 as well).
+    max-concurrent: ${GRADING_SPEECH_MAX_CONCURRENT:${LEARNING_SPEECH_MAX_CONCURRENT:16}}
+  # The rules are the ones Learning grades Speaking with (learning.speaking.*), so that both give the same bands while both
+  # can grade.
+  speaking:
+    # The bucket Learning and Assessment store the recordings in.
+    bucket: ${GRADING_SPEAKING_BUCKET:${LEARNING_SPEAKING_BUCKET:speaking-recordings}}
+    # Recordings of one request analysed at the same time; speech.max-concurrent caps all requests together.
+    analysis-parallelism: ${GRADING_SPEAKING_ANALYSIS_PARALLELISM:${LEARNING_SPEAKING_ANALYSIS_PARALLELISM:8}}
+    pass-band: 6.0
+    max-input-chars: 60000
+    # Interim caps, to be fixed with the examiners: bands are lowered when the answer is too short, off topic or not English.
+    min-total-words: 30
+    too-short-band-cap: 5.0
+    off-topic-band-cap: 4.0
+    not-english-band-cap: 0.0
+  # Finished gradings are deleted after this many days; the service that asked keeps the answers and their grade.
   retention-days: ${GRADING_RETENTION_DAYS:30}
   retention-cron: ${GRADING_RETENTION_CRON:0 17 3 * * *}
   messaging:
@@ -108,6 +149,12 @@ grading:
       wrong-data-overview-band-cap: ${LEARNING_WRITING_WRONG_DATA_OVERVIEW_BAND_CAP:3.0}
 
 app:
+  # Read access to the Speaking recordings. Without url and key every Speaking grading fails after its tries.
+  storage:
+    enabled: true
+    supabase:
+      url: ${SUPABASE_URL:}
+      secret-key: ${SUPABASE_SECRET_KEY:}
   # Outbox relay (shared, see common-outbox). A result is kept with its grading too, so its row can go early.
   outbox:
     relay:
