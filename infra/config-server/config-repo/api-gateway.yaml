@@ -296,6 +296,12 @@ spring:
               predicates:
                 - Path=/api/community/**
 
+            # Administration only: gradings are asked for over RabbitMQ.
+            - id: grading-service
+              uri: lb://GRADING-SERVICE
+              predicates:
+                - Path=/api/grading/**
+
             - id: learning-ai-writing-limited
               uri: lb://learning-service
               metadata:
@@ -373,6 +379,12 @@ spring:
                 - Path=/api-docs/community-service
               filters:
                 - RewritePath=/api-docs/community-service, /v3/api-docs
+            - id: api-docs-grading-service
+              uri: lb://GRADING-SERVICE
+              predicates:
+                - Path=/api-docs/grading-service
+              filters:
+                - RewritePath=/api-docs/grading-service, /v3/api-docs
 
 app:
   auth:
@@ -396,6 +408,7 @@ app:
       - /ws/notifications
       - /api/community
       - /api/learning
+      - /api/grading
 
     frontend-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
 
@@ -452,6 +465,8 @@ springdoc:
         url: /api-docs/game-service
       - name: community-service
         url: /api-docs/community-service
+      - name: grading-service
+        url: /api-docs/grading-service
 
 management:
   endpoints:

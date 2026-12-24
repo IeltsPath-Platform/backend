@@ -34,6 +34,10 @@
 	path = services/community-service
 	url = ../community-service.git
 	branch = main
+[submodule "services/grading-service"]
+	path = services/grading-service
+	url = ../grading-service.git
+	branch = main
 [submodule "services/chatbot-service"]
 	path = services/chatbot-service
 	url = ../chatbot-service.git

@@ -33,7 +33,7 @@ class DeadLetterMetadataClientTest {
     }
     @AfterEach void close() { client.close();server.stop(0);executor.shutdownNow(); }
 
-    @Test void fanoutUsesExactlyEightOwnersAndBoundsOverlappingSnapshots() throws Exception {
+    @Test void fanoutUsesExactlyNineOwnersAndBoundsOverlappingSnapshots() throws Exception {
         AtomicInteger active=new AtomicInteger(),maximum=new AtomicInteger();
         var paths=new ConcurrentLinkedQueue<String>();
         var auth=new ConcurrentLinkedQueue<String>();
@@ -56,9 +56,9 @@ class DeadLetterMetadataClientTest {
         server.start();
         var first=client.read("Bearer internal-admin","correlation").toFuture();
         var second=client.read("Bearer internal-admin","correlation").toFuture();
-        assertEquals(8,first.get(15,TimeUnit.SECONDS).size());
-        assertEquals(8,second.get(15,TimeUnit.SECONDS).size());
-        assertEquals(8,paths.stream().distinct().count());assertEquals(16,paths.size());
+        assertEquals(9,first.get(15,TimeUnit.SECONDS).size());
+        assertEquals(9,second.get(15,TimeUnit.SECONDS).size());
+        assertEquals(9,paths.stream().distinct().count());assertEquals(18,paths.size());
         assertTrue(maximum.get()<=4);assertTrue(maximum.get()>1);
         assertTrue(auth.stream().allMatch("Bearer internal-admin"::equals));
         assertTrue(correlations.stream().allMatch("correlation"::equals));
@@ -73,7 +73,7 @@ class DeadLetterMetadataClientTest {
         });
         server.start();
         var rows=client.read("Bearer internal-admin","correlation").block(Duration.ofSeconds(15));
-        assertEquals(8,rows.size());
+        assertEquals(9,rows.size());
         assertTrue(rows.stream().allMatch(row->row.unavailable()!=null&&row.rows().isEmpty()));
     }
 
@@ -81,6 +81,6 @@ class DeadLetterMetadataClientTest {
         for(var owner:DeadLetterMetadataClient.OWNERS) when(discovery.getInstances(owner.key()+"-service")).thenReturn(Flux.empty());
         when(discovery.getInstances("assessment-service")).thenReturn(Flux.never());
         var rows=client.read("Bearer internal-admin","correlation").block(Duration.ofSeconds(5));
-        assertEquals(8,rows.size());assertTrue(rows.stream().allMatch(row->row.unavailable()!=null));
+        assertEquals(9,rows.size());assertTrue(rows.stream().allMatch(row->row.unavailable()!=null));
     }
 }

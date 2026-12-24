@@ -46,13 +46,13 @@ jobs:
         with:
           ref: ${{ steps.commit.outputs.sha }}
           persist-credentials: false
-      - name: Verify all twelve immutable images exist
+      - name: Verify every immutable image exists
         env:
           OWNER: ${{ steps.commit.outputs.owner }}
           IMAGE_TAG: ${{ steps.commit.outputs.sha }}
         run: |
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          for service in config-server eureka-server api-gateway user-service content-service library-service assessment-service access-service learning-service game-service notification-service community-service; do
+          for service in config-server eureka-server api-gateway user-service content-service library-service assessment-service access-service learning-service game-service notification-service community-service grading-service; do
             docker manifest inspect "ghcr.io/$OWNER/ieltspath-$service:$IMAGE_TAG" > /dev/null
           done
       - name: Prepare private service files and pinned SSH configuration

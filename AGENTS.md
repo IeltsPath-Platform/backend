@@ -40,6 +40,7 @@ suy diễn khả năng nghiệp vụ ngoài các module dưới đây.
 | `services/community-service` | Bài viết, bình luận, reaction, kiểm duyệt. |
 | `services/notification-service` | Cổng 8088, `notification_db` (Compose PostgreSQL host 5440, migration V1-V4: `notifications`, `notification_preferences`): nhận event RabbitMQ (bốn queue chấm bài `notification.grading-{requested,completed,due-soon,overdue}.v1` và `community.notifications.v1`), lưu hộp thư thông báo, tùy chọn thông báo theo loại sự kiện. Route `/api/notifications/**`. |
 | `services/learning-service` | Cổng 8086, `learning_db` (Compose PostgreSQL host 5440): thứ tự topic, bài học, nộp bài, cổng mở bài, mastery theo KP, bài ôn, giao mã đề cuối, consumer `AssessmentCompleted.v2`, mục tiêu học, activity, thời gian học và streak. Route `/api/learning/**`; Gateway còn chuyển các path công khai cũ của goal, activity và study-time tới đây. |
+| `services/grading-service` | Cổng 8090, `grading_db` (Compose PostgreSQL host 5440): chấm bài viết bằng AI cho service khác. Nhận yêu cầu `grading.writing-requested.v1` qua exchange `grading.events`, tự giữ hàng đợi, thử lại và hạn mức ngày, trả kết quả theo `grading.writing-completed.v1.<requester>`. Hiện chưa service nào gửi yêu cầu: Learning vẫn chấm bài luyện tập và bài thi. Route `/api/grading/**` chỉ có quản trị dead-letter. |
 | `services/chatbot-service` | Python (uv), chưa có API: chatbot tra từ vựng và trả lời từ lý thuyết bài học, dữ liệu xuất từ migration của content và library. Không thuộc reactor Maven, Compose hay deploy; các pattern Java ở §3.9 không áp dụng. |
 
 Mỗi business service sở hữu một database PostgreSQL riêng. Gateway chuyển nhóm activity tới user-service;
@@ -52,7 +53,7 @@ phần hạ tầng hoặc architectural pattern mới nếu chưa được phê 
 
 | Khu vực | Công nghệ đã được xác minh |
 | --- | --- |
-| Java build | Java 21; Maven multi-module (22 module trong reactor: 3 infra, 10 shared, 9 business); Maven Compiler Plugin 3.14.0; Surefire 3.5.3 ở module đã cấu hình. |
+| Java build | Java 21; Maven multi-module (23 module trong reactor: 3 infra, 10 shared, 10 business); Maven Compiler Plugin 3.14.0; Surefire 3.5.3 ở module đã cấu hình. |
 | Java framework | Spring Boot 3.5.14; Spring Cloud 2025.0.0 (Config, Netflix Eureka, Gateway Server WebFlux + Reactor). |
 | Persistence (Java) | Spring Data JPA, Hibernate, PostgreSQL JDBC, Flyway (chạy khi service khởi động). |
 | Bảo mật | Spring Security, OAuth2 Resource Server, Nimbus JWT, HMAC-SHA256 JWT, BCrypt. |
@@ -207,6 +208,8 @@ src/main/java/com/ieltspath/<service>
   Thi chủ đề/đề luyện phát kết quả tạm rồi một version đủ, giữ `completedAt`; thi đầu vào vẫn ra kết quả thiếu Writing; yêu cầu Learning im lặng quá
   `assessment.essay-grading.stuck-after` (10 phút) được gửi lại tối đa `resend-limit` (2) lần với cùng mã yêu cầu rồi chuyển giám khảo.
   Không ghi essay/prompt vào log.
+- Grading dùng `GRADING_LLM_{BASE_URL,API_KEY,MODEL,REASONING_EFFORT}`; biến nào không đặt thì dùng `LEARNING_LLM_*` tương ứng. Luật chấm đọc cùng
+  các biến `LEARNING_WRITING_*` với Learning, để hai bên cho cùng band khi cả hai còn chấm được.
 - Content sinh bản nháp bằng OpenAI-compatible LLM qua `CONTENT_LLM_BASE_URL`, `CONTENT_LLM_API_KEY`,
   `CONTENT_LLM_MODEL` (khóa chỉ ở `.env` không commit; biến nào không đặt thì dùng giá trị `LEARNING_LLM_*` tương ứng,
   nên một cấu hình mô hình đủ cho cả hai service). Thiếu cấu hình thì bản nháp `FAILED` với `NOT_CONFIGURED`, service
@@ -610,6 +613,6 @@ Những điểm ảnh hưởng trực tiếp tới quy tắc:
   `infrastructure` và không đưa dependency dạng này vào `domain`.
 - `CONTENT_SERVICE_URL` của game mặc định `http://content-service:8082` trong config-repo; khi chạy game trên host,
   đặt `http://localhost:8082`. `LIBRARY_SERVICE_URL` đã mặc định `http://localhost:8081`.
-- Content và game không còn bảng outbox (đã xóa). User, access, assessment, community, library (`outbox_events`) và learning (`placement_speaking_outbox`) phát event qua relay dùng chung `common-outbox` và dọn dòng đã phát sau 30 ngày; lỗi và dòng chưa phát được giữ. `reward_grants` của learning không phải outbox một lần (gửi rồi chờ Access trả lời, gửi lại sau 5 phút) nên giữ `RewardGrantRelayJob` riêng. `placement_speaking_outbox` chở kết quả chấm Speaking, kết quả chấm essay và hai event báo cáo kết quả AI; tên bảng giữ nguyên.
+- Content và game không còn bảng outbox (đã xóa). User, access, assessment, community, library, grading (`outbox_events`) và learning (`placement_speaking_outbox`) phát event qua relay dùng chung `common-outbox` và dọn dòng đã phát sau 30 ngày (grading 7 ngày); lỗi và dòng chưa phát được giữ. `reward_grants` của learning không phải outbox một lần (gửi rồi chờ Access trả lời, gửi lại sau 5 phút) nên giữ `RewardGrantRelayJob` riêng. `placement_speaking_outbox` chở kết quả chấm Speaking, kết quả chấm essay và hai event báo cáo kết quả AI; tên bảng giữ nguyên.
 - Config-repo yêu cầu JWT, mật khẩu DB, RabbitMQ và Redis qua biến môi trường; không thêm giá trị dự phòng. Thiếu biến bắt buộc thì service không khởi động; `.env.example` chỉ chứa tên và giá trị rỗng.
 - Chưa xác định: nơi lưu bản sao lưu DB ngoài VPS, tên miền production, frontend contract, API versioning. CD đã có (workflow chạy tay); chưa chạy lần nào.

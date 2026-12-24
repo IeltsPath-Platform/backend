@@ -20,6 +20,7 @@ public class DeadLetterMetadataClient {
             new Owner("access","Access","Gói, điểm","/api/access/admin/dead-letters"),
             new Owner("assessment","Assessment","Thi và chấm bài","/api/assessments/admin/dead-letters"),
             new Owner("learning","Learning","Học và chấm bài","/api/learning/admin/dead-letters"),
+            new Owner("grading","Grading","Chấm bài bằng AI","/api/grading/admin/dead-letters"),
             new Owner("notification","Notification","Thông báo, email","/api/notifications/admin/dead-letters"),
             new Owner("content","Content","Xóa tài khoản","/api/content/admin/dead-letters"),
             new Owner("library","Library","Xóa tài khoản","/api/library/admin/dead-letters"),

@@ -141,6 +141,17 @@ class ProductionEnvironmentTest(unittest.TestCase):
             self.assertEqual(learning['REDIS_PASSWORD'], config['REDIS_PASSWORD'])
             self.assertNotIn('REDIS_PASSWORD', keys('content-service'))
             self.assertNotIn('REDIS_PASSWORD', keys('assessment-service'))
+            config['LEARNING_LLM_MODEL'] = 'shared-model'
+            renderer.render(config, root / 'env-shared-model')
+            config['GRADING_LLM_MODEL'] = 'own-model'
+            renderer.render(config, root / 'env-own-model')
+            for directory, model in (('env-shared-model', 'shared-model'), ('env-own-model', 'own-model')):
+                grading = dict(line.split('=', 1) for line in
+                               (root / directory / 'grading-service.env').read_text().splitlines())
+                self.assertEqual(grading['GRADING_LLM_MODEL'], model)
+                self.assertEqual(grading['CONTENT_SERVICE_URL'], 'http://content-service:8082')
+                self.assertNotIn('LEARNING_DB_PASSWORD', grading)
+                self.assertNotIn('SUPABASE_SECRET_KEY', grading)
             self.assertNotIn('GOOGLE_CLIENT_IDS', user)
             config['GOOGLE_CLIENT_IDS'] = 'web-client.apps.example.invalid'
             renderer.render(config, root / 'env-google')

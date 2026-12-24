@@ -9,7 +9,7 @@ Backend microservices cho nền tảng học IELTS: **Java 21 / Spring Boot 3.5 
 ```mermaid
 flowchart LR
     Client([Client]) -->|external JWT| GW[API Gateway :8080]
-    GW -->|internal JWT, lb://| SVC[9 business service]
+    GW -->|internal JWT, lb://| SVC[10 business service]
     CFG[Config Server :8888] -. cấu hình .-> GW
     CFG -. cấu hình .-> SVC
     EUR[Eureka :8761] -. đăng ký, tìm instance .- GW
@@ -26,10 +26,10 @@ flowchart LR
 | :-- | :-- | :-- |
 | `infra/` | `api-gateway` :8080, `config-server` :8888, `eureka-server` :8761 | Ingress WebFlux, cấu hình tập trung (`config-repo/`), service registry |
 | `shared/` | `common-security`, `common-events`, `common-resilience`, `common-observability`, `common-storage`, `common-llm`, `common-grading`, `common-test`, `common-outbox`, `common-search` | Thư viện dùng chung, không deploy độc lập. `common-grading` chấm câu trắc nghiệm và điền từ cho cả Learning và Assessment. `common-search` cung cấp JSON/cursor quản trị, không phụ thuộc Spring/JDBC. `common-test` chỉ dùng cho test: đóng Spring context sau mỗi lớp test |
-| `services/` | `user` :8085, `content` :8082, `library` :8081, `assessment` :8083, `access` :8084, `learning` :8086, `game` :8087, `notification` :8088, `community` :8089 | Business service, mỗi service một bounded context và một database |
+| `services/` | `user` :8085, `content` :8082, `library` :8081, `assessment` :8083, `access` :8084, `learning` :8086, `game` :8087, `notification` :8088, `community` :8089, `grading` :8090 | Business service, mỗi service một bounded context và một database |
 | `services/chatbot-service` | chạy bằng dòng lệnh, chưa có cổng | Chatbot học IELTS viết bằng Python: tra từ vựng và trả lời từ lý thuyết bài học. Nằm ngoài reactor Maven, Compose và deploy |
 
-Reactor Maven gồm 22 module (3 infra, 10 shared, 9 business). Kiến trúc chi tiết, luồng nghiệp vụ và quyết định thiết kế: [`docs/system-architecture.md`](docs/system-architecture.md).
+Reactor Maven gồm 23 module (3 infra, 10 shared, 10 business). Kiến trúc chi tiết, luồng nghiệp vụ và quyết định thiết kế: [`docs/system-architecture.md`](docs/system-architecture.md).
 
 ### Tìm kiếm quản trị và cuộn tải thêm
 
@@ -76,9 +76,9 @@ Chỉ liệt kê pattern đã có trong code. Cột "Xem" trỏ tới nơi đọ
 
 | Pattern | Cách áp dụng | Xem |
 | :-- | :-- | :-- |
-| **Transactional Outbox + Relay** | Event ghi vào outbox cùng transaction với dữ liệu; relay dùng chung publish ngoài transaction với publisher confirm, backoff và `failed_at`. Áp dụng ở user, access, assessment, community, library và learning (`placement_speaking_outbox`); `reward_grants` giữ job riêng vì chờ Access trả lời | `shared/common-outbox` |
+| **Transactional Outbox + Relay** | Event ghi vào outbox cùng transaction với dữ liệu; relay dùng chung publish ngoài transaction với publisher confirm, backoff và `failed_at`. Áp dụng ở user, access, assessment, community, library, grading và learning (`placement_speaking_outbox`); `reward_grants` giữ job riêng vì chờ Access trả lời | `shared/common-outbox` |
 | **Retry queue + Dead-letter queue + Replay** | Consumer ack thủ công; lỗi tạm đi qua retry queue có TTL, lỗi contract hoặc hết lượt vào DLQ (qua `DeadLetterParking`, chỉ ack sau khi broker xác nhận bản chép). Replay gửi lại đúng exchange và routing key gốc (`x-original-routing-key`) | `shared/common-events` (`MessageRetry`, `RetryTopology`) |
-| **Idempotent consumer** | Notification chống trùng theo `eventId`; Learning áp kết quả theo `(attempt, result_version)` | listener của notification, learning |
+| **Idempotent consumer** | Notification chống trùng theo `eventId`; Learning áp kết quả theo `(attempt, result_version)`; Grading coi `event_id` là mã lượt chấm nên bài gửi trùng không bị chấm lại | listener của notification, learning, grading |
 | **Event có version** | Tên exchange, routing key, payload nằm ở `common-events`, có hậu tố `.v1`, `.v2`; đổi event phải đổi contract cùng lúc | `docs/contracts/` |
 
 ### Nhất quán và đồng thời

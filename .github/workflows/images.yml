@@ -55,6 +55,7 @@ jobs:
           - services/game-service
           - services/notification-service
           - services/community-service
+          - services/grading-service
     steps:
       - uses: actions/checkout@v4
         with:
