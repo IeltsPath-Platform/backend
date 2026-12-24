@@ -189,17 +189,21 @@ learning:
       wrong-data-share: ${LEARNING_WRITING_WRONG_DATA_SHARE:0.5}
       wrong-data-band-cap: ${LEARNING_WRITING_WRONG_DATA_BAND_CAP:4.0}
       wrong-data-overview-band-cap: ${LEARNING_WRITING_WRONG_DATA_OVERVIEW_BAND_CAP:3.0}
-  # Practice essays (lessons, practice, free writing) are graded by grading-service, asked over RabbitMQ. Turn the switch
-  # off to grade them here with learning.llm instead; essays already sent still get their answer. Test essays have their
-  # own switch in Assessment (ASSESSMENT_GRADING_SERVICE_WRITING_ENABLED); Learning keeps a copy of their grades.
+  # Practice essays (lessons, practice, free writing) and Speaking practice are graded by grading-service, asked over
+  # RabbitMQ. Turn a switch off to grade them here with learning.llm and learning.speech instead; what was already sent
+  # still gets its answer. Tests have their own switches in Assessment (ASSESSMENT_GRADING_SERVICE_WRITING_ENABLED and
+  # ASSESSMENT_GRADING_SERVICE_SPEAKING_ENABLED); Learning keeps a copy of their grades.
   grading-service:
     writing-enabled: ${LEARNING_GRADING_SERVICE_WRITING_ENABLED:true}
+    speaking-enabled: ${LEARNING_GRADING_SERVICE_SPEAKING_ENABLED:true}
     poll-ms: ${LEARNING_GRADING_SERVICE_POLL_MS:1000}
     batch-size: 50
-    # An essay without an answer is asked for again after resend-after, under the same id, and fails after give-up-after.
-    # The latter must stay above what grading-service needs for all its attempts (about seven minutes).
+    # A request without an answer is sent again after resend-after, under the same id, and fails after give-up-after (an
+    # essay) or speaking-give-up-after. These must stay above what grading-service needs for all its attempts: about seven
+    # minutes for an essay; for Speaking one attempt alone may take fifteen (grading.speaking-worker.max-duration).
     resend-after: ${LEARNING_GRADING_SERVICE_RESEND_AFTER:PT5M}
     give-up-after: ${LEARNING_GRADING_SERVICE_GIVE_UP_AFTER:PT15M}
+    speaking-give-up-after: ${LEARNING_GRADING_SERVICE_SPEAKING_GIVE_UP_AFTER:PT30M}
     follow-up-ms: 30000
     retry-delay-ms: ${LEARNING_GRADING_SERVICE_RETRY_DELAY_MS:30000}
     max-delivery-attempts: ${LEARNING_GRADING_SERVICE_MAX_DELIVERY_ATTEMPTS:5}
@@ -220,7 +224,8 @@ learning:
   speaking:
     # Off by default: the grading charges points, and the starter rubric and the interim pronunciation band table have not
     # been calibrated against examiner scores. Set LEARNING_SPEAKING_ENABLED=true in .env to try it. Even then learners
-    # are offered it only while Azure Speech and the LLM are configured (see SpeakingAvailability).
+    # are offered it only while grading-service grades it, or Azure Speech and the LLM are configured here (see
+    # SpeakingAvailability).
     enabled: ${LEARNING_SPEAKING_ENABLED:false}
     point-cost: ${LEARNING_SPEAKING_POINT_COST:5}
     bucket: ${LEARNING_SPEAKING_BUCKET:speaking-recordings}

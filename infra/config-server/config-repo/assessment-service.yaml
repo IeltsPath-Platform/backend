@@ -38,7 +38,7 @@ assessment:
   mock:
     grace-seconds: ${ASSESSMENT_MOCK_GRACE_SECONDS:10}
     sweep-ms: ${ASSESSMENT_MOCK_SWEEP_MS:15000}
-    # How long Learning has to grade the recordings before the Speaking skill is left without a band.
+    # How long the grading of the recordings may take before the Speaking skill is left without a band.
     speaking-timeout-seconds: ${ASSESSMENT_MOCK_SPEAKING_TIMEOUT_SECONDS:600}
     # Mock exams one learner may start in a rolling 24 hours (refunded ones do not count).
     limit-per-24h:
@@ -51,14 +51,16 @@ assessment:
       timeout-poll-ms: ${ASSESSMENT_PLACEMENT_SPEAKING_GRADING_TIMEOUT_POLL_MS:30000}
       retry-delay-ms: ${ASSESSMENT_PLACEMENT_SPEAKING_GRADING_RETRY_DELAY_MS:30000}
       max-delivery-attempts: ${ASSESSMENT_PLACEMENT_SPEAKING_GRADING_MAX_DELIVERY_ATTEMPTS:5}
-  # Test essays are graded by grading-service, asked over RabbitMQ, one request per essay. Turn the switch off to have
-  # Learning grade them instead; essays already sent still get their answer from where they were sent.
+  # Test essays and the recordings of placement tests and mock exams are graded by grading-service, asked over RabbitMQ:
+  # one request per essay, one for all recordings of an attempt. Turn a switch off to have Learning grade them instead;
+  # what was already sent still gets its answer from where it was sent.
   grading-service:
     writing-enabled: ${ASSESSMENT_GRADING_SERVICE_WRITING_ENABLED:true}
+    speaking-enabled: ${ASSESSMENT_GRADING_SERVICE_SPEAKING_ENABLED:true}
     retry-delay-ms: ${ASSESSMENT_GRADING_SERVICE_RETRY_DELAY_MS:30000}
     max-delivery-attempts: ${ASSESSMENT_GRADING_SERVICE_MAX_DELIVERY_ATTEMPTS:5}
     consumer-enabled: ${ASSESSMENT_GRADING_SERVICE_CONSUMER_ENABLED:true}
-  # Whoever grades them: a request without an answer within stuck-after is sent again (same request id), up to
+  # Essays, whoever grades them: a request without an answer within stuck-after is sent again (same request id), up to
   # resend-limit times; after that, and for an essay that could not be graded, an examiner takes it (a placement test or
   # a mock exam goes on without a Writing score). stuck-after must stay above what grading-service needs for all its
   # attempts (about seven minutes).

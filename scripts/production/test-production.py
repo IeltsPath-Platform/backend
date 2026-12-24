@@ -141,8 +141,9 @@ class ProductionEnvironmentTest(unittest.TestCase):
             self.assertEqual(learning['REDIS_PASSWORD'], config['REDIS_PASSWORD'])
             self.assertNotIn('REDIS_PASSWORD', keys('content-service'))
             self.assertNotIn('REDIS_PASSWORD', keys('assessment-service'))
-            config['LEARNING_GRADING_SERVICE_WRITING_ENABLED'] = 'false'
-            config['ASSESSMENT_GRADING_SERVICE_WRITING_ENABLED'] = 'false'
+            for name in ('LEARNING', 'ASSESSMENT'):
+                for skill in ('WRITING', 'SPEAKING'):
+                    config[f'{name}_GRADING_SERVICE_{skill}_ENABLED'] = 'false'
             config['LEARNING_LLM_MODEL'] = 'shared-model'
             config['LEARNING_SPEECH_REGION'] = 'shared-region'
             config['SUPABASE_SECRET_KEY'] = 'storage-key'
@@ -150,10 +151,10 @@ class ProductionEnvironmentTest(unittest.TestCase):
             config['GRADING_LLM_MODEL'] = 'own-model'
             config['GRADING_SPEECH_REGION'] = 'own-region'
             renderer.render(config, root / 'env-own-model')
-            self.assertIn('LEARNING_GRADING_SERVICE_WRITING_ENABLED=false',
-                          (root / 'env-shared-model' / 'learning-service.env').read_text())
-            self.assertIn('ASSESSMENT_GRADING_SERVICE_WRITING_ENABLED=false',
-                          (root / 'env-shared-model' / 'assessment-service.env').read_text())
+            for name in ('learning', 'assessment'):
+                rendered = (root / 'env-shared-model' / f'{name}-service.env').read_text()
+                for skill in ('WRITING', 'SPEAKING'):
+                    self.assertIn(f'{name.upper()}_GRADING_SERVICE_{skill}_ENABLED=false', rendered)
             for directory, model, region in (('env-shared-model', 'shared-model', 'shared-region'),
                                              ('env-own-model', 'own-model', 'own-region')):
                 grading = dict(line.split('=', 1) for line in
