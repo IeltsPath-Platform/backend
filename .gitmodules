@@ -1,0 +1,36 @@
+[submodule "services/user-service"]
+	path = services/user-service
+	url = ../user-service.git
+	branch = main
+[submodule "services/access-service"]
+	path = services/access-service
+	url = ../access-service.git
+	branch = main
+[submodule "services/content-service"]
+	path = services/content-service
+	url = ../content-service.git
+	branch = main
+[submodule "services/library-service"]
+	path = services/library-service
+	url = ../library-service.git
+	branch = main
+[submodule "services/learning-service"]
+	path = services/learning-service
+	url = ../learning-service.git
+	branch = main
+[submodule "services/assessment-service"]
+	path = services/assessment-service
+	url = ../assessment-service.git
+	branch = main
+[submodule "services/game-service"]
+	path = services/game-service
+	url = ../game-service.git
+	branch = main
+[submodule "services/notification-service"]
+	path = services/notification-service
+	url = ../notification-service.git
+	branch = main
+[submodule "services/community-service"]
+	path = services/community-service
+	url = ../community-service.git
+	branch = main
