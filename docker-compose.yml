@@ -398,13 +398,15 @@ services:
   # Grades practice essays, asked over RabbitMQ by learning-service; no learner calls it.
   grading-service:
     <<: *spring-service
-    # Longer than grading.worker.shutdown-wait, so the essays being graded can finish.
+    # Longer than the shutdown-wait of the grading workers, so the running gradings can finish.
     stop_grace_period: 75s
     build:
       context: .
       dockerfile: Dockerfile.spring-service
       args:
         MODULE_PATH: services/grading-service
+        # The Azure Speech SDK loads native libraries that do not run on Alpine.
+        RUNTIME_IMAGE: eclipse-temurin:21-jre
     environment:
       <<: *spring-env
       SERVER_PORT: 8090
@@ -420,6 +422,15 @@ services:
       GRADING_LLM_MODEL: "${GRADING_LLM_MODEL:-${LEARNING_LLM_MODEL:-}}"
       GRADING_LLM_REASONING_EFFORT: "${GRADING_LLM_REASONING_EFFORT:-${LEARNING_LLM_REASONING_EFFORT:-}}"
       GRADING_WORKER_CONCURRENCY: "${GRADING_WORKER_CONCURRENCY:-8}"
+      GRADING_SPEAKING_WORKER_CONCURRENCY: "${GRADING_SPEAKING_WORKER_CONCURRENCY:-4}"
+      GRADING_SPEECH_KEY: "${GRADING_SPEECH_KEY:-${LEARNING_SPEECH_KEY:-}}"
+      GRADING_SPEECH_REGION: "${GRADING_SPEECH_REGION:-${LEARNING_SPEECH_REGION:-}}"
+      GRADING_SPEECH_LOCALE: "${GRADING_SPEECH_LOCALE:-${LEARNING_SPEECH_LOCALE:-en-US}}"
+      GRADING_SPEECH_MAX_CONCURRENT: "${GRADING_SPEECH_MAX_CONCURRENT:-${LEARNING_SPEECH_MAX_CONCURRENT:-16}}"
+      GRADING_SPEAKING_BUCKET: "${GRADING_SPEAKING_BUCKET:-${LEARNING_SPEAKING_BUCKET:-speaking-recordings}}"
+      GRADING_SPEAKING_ANALYSIS_PARALLELISM: "${GRADING_SPEAKING_ANALYSIS_PARALLELISM:-${LEARNING_SPEAKING_ANALYSIS_PARALLELISM:-8}}"
+      SUPABASE_URL: "${SUPABASE_URL:-}"
+      SUPABASE_SECRET_KEY: "${SUPABASE_SECRET_KEY:-}"
     depends_on:
       <<: *after-infra
       rabbitmq:

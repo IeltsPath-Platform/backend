@@ -12,7 +12,7 @@ BUSINESS = {'user': 8085, 'content': 8082, 'library': 8081, 'assessment': 8083,
 REDIS = {'api-gateway', 'user-service', 'game-service', 'notification-service', 'community-service', 'learning-service'}
 BROKER = {'user', 'content', 'library', 'assessment', 'access', 'learning', 'game', 'notification', 'community',
           'grading'}
-STORAGE = {'user', 'content', 'library', 'assessment', 'learning', 'community'}
+STORAGE = {'user', 'content', 'library', 'assessment', 'learning', 'community', 'grading'}
 LINKS = {'content': ['library', 'access'], 'library': ['access'], 'access': ['user'],
          'assessment': ['content', 'user', 'access'],
          'learning': ['assessment', 'content', 'access', 'user'], 'game': ['content', 'library'],
@@ -31,7 +31,8 @@ OPTIONAL = {
                  'LEARNING_SCHEDULER_POOL_SIZE', 'LEARNING_TOPIC_CACHE_ENABLED',
                  'LEARNING_GRADING_SERVICE_WRITING_ENABLED'],
     'community': ['COMMUNITY_MEDIA_BUCKET', 'COMMUNITY_IMAGE_HOSTS', 'COMMUNITY_VIDEO_HOSTS'],
-    'grading': ['GRADING_WORKER_CONCURRENCY', 'GRADING_WRITING_DAILY_LIMIT', 'GRADING_WRITING_PREMIUM_DAILY_LIMIT'],
+    'grading': ['GRADING_WORKER_CONCURRENCY', 'GRADING_WRITING_DAILY_LIMIT', 'GRADING_WRITING_PREMIUM_DAILY_LIMIT',
+                'GRADING_SPEAKING_WORKER_CONCURRENCY'],
 }
 
 
@@ -118,9 +119,14 @@ def render(config, output):
             values.update({prefix + '_LLM_' + k: get(prefix + '_LLM_' + k)
                            for k in ('BASE_URL', 'API_KEY', 'MODEL')})
         if name == 'grading':
-            # Learning's model unless Grading has its own, so an existing configuration keeps working.
+            # Learning's model and speech service unless Grading has its own, so an existing configuration keeps working.
             values.update({'GRADING_LLM_' + k: get('GRADING_LLM_' + k) or get('LEARNING_LLM_' + k)
                            for k in ('BASE_URL', 'API_KEY', 'MODEL', 'REASONING_EFFORT')})
+            for key in ('SPEECH_KEY', 'SPEECH_REGION', 'SPEECH_LOCALE', 'SPEECH_MAX_CONCURRENT', 'SPEAKING_BUCKET',
+                        'SPEAKING_ANALYSIS_PARALLELISM'):
+                value = get('GRADING_' + key) or get('LEARNING_' + key)
+                if value:
+                    values['GRADING_' + key] = value
         values.update({key: get(key) for key in OPTIONAL.get(name, []) if get(key)})
         if name == 'user':
             values.update(EXTERNAL_JWT_SECRET=required('EXTERNAL_JWT_SECRET'),
