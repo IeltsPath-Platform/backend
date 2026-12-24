@@ -50,11 +50,14 @@ public class LlmClientFactory {
     }
 
     public LlmChatClient create(LlmEndpoint endpoint, String service) {
+        return create(endpoint, service, builder.clone().requestFactory(requestFactory(endpoint.timeout())).build());
+    }
+
+    private static SimpleClientHttpRequestFactory requestFactory(Duration timeout) {
         SimpleClientHttpRequestFactory requests = new SimpleClientHttpRequestFactory();
-        requests.setConnectTimeout(endpoint.timeout().compareTo(Duration.ofSeconds(5)) < 0
-                ? endpoint.timeout() : Duration.ofSeconds(5));
-        requests.setReadTimeout(endpoint.timeout());
-        return create(endpoint, service, builder.clone().requestFactory(requests).build());
+        requests.setConnectTimeout(timeout.compareTo(Duration.ofSeconds(5)) < 0 ? timeout : Duration.ofSeconds(5));
+        requests.setReadTimeout(timeout);
+        return requests;
     }
 
     /** Allows adapters tested without a Spring context to use an already configured HTTP client. */
@@ -71,8 +74,11 @@ public class LlmClientFactory {
         try {
             if (endpoint.baseUrl().isBlank() || endpoint.model().isBlank())
                 throw new LlmCallException("UNAVAILABLE");
-            ChatReply reply = resilientCall.call("llm", CallKind.WRITE,
-                    () -> request(client, endpoint, request));
+            RestClient patient = request.timeout() == null ? client
+                    : client.mutate().requestFactory(requestFactory(request.timeout())).build();
+            ChatReply reply = resilientCall.call("llm",
+                    request.retryTransient() ? CallKind.IDEMPOTENT_WRITE : CallKind.WRITE,
+                    () -> request(patient, endpoint, request));
             Tags tags = tags(service, endpoint.model(), request.purpose(), outcome);
             if (reply.inputTokens() != null)
                 registry.counter("llm.tokens", tags.and("direction", "input")).increment(reply.inputTokens());
@@ -131,11 +137,19 @@ public class LlmClientFactory {
         JsonNode usage = response.path("usage");
         JsonNode model = response.path("model");
         return new ChatReply(content.asText(), tokens(usage.path("prompt_tokens")),
-                tokens(usage.path("completion_tokens")), model.isTextual() ? model.asText() : endpoint.model());
+                tokens(usage.path("completion_tokens")), model.isTextual() ? model.asText() : endpoint.model(),
+                tokens(usage.path("completion_tokens_details").path("reasoning_tokens")),
+                identifier(response.path("choices").path(0).path("finish_reason")));
     }
 
     private static Long tokens(JsonNode node) {
         return node.isIntegralNumber() && node.canConvertToLong() && node.longValue() >= 0 ? node.longValue() : null;
+    }
+
+    /** A provider word that is safe to log, or null. */
+    private static String identifier(JsonNode node) {
+        String value = node.asText("");
+        return value.matches("[A-Za-z0-9_.\\-]{1,60}") ? value : null;
     }
 
     private static boolean isTimeout(Throwable failure) {
