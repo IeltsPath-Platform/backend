@@ -15,6 +15,7 @@ Thư mục `services/` chứa các microservice xử lý nghiệp vụ của h�
 | `community-service` | Bài viết, bình luận và kiểm duyệt |
 | `notification-service` | Khung service thông báo |
 | `learning-service` | Java, cổng 8086: khung service học với schema tiến độ, bài ôn và mastery |
+| `chatbot-service` | Python, chạy bằng dòng lệnh: tra từ vựng và trả lời câu hỏi từ lý thuyết bài học. Chưa có API nên chưa đăng ký Eureka và chưa có route ở Gateway |
 
 Gateway giữ các path `/api/learning-support/**`: `activities` và `streak` tới user-service; `flashcards`, `decks`,
 `notes` và `video-progress` tới library-service. Không có route tổng quát cho prefix này.

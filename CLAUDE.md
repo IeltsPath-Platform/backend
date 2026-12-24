@@ -44,6 +44,7 @@ Reactor gồm 21 module: 3 infra, 9 shared, 9 business. Chín module shared là 
 | `services/notification-service` | Java | 8088 | `notification_db` (Compose PostgreSQL host 5440) | `/api/notifications/**` (hộp thư, đã đọc, tùy chọn); nhận event chấm bài và Community qua RabbitMQ |
 | `services/community-service` | Java | 8089 | `community_db` (Compose PostgreSQL host 5440) | `/api/community/**` |
 | `services/learning-service` | Java | 8086 | `learning_db` (Compose PostgreSQL host 5440) | `/api/learning/**`, và các path công khai cũ của goal, activity, study-time (Gateway viết lại) |
+| `services/chatbot-service` | Python (uv), không thuộc reactor Maven | — | — | — (chạy `uv run main.py`, test `uv run pytest`) |
 
 `common-events` mã hóa exchange/routing key/header và record payload cho points, assessment, community. Đổi tên hoặc
 hình dạng event phải đổi module và contract tương ứng cùng lúc. Service consumer giữ quyền sở hữu queue, kể cả retry và DLQ của
