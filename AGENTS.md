@@ -27,6 +27,7 @@ suy diễn khả năng nghiệp vụ ngoài các module dưới đây.
 | `shared/common-storage` | Thư viện lưu object dùng chung (`ObjectStorage`, client Supabase Storage, `ObjectKeys`, `UploadPolicy`); không deploy độc lập; service tự cấu hình bucket. |
 | `shared/common-resilience` | Thư viện `ResilientCall` (circuit breaker, retry, bulkhead bằng Resilience4j) cho lời gọi HTTP đồng bộ giữa service và tới LLM; không deploy độc lập. |
 | `shared/common-llm` | Client OpenAI-compatible dùng chung cho Learning, Assessment và Content; luật model, lỗi an toàn, metric thời gian/token; không chứa prompt hay parser nghiệp vụ. |
+| `shared/common-grading` | Chấm câu trắc nghiệm và điền từ theo answer-spec v1 (`AnswerSpecGrader`, `ErrorTagger`), dùng chung cho Learning và Assessment; Java thuần, không database, không gọi mạng; không chấm Writing hay Speaking. |
 | `shared/common-test` | Hỗ trợ test: đóng Spring context sau mỗi lớp test, trước khi Testcontainers dừng container (đăng ký bằng `META-INF/spring.factories`); chỉ dùng ở scope `test`. |
 | `shared/common-outbox` | Relay outbox dùng chung: `JdbcOutboxStore` (giành lô bằng lease), `OutboxRelay` (publish ngoài transaction, backoff, `failed_at`), `AmqpOutboxPublisher` (confirm và mandatory), job dọn dòng đã phát; cấu hình `app.outbox.*`; mỗi service khai báo bảng và định tuyến của mình; không deploy độc lập. |
 | `shared/common-observability` | Thư viện `correlationId` (MDC, header HTTP, header AMQP), metric outbox và DLQ, trace context cho outbox; không deploy độc lập. |
@@ -51,7 +52,7 @@ phần hạ tầng hoặc architectural pattern mới nếu chưa được phê 
 
 | Khu vực | Công nghệ đã được xác minh |
 | --- | --- |
-| Java build | Java 21; Maven multi-module (21 module trong reactor: 3 infra, 9 shared, 9 business); Maven Compiler Plugin 3.14.0; Surefire 3.5.3 ở module đã cấu hình. |
+| Java build | Java 21; Maven multi-module (22 module trong reactor: 3 infra, 10 shared, 9 business); Maven Compiler Plugin 3.14.0; Surefire 3.5.3 ở module đã cấu hình. |
 | Java framework | Spring Boot 3.5.14; Spring Cloud 2025.0.0 (Config, Netflix Eureka, Gateway Server WebFlux + Reactor). |
 | Persistence (Java) | Spring Data JPA, Hibernate, PostgreSQL JDBC, Flyway (chạy khi service khởi động). |
 | Bảo mật | Spring Security, OAuth2 Resource Server, Nimbus JWT, HMAC-SHA256 JWT, BCrypt. |
@@ -166,7 +167,9 @@ src/main/java/com/ieltspath/<service>
   phải idempotent và có retry/dead-letter (xem consumer của learning-service). Learning không thưởng point; point hoàn cho lượt chấm AI
   đi qua bảng `reward_grants` (outbox) rồi exchange `learning.points` sang access, không gọi HTTP cộng điểm
   (contract C6 trong `plans/261017-1931-mastery-practice-and-progress/reports/work-split.md`, `gamification-v1.md`).
-- `shared/` chỉ chứa technical concern dùng chung; không chuyển entity hay use case nghiệp vụ vào đó. `common-events`
+- `shared/` chỉ chứa technical concern dùng chung; không chuyển entity hay use case nghiệp vụ vào đó. Ngoại lệ duy nhất
+  (duyệt 2026-12-24): `common-grading` giữ luật chấm câu trắc nghiệm và điền từ, để luyện tập và bài thi luôn chấm như nhau;
+  module này chỉ có hàm tính thuần, không Spring, không database, không gọi mạng. `common-events`
   chỉ chứa tên và hình dạng event dùng chung cùng helper AMQP, không có logic nghiệp vụ. Đổi tên exchange/routing key
   hoặc hình dạng payload phải sửa module và contract tương ứng trong `docs/contracts/` cùng lúc.
 - Service consumer sở hữu và khai báo queue, retry queue và DLQ, kể cả tên của chúng (ví dụ `community.events.retry`,
@@ -455,7 +458,7 @@ Gặp code cũ lệch pattern: giữ nguyên hành vi, không sửa lây trong t
 | Thêm route hoặc endpoint công khai ở Gateway | Gán tier rate limit (`auth`, `login`, `auth-refresh`, `upload`, `ai`, `default`) trong `config-repo/api-gateway.yaml`; route thuộc tier `auth`, `login` hoặc `auth-refresh` thì cập nhật `AuthRouteConsistencyTest` | `docs/system-architecture.md` §9 |
 | Lưu hoặc phát file | Dùng `ObjectStorage`, `ObjectKeys`, `UploadPolicy` của `common-storage`; bucket theo bảng trong tài liệu kiến trúc; file trả phí phát bằng URL ký ngắn hạn, không lưu URL ký vào DB hoặc log | `docs/system-architecture.md` §3 |
 | Log, metric, trace | Giữ `X-Correlation-Id` (filter và client customizer của `common-observability`); id đi qua header, không qua payload event; metric dùng Micrometer; trace context của event lưu ở cột `trace_context` | §3.3 |
-| Thêm thư viện dùng chung | Module `shared/common-*` đăng ký bằng `AutoConfiguration.imports`, chỉ chứa technical concern. Ngoại lệ: `common-test` chỉ dùng ở scope `test`, đăng ký `TestExecutionListener` bằng `META-INF/spring.factories` | §3.5 |
+| Thêm thư viện dùng chung | Module `shared/common-*` đăng ký bằng `AutoConfiguration.imports`, chỉ chứa technical concern. Ngoại lệ: `common-test` chỉ dùng ở scope `test`, đăng ký `TestExecutionListener` bằng `META-INF/spring.factories`; `common-grading` là hàm tính thuần, không có auto-configuration | §3.5 |
 | Đổi hợp đồng HTTP hoặc event | Sửa `docs/contracts/` trong cùng PR với code | §3.3, §3.5 |
 
 ## 4. Quy tắc đặt tên file và cấu trúc dự án
