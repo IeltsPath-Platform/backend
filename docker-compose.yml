@@ -305,6 +305,7 @@ services:
       LEARNING_LLM_API_KEY: "${LEARNING_LLM_API_KEY:-}"
       LEARNING_LLM_MODEL: "${LEARNING_LLM_MODEL:-}"
       LEARNING_LLM_REASONING_EFFORT: "${LEARNING_LLM_REASONING_EFFORT:-}"
+      LEARNING_GRADING_SERVICE_WRITING_ENABLED: "${LEARNING_GRADING_SERVICE_WRITING_ENABLED:-true}"
       SUPABASE_URL: "${SUPABASE_URL:-}"
       SUPABASE_SECRET_KEY: "${SUPABASE_SECRET_KEY:-}"
       LEARNING_SPEECH_KEY: "${LEARNING_SPEECH_KEY:-}"
@@ -393,7 +394,7 @@ services:
       user-service:
         condition: service_healthy
 
-  # Grades essays for the services that ask over RabbitMQ; no learner calls it.
+  # Grades practice essays, asked over RabbitMQ by learning-service; no learner calls it.
   grading-service:
     <<: *spring-service
     # Longer than grading.worker.shutdown-wait, so the essays being graded can finish.

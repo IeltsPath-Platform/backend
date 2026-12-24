@@ -188,6 +188,21 @@ learning:
       wrong-data-share: ${LEARNING_WRITING_WRONG_DATA_SHARE:0.5}
       wrong-data-band-cap: ${LEARNING_WRITING_WRONG_DATA_BAND_CAP:4.0}
       wrong-data-overview-band-cap: ${LEARNING_WRITING_WRONG_DATA_OVERVIEW_BAND_CAP:3.0}
+  # Practice essays (lessons, practice, free writing) are graded by grading-service, asked over RabbitMQ. Turn the switch
+  # off to grade them here with learning.llm instead; essays already sent still get their answer. Test essays are not
+  # affected: they are graded here.
+  grading-service:
+    writing-enabled: ${LEARNING_GRADING_SERVICE_WRITING_ENABLED:true}
+    poll-ms: ${LEARNING_GRADING_SERVICE_POLL_MS:1000}
+    batch-size: 50
+    # An essay without an answer is asked for again after resend-after, under the same id, and fails after give-up-after.
+    # The latter must stay above what grading-service needs for all its attempts (about seven minutes).
+    resend-after: ${LEARNING_GRADING_SERVICE_RESEND_AFTER:PT5M}
+    give-up-after: ${LEARNING_GRADING_SERVICE_GIVE_UP_AFTER:PT15M}
+    follow-up-ms: 30000
+    retry-delay-ms: ${LEARNING_GRADING_SERVICE_RETRY_DELAY_MS:30000}
+    max-delivery-attempts: ${LEARNING_GRADING_SERVICE_MAX_DELIVERY_ATTEMPTS:5}
+    consumer-enabled: ${LEARNING_GRADING_SERVICE_CONSUMER_ENABLED:true}
   # Azure Speech: transcript and pronunciation scores of a Speaking recording. The key lives only in .env. Blank key or
   # region turns the analysis off; storing recordings still works. locale en-US also gives an intonation score.
   speech:
