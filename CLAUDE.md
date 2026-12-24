@@ -19,7 +19,7 @@ và DLQ). Mỗi service sở hữu một PostgreSQL DB.
 
 ## 2. Module
 
-Reactor gồm 21 module: 3 infra, 9 shared, 9 business. Chín module shared là thư viện, không deploy độc lập.
+Reactor gồm 22 module: 3 infra, 10 shared, 9 business. Mười module shared là thư viện, không deploy độc lập.
 
 | Module | Ngôn ngữ | Cổng | DB (nơi chạy) | Route Gateway |
 | --- | --- | --- | --- | --- |
@@ -31,6 +31,7 @@ Reactor gồm 21 module: 3 infra, 9 shared, 9 business. Chín module shared là 
 | `shared/common-events` | Java lib (tên/hình dạng event, `MessageRetry`, `RetryTopology`, `DeadLetterParking`, `UserDeletedMessageHandler`) | — | — | — |
 | `shared/common-storage` | Java lib | — | — | — |
 | `shared/common-llm` | Java lib (client LLM, metric thời gian/token) | — | — | — |
+| `shared/common-grading` | Java lib thuần (chấm trắc nghiệm và điền từ, dùng chung cho Learning và Assessment) | — | — | — |
 | `shared/common-test` | Java lib chỉ cho test (đóng Spring context sau mỗi lớp test) | — | — | — |
 | `shared/common-resilience` | Java lib (`ResilientCall`: circuit breaker, retry, bulkhead) | — | — | — |
 | `shared/common-outbox` | Java lib (relay outbox dùng chung: lease, backoff, publish có confirm, dọn dòng đã phát) | — | — | — |

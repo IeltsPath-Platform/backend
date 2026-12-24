@@ -29,6 +29,7 @@
         <module>shared/common-observability</module>
         <module>shared/common-resilience</module>
         <module>shared/common-llm</module>
+        <module>shared/common-grading</module>
         <module>shared/common-test</module>
         <module>shared/common-outbox</module>
         <module>infra/api-gateway</module>
