@@ -6,9 +6,14 @@ on:
   workflow_call:
     inputs:
       service:
-        description: Folder name under services/, for example game-service
+        description: Name of the service, which is also the name of its folder, for example game-service
         required: true
         type: string
+      folder:
+        description: Folder of this repository the service lives in, services or infra
+        required: false
+        type: string
+        default: services
       frame-ref:
         description: Branch, tag or commit of this repository to build against; empty means dev
         required: false
@@ -32,19 +37,21 @@ jobs:
           ref: ${{ inputs.frame-ref || 'dev' }}
           persist-credentials: false
 
-      # The tests of the shared libraries and of some services read the runtime configuration in infra.
-      - name: Check out infra at the commit the frame uses
-        run: git submodule update --init infra
+      # Tests of the shared libraries, the gateway and some services read the runtime configuration kept there.
+      - name: Check out the configuration at the commit the frame uses
+        if: inputs.service != 'config-server'
+        run: git submodule update --init infra/config-server
 
       # Without a repository this is the calling service, at the commit or pull request that started the run.
       - name: Check out the service
         uses: actions/checkout@v4
         with:
-          path: services/${{ inputs.service }}
+          path: ${{ inputs.folder }}/${{ inputs.service }}
           persist-credentials: false
 
       # A service without common-test keeps Spring contexts alive after their containers stop.
       - name: The service closes its test contexts
+        if: inputs.folder == 'services'
         env:
           SERVICE: ${{ inputs.service }}
         run: |
@@ -68,8 +75,8 @@ jobs:
 
       - name: Build and test
         env:
-          SERVICE: ${{ inputs.service }}
-        run: mvn -B -ntp verify -pl "services/$SERVICE" -am
+          MODULE: ${{ inputs.folder }}/${{ inputs.service }}
+        run: mvn -B -ntp verify -pl "$MODULE" -am
 
       # cancelled() covers a job that hit its timeout, which is when the reports are needed most.
       - name: Upload test reports

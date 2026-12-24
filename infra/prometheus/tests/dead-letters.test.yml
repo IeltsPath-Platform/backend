@@ -1,0 +1,38 @@
+# Run: docker run --rm -v "${PWD}/infra/prometheus:/p" --entrypoint promtool prom/prometheus:v2.55.1 test rules /p/tests/dead-letters.test.yml
+rule_files:
+  - ../rules/dead-letters.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'dead_letter_messages{queue="access.points-grant.dlq"}'
+        values: '2x15'
+      - series: 'dead_letter_messages{queue="learning.user-deleted.v1.dlq"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: DeadLetterMessagesWaiting
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: DeadLetterMessagesWaiting
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              queue: access.points-grant.dlq
+            exp_annotations:
+              summary: Có event lỗi đang chờ xử lý
+              description: Hàng đợi access.points-grant.dlq còn 2 tin quá 10 phút. Sửa nguyên nhân rồi chạy lại ở trang Dịch vụ.
+  - interval: 1m
+    input_series:
+      - series: 'dead_letter_messages{queue="access.points-grant.dlq"}'
+        values: 'NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: DeadLetterCountUnknown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              queue: access.points-grant.dlq
+            exp_annotations:
+              summary: Không đọc được số tin trong hàng đợi lỗi
+              description: RabbitMQ không trả số tin của access.points-grant.dlq quá 10 phút.

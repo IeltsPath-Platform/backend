@@ -46,9 +46,6 @@ jobs:
         with:
           ref: ${{ steps.commit.outputs.sha }}
           persist-credentials: false
-      # The release carries the configuration files of infra; the code of the services is in the images.
-      - name: Check out infra at the commit of this release
-        run: git submodule update --init infra
       - name: Verify every immutable image exists
         env:
           OWNER: ${{ steps.commit.outputs.owner }}

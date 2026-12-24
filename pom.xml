@@ -32,9 +32,6 @@
         <module>shared/common-grading</module>
         <module>shared/common-test</module>
         <module>shared/common-outbox</module>
-        <module>infra/api-gateway</module>
-        <module>infra/config-server</module>
-        <module>infra/eureka-server</module>
     </modules>
 
     <dependencyManagement>
@@ -125,8 +122,23 @@
         </pluginManagement>
     </build>
 
-    <!-- Each service is a git submodule. It joins the build only when it is checked out. -->
+    <!-- Each service, in infra and in services, is a git submodule. It joins the build only when it is checked out. -->
     <profiles>
+        <profile>
+            <id>api-gateway</id>
+            <activation><file><exists>${basedir}/infra/api-gateway/pom.xml</exists></file></activation>
+            <modules><module>infra/api-gateway</module></modules>
+        </profile>
+        <profile>
+            <id>config-server</id>
+            <activation><file><exists>${basedir}/infra/config-server/pom.xml</exists></file></activation>
+            <modules><module>infra/config-server</module></modules>
+        </profile>
+        <profile>
+            <id>eureka-server</id>
+            <activation><file><exists>${basedir}/infra/eureka-server/pom.xml</exists></file></activation>
+            <modules><module>infra/eureka-server</module></modules>
+        </profile>
         <profile>
             <id>user-service</id>
             <activation><file><exists>${basedir}/services/user-service/pom.xml</exists></file></activation>

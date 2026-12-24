@@ -42,7 +42,15 @@
 	path = services/chatbot-service
 	url = ../chatbot-service.git
 	branch = main
-[submodule "infra"]
-	path = infra
-	url = ../infra.git
+[submodule "api-gateway"]
+	path = infra/api-gateway
+	url = ../api-gateway.git
+	branch = main
+[submodule "config-server"]
+	path = infra/config-server
+	url = ../config-server.git
+	branch = main
+[submodule "eureka-server"]
+	path = infra/eureka-server
+	url = ../eureka-server.git
 	branch = main
