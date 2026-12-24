@@ -40,7 +40,7 @@ suy diễn khả năng nghiệp vụ ngoài các module dưới đây.
 | `services/community-service` | Bài viết, bình luận, reaction, kiểm duyệt. |
 | `services/notification-service` | Cổng 8088, `notification_db` (Compose PostgreSQL host 5440, migration V1-V4: `notifications`, `notification_preferences`): nhận event RabbitMQ (bốn queue chấm bài `notification.grading-{requested,completed,due-soon,overdue}.v1` và `community.notifications.v1`), lưu hộp thư thông báo, tùy chọn thông báo theo loại sự kiện. Route `/api/notifications/**`. |
 | `services/learning-service` | Cổng 8086, `learning_db` (Compose PostgreSQL host 5440): thứ tự topic, bài học, nộp bài, cổng mở bài, mastery theo KP, bài ôn, giao mã đề cuối, consumer `AssessmentCompleted.v2`, mục tiêu học, activity, thời gian học và streak. Route `/api/learning/**`; Gateway còn chuyển các path công khai cũ của goal, activity và study-time tới đây. |
-| `services/grading-service` | Cổng 8090, `grading_db` (Compose PostgreSQL host 5440): chấm bài viết bằng AI cho service khác. Nhận yêu cầu `grading.writing-requested.v1` qua exchange `grading.events`, tự giữ hàng đợi, thử lại và hạn mức ngày, trả kết quả theo `grading.writing-completed.v1.<requester>`. Learning gửi bài viết luyện tập (bài học, bài luyện, viết tự do), Assessment gửi bài viết trong bài thi. Route `/api/grading/**` chỉ có quản trị dead-letter. |
+| `services/grading-service` | Cổng 8090, `grading_db` (Compose PostgreSQL host 5440): chấm bài viết và bài nói bằng AI cho service khác. Nhận yêu cầu `grading.writing-requested.v1` và `grading.speaking-requested.v1` qua exchange `grading.events`, tự giữ hàng đợi và thử lại, trả kết quả theo `grading.{writing,speaking}-completed.v1.<requester>`; hạn mức ngày của bài viết đếm ở đây, của Speaking luyện tập đếm ở Learning. Learning gửi bài luyện tập (bài học, bài luyện, viết tự do, luyện nói), Assessment gửi bài viết và bài nói trong bài thi. Route `/api/grading/**` chỉ có quản trị dead-letter. |
 | `services/chatbot-service` | Python (uv), chưa có API: chatbot tra từ vựng và trả lời từ lý thuyết bài học, dữ liệu xuất từ migration của content và library. Không thuộc reactor Maven, Compose hay deploy; các pattern Java ở §3.9 không áp dụng. |
 
 Mỗi business service sở hữu một database PostgreSQL riêng. Gateway chuyển nhóm activity tới user-service;
@@ -215,6 +215,17 @@ src/main/java/com/ieltspath/<service>
 - Bài viết luyện tập đi: Learning lưu `GRADING` → `GradingServiceJob` trừ lượt ngày, ghi `writing_grading_requests` và outbox trong một transaction → Grading chấm →
   `WritingGradingCompletedListener` ghi điểm đúng một lần cho mỗi yêu cầu. Không có trả lời thì gửi lại sau 5 phút (cùng mã), báo hỏng và trả lượt sau 15 phút.
   `LEARNING_GRADING_SERVICE_WRITING_ENABLED=false` để Learning tự chấm lại; bài đã gửi vẫn chờ kết quả từ Grading. Chạy Learning trên host mà không có Grading thì đặt biến này là `false`.
+- Speaking của thi đầu vào và thi thử do Grading chấm: khi nộp, Assessment gửi mọi bản thu của lượt thi trong một yêu cầu
+  `grading.speaking-requested.v1` (requester `assessment`) và nhận trả lời qua `assessment.speaking-grading.completed.v1`. Trả lời đầu tiên được giữ;
+  quá hạn (10 phút, thi thử theo `ASSESSMENT_MOCK_SPEAKING_TIMEOUT_SECONDS`) là lỗi `TIMEOUT`. Learning nghe cùng yêu cầu và trả lời, giữ bản chi tiết trong
+  `placement_speaking_jobs` để học viên đọc. `ASSESSMENT_GRADING_SERVICE_SPEAKING_ENABLED=false` đưa về bộ chấm cũ của Learning qua
+  `SpeakingGradingRequested.v1`; bài đã gửi vẫn nhận trả lời từ nơi đã nhận nó.
+- Speaking luyện tập: bài nộp `QUEUED` → `SpeakingGradingServiceJob` trừ lượt ngày, ghi `speaking_grading_requests` và outbox trong một transaction → Grading
+  chấm → `SpeakingGradeCompletedListener` ghi điểm đúng một lần. Không có trả lời thì gửi lại sau 5 phút (cùng mã), báo hỏng và trả lượt sau 30 phút.
+  `LEARNING_GRADING_SERVICE_SPEAKING_ENABLED=false` để Learning tự chấm lại. Khi công tắc bật, Learning không biết Grading có khóa Azure hay chưa: thiếu khóa thì
+  Grading trả lời `NOT_CONFIGURED` cho từng bài. Chạy Learning hoặc Assessment trên host mà không có Grading thì đặt biến của service đó là `false`.
+- Grading đọc bản thu từ Supabase (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`, bucket `GRADING_SPEAKING_BUCKET`) và phân tích bằng Azure Speech (`GRADING_SPEECH_{KEY,REGION,LOCALE}`);
+  biến không đặt thì dùng `LEARNING_SPEECH_*` và `LEARNING_SPEAKING_BUCKET`. Không ghi lời nói của học viên vào log.
 - Grading dùng `GRADING_LLM_{BASE_URL,API_KEY,MODEL,REASONING_EFFORT}`; biến nào không đặt thì dùng `LEARNING_LLM_*` tương ứng. Luật chấm đọc cùng
   các biến `LEARNING_WRITING_*` với Learning, để hai bên cho cùng band khi cả hai còn chấm được.
 - Content sinh bản nháp bằng OpenAI-compatible LLM qua `CONTENT_LLM_BASE_URL`, `CONTENT_LLM_API_KEY`,
@@ -422,8 +433,8 @@ src/main/java/com/ieltspath/<service>
   `sampleAnswer` (lấy từ `explanation`) ngay khi mở bài, để học viên bật xem bài mẫu trong lúc viết; essay của lesson thì
   vẫn chỉ có sau khi block đạt. Package đã nộp ở Practice hoặc đã giao trong
   bài ôn không bao giờ được giao lại làm set ôn cho chính học viên đó (hết package thì bài ôn `SKIPPED`).
-- Báo cáo kết quả AI (`ai-result-report-v1.md`): học viên báo cáo một kết quả AI chấm (Writing, Speaking, essay bài thi và
-  Speaking thi đầu vào do Learning chấm), mỗi kết quả một lần, tối đa `learning.ai-result-report.daily-limit` (5) báo cáo trong 24 giờ trượt và chỉ kết
+- Báo cáo kết quả AI (`ai-result-report-v1.md`): học viên báo cáo một kết quả AI chấm (Writing, Speaking, essay và
+  Speaking của bài thi), mỗi kết quả một lần, tối đa `learning.ai-result-report.daily-limit` (5) báo cáo trong 24 giờ trượt và chỉ kết
   quả chấm trong `max-age-days` (30) ngày. Giám khảo xử lý qua hàng việc (`work_items` loại `AI_RESULT_REPORT`, chỉ đóng bằng
   quyết định). Ghi nhận phải chọn lỗi: `SCORE` thì bỏ bằng chứng của đúng kết quả đó, dựng lại mastery, bài ôn tùy chọn sinh từ
   nó thành `CANCELLED` (không tính là đã làm hay bỏ qua), bài ôn `PRACTICE` chặn của đúng câu đó thành không chặn; `FEEDBACK`
