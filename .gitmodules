@@ -42,3 +42,7 @@
 	path = services/chatbot-service
 	url = ../chatbot-service.git
 	branch = main
+[submodule "infra"]
+	path = infra
+	url = ../infra.git
+	branch = main
