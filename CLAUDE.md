@@ -109,8 +109,8 @@ Test service học: `mvn -q -pl services/learning-service -am test` (Testcontain
 CI (`.github/workflows/ci.yml`) chạy `mvn -B -ntp verify` trên 4 job song song và `docker compose config --quiet` cho mọi PR vào
 `main`. Test Testcontainers tự bỏ qua khi máy không có Docker, nên xanh ở local chưa chắc xanh trên CI.
 
-Mỗi `services/<name>-service` là git submodule (repo riêng, nhánh `main`): commit code service trong thư mục đó, rồi commit con trỏ
-submodule ở repo này. Thư mục service trống thì chạy `git submodule update --init`.
+`infra/` và mỗi `services/<name>-service` là git submodule (repo riêng, nhánh `main`): commit code trong thư mục đó, rồi commit con trỏ
+submodule ở repo này. Thư mục nào trống thì chạy `git submodule update --init`.
 
 ## 5. Cạm bẫy đã biết
 

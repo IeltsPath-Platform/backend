@@ -135,7 +135,7 @@ Chỉ liệt kê pattern đã có trong code. Cột "Xem" trỏ tới nơi đọ
 
 Cần JDK 21, Maven 3.9+ và Docker.
 
-Mỗi service trong `services/` là một repo riêng, gắn vào đây bằng git submodule. Clone kèm cả chúng:
+Thư mục `infra/` và mỗi service trong `services/` là một repo riêng, gắn vào đây bằng git submodule. Clone kèm cả chúng:
 
 ```bash
 git clone --recurse-submodules https://github.com/hieult-dev/backend.git
@@ -187,10 +187,12 @@ Build, biến môi trường, chạy service trên IDE, tài khoản demo, Swagg
 
 ## 🧱 Sửa Một Service
 
-Repo này là khung: `pom.xml` cha, `shared/`, `infra/`, `docs/`, Compose và deploy. Code nghiệp vụ nằm ở repo của từng service.
+Repo này là khung: `pom.xml` cha, `shared/`, `docs/`, Compose và deploy. Code nghiệp vụ nằm ở repo của từng service; gateway, config server, Eureka và cấu hình chạy (`config-repo/`) nằm ở repo [`infra`](https://github.com/hieult-dev/infra).
 
 1. Vào `services/<tên>`, chạy `git switch main` rồi tạo nhánh, commit, push và mở PR ở repo của service đó. CI của nó dựng service trong nhánh `dev` của khung ([`service-ci.yml`](.github/workflows/service-ci.yml)).
 2. Merge xong, cập nhật khung: `git submodule update --remote services/<tên>`, commit thay đổi của `services/<tên>` rồi mở PR vào `dev`. Khung chỉ build và deploy commit service đã được ghi ở bước này.
+
+Sửa `infra/` cũng theo hai bước đó: PR ở repo `infra`, rồi cập nhật con trỏ `infra` ở khung. Test của service đọc cấu hình theo con trỏ này.
 
 Thay đổi chạm cả `shared/` và service: merge phần `shared/` vào `dev` của khung trước. Muốn thử sớm, chạy tay CI của service và điền nhánh khung vào `frame-ref`.
 

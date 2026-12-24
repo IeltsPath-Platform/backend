@@ -32,6 +32,10 @@ jobs:
           ref: ${{ inputs.frame-ref || 'dev' }}
           persist-credentials: false
 
+      # The tests of the shared libraries and of some services read the runtime configuration in infra.
+      - name: Check out infra at the commit the frame uses
+        run: git submodule update --init infra
+
       # Without a repository this is the calling service, at the commit or pull request that started the run.
       - name: Check out the service
         uses: actions/checkout@v4
