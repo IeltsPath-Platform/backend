@@ -134,6 +134,13 @@ Chỉ liệt kê pattern đã có trong code. Cột "Xem" trỏ tới nơi đọ
 
 Cần JDK 21, Maven 3.9+ và Docker.
 
+Mỗi service trong `services/` là một repo riêng, gắn vào đây bằng git submodule. Clone kèm cả chúng:
+
+```bash
+git clone --recurse-submodules https://github.com/hieult-dev/backend.git
+git submodule update --init      # khi đã clone thiếu, và sau mỗi lần git pull
+```
+
 1. Tạo `.env` ở thư mục gốc (đã gitignore). Compose bắt buộc sáu biến: `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`, `EXTERNAL_JWT_SECRET`, `GATEWAY_INTERNAL_JWT_SECRET`. Hai secret JWT là Base64, tối thiểu 32 byte.
 2. Kiểm cấu hình và khởi chạy toàn stack:
 
@@ -176,6 +183,15 @@ Build, biến môi trường, chạy service trên IDE, tài khoản demo, Swagg
 - Release: người phụ trách tạo PR `dev` → `main`, dùng merge commit (không squash) để hai nhánh không lệch lịch sử.
 - `hotfix/`: tách từ `main`, PR vào `main`, sau đó merge `main` ngược lại vào `dev`.
 - Image và deploy chỉ chạy cho `main`; push vào `dev` không build image hay deploy.
+
+## 🧱 Sửa Một Service
+
+Repo này là khung: `pom.xml` cha, `shared/`, `infra/`, `docs/`, Compose và deploy. Code nghiệp vụ nằm ở repo của từng service.
+
+1. Vào `services/<tên>`, chạy `git switch main` rồi tạo nhánh, commit, push và mở PR ở repo của service đó. CI của nó dựng service trong nhánh `dev` của khung ([`service-ci.yml`](.github/workflows/service-ci.yml)).
+2. Merge xong, cập nhật khung: `git submodule update --remote services/<tên>`, commit thay đổi của `services/<tên>` rồi mở PR vào `dev`. Khung chỉ build và deploy commit service đã được ghi ở bước này.
+
+Thay đổi chạm cả `shared/` và service: merge phần `shared/` vào `dev` của khung trước. Muốn thử sớm, chạy tay CI của service và điền nhánh khung vào `frame-ref`.
 
 ## 🌿 Quy Chuẩn Đặt Tên Nhánh
 

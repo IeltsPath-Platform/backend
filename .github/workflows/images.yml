@@ -60,6 +60,7 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
+          submodules: true
       - name: Image metadata
         id: image
         env:

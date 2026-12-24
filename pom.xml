@@ -34,15 +34,6 @@
         <module>infra/api-gateway</module>
         <module>infra/config-server</module>
         <module>infra/eureka-server</module>
-        <module>services/user-service</module>
-        <module>services/access-service</module>
-        <module>services/content-service</module>
-        <module>services/library-service</module>
-        <module>services/learning-service</module>
-        <module>services/assessment-service</module>
-        <module>services/game-service</module>
-        <module>services/notification-service</module>
-        <module>services/community-service</module>
     </modules>
 
     <dependencyManagement>
@@ -132,5 +123,54 @@
             </plugins>
         </pluginManagement>
     </build>
+
+    <!-- Each service is a git submodule. It joins the build only when it is checked out. -->
+    <profiles>
+        <profile>
+            <id>user-service</id>
+            <activation><file><exists>${basedir}/services/user-service/pom.xml</exists></file></activation>
+            <modules><module>services/user-service</module></modules>
+        </profile>
+        <profile>
+            <id>access-service</id>
+            <activation><file><exists>${basedir}/services/access-service/pom.xml</exists></file></activation>
+            <modules><module>services/access-service</module></modules>
+        </profile>
+        <profile>
+            <id>content-service</id>
+            <activation><file><exists>${basedir}/services/content-service/pom.xml</exists></file></activation>
+            <modules><module>services/content-service</module></modules>
+        </profile>
+        <profile>
+            <id>library-service</id>
+            <activation><file><exists>${basedir}/services/library-service/pom.xml</exists></file></activation>
+            <modules><module>services/library-service</module></modules>
+        </profile>
+        <profile>
+            <id>learning-service</id>
+            <activation><file><exists>${basedir}/services/learning-service/pom.xml</exists></file></activation>
+            <modules><module>services/learning-service</module></modules>
+        </profile>
+        <profile>
+            <id>assessment-service</id>
+            <activation><file><exists>${basedir}/services/assessment-service/pom.xml</exists></file></activation>
+            <modules><module>services/assessment-service</module></modules>
+        </profile>
+        <profile>
+            <id>game-service</id>
+            <activation><file><exists>${basedir}/services/game-service/pom.xml</exists></file></activation>
+            <modules><module>services/game-service</module></modules>
+        </profile>
+        <profile>
+            <id>notification-service</id>
+            <activation><file><exists>${basedir}/services/notification-service/pom.xml</exists></file></activation>
+            <modules><module>services/notification-service</module></modules>
+        </profile>
+        <profile>
+            <id>community-service</id>
+            <activation><file><exists>${basedir}/services/community-service/pom.xml</exists></file></activation>
+            <modules><module>services/community-service</module></modules>
+        </profile>
+    </profiles>
 </project>
 

@@ -35,6 +35,8 @@ jobs:
             projects: '-pl !services/content-service,!services/learning-service,!services/assessment-service,!services/library-service,!services/community-service'
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - uses: actions/setup-java@v4
         with:
@@ -72,6 +74,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
 
       # A service without common-test keeps Spring contexts alive after their containers stop.
       - name: Every service closes its test contexts
