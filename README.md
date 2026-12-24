@@ -138,7 +138,7 @@ Cần JDK 21, Maven 3.9+ và Docker.
 Mỗi service trong `infra/` (gateway, config server, Eureka) và `services/` là một repo riêng, gắn vào đây bằng git submodule. Clone kèm cả chúng:
 
 ```bash
-git clone --recurse-submodules https://github.com/hieult-dev/backend.git
+git clone --recurse-submodules https://github.com/IeltsPath-Platform/backend.git
 git submodule update --init      # khi đã clone thiếu, và sau mỗi lần git pull
 ```
 
@@ -187,7 +187,7 @@ Build, biến môi trường, chạy service trên IDE, tài khoản demo, Swagg
 
 ## 🧱 Sửa Một Service
 
-Repo này là khung: `pom.xml` cha, `shared/`, `docs/`, Compose và deploy. Code nghiệp vụ nằm ở repo của từng service. Gateway, config server và Eureka cũng vậy; cấu hình chạy của mọi service (`config-repo/`) nằm ở repo [`config-server`](https://github.com/hieult-dev/config-server).
+Repo này là khung: `pom.xml` cha, `shared/`, `docs/`, Compose và deploy. Code nghiệp vụ nằm ở repo của từng service. Gateway, config server và Eureka cũng vậy; cấu hình chạy của mọi service (`config-repo/`) nằm ở repo [`config-server`](https://github.com/IeltsPath-Platform/config-server).
 
 1. Vào `services/<tên>`, chạy `git switch main` rồi tạo nhánh, commit, push và mở PR ở repo của service đó. CI của nó dựng service trong nhánh `dev` của khung ([`service-ci.yml`](.github/workflows/service-ci.yml)).
 2. Merge xong, cập nhật khung: `git submodule update --remote services/<tên>`, commit thay đổi của `services/<tên>` rồi mở PR vào `dev`. Khung chỉ build và deploy commit service đã được ghi ở bước này.
