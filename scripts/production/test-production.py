@@ -141,10 +141,13 @@ class ProductionEnvironmentTest(unittest.TestCase):
             self.assertEqual(learning['REDIS_PASSWORD'], config['REDIS_PASSWORD'])
             self.assertNotIn('REDIS_PASSWORD', keys('content-service'))
             self.assertNotIn('REDIS_PASSWORD', keys('assessment-service'))
+            config['LEARNING_GRADING_SERVICE_WRITING_ENABLED'] = 'false'
             config['LEARNING_LLM_MODEL'] = 'shared-model'
             renderer.render(config, root / 'env-shared-model')
             config['GRADING_LLM_MODEL'] = 'own-model'
             renderer.render(config, root / 'env-own-model')
+            self.assertIn('LEARNING_GRADING_SERVICE_WRITING_ENABLED=false',
+                          (root / 'env-shared-model' / 'learning-service.env').read_text())
             for directory, model in (('env-shared-model', 'shared-model'), ('env-own-model', 'own-model')):
                 grading = dict(line.split('=', 1) for line in
                                (root / directory / 'grading-service.env').read_text().splitlines())

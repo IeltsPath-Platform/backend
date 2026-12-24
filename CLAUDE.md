@@ -45,7 +45,7 @@ Reactor gồm 23 module: 3 infra, 10 shared, 10 business. Mười module shared 
 | `services/notification-service` | Java | 8088 | `notification_db` (Compose PostgreSQL host 5440) | `/api/notifications/**` (hộp thư, đã đọc, tùy chọn); nhận event chấm bài và Community qua RabbitMQ |
 | `services/community-service` | Java | 8089 | `community_db` (Compose PostgreSQL host 5440) | `/api/community/**` |
 | `services/learning-service` | Java | 8086 | `learning_db` (Compose PostgreSQL host 5440) | `/api/learning/**`, và các path công khai cũ của goal, activity, study-time (Gateway viết lại) |
-| `services/grading-service` | Java | 8090 | `grading_db` (Compose PostgreSQL host 5440) | `/api/grading/**` (chỉ quản trị dead-letter); nhận yêu cầu chấm bài viết qua RabbitMQ |
+| `services/grading-service` | Java | 8090 | `grading_db` (Compose PostgreSQL host 5440) | `/api/grading/**` (chỉ quản trị dead-letter); chấm bài viết luyện tập do Learning gửi qua RabbitMQ |
 | `services/chatbot-service` | Python (uv), không thuộc reactor Maven | — | — | — (chạy `uv run main.py`, test `uv run pytest`) |
 
 `common-events` mã hóa exchange/routing key/header và record payload cho points, assessment, community, grading. Đổi tên hoặc
@@ -64,8 +64,8 @@ Nguồn: `application.yml` từng module (`SERVER_PORT`), `infra/config-server/c
 - `.env` ở root (gitignored) chứa mật khẩu và secret: compose nội suy nó; Gateway và mọi service Java nghiệp vụ import nó
   (`optional:file:../../.env[.properties]`; config-server, eureka-server thì không). Chỉ ghi tên biến, không ghi giá trị.
   Compose cần `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`, `EXTERNAL_JWT_SECRET`,
-  `GATEWAY_INTERNAL_JWT_SECRET`. Learning Service chấm bài luận cần `LEARNING_LLM_BASE_URL`, `LEARNING_LLM_API_KEY`,
-  `LEARNING_LLM_MODEL` (thiếu thì nộp bài luận trả 503, phần khác vẫn chạy); essay trong các bài thi của Assessment cũng do
+  `GATEWAY_INTERNAL_JWT_SECRET`. Chấm bài luận cần `LEARNING_LLM_BASE_URL`, `LEARNING_LLM_API_KEY`,
+  `LEARNING_LLM_MODEL`, dùng chung cho Learning và Grading (thiếu thì bài luận báo không chấm được, phần khác vẫn chạy). Bài luyện tập do Grading chấm; essay trong các bài thi của Assessment cũng do
   Learning chấm (Assessment không có biến LLM; thi chủ đề/đề luyện thiếu cấu hình chuyển nguồn `TEST` vào hàng chung, thi cuối luôn chờ giáo viên) và access-service đang chạy
   (`ACCESS_SERVICE_URL`, mặc định `http://localhost:8084`); content cần `CONTENT_MEDIA_BASE_URL` (https của bucket mp3) cho bài Listening.
 - `docker compose up -d --build` chạy toàn stack. Khi chạy service Java từ IDE, khởi động database và broker bằng

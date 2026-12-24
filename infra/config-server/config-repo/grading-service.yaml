@@ -38,7 +38,7 @@ grading:
   access:
     base-url: ${ACCESS_SERVICE_URL:http://localhost:8084}
   # OpenAI-compatible chat completions. Each value falls back to the one Learning uses, so one .env serves both. Blank
-  # values turn grading off: requests wait, and fail after their last attempt.
+  # values turn grading off: every request fails at once, so its learner can be offered an examiner.
   llm:
     base-url: ${GRADING_LLM_BASE_URL:${LEARNING_LLM_BASE_URL:}}
     api-key: ${GRADING_LLM_API_KEY:${LEARNING_LLM_API_KEY:}}
