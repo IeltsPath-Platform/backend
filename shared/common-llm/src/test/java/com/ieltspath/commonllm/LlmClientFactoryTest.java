@@ -183,6 +183,83 @@ class LlmClientFactoryTest {
         assertFalse(output.getAll().contains("private-network"));
     }
 
+    @Test void aRequestThatAllowsItIsAskedOnceMoreWhenTheProviderIsDown() {
+        var setup = setup("model", "");
+        setup.server().expect(requestTo(BASE + "/chat/completions")).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        setup.server().expect(requestTo(BASE + "/chat/completions")).andRespond(withSuccess(reply(), MediaType.APPLICATION_JSON));
+        assertEquals("done", setup.client().chat(retrying()).content());
+        setup.server().verify();
+
+        var stillDown = setup("model", "");
+        stillDown.server().expect(org.springframework.test.web.client.ExpectedCount.times(2), requestTo(BASE + "/chat/completions"))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        assertEquals("HTTP_503", assertThrows(LlmCallException.class, () -> stillDown.client().chat(retrying())).code());
+        stillDown.server().verify();
+    }
+
+    @ParameterizedTest @ValueSource(ints = {400, 429})
+    void aGoneQuotaOrARefusedRequestIsNeverAskedAgain(int status) {
+        var setup = setup("model", "");
+        setup.server().expect(requestTo(BASE + "/chat/completions")).andRespond(withStatus(HttpStatus.valueOf(status)));
+        assertEquals("HTTP_" + status, assertThrows(LlmCallException.class, () -> setup.client().chat(retrying())).code());
+        setup.server().verify();
+    }
+
+    private static ChatRequest retrying() {
+        return new ChatRequest("test-purpose", "private-system", "private-essay", true, null, null, true);
+    }
+
+    /** The provider answers after a moment: the endpoint waits long enough, the impatient call does not, and the other way round. */
+    @Test void aRequestMayWaitLongerOrShorterThanItsEndpoint() throws IOException {
+        var http = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        var keys = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        http.setExecutor(java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor());
+        http.createContext("/v1/chat/completions", exchange -> {
+            keys.add(exchange.getRequestHeaders().getFirst("Authorization"));
+            exchange.getRequestBody().readAllBytes();
+            try { Thread.sleep(700); } catch (InterruptedException stop) { Thread.currentThread().interrupt(); }
+            byte[] body = reply().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        http.start();
+        try {
+            String url = "http://127.0.0.1:" + http.getAddress().getPort() + "/v1";
+            var factory = new LlmClientFactory(RestClient.builder(), ResilientCall.isolatedDefault(), new SimpleMeterRegistry());
+            var quick = factory.create(new LlmEndpoint(url, "private-key", "model", "", Duration.ofMillis(200), 100), "test-service");
+            var slow = factory.create(new LlmEndpoint(url, "private-key", "model", "", Duration.ofSeconds(20), 100), "test-service");
+
+            assertEquals("done", quick.chat(waiting(Duration.ofSeconds(20))).content());
+            assertEquals("TIMEOUT", assertThrows(LlmCallException.class,
+                    () -> slow.chat(waiting(Duration.ofMillis(200)))).code());
+            assertEquals(List.of("Bearer private-key", "Bearer private-key"), keys);
+        } finally {
+            http.stop(0);
+        }
+    }
+
+    private static ChatRequest waiting(Duration timeout) {
+        return new ChatRequest("test-purpose", null, "private-essay", true, null, timeout, false);
+    }
+
+    @Test void theReplyTellsHowMuchWasSpentOnThinkingAndWhyTheModelStopped() {
+        var setup = setup("model", "");
+        setup.server().expect(requestTo(BASE + "/chat/completions")).andRespond(withSuccess(
+                "{\"choices\":[{\"finish_reason\":\"length\",\"message\":{\"content\":\"done\"}}],\"usage\":{"
+                        + "\"completion_tokens\":17,\"completion_tokens_details\":{\"reasoning_tokens\":9}}}", MediaType.APPLICATION_JSON));
+        setup.server().expect(requestTo(BASE + "/chat/completions")).andRespond(withSuccess(
+                "{\"choices\":[{\"finish_reason\":\"private words\",\"message\":{\"content\":\"done\"}}]}", MediaType.APPLICATION_JSON));
+        var told = setup.client().chat(request(true, null));
+        assertEquals(9L, told.reasoningTokens());
+        assertEquals("length", told.finishReason());
+        var silent = setup.client().chat(request(true, null));
+        assertNull(silent.reasoningTokens());
+        assertNull(silent.finishReason(), "free text is not kept");
+        setup.server().verify();
+    }
+
     @Test void circuitOpenAndFullBulkheadAreSafeAndNeverCallHttp() {
         var breakers = CircuitBreakerRegistry.ofDefaults();
         breakers.circuitBreaker("llm").transitionToOpenState();
