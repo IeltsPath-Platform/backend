@@ -93,6 +93,11 @@ Chạy trên host: mỗi service đọc `.env` gốc (đánh đổi của môi t
 
 **Biến môi trường** (đặt trong `.env` ở root, file này đã được gitignore; không commit giá trị):
 
+Chatbot Python cũng dùng file `.env` chung này. Từ `services/chatbot-service`, chạy
+`uv run --env-file ../../.env main.py`; không tạo `.env` riêng trong service. Nhóm tùy chọn
+`DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL` (mặc định `https://api.deepseek.com`) và `DEEPSEEK_MODEL`
+(mặc định `deepseek-flash`) chỉ dùng cho chatbot; tra từ không cần API key.
+
 | Biến                                                                        | Dùng cho                                                                                                                                                                                                                                                                                                              |
 | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `POSTGRES_PASSWORD`                                                         | Mật khẩu PostgreSQL dùng bởi các database riêng của từng service; host port mặc định `5440`                                                                                                                                                                                                                           |
@@ -124,10 +129,16 @@ Nếu mật khẩu có ký tự đặc biệt, hãy percent-encode hoặc chọn
 2. Hoặc chạy Java từ IDE: `docker compose up -d postgres rabbitmq redis`, đặt từng `*_DB_URL` về
    `jdbc:postgresql://localhost:5440/<service>_db` và password bằng `POSTGRES_PASSWORD`; sau đó chạy Config Server →
    Eureka → Gateway → các business service. Các Spring module tự nạp `.env` ở root repository. Gateway và business
-   service không khởi động khi không gọi được Config Server (`spring.cloud.config.fail-fast`; business service thử lại
+   service cùng Eureka không khởi động khi không gọi được Config Server (`spring.cloud.config.fail-fast`; business service thử lại
    khoảng 33 giây trước khi dừng), nên hãy chạy Config Server trước. Chỉ tắt bằng `SPRING_CLOUD_CONFIG_ENABLED=false`
    khi bạn tự cung cấp đủ cấu hình qua biến môi trường.
 3. Mở Swagger tại Gateway `http://localhost:8080/swagger-ui.html`.
+
+YAML trong từng service Java chỉ chứa cấu hình khởi động để tìm Config Server. Toàn bộ cấu hình runtime
+(kể cả cổng HTTP) nằm trong `infra/config-server/config-repo/`; sửa file dùng chung `application.yaml`
+hoặc file riêng của service tại đó, và đặt giá trị bí mật trong `.env` chung. Không sao chép cấu hình
+runtime vào `src/main/resources/application.yml`. Khi tắt Config Server để chạy test/offline, phải cung
+cấp đủ cấu hình riêng cho lượt chạy đó; các test có thể dùng `src/test/resources/config/application.properties`.
 
 Để thử email đặt lại mật khẩu local, chạy `docker compose --profile dev-mail up -d mailpit`, đặt
 `NOTIFICATION_MAIL_ENABLED=true` trong `.env`, rồi khởi động Notification Service và User Service. Mailpit nhận SMTP ở

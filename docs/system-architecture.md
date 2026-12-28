@@ -256,6 +256,14 @@ Client --external JWT--> Gateway: kiểm issuer, subject UUID, role hợp lệ
 
 ### Service Java (DDD + Clean Architecture)
 
+Mỗi client của Config Server chỉ giữ cấu hình khởi động trong `src/main/resources/application.y(a)ml`:
+tên ứng dụng, cách import Config Server/`.env`, fail-fast và retry kết nối. Cổng HTTP, database, Redis,
+RabbitMQ, bảo mật và cấu hình nghiệp vụ nằm trong `infra/config-server/config-repo/<service>.yaml`.
+Các giá trị dùng chung nằm trong `config-repo/application.yaml`; file riêng của service chỉ ghi đè khi
+giá trị khác. Config Server tự giữ cấu hình của nó vì không thể lấy cấu hình từ chính mình. Test tắt
+Config Server phải cấp rõ cấu hình cần dùng qua test resources hoặc import Config Repo; không thêm
+runtime mặc định trở lại file bootstrap. `ServiceBootstrapConfigurationTest` kiểm tra ranh giới này.
+
 ```text
 api ----------> application ----------> domain
                      |                    ^
