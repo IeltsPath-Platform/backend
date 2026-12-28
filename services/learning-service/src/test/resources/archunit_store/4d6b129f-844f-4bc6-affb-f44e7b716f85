@@ -1,2 +1,0 @@
-domain.practice -> domain.review lies on a dependency cycle between modules
-domain.review -> domain.practice lies on a dependency cycle between modules

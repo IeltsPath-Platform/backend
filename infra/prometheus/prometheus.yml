@@ -61,6 +61,12 @@ scrape_configs:
       - names: [community-service]
         type: A
         port: 8089
+  - job_name: grading-service
+    metrics_path: /actuator/prometheus
+    dns_sd_configs:
+      - names: [grading-service]
+        type: A
+        port: 8090
   - job_name: notification-service
     metrics_path: /actuator/prometheus
     dns_sd_configs:

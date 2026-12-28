@@ -1,5 +1,7 @@
 # Speaking practice grading contract v1
 
+> **Since 2026-12-24 grading-service does the analysis and the grading.** The `learning.speech.*` settings and Learning jobs described here no longer apply; see `AGENTS.md` §3.6.
+
 **Addition 2026-12-09:** submission reads and practice `latest` include `examinerFallbackAvailable:boolean`.
 Eligible `NEEDS_EXAMINER` answers with every recording uploaded may be sent, for the points an AI grading would have cost and no credit, through
 [examiner fallback](human-review-v1.md#examiner-fallback-after-an-ai-failure-approved-2026-12-09-fee-changed-2026-12-10), with explicit listening consent.

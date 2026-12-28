@@ -26,7 +26,8 @@ suy diễn khả năng nghiệp vụ ngoài các module dưới đây.
 | `shared/common-events` | Thư viện tên exchange/routing key/header, record payload và helper `MessageRetry`/`RetryTopology`/`DeadLetterParking`/`UserDeletedMessageHandler` dùng chung; không deploy độc lập. |
 | `shared/common-storage` | Thư viện lưu object dùng chung (`ObjectStorage`, client Supabase Storage, `ObjectKeys`, `UploadPolicy`); không deploy độc lập; service tự cấu hình bucket. |
 | `shared/common-resilience` | Thư viện `ResilientCall` (circuit breaker, retry, bulkhead bằng Resilience4j) cho lời gọi HTTP đồng bộ giữa service và tới LLM; không deploy độc lập. |
-| `shared/common-llm` | Client OpenAI-compatible dùng chung cho Learning, Assessment và Content; luật model, lỗi an toàn, metric thời gian/token; không chứa prompt hay parser nghiệp vụ. |
+| `shared/common-llm` | Client OpenAI-compatible dùng chung cho Grading và Content; luật model, lỗi an toàn, thời gian chờ và thử lại theo từng lời gọi, metric thời gian/token; không chứa prompt hay parser nghiệp vụ. |
+| `shared/common-grading` | Chấm câu trắc nghiệm và điền từ theo answer-spec v1 (`AnswerSpecGrader`, `ErrorTagger`), dùng chung cho Learning và Assessment; Java thuần, không database, không gọi mạng; không chấm Writing hay Speaking. |
 | `shared/common-test` | Hỗ trợ test: đóng Spring context sau mỗi lớp test, trước khi Testcontainers dừng container (đăng ký bằng `META-INF/spring.factories`); chỉ dùng ở scope `test`. |
 | `shared/common-outbox` | Relay outbox dùng chung: `JdbcOutboxStore` (giành lô bằng lease), `OutboxRelay` (publish ngoài transaction, backoff, `failed_at`), `AmqpOutboxPublisher` (confirm và mandatory), job dọn dòng đã phát; cấu hình `app.outbox.*`; mỗi service khai báo bảng và định tuyến của mình; không deploy độc lập. |
 | `shared/common-observability` | Thư viện `correlationId` (MDC, header HTTP, header AMQP), metric outbox và DLQ, trace context cho outbox; không deploy độc lập. |
@@ -39,6 +40,8 @@ suy diễn khả năng nghiệp vụ ngoài các module dưới đây.
 | `services/community-service` | Bài viết, bình luận, reaction, kiểm duyệt. |
 | `services/notification-service` | Cổng 8088, `notification_db` (Compose PostgreSQL host 5440, migration V1-V4: `notifications`, `notification_preferences`): nhận event RabbitMQ (bốn queue chấm bài `notification.grading-{requested,completed,due-soon,overdue}.v1` và `community.notifications.v1`), lưu hộp thư thông báo, tùy chọn thông báo theo loại sự kiện. Route `/api/notifications/**`. |
 | `services/learning-service` | Cổng 8086, `learning_db` (Compose PostgreSQL host 5440): thứ tự topic, bài học, nộp bài, cổng mở bài, mastery theo KP, bài ôn, giao mã đề cuối, consumer `AssessmentCompleted.v2`, mục tiêu học, activity, thời gian học và streak. Route `/api/learning/**`; Gateway còn chuyển các path công khai cũ của goal, activity và study-time tới đây. |
+| `services/grading-service` | Cổng 8090, `grading_db` (Compose PostgreSQL host 5440): chấm bài viết và bài nói bằng AI cho service khác. Nhận yêu cầu `grading.writing-requested.v1` và `grading.speaking-requested.v1` qua exchange `grading.events`, tự giữ hàng đợi và thử lại, trả kết quả theo `grading.{writing,speaking}-completed.v1.<requester>`; hạn mức ngày của bài viết đếm ở đây, của Speaking luyện tập đếm ở Learning. Learning gửi bài luyện tập (bài học, bài luyện, viết tự do, luyện nói), Assessment gửi bài viết và bài nói trong bài thi. Route `/api/grading/**` chỉ có quản trị dead-letter. |
+| `services/chatbot-service` | Python (uv), chưa có API: chatbot tra từ vựng và trả lời từ lý thuyết bài học, dữ liệu xuất từ migration của content và library. Không thuộc reactor Maven, Compose hay deploy; các pattern Java ở §3.9 không áp dụng. |
 
 Mỗi business service sở hữu một database PostgreSQL riêng. Gateway chuyển nhóm activity tới user-service;
 không còn route tổng quát `/api/learning-support/**`.
@@ -50,7 +53,7 @@ phần hạ tầng hoặc architectural pattern mới nếu chưa được phê 
 
 | Khu vực | Công nghệ đã được xác minh |
 | --- | --- |
-| Java build | Java 21; Maven multi-module (21 module trong reactor: 3 infra, 9 shared, 9 business); Maven Compiler Plugin 3.14.0; Surefire 3.5.3 ở module đã cấu hình. |
+| Java build | Java 21; Maven multi-module (23 module trong reactor: 3 infra, 10 shared, 10 business); Maven Compiler Plugin 3.14.0; Surefire 3.5.3 ở module đã cấu hình. |
 | Java framework | Spring Boot 3.5.14; Spring Cloud 2025.0.0 (Config, Netflix Eureka, Gateway Server WebFlux + Reactor). |
 | Persistence (Java) | Spring Data JPA, Hibernate, PostgreSQL JDBC, Flyway (chạy khi service khởi động). |
 | Bảo mật | Spring Security, OAuth2 Resource Server, Nimbus JWT, HMAC-SHA256 JWT, BCrypt. |
@@ -64,7 +67,7 @@ phần hạ tầng hoặc architectural pattern mới nếu chưa được phê 
 | API docs | springdoc-openapi 2.8.17 (duyệt 2026-10-02): `webmvc-api` ở user/access/assessment/learning, `webflux-ui` ở Gateway gom Swagger UI; chỉ route luồng chính, không `/internal/**`. |
 | Kiểm thử | JUnit Jupiter, Spring Boot Test, Mockito, Spring Security Test, Testcontainers PostgreSQL. |
 | Container | Docker Compose, `postgres:15-alpine`, `rabbitmq:3.13-management-alpine`, Eclipse Temurin 21. |
-| CI | GitHub Actions `.github/workflows/ci.yml`: mỗi PR và push vào `main` chạy `mvn -B -ntp verify` trên 4 job song song `content`, `learning`, `assessment-library-community`, `others` (`others` gồm mọi module còn lại, kể cả module mới; JDK 21, Testcontainers trên Docker của runner), một job kiểm tra khai báo test và `docker compose config --quiet` với `.env` giả. `images.yml` build image lên GHCR; `deploy.yml` chạy tay qua SSH trong environment `production` (xem `docs/deployment.md`). |
+| CI | GitHub Actions `.github/workflows/ci.yml`: mỗi PR và push vào `main` chạy `mvn -B -ntp verify` trên 4 job song song `content`, `learning`, `assessment-library-community`, `others` (`others` gồm mọi module còn lại, kể cả module mới; JDK 21, Testcontainers trên Docker của runner), một job kiểm tra khai báo test và `docker compose config --quiet` với `.env` giả. Mỗi service là một repo riêng (git submodule trong `services/`) có CI riêng gọi `service-ci.yml` của repo này; cách sửa một service ở `README.md`. `images.yml` build image lên GHCR; `deploy.yml` chạy tay qua SSH trong environment `production` (xem `docs/deployment.md`). |
 
 Repository **chưa có**: frontend, file OpenAPI được track,
 formatter, linter, coverage gate. Bổ sung các thành phần này là quyết định thiết kế, không phải mở rộng mặc định.
@@ -165,7 +168,9 @@ src/main/java/com/ieltspath/<service>
   phải idempotent và có retry/dead-letter (xem consumer của learning-service). Learning không thưởng point; point hoàn cho lượt chấm AI
   đi qua bảng `reward_grants` (outbox) rồi exchange `learning.points` sang access, không gọi HTTP cộng điểm
   (contract C6 trong `plans/261017-1931-mastery-practice-and-progress/reports/work-split.md`, `gamification-v1.md`).
-- `shared/` chỉ chứa technical concern dùng chung; không chuyển entity hay use case nghiệp vụ vào đó. `common-events`
+- `shared/` chỉ chứa technical concern dùng chung; không chuyển entity hay use case nghiệp vụ vào đó. Ngoại lệ duy nhất
+  (duyệt 2026-12-24): `common-grading` giữ luật chấm câu trắc nghiệm và điền từ, để luyện tập và bài thi luôn chấm như nhau;
+  module này chỉ có hàm tính thuần, không Spring, không database, không gọi mạng. `common-events`
   chỉ chứa tên và hình dạng event dùng chung cùng helper AMQP, không có logic nghiệp vụ. Đổi tên exchange/routing key
   hoặc hình dạng payload phải sửa module và contract tương ứng trong `docs/contracts/` cùng lúc.
 - Service consumer sở hữu và khai báo queue, retry queue và DLQ, kể cả tên của chúng (ví dụ `community.events.retry`,
@@ -196,13 +201,29 @@ src/main/java/com/ieltspath/<service>
   và các service đã triển khai. Các biến bắt buộc là `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`,
   `EXTERNAL_JWT_SECRET`, `GATEWAY_INTERNAL_JWT_SECRET`; có thể override cổng bằng `MVP_POSTGRES_PORT`,
   `RABBITMQ_HOST_PORT`, `MVP_RABBITMQ_UI_PORT`, `MVP_GATEWAY_PORT`, `MVP_EUREKA_PORT`.
-- Phần AI chấm essay của thi đầu vào, thi chủ đề, thi cuối khóa và official practice chỉ dùng bộ chấm Writing của Learning, qua `EssayGradingRequested.v1`
-  và `EssayGradingCompleted.v1` (`docs/contracts/essay-grading-v1.md`). Assessment không có client LLM, hạn mức hay biến `ASSESSMENT_LLM_*`.
-  Learning thử lại tối đa 4 lần và đếm hạn mức ngày riêng (20, Premium 40). Essay Learning không chấm được (lỗi, hết hạn mức) chuyển
-  sang bài độc lập nguồn `TEST` trong hàng chung cho thi chủ đề/đề luyện; thi cuối luôn gửi giáo viên, AI chỉ xem trước.
-  Thi chủ đề/đề luyện phát kết quả tạm rồi một version đủ, giữ `completedAt`; thi đầu vào vẫn ra kết quả thiếu Writing; yêu cầu Learning im lặng quá
+- Essay của mọi bài thi (đầu vào, chủ đề, cuối khóa, official practice, thi thử) do Grading chấm: Assessment gửi mỗi essay một yêu cầu
+  `grading.writing-requested.v1` (requester `assessment`) và nhận trả lời qua hàng đợi `assessment.writing-grading.completed.v1`. Assessment chỉ giữ band và
+  nhận xét ngắn; Learning nghe cùng yêu cầu và trả lời đó, giữ bản chi tiết trong `test_essay_grades` để học viên đọc. Assessment không có client LLM, hạn mức
+  hay biến `ASSESSMENT_LLM_*`; Grading đếm hạn mức ngày (20, Premium 40), trừ essay thi thử. Essay không chấm được (lỗi, hết hạn mức, đề thiếu dữ liệu, dài quá
+  20.000 ký tự) chuyển sang bài độc lập nguồn `TEST` trong hàng chung cho thi chủ đề/đề luyện; thi cuối luôn gửi giáo viên, AI chỉ xem trước.
+  Thi chủ đề/đề luyện phát kết quả tạm rồi một version đủ, giữ `completedAt`; thi đầu vào vẫn ra kết quả thiếu Writing; yêu cầu im lặng quá
   `assessment.essay-grading.stuck-after` (10 phút) được gửi lại tối đa `resend-limit` (2) lần với cùng mã yêu cầu rồi chuyển giám khảo.
-  Không ghi essay/prompt vào log.
+  `AssessmentCompleted.v2` đánh dấu essay đã gửi AI bằng `essay_sent_to_ai`, vì bản sao của Learning có thể tới sau kết quả. Không ghi essay/prompt vào log.
+- Bài viết luyện tập đi: Learning lưu `GRADING` → `GradingServiceJob` trừ lượt ngày, ghi `writing_grading_requests` và outbox trong một transaction → Grading chấm →
+  `WritingGradingCompletedListener` ghi điểm đúng một lần cho mỗi yêu cầu. Không có trả lời thì gửi lại sau 5 phút (cùng mã), báo hỏng và trả lượt sau 15 phút.
+- Speaking của thi đầu vào và thi thử do Grading chấm: khi nộp, Assessment gửi mọi bản thu của lượt thi trong một yêu cầu
+  `grading.speaking-requested.v1` (requester `assessment`) và nhận trả lời qua `assessment.speaking-grading.completed.v1`. Trả lời đầu tiên được giữ;
+  quá hạn (10 phút, thi thử theo `ASSESSMENT_MOCK_SPEAKING_TIMEOUT_SECONDS`) là lỗi `TIMEOUT`. Learning nghe cùng yêu cầu và trả lời, giữ bản chi tiết trong
+  `placement_speaking_jobs` để học viên đọc.
+- Speaking luyện tập: bài nộp `QUEUED` → `SpeakingGradingServiceJob` trừ lượt ngày, ghi `speaking_grading_requests` và outbox trong một transaction → Grading
+  chấm → `SpeakingGradeCompletedListener` ghi điểm đúng một lần. Không có trả lời thì gửi lại sau 5 phút (cùng mã), báo hỏng và trả lượt sau 30 phút.
+  Learning không biết Grading có khóa Azure hay chưa: thiếu khóa thì Grading trả lời `NOT_CONFIGURED` cho từng bài.
+- Learning và Assessment không có bộ chấm AI, biến LLM hay khóa Azure: muốn chấm bài phải chạy Grading. Bài Learning từng tự chấm vẫn đọc được trong
+  `essay_grading_jobs` và `placement_speaking_jobs`; `speaking_analyses` không còn ai ghi hay đọc, chỉ xóa theo tài khoản.
+- Grading đọc bản thu từ Supabase (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`, bucket `GRADING_SPEAKING_BUCKET`) và phân tích bằng Azure Speech (`GRADING_SPEECH_{KEY,REGION,LOCALE}`);
+  biến không đặt thì dùng `LEARNING_SPEECH_*` và `LEARNING_SPEAKING_BUCKET`. Không ghi lời nói của học viên vào log.
+- Grading dùng `GRADING_LLM_{BASE_URL,API_KEY,MODEL,REASONING_EFFORT}`; biến nào không đặt thì dùng `LEARNING_LLM_*` tương ứng. Luật chấm Writing
+  đọc `GRADING_WRITING_*`, không đặt thì dùng `LEARNING_WRITING_*` cùng tên.
 - Content sinh bản nháp bằng OpenAI-compatible LLM qua `CONTENT_LLM_BASE_URL`, `CONTENT_LLM_API_KEY`,
   `CONTENT_LLM_MODEL` (khóa chỉ ở `.env` không commit; biến nào không đặt thì dùng giá trị `LEARNING_LLM_*` tương ứng,
   nên một cấu hình mô hình đủ cho cả hai service). Thiếu cấu hình thì bản nháp `FAILED` với `NOT_CONFIGURED`, service
@@ -323,7 +344,7 @@ src/main/java/com/ieltspath/<service>
   đề vẫn được chấm và nhận xét nhưng không ghi bằng chứng; giám khảo chấm đúng bài đang được tính thì thay bằng chứng AI của bài
   đó, còn khi đề chưa có bài nào được tính thì bài đó trở thành bài được tính. Bảng `writing_counted_prompts` (một dòng mỗi học
   viên và đề) giữ bài được tính; báo cáo AI sai (lỗi `SCORE`) được chấp nhận trên bài đó thì bỏ bằng chứng và xoá dòng để bài sau
-  được tính. Bằng chứng bài viết mang `question_version_id`. Essay bài kiểm tra do Learning chấm nhận ra đề qua question version
+  được tính. Bằng chứng bài viết mang `question_version_id`. Essay bài kiểm tra nhận ra đề qua question version
   của bài thi (Content không gửi `questionId` cho Learning ở đường này). Bài viết mới bắt buộc có `questionId` (thiếu thì
   `503 ESSAY_PROMPT_UNIDENTIFIED`); bài cũ không có `questionId` không bao giờ được tính.
 - Bằng chứng essay (lesson và Practice): mỗi tiêu chí rubric (TA/TR, CC, LR, GRA) là một bằng chứng riêng cho KP tiêu
@@ -408,8 +429,8 @@ src/main/java/com/ieltspath/<service>
   `sampleAnswer` (lấy từ `explanation`) ngay khi mở bài, để học viên bật xem bài mẫu trong lúc viết; essay của lesson thì
   vẫn chỉ có sau khi block đạt. Package đã nộp ở Practice hoặc đã giao trong
   bài ôn không bao giờ được giao lại làm set ôn cho chính học viên đó (hết package thì bài ôn `SKIPPED`).
-- Báo cáo kết quả AI (`ai-result-report-v1.md`): học viên báo cáo một kết quả AI chấm (Writing, Speaking, essay bài thi và
-  Speaking thi đầu vào do Learning chấm), mỗi kết quả một lần, tối đa `learning.ai-result-report.daily-limit` (5) báo cáo trong 24 giờ trượt và chỉ kết
+- Báo cáo kết quả AI (`ai-result-report-v1.md`): học viên báo cáo một kết quả AI chấm (Writing, Speaking, essay và
+  Speaking của bài thi), mỗi kết quả một lần, tối đa `learning.ai-result-report.daily-limit` (5) báo cáo trong 24 giờ trượt và chỉ kết
   quả chấm trong `max-age-days` (30) ngày. Giám khảo xử lý qua hàng việc (`work_items` loại `AI_RESULT_REPORT`, chỉ đóng bằng
   quyết định). Ghi nhận phải chọn lỗi: `SCORE` thì bỏ bằng chứng của đúng kết quả đó, dựng lại mastery, bài ôn tùy chọn sinh từ
   nó thành `CANCELLED` (không tính là đã làm hay bỏ qua), bài ôn `PRACTICE` chặn của đúng câu đó thành không chặn; `FEEDBACK`
@@ -435,7 +456,7 @@ src/main/java/com/ieltspath/<service>
   đối soát creation/refund qua service identity ngoài transaction; Access V23 terminal close chặn consume trễ sau hoàn.
   Không báo đã hoàn credit khi `refundPending` còn true; không đổi hành vi key human review lesson/practice.
 - Consumer không gọi HTTP; ACK sau khi transaction commit; vi phạm contract hoặc hết lượt thử → DLQ.
-- Tác vụ LLM cho học viên phải có hạn mức theo ngày; Writing và Speaking áp dụng quota riêng cho Premium và không trừ điểm khi Premium được xác nhận. Writing bài luyện trả lượt đã lấy đúng một lần khi không lưu được điểm, kể cả điểm không hợp lệ hoặc claim bị bỏ dở. Gửi giáo viên sau lỗi hệ thống dùng hạn mức chung Writing/Speaking: 2 bài/ngày, Premium 4, theo múi giờ hạn mức Writing; mất point bằng một lần AI chấm (Premium không mất), không trừ credit. Hàng chung nguồn LESSON/PRACTICE hoàn point khi hết hạn 96 giờ hoặc học viên hủy mà chưa ai chấm; hạn mức ngày vẫn tính, bài về lỗi và gửi lại bằng thế hệ mới với khóa trừ/hoàn point riêng. TEST/MOCK, bài tự chọn giáo viên giữ luật cũ. Ghi âm Speaking sau mỗi lần đóng giữ tới mốc muộn hơn giữa tạo bài + 90 ngày và đóng bài + 96 giờ (cấu hình được). Viết tự do dài gửi giáo viên bỏ taskPoints, bài lesson/course/bộ luyện giữ KP. Essay bài thi do Learning chấm (`EssayGradingJob`) có hạn mức riêng kind `ASSESSMENT_ESSAY` (20 mỗi ngày, Premium 40, không trừ điểm), thử lại tối đa 4 lần với khoảng cách tăng gấp đôi từ 30 giây, và trả lại lượt khi lần chấm không ra điểm.
+- Tác vụ LLM cho học viên phải có hạn mức theo ngày; Writing và Speaking áp dụng quota riêng cho Premium và không trừ điểm khi Premium được xác nhận. Writing bài luyện trả lượt đã lấy đúng một lần khi không lưu được điểm, kể cả điểm không hợp lệ hoặc claim bị bỏ dở. Gửi giáo viên sau lỗi hệ thống dùng hạn mức chung Writing/Speaking: 2 bài/ngày, Premium 4, theo múi giờ hạn mức Writing; mất point bằng một lần AI chấm (Premium không mất), không trừ credit. Hàng chung nguồn LESSON/PRACTICE hoàn point khi hết hạn 96 giờ hoặc học viên hủy mà chưa ai chấm; hạn mức ngày vẫn tính, bài về lỗi và gửi lại bằng thế hệ mới với khóa trừ/hoàn point riêng. TEST/MOCK, bài tự chọn giáo viên giữ luật cũ. Ghi âm Speaking sau mỗi lần đóng giữ tới mốc muộn hơn giữa tạo bài + 90 ngày và đóng bài + 96 giờ (cấu hình được). Viết tự do dài gửi giáo viên bỏ taskPoints, bài lesson/course/bộ luyện giữ KP. Essay bài thi do Grading chấm, hạn mức ngày riêng đếm ở Grading (20, Premium 40, không trừ điểm; xem §3.6).
 ### 3.9 Pattern hệ thống: bắt buộc áp dụng
 
 Mỗi thay đổi thuộc các tình huống dưới đây PHẢI dùng pattern đã có và đúng thư viện dùng chung; không tự dựng cơ chế
@@ -454,7 +475,7 @@ Gặp code cũ lệch pattern: giữ nguyên hành vi, không sửa lây trong t
 | Thêm route hoặc endpoint công khai ở Gateway | Gán tier rate limit (`auth`, `login`, `auth-refresh`, `upload`, `ai`, `default`) trong `config-repo/api-gateway.yaml`; route thuộc tier `auth`, `login` hoặc `auth-refresh` thì cập nhật `AuthRouteConsistencyTest` | `docs/system-architecture.md` §9 |
 | Lưu hoặc phát file | Dùng `ObjectStorage`, `ObjectKeys`, `UploadPolicy` của `common-storage`; bucket theo bảng trong tài liệu kiến trúc; file trả phí phát bằng URL ký ngắn hạn, không lưu URL ký vào DB hoặc log | `docs/system-architecture.md` §3 |
 | Log, metric, trace | Giữ `X-Correlation-Id` (filter và client customizer của `common-observability`); id đi qua header, không qua payload event; metric dùng Micrometer; trace context của event lưu ở cột `trace_context` | §3.3 |
-| Thêm thư viện dùng chung | Module `shared/common-*` đăng ký bằng `AutoConfiguration.imports`, chỉ chứa technical concern. Ngoại lệ: `common-test` chỉ dùng ở scope `test`, đăng ký `TestExecutionListener` bằng `META-INF/spring.factories` | §3.5 |
+| Thêm thư viện dùng chung | Module `shared/common-*` đăng ký bằng `AutoConfiguration.imports`, chỉ chứa technical concern. Ngoại lệ: `common-test` chỉ dùng ở scope `test`, đăng ký `TestExecutionListener` bằng `META-INF/spring.factories`; `common-grading` là hàm tính thuần, không có auto-configuration | §3.5 |
 | Đổi hợp đồng HTTP hoặc event | Sửa `docs/contracts/` trong cùng PR với code | §3.3, §3.5 |
 
 ## 4. Quy tắc đặt tên file và cấu trúc dự án
@@ -606,6 +627,6 @@ Những điểm ảnh hưởng trực tiếp tới quy tắc:
   `infrastructure` và không đưa dependency dạng này vào `domain`.
 - `CONTENT_SERVICE_URL` của game mặc định `http://content-service:8082` trong config-repo; khi chạy game trên host,
   đặt `http://localhost:8082`. `LIBRARY_SERVICE_URL` đã mặc định `http://localhost:8081`.
-- Content và game không còn bảng outbox (đã xóa). User, access, assessment, community, library (`outbox_events`) và learning (`placement_speaking_outbox`) phát event qua relay dùng chung `common-outbox` và dọn dòng đã phát sau 30 ngày; lỗi và dòng chưa phát được giữ. `reward_grants` của learning không phải outbox một lần (gửi rồi chờ Access trả lời, gửi lại sau 5 phút) nên giữ `RewardGrantRelayJob` riêng. `placement_speaking_outbox` chở kết quả chấm Speaking, kết quả chấm essay và hai event báo cáo kết quả AI; tên bảng giữ nguyên.
+- Content và game không còn bảng outbox (đã xóa). User, access, assessment, community, library, grading (`outbox_events`) và learning (`placement_speaking_outbox`) phát event qua relay dùng chung `common-outbox` và dọn dòng đã phát sau 30 ngày (grading 7 ngày); lỗi và dòng chưa phát được giữ. `reward_grants` của learning không phải outbox một lần (gửi rồi chờ Access trả lời, gửi lại sau 5 phút) nên giữ `RewardGrantRelayJob` riêng. `placement_speaking_outbox` chở kết quả chấm Speaking, kết quả chấm essay, yêu cầu chấm bài luyện tập gửi Grading và hai event báo cáo kết quả AI; tên bảng giữ nguyên.
 - Config-repo yêu cầu JWT, mật khẩu DB, RabbitMQ và Redis qua biến môi trường; không thêm giá trị dự phòng. Thiếu biến bắt buộc thì service không khởi động; `.env.example` chỉ chứa tên và giá trị rỗng.
 - Chưa xác định: nơi lưu bản sao lưu DB ngoài VPS, tên miền production, frontend contract, API versioning. CD đã có (workflow chạy tay); chưa chạy lần nào.

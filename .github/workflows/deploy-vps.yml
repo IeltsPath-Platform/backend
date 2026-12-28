@@ -29,6 +29,7 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
+          submodules: true
       - name: Send the source to the server, build and restart
         env:
           VPS_DEPLOY_KEY: ${{ secrets.VPS_DEPLOY_KEY }}
@@ -39,7 +40,8 @@ jobs:
           umask 077
           printf '%s\n' "$VPS_DEPLOY_KEY" > "$RUNNER_TEMP/key"
           printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
-          git archive --format=tar.gz HEAD | ssh -i "$RUNNER_TEMP/key" -o BatchMode=yes -o ServerAliveInterval=30 \
+          # git archive leaves submodules out, so the tracked files of every repository are packed by name.
+          git ls-files --recurse-submodules -z | tar --null -T - -czf - | ssh -i "$RUNNER_TEMP/key" -o BatchMode=yes -o ServerAliveInterval=30 \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" "root@$VPS_HOST" backend
       - name: Check the public health endpoint
         run: curl -fsS --retry 10 --retry-delay 6 --retry-all-errors https://api.ieltspath.site/actuator/health

@@ -176,7 +176,7 @@ acknowledges only after it has written.
 
 Both queues are bound to `learning.events` with routing key `AiResultReportResolved.v1`. For each event Notification:
 
-- adds one inbox item for the learner (web notification list, WebSocket push and, when enabled, FCM push). The item type is
+- adds one inbox item for the learner (web notification list and WebSocket push). The item type is
   `learning.ai-result-report-resolved.v1` (the naming of the other types, `<service>.<event>.v<version>`); the learner can
   switch it off in notification preferences (on by default) and then gets no inbox item and no push, but still the email.
   `actorId` is the learner, `createdAt` is `resolvedAt`, `postId`, `commentId` and `gradingJobId` are null.
@@ -188,10 +188,7 @@ Both queues are bound to `learning.events` with routing key `AiResultReportResol
   | `body` | accepted + `SCORE`: "AI chấm sai điểm, đã hoàn N point." (only "AI chấm sai điểm." when `refundedPoints` is 0); accepted + `FEEDBACK`: "Nhận xét của AI chưa phù hợp, đã hoàn N point." (only "Nhận xét của AI chưa phù hợp." when 0); dismissed: "Kết quả AI được giữ nguyên." |
   | `data` | `{ "reportId", "subjectType", "subjectId", "attemptId" }`, the same values as the event (`attemptId` null unless `ASSESSMENT_ESSAY` or `PLACEMENT_SPEAKING`), so the client opens the result |
 
-  The WebSocket push on `/user/queue/notifications` carries the usual fields plus `title`, `body` and `data`. The FCM push
-  has a fixed title ("Giáo viên đã phản hồi báo cáo kết quả AI") and body ("Mở IELTSPath để xem phản hồi của giáo viên."),
-  and its data carries `reportId`, `subjectType`, `subjectId` and, for an `ASSESSMENT_ESSAY` or a `PLACEMENT_SPEAKING`, `attemptId` (all strings), so a
-  tap opens the reported result without going through the inbox.
+  The WebSocket push on `/user/queue/notifications` carries the usual fields plus `title`, `body` and `data`.
   The examiner's note is not part of the inbox item;
 - sends the learner one email through the learning-mail path (`LearningMailUseCase`): subject "Giáo viên đã phản hồi
   báo cáo kết quả AI của bạn", the outcome sentence above, the examiner's note and a link, built from

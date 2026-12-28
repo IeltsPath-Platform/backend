@@ -1,5 +1,7 @@
 # SpeakingGradingRequested.v1
 
+> **The events in this contract were removed on 2026-12-24.** Assessment now sends the work to grading-service over the `grading.events` exchange (`AGENTS.md` §3.6; payloads in `shared/common-events`, package `events/grading`). Kept for the learner-facing parts and as history.
+
 Assessment publishes this event through its transactional outbox when a placement submission includes Speaking recordings and `assessment.placement.speaking-grading.enabled` is true. Learning owns the queue and job. The event contains no transcript or signed URL; `object_key` is a storage key in the configured shared `speaking-recordings` bucket.
 
 ```json

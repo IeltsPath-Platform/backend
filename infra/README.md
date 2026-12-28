@@ -2,6 +2,8 @@
 
 Thư mục `infra/` chứa các service nền tảng dùng chung cho toàn bộ hệ thống microservices. Các service này nên chạy trước service nghiệp vụ để config, discovery và routing hoạt động đúng.
 
+`api-gateway`, `config-server` và `eureka-server` là git submodule (repo riêng). Cấu hình của PostgreSQL, Redis, Prometheus, Grafana, Loki, Tempo và Alloy nằm ngay trong khung.
+
 ## Thành phần
 
 | Module | Port mặc định | Vai trò |

@@ -1,5 +1,7 @@
 # Essay grading v1
 
+> **The events in this contract were removed on 2026-12-24.** Assessment now sends the work to grading-service over the `grading.events` exchange (`AGENTS.md` §3.6; payloads in `shared/common-events`, package `events/grading`). Kept for the learner-facing parts and as history.
+
 Essays of placement (`PLACEMENT`), topic (`TOPIC_GATE`), course (`COURSE_GATE`) and official practice
 (`OFFICIAL_PRACTICE`) tests are graded by Learning's essay grader, the one used for course and free Writing practice,
 so every test result can show the same detail. Grading costs no points and records no learning evidence: the test result that

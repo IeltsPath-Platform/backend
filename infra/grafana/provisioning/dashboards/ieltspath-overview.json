@@ -1676,18 +1676,6 @@
           "instant": false,
           "range": true,
           "format": "time_series"
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(notification_push_pending)",
-          "legendFormat": "Thông báo đẩy",
-          "instant": false,
-          "range": true,
-          "format": "time_series"
         }
       ],
       "fieldConfig": {
@@ -1717,21 +1705,6 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#338ced"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Thông báo đẩy"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#e76624"
                 }
               }
             ]
