@@ -53,6 +53,19 @@ class AssessmentCompletedV2JsonTest {
         assertTrue(tree.path("data").get("overall_band").isNull());
     }
 
+    @Test
+    void namesAnEssaySentToTheAiAndLeavesTheFieldOutForEveryOtherItem() throws Exception {
+        var essay = new AssessmentCompletedV2.ItemResult(id(999), id(16), true, BigDecimal.ONE, BigDecimal.ONE,
+                List.of(), null, null, true);
+
+        var tree = json.readTree(json.writeValueAsBytes(essay));
+
+        assertTrue(tree.get("essay_sent_to_ai").asBoolean());
+        assertEquals(essay, json.readValue(json.writeValueAsBytes(essay), AssessmentCompletedV2.ItemResult.class));
+        var other = json.readTree(json.writeValueAsBytes(sampleEvent(true))).path("data").path("item_results").get(0);
+        assertFalse(other.has("essay_sent_to_ai"));
+    }
+
     private AssessmentCompletedV2 sampleEvent(Boolean correct) {
         Instant at = Instant.parse("2026-10-01T09:10:00Z");
         return new AssessmentCompletedV2(id(991), AssessmentCompletedV2.EVENT_TYPE, at, AssessmentCompletedV2.SOURCE,

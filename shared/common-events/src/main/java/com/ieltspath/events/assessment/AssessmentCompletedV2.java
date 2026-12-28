@@ -64,15 +64,26 @@ public record AssessmentCompletedV2(UUID eventId, String eventType, Instant occu
      * {@code isCorrect} is null when the item was not graded as right/wrong (for example an essay). {@code durationMs}
      * is the learner's time on the item, or null when none was reported. {@code errorCode} is the error type of a wrong
      * answer that has one, or null. Both were added after v2 shipped and are optional for consumers.
+     * {@code essaySentToAi} is present, and true, only for an essay that was sent to AI grading, whether or not it got a
+     * grade; it was added after v2 shipped and is optional.
      */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record ItemResult(UUID itemResultId, UUID questionVersionId, Boolean isCorrect, BigDecimal score,
                              BigDecimal maxScore, List<KnowledgePointMapping> knowledgePointMappings,
-                             Long durationMs, String errorCode) {
+                             Long durationMs, String errorCode,
+                             @JsonInclude(JsonInclude.Include.NON_NULL) Boolean essaySentToAi) {
+
+        /** The v2 shape before {@code essay_sent_to_ai} was added. */
+        public ItemResult(UUID itemResultId, UUID questionVersionId, Boolean isCorrect, BigDecimal score,
+                          BigDecimal maxScore, List<KnowledgePointMapping> knowledgePointMappings,
+                          Long durationMs, String errorCode) {
+            this(itemResultId, questionVersionId, isCorrect, score, maxScore, knowledgePointMappings, durationMs,
+                    errorCode, null);
+        }
 
         public ItemResult(UUID itemResultId, UUID questionVersionId, Boolean isCorrect, BigDecimal score,
                           BigDecimal maxScore, List<KnowledgePointMapping> knowledgePointMappings) {
-            this(itemResultId, questionVersionId, isCorrect, score, maxScore, knowledgePointMappings, null, null);
+            this(itemResultId, questionVersionId, isCorrect, score, maxScore, knowledgePointMappings, null, null, null);
         }
     }
 

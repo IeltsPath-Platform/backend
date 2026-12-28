@@ -1,5 +1,7 @@
 # Chạy và cấu hình local
 
+> **Phần chấm bài bằng AI trong tài liệu này đã lỗi thời (2026-12-24).** Mọi bài viết và bài nói nay do grading-service chấm qua exchange `grading.events`; Learning và Assessment không còn bộ chấm, biến LLM hay khóa Azure. Mô tả hiện hành ở `AGENTS.md` §3.6; tên và hình dạng event ở `shared/common-events`, gói `events/grading`.
+
 Hướng dẫn build, chạy bằng Docker, biến môi trường, tài khoản demo và Swagger. Tổng quan hệ thống và các pattern ở [`README.md`](../README.md); kiến trúc chi tiết ở [`system-architecture.md`](system-architecture.md).
 
 ## 1. Biên dịch dự án
@@ -91,6 +93,11 @@ Chạy trên host: mỗi service đọc `.env` gốc (đánh đổi của môi t
 
 **Biến môi trường** (đặt trong `.env` ở root, file này đã được gitignore; không commit giá trị):
 
+Chatbot Python cũng dùng file `.env` chung này. Từ `services/chatbot-service`, chạy
+`uv run --env-file ../../.env main.py`; không tạo `.env` riêng trong service. Nhóm tùy chọn
+`DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL` (mặc định `https://api.deepseek.com`) và `DEEPSEEK_MODEL`
+(mặc định `deepseek-flash`) chỉ dùng cho chatbot; tra từ không cần API key.
+
 | Biến                                                                        | Dùng cho                                                                                                                                                                                                                                                                                                              |
 | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `POSTGRES_PASSWORD`                                                         | Mật khẩu PostgreSQL dùng bởi các database riêng của từng service; host port mặc định `5440`                                                                                                                                                                                                                           |
@@ -100,7 +107,6 @@ Chạy trên host: mỗi service đọc `.env` gốc (đánh đổi của môi t
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTH`, `SMTP_STARTTLS`, `MAIL_FROM` | SMTP cho email đặt lại mật khẩu; lưu trong `.env`, không commit mật khẩu. Local Mailpit dùng host `mailpit`, cổng `1025`, không bật auth/STARTTLS. |
 | `NOTIFICATION_MAIL_ENABLED`, `FRONTEND_BASE_URL` | Bật consumer email và đặt origin dùng cho liên kết trong mail (Compose mặc định `https://ieltspath.site`; chạy local đặt `http://localhost:5173`); local bật bằng `NOTIFICATION_MAIL_ENABLED=true` cùng profile `dev-mail`. |
 | `NOTIFICATION_MAIL_UNSUBSCRIBE_SECRET`, `NOTIFICATION_API_BASE_URL` | Khóa ký link hủy nhận mail (ít nhất 32 ký tự ngẫu nhiên, ví dụ `openssl rand -base64 48`; không commit) và địa chỉ Gateway đặt trước `/mail/unsubscribe` (Compose mặc định `https://api.ieltspath.site`; chạy local đặt `http://localhost:<MVP_GATEWAY_PORT>`). Thiếu khóa thì mọi email học tập (chấm bài, kết quả thi, phản hồi báo cáo kết quả AI) tắt và queue của chúng không được khai báo; email mật khẩu và xác minh vẫn gửi. |
-| `NOTIFICATION_PUSH_ENQUEUE_ENABLED`, `NOTIFICATION_PUSH_WORKER_ENABLED`, `FIREBASE_PROJECT_ID`, `FIREBASE_CREDENTIALS_FILE` | Push FCM cho app mobile, mặc định tắt. Muốn thử local: đặt hai cờ `true`, `FIREBASE_PROJECT_ID` là project Firebase của app, `FIREBASE_CREDENTIALS_FILE` là đường dẫn trên máy tới file service-account JSON (nên để trong thư mục `secrets/`, đã gitignore; không commit). Compose mount file này read-only vào notification-service và chỉ set `GOOGLE_APPLICATION_CREDENTIALS` khi biến được đặt. Sau khi đổi credential hoặc cờ, recreate notification-service. Chi tiết: `docs/notification-push-operations.md` |
 | `GATEWAY_INTERNAL_JWT_SECRET`                                               | Gateway và toàn bộ downstream service phải dùng cùng giá trị, lệch sẽ trả 401                                                                                                                                                                                                                                         |
 | `EXTERNAL_JWT_SECRET`                                                       | User Service ký token, Gateway xác thực                                                                                                                                                                                                                                                                               |
 | `GOOGLE_CLIENT_IDS`                                                         | Client ID OAuth Google được phép xuất hiện trong `aud`/`azp`, phân tách bằng dấu phẩy. Để trống thì User Service vẫn khởi động nhưng `POST /auth/google` trả 503. Không commit client ID thật. |
@@ -123,10 +129,16 @@ Nếu mật khẩu có ký tự đặc biệt, hãy percent-encode hoặc chọn
 2. Hoặc chạy Java từ IDE: `docker compose up -d postgres rabbitmq redis`, đặt từng `*_DB_URL` về
    `jdbc:postgresql://localhost:5440/<service>_db` và password bằng `POSTGRES_PASSWORD`; sau đó chạy Config Server →
    Eureka → Gateway → các business service. Các Spring module tự nạp `.env` ở root repository. Gateway và business
-   service không khởi động khi không gọi được Config Server (`spring.cloud.config.fail-fast`; business service thử lại
+   service cùng Eureka không khởi động khi không gọi được Config Server (`spring.cloud.config.fail-fast`; business service thử lại
    khoảng 33 giây trước khi dừng), nên hãy chạy Config Server trước. Chỉ tắt bằng `SPRING_CLOUD_CONFIG_ENABLED=false`
    khi bạn tự cung cấp đủ cấu hình qua biến môi trường.
 3. Mở Swagger tại Gateway `http://localhost:8080/swagger-ui.html`.
+
+YAML trong từng service Java chỉ chứa cấu hình khởi động để tìm Config Server. Toàn bộ cấu hình runtime
+(kể cả cổng HTTP) nằm trong `infra/config-server/config-repo/`; sửa file dùng chung `application.yaml`
+hoặc file riêng của service tại đó, và đặt giá trị bí mật trong `.env` chung. Không sao chép cấu hình
+runtime vào `src/main/resources/application.yml`. Khi tắt Config Server để chạy test/offline, phải cung
+cấp đủ cấu hình riêng cho lượt chạy đó; các test có thể dùng `src/test/resources/config/application.properties`.
 
 Để thử email đặt lại mật khẩu local, chạy `docker compose --profile dev-mail up -d mailpit`, đặt
 `NOTIFICATION_MAIL_ENABLED=true` trong `.env`, rồi khởi động Notification Service và User Service. Mailpit nhận SMTP ở
